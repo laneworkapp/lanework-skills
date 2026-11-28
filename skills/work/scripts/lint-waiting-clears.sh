@@ -5,7 +5,8 @@
 # the anyone handle or a person's). The card is listed when that ask has no later human comment, no human comment
 # `in-reply-to` it, and the card has no `waiting` (flow or block form). One line per card on stdout:
 #   QUOTED <card> <ask uuid>      an agent comment `in-reply-to` the ask has a `>` line and a `**Given**` line
-#   NO-QUOTE <card> <ask uuid>    none does (also an ask that never got a mark: the two look alike)
+#   NO-QUOTE <card> <ask uuid>    none does (also an ask that never got a mark: the two look alike; watch/scripts/arm-pass.sh
+#                                 prints the same cards as `unmarked`, any lane but Done)
 # then `QUOTED <n>, NO-QUOTE <m>` (listed cards only).
 # `--since <ts>` (UTC, 2026-11-14T15:30:00Z, as lint-leases.sh) lists only cards cleared at or after it: a card's clear time is the
 # newest created.at among its ask and the agent comments in-reply-to it (an ask with no record: its own time). The tally counts the

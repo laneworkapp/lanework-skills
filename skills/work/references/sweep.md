@@ -23,6 +23,7 @@ Per board, after the authority chain:
 | **Approved, unstarted** | Approved, no live lease | farm: build, in pick order (`lanework/references/reading.md` § Pick order) |
 | **Approved, unruled** | Approved or Active, with an open call and no ruling | don't build; post or re-post the ask (`writing.md` § When to ask), report it |
 | **Owner action, no ask** | any lane: a record leaves an owner action (not the gate's own step) as the next step and the card has no `waiting` | you: post the ask (`writing.md` § When to ask), report it |
+| **Ask, no mark** | any lane: an ask (agent comment, `@` on line 1) with no later human comment and the card has no `waiting`; `scripts/lint-waiting-clears.sh <board>` lists it (`NO-QUOTE`), the arming pass prints `unmarked` | you: set `waiting` on it (the guide's § Mentions), report it |
 | **Active, stalled** | Active, its lease lapsed or none, no thread movement | resume, or report why stuck |
 | **Shaping to advance** | Shaping, below the board's proposal bar | farm: shape, in pick order (`lanework/references/reading.md` § Pick order) (label rule below); an open call → ask |
 | **At a human gate** | `gate` lanes (pipeline: Proposed, review) | report; move only as the `gate` key allows (`lanework/references/board-kinds.md`) |

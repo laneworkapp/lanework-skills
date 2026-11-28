@@ -32,7 +32,7 @@ Asks for work. Don't do it in the watch session:
 
 ## Questions back
 
-A question for the owner is an ask of its own (`writing.md` § The ask), posted after the record it depends on. A watch that mentions the owner on every landing note trains them to ignore the bell.
+A question for the owner is an ask of its own (`writing.md` § The ask), posted after the record it depends on, with `work/scripts/post-ask.sh`, which sets `waiting`. A watch that mentions the owner on every landing note trains them to ignore the bell.
 
 ## Commit
 

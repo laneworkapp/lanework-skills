@@ -2466,6 +2466,47 @@ for u in $AU1 $AU3; do [ "$(grep "	$u	" <<<"$AUO" | cut -f1 | paste -sd, -)" = "
 grep -qE "^held	$AN	$AUS	" <<<"$AUO" || { echo "the staked Active card is not held:"; echo "$AUO"; exit 1; }
 ok "arm-pass.sh, the incident's shape: three Active cards a session worked with no lease (comments opening Building., none START) print arm (or comment, for an unanswered owner comment) then unstaked, naming the latest agent comment with a session; none for a staked card, one at a gate, one with an ask out, or a human's, a sessionless agent's or the app's comments only"
 validate "$AB" >/dev/null; ok "the unstaked fixture board validates"
+# unmarked: an ask (agent comment, first line starts with @) with no owner comment after it or in reply to it and no waiting on its card
+AB="$T/Unmarked Pipeline.lanework"; AN="${AB##*/}"
+"$SK/lanework/scripts/found-board.sh" "$AB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Unmarked --var verified=make --model smoke >/dev/null
+AK1=e3000000-0000-4000-8000-000000000001; AK2=e3000000-0000-4000-8000-000000000002; AK3=e3000000-0000-4000-8000-000000000003
+AK4=e3000000-0000-4000-8000-000000000004; AK5=e3000000-0000-4000-8000-000000000005; AK6=e3000000-0000-4000-8000-000000000006
+AK7=e3000000-0000-4000-8000-000000000007; AK8=e3000000-0000-4000-8000-000000000008; AK9=e3000000-0000-4000-8000-000000000009
+AKA=e3000000-0000-4000-8000-00000000000a; AKB=e3000000-0000-4000-8000-00000000000b
+acard Ideas $AK1 "Ideas: ask, no mark" 1024; acom Ideas $AK1 f3000000-0000-4000-8000-000000000001 "$OLD2H" "$AGENT" "" "@anyone Which one?"
+acard Shaping $AK2 "Shaping: ask, no mark" 1024; acom Shaping $AK2 f3000000-0000-4000-8000-000000000002 "$OLD2H" "$AGENT" "" "@anyone Which one?"
+acard Ideas $AK3 "Ideas: ask, marked" 2048; acom Ideas $AK3 f3000000-0000-4000-8000-000000000003 "$OLD2H" "$AGENT" "" "@anyone Which one?"
+AW_SINCE="$OLD2H" perl -0pi -e 's/\n---\nBody/\nwaiting: {for: anyone, since: $ENV{AW_SINCE}, comment: f3000000-0000-4000-8000-000000000003}\n---\nBody/' "$(alane Ideas)/$AK3/index.md"
+acard Ideas $AK4 "Ideas: ask, answered later" 3072; acom Ideas $AK4 f3000000-0000-4000-8000-000000000004 "$OLD3H" "$AGENT" "" "@anyone Which one?"; acom Ideas $AK4 f3000000-0000-4000-8000-000000000014 "$OLD2H" "$HUMAN" "" "The first."
+acard Ideas $AK5 "Ideas: ask, answered by reply" 4096; acom Ideas $AK5 f3000000-0000-4000-8000-000000000005 "$OLD2H" "$AGENT" "" "@anyone Which one?"; acom Ideas $AK5 f3000000-0000-4000-8000-000000000015 "$OLD3H" "$HUMAN" f3000000-0000-4000-8000-000000000005 "The first."
+acard Ideas $AK6 "Ideas: record only" 5120; acom Ideas $AK6 f3000000-0000-4000-8000-000000000006 "$OLD2H" "$AGENT" "" "Done: see @anyone for the rest."
+acard Done $AK7 "Done: ask, no mark" 1024; acom Done $AK7 f3000000-0000-4000-8000-000000000007 "$OLD2H" "$AGENT" "" "@anyone Which one?"
+acard Ideas $AK8 "Ideas: first ask answered, second open" 6144; acom Ideas $AK8 f3000000-0000-4000-8000-000000000008 "$OLD3H" "$AGENT" "" "@anyone Which one?"; acom Ideas $AK8 f3000000-0000-4000-8000-000000000018 "$OLD2H" "$HUMAN" "" "The first."; acom Ideas $AK8 f3000000-0000-4000-8000-000000000028 "$NOWS" "$AGENT" "" "@anyone And then?"
+acard Ideas $AK9 "Ideas: ask, agent reply only" 7168; acom Ideas $AK9 f3000000-0000-4000-8000-000000000009 "$OLD3H" "$AGENT" "" "@anyone Which one?"; acom Ideas $AK9 f3000000-0000-4000-8000-000000000019 "$OLD2H" "$AGENT" f3000000-0000-4000-8000-000000000009 "Withdrawn."
+acard Active $AKA "Active: worked, ask, no mark" 1024; acom Active $AKA f3000000-0000-4000-8000-00000000000a "$OLD2H" "$AWS" "" "@anyone Which one?"
+acard Ideas $AKB "Ideas: ask, human comment older" 8192; acom Ideas $AKB f3000000-0000-4000-8000-00000000001b "$OLD3H" "$HUMAN" "" "Hm."; acom Ideas $AKB f3000000-0000-4000-8000-00000000000b "$OLD2H" "$AGENT" "" "@anyone Which one?"
+AKO=$("$AP" "$AB") || { echo "arm-pass.sh on the unmarked board failed"; exit 1; }
+AKL=$(basename "$(alane Ideas)"); AKS=$(basename "$(alane Shaping)"); AKV=$(basename "$(alane Active)")
+ukp() { printf 'unmarked\t%s\t%s\t%s\t%s\t-\t%s/%s/comments/%s/index.md\n' "$AN" "$1" "$2" "$3" "$4" "$1" "$5"; }
+exp=$(ukp $AK1 Ideas "Ideas: ask, no mark" $AKL f3000000-0000-4000-8000-000000000001
+  ukp $AK2 Shaping "Shaping: ask, no mark" $AKS f3000000-0000-4000-8000-000000000002
+  ukp $AK8 Ideas "Ideas: first ask answered, second open" $AKL f3000000-0000-4000-8000-000000000028
+  ukp $AK9 Ideas "Ideas: ask, agent reply only" $AKL f3000000-0000-4000-8000-000000000009
+  ukp $AKA Active "Active: worked, ask, no mark" $AKV f3000000-0000-4000-8000-00000000000a
+  ukp $AKB Ideas "Ideas: ask, human comment older" $AKL f3000000-0000-4000-8000-00000000000b)
+got=$(grep '^unmarked	' <<<"$AKO" | sort || true)
+[ "$got" = "$(sort <<<"$exp")" ] || { echo "arm-pass.sh unmarked lines:"; echo "want:"; sort <<<"$exp"; echo "got:"; echo "$got"; exit 1; }
+[ "$(grep -c '^unmarked	' <<<"$AKO")" = 6 ] || { echo "arm-pass.sh: want six unmarked lines:"; echo "$AKO"; exit 1; }
+ok "arm-pass.sh: an ask with no owner comment after or in reply to it and no waiting prints one unmarked line naming the ask, in any lane but Done (newest ask only; an agent's reply or a withdrawal answers nothing); marked, answered, record-only and Done print none"
+! grep -q "^arm	$AN	$AK2	" <<<"$AKO" || { echo "unmarked card $AK2 still prints arm:"; echo "$AKO"; exit 1; }
+[ "$(grep "	$AKA	" <<<"$AKO" | cut -f1 | paste -sd, -)" = "unmarked,unstaked" ] || { echo "want unmarked then unstaked for $AKA:"; echo "$AKO"; exit 1; }
+ok "arm-pass.sh: an unmarked card in an agent lane is no arm (it waits on the owner); one with no lease worked by a session prints unmarked then unstaked"
+# the lint and the arming pass name the same cards (the lint also lists Done: the arming pass never sweeps it)
+LW=$("$SK/work/scripts/lint-waiting-clears.sh" "$AB" | awk 'NF == 3 { print $2 }' | sort) || true
+AKU=$(awk -F'\t' '$1 == "unmarked" { print $3 }' <<<"$AKO" | sort)
+[ "$LW" = "$(printf '%s\n%s\n' "$AKU" "$AK7" | sort)" ] || { echo "lint-waiting-clears.sh and arm-pass.sh name different cards:"; echo "lint:"; echo "$LW"; echo "arm-pass:"; echo "$AKU"; exit 1; }
+ok "lint-waiting-clears.sh and arm-pass.sh name the same cards on one fixture (the lint also lists the Done card)"
+validate "$AB" >/dev/null; ok "the unmarked fixture board validates"
 }
 
 sec_start_card() {
