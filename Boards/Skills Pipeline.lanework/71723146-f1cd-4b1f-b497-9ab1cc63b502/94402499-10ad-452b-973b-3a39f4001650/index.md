@@ -3,7 +3,7 @@ schema: 1
 title: "Spike: i'd like to test a few third party skills to have them found and output into lanework board"
 order: 2048
 created: {at: 2026-11-23T17:27:43Z}
-modified: {at: 2026-11-23T17:35:07Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-11-28T23:43:11Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
 kind: card
 ---
 ## Question

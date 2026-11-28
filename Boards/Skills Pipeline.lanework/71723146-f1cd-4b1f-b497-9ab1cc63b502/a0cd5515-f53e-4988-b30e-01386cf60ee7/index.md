@@ -3,7 +3,7 @@ schema: 1
 title: "Spike: is lanework@lanework skill compatible with AI other than claude? if not, what would it take to make it compatible with all frontier LLMs?"
 order: 1024
 created: {at: 2026-11-23T16:56:31Z}
-modified: {at: 2026-11-23T17:39:46Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-11-28T23:43:11Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
 kind: card
 ---
 ## Summary
