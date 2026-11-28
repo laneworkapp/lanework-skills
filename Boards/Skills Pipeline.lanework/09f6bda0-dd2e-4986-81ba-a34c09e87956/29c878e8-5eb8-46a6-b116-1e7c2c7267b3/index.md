@@ -2,10 +2,13 @@
 schema: 1
 kind: card
 title: "Merge: a card added to a lane the other side removed stays hidden, and the report still says validates"
-order: 3072
+order: 1024
 labels: [{text: "merge", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-11-28T20:07:25Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-11-28T23:34:33Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-11-28T23:41:26Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+claimed:
+  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
+  until: 2026-11-29T00:11:25Z
 ---
 When one side deletes a lane and the other side adds a card to it, moves a card into it, or edits a card it moved there, git finishes the merge by itself and the card is left in a lane folder with no `index.md`. The app skips that folder and every card in it, and the merge pass says "nothing to resolve" or "validates" and exits 0. The fix: after git finishes, the pass finds any card sitting in a lane that git deleted and places it by the rule `gone_home` already uses for a conflicted card (its earlier live lane, else the trash, on top and saying why), and the report names any deleted lane's folder still kept on disk by a person's untracked file.
 
