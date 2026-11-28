@@ -36,11 +36,11 @@ Every script that writes to a board also leaves a small signature file in it, so
 | `watch` | 4 | 182 | 2,304 |
 | `discovery` | 14 | 510 | 3,022 |
 | `plan` | 9 | 467 | 2,926 |
-| `merge` | 2 | 362 | 1,990 |
+| `merge` | 2 | 379 | 2,268 |
 | `heal` | 2 | 311 | 897 |
 | `import` | 2 | 406 | 871 |
 
-Measured with `wc -w` on 2026-10-10 (`discovery` on 2026-11-20, `plan` on 2026-11-23, `import` on 2026-11-26, `lanework` and `merge` on 2026-11-27, `work` and `watch` on 2026-11-28), over the Markdown an agent reads: `SKILL.md`, references, and the templates it fills in. Scripts, and the templates only a script reads (the lane sets and board bodies passed to `found-board.sh`), are left out: they never enter context.
+Measured with `wc -w` on 2026-10-10 (`discovery` on 2026-11-20, `plan` on 2026-11-23, `import` on 2026-11-26, `lanework` on 2026-11-27, `work`, `watch` and `merge` on 2026-11-28), over the Markdown an agent reads: `SKILL.md`, references, and the templates it fills in. Scripts, and the templates only a script reads (the lane sets and board bodies passed to `found-board.sh`), are left out: they never enter context.
 
 #### `lanework`
 
@@ -129,9 +129,9 @@ Measured with `wc -w` on 2026-10-10 (`discovery` on 2026-11-20, `plan` on 2026-1
 
 | file | words |
 |---|---|
-| `SKILL.md` | 362 |
-| `references/rules.md` | 1,628 |
-| **total** | **1,990** |
+| `SKILL.md` | 379 |
+| `references/rules.md` | 1,889 |
+| **total** | **2,268** |
 
 #### `heal`
 

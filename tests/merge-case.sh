@@ -13,11 +13,12 @@
 #   reactions: a comment's reactions changed on both sides (both add; one removes while the other adds; both add beside two
 #   identical entries with no emoji), `modified` untouched
 #   lanegone: one side removes a whole lane with `git rm -r`, the other changes a card in it: to the trash, or its other live place
+#   laneadd: one side deletes a lane, the other adds a card to it or moves one in; git finishes, the pass places them
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; SK="$ROOT/skills"
 VAL="$ROOT/Boards/Skills Pipeline.lanework"
-T="${1:?usage: merge-case.sh <dir> <mode>}"; MODE="${2:?merge, rebase, nodriver, clean, rebasemove, dirty, appside, delete, deleteadd, stamps, interrupt, reactions or lanegone}"
-case "$MODE" in merge|rebase|nodriver|clean|rebasemove|dirty|appside|delete|deleteadd|stamps|interrupt|reactions|lanegone) ;; *) echo "merge-case: unknown mode '$MODE'" >&2; exit 2 ;; esac
+T="${1:?usage: merge-case.sh <dir> <mode>}"; MODE="${2:?merge, rebase, nodriver, clean, rebasemove, dirty, appside, delete, deleteadd, stamps, interrupt, reactions, lanegone or laneadd}"
+case "$MODE" in merge|rebase|nodriver|clean|rebasemove|dirty|appside|delete|deleteadd|stamps|interrupt|reactions|lanegone|laneadd) ;; *) echo "merge-case: unknown mode '$MODE'" >&2; exit 2 ;; esac
 . "$SK/lanework/scripts/lib.sh"
 MRG="$SK/merge/scripts/lanework-merge.py"
 fail() { echo "merge-case ($MODE): $*" >&2; exit 1; }
@@ -514,6 +515,90 @@ lanegone)
   if G "$M" rebase -q FETCH_HEAD >/dev/null 2>&1; then fail "rebase: git should stop on modify/delete"; fi
   pass "$PH"; gone; GIT_EDITOR=true G "$M" rebase --continue >/dev/null 2>&1 || fail "rebase --continue"
   clean_status "$PH"; validate_board "$M" "$PH"; echo "$OUT"; exit 0 ;;
+laneadd)
+  # git finishing on its own with a card left in a lane the other side deleted. Side A: moves C4 out of Approved into Ideas,
+  # removes Approved (`git rm -r`, G1 with it), edits XE in Ideas, moves Active into .trash/. Side B, one commit: removes Done,
+  # adds N to Approved, moves XM (bare), XE (bare) and XB (and edits it) from Ideas into Approved, comments on C4 in Approved,
+  # adds NT to Active. Branches a2/b2 add conflicts elsewhere: K edited on both, G1 edited on B.
+  for n in N NT XM XE XB C4 C4C K G1; do eval "$n=$(uuid)"; done
+  for n in XM XE XB K; do card "$O" "$IDEAS" "${!n}" "$n base" "$T0" "$BY0" "$n base body."; done
+  for n in C4 G1; do card "$O" "$APPROVED" "${!n}" "$n base" "$T0" "$BY0" "$n base body."; done
+  cm "$O" labase; validate_board "$O" "laneadd base"; G "$A" pull -q; G "$B" pull -q
+  mvcard "$A" "$APPROVED" "$C4" "$IDEAS"; G "$A" rm -rq "$BN/$APPROVED"; card "$A" "$IDEAS" "$XE" "XE base" "$TA" "$BYA" "XE body TOKEN_A_XE."
+  mkdir -p "$A/$BN/.trash"; G "$A" mv "$BN/$ACTIVE" "$BN/.trash/$ACTIVE"; cm "$A" a1
+  G "$B" rm -rq "$BN/$DONE"; card "$B" "$APPROVED" "$N" "N new" "$TB" "$BYB" "N body TOKEN_B_N."
+  for n in XM XE XB; do mvcard "$B" "$IDEAS" "${!n}" "$APPROVED"; done; card "$B" "$APPROVED" "$XB" "XB base" "$TB" "$BYB" "XB body TOKEN_B_XB."
+  comment "$B/$BN/$APPROVED/$C4" "$C4C" "$TB" "$BYB" "C4 comment TOKEN_B_C4."; card "$B" "$ACTIVE" "$NT" "NT new" "$TB" "$BYB" "NT body."; cm "$B" b1
+  G "$A" checkout -qb a2; card "$A" "$IDEAS" "$K" "K base" "$TA" "$BYA" "K body TOKEN_A_K."; cm "$A" a2; G "$A" checkout -q main
+  G "$B" checkout -qb b2; card "$B" "$IDEAS" "$K" "K base" "$TB" "$BYB" "K body TOKEN_B_K."
+  card "$B" "$APPROVED" "$G1" "G1 base" "$TB" "$BYB" "G1 body TOKEN_B_G1."; cm "$B" b2; G "$B" checkout -q main
+  fresh() { # <clone from> <branch> <fetch from> <branch>
+    M="$W/$PH"; D="$M/$BN"; git clone -q -b "$2" "$1" "$M"; G "$M" config user.email m@t; G "$M" config user.name m
+    python3 "$MRG" install "$M" >/dev/null; G "$M" fetch -q "$3" "$4"
+  }
+  person() { mkdir -p "$D/.trash/$1"; printf 'PERSONS-OWN\n' > "$D/.trash/$1/index.md"; }  # a hand-made file where the pass writes
+  kept() { # <card id> <title>: the person's file renamed beside the card, and named
+    grep -qx PERSONS-OWN "$D/.trash/$1/index.local.md" 2>/dev/null || fail "$PH: the hand-made index.md at .trash/${1:0:8} was not kept as index.local.md"
+    grep -q "^title: \"$2\"$" "$D/.trash/$1/index.md" || fail "$PH: .trash/${1:0:8}/index.md is not the card"
+    grep -qF "index.local.md" <<<"$OUT" || { echo "$OUT"; fail "$PH: the report doesn't name index.local.md"; }
+    rm "$D/.trash/$1/index.local.md"
+  }
+  snap() { { (cd "$D" && find . -type f | LC_ALL=C sort | while IFS= read -r f; do shasum "$f"; done); G "$M" ls-files -s; } | shasum; }
+  passrc() { RC=0; OUT=$("$SK/merge/scripts/merge-board.sh" "$M" </dev/null) || RC=$?; }  # placed() checks the exit after the cards
+  placed() { # $PH: where each card landed, the report, and a second run that changes nothing; $1 = index-less folders the validator wants
+    local n id
+    [ -f "$D/.trash/$N/index.md" ] || fail "$PH: N is not in .trash/ ($(cd "$D" && find . -type d -name "$N"))"
+    grep -q TOKEN_B_N "$D/.trash/$N/index.md" || fail "$PH: N's body is not in the trashed card"; restamped "$D/.trash/$N/index.md" "$PH N"
+    [ "$(mcount "$D/.trash/$N")" = 1 ] && grep -rqF "$LANE_GONE_LINE" "$D/.trash/$N/comments" || fail "$PH: N: want one merge comment saying its lane was deleted"
+    for n in XM XE XB; do
+      id=${!n}; [ -f "$D/$IDEAS/$id/index.md" ] || fail "$PH: $n is not back in Ideas ($(cd "$D" && find . -type d -name "$id"))"
+      if grep -qF 'session: "merge"' "$D/$IDEAS/$id/index.md"; then fail "$PH: $n was restamped, but it went back to a live lane"; fi
+      [ "$(mcount "$D/$IDEAS/$id")" = 0 ] || fail "$PH: $n: a merge comment, but nothing was lost"
+      grep -qF "\"$n base\" to Ideas: its lane was deleted" <<<"$OUT" || { echo "$OUT"; fail "$PH: the report doesn't say $n went to Ideas"; }
+    done
+    grep -q TOKEN_A_XE "$D/$IDEAS/$XE/index.md" && grep -q TOKEN_B_XB "$D/$IDEAS/$XB/index.md" || fail "$PH: an edit to XE or XB was lost"
+    grep -q TOKEN_B_C4 "$D/$IDEAS/$C4/comments/$C4C/index.md" 2>/dev/null || fail "$PH: C4's comment was not re-homed into Ideas"
+    [ -f "$D/.trash/$ACTIVE/$NT/index.md" ] || fail "$PH: NT is not in the trashed Active lane ($(cd "$D" && find . -type d -name "$NT"))"
+    grep -qF '"N new" to the trash: its lane was deleted' <<<"$OUT" && grep -qF '"NT new" to the trash: its lane was deleted' <<<"$OUT" \
+      || { echo "$OUT"; fail "$PH: the report doesn't say N and NT went to the trash"; }
+    for l in APPROVED ACTIVE; do [ ! -e "$D/${!l}" ] || fail "$PH: a folder is left for the deleted lane $l: $(cd "$D/${!l}" && find . | tr '\n' ' ')"; done
+    for l in "$APPROVED" "$ACTIVE" "$DONE"; do if grep -qF "${l:0:8}" <<<"$OUT"; then echo "$OUT"; fail "$PH: the report names a lane by its uuid"; fi; done
+    [ "$RC" = 0 ] || { echo "$OUT"; fail "$PH: merge-board.sh exited $RC"; }
+    python3 "$VAL/.schema/bin/lanework-validate.py" --schema "$VAL/.schema" "$D" | grep -q "index-less identity folders $1," \
+      || { python3 "$VAL/.schema/bin/lanework-validate.py" --schema "$VAL/.schema" "$D" | grep -E 'skipped|failures'; fail "$PH: want $1 index-less identity folders"; }
+    local h; h=$(snap); local first=$OUT; pass "$PH, second run"; [ "$(snap)" = "$h" ] || { echo "$OUT"; fail "$PH: a second run of the pass changed the board"; }
+    if grep -q 'Placed out of a deleted lane' <<<"$OUT"; then echo "$OUT"; fail "$PH: a second run placed a card again"; fi; OUT=$first
+  }
+  LANE_GONE_LINE='Its lane was deleted on the other side, so the card is in the trash.'
+  # phase 1: a merge git finishes alone
+  PH=merge; fresh "$A" main "$B" main
+  G "$M" merge -q --no-edit FETCH_HEAD >/dev/null 2>&1 || fail "merge: git should finish by itself"
+  [ -f "$D/$APPROVED/$N/index.md" ] && [ ! -f "$D/$APPROVED/index.md" ] || fail "merge: the harness did not leave N in an Approved folder with no index.md"
+  H0=$(G "$M" rev-parse HEAD); passrc; placed 0
+  grep -qF 'Placed out of a deleted lane: ' <<<"$OUT" && grep -qF 'Staged, not committed: commit it.' <<<"$OUT" || { echo "$OUT"; fail "$PH: the no-operation report doesn't name the placement as staged"; }
+  if grep -q 'Left on disk' <<<"$OUT"; then echo "$OUT"; fail "$PH: a Left on disk sentence with no untracked file"; fi
+  [ "$(G "$M" rev-parse HEAD)" = "$H0" ] || fail "$PH: the pass moved HEAD"
+  G "$M" commit -qm place; clean_status "$PH"; validate_board "$M" "$PH"; echo "$OUT"
+  # phase 2: a merge git stops on K (both edited) and G1 (edited against its lane's delete); a hand-made index.md already sits at
+  # .trash/G1, where the pass writes G1: kept beside as index.local.md
+  PH=stopped; fresh "$A" a2 "$B" b2
+  if G "$M" merge -q --no-edit FETCH_HEAD >/dev/null 2>&1; then fail "stopped: the merge should stop on K and G1"; fi
+  person "$G1"; passrc; [ -z "$(G "$M" diff --name-only --diff-filter=U)" ] || fail "$PH: unmerged paths left"; placed 0
+  grep -qF '"G1 base" to the trash: its lane was deleted' <<<"$OUT" && grep -qF 'Nothing is committed: commit the merge.' <<<"$OUT" || { echo "$OUT"; fail "$PH: the report"; }
+  kept "$G1" "G1 base"; G "$M" commit -q --no-edit; clean_status "$PH"; inhead TOKEN_A_K TOKEN_B_K TOKEN_B_G1; validate_board "$M" "$PH"; echo "$OUT"
+  # phase 3: a rebase of A onto B; phase 4: a cherry-pick of B's commit onto A. Git finishes both.
+  PH=rebase; fresh "$A" main "$B" main; G "$M" rebase -q FETCH_HEAD >/dev/null 2>&1 || fail "rebase: git should finish by itself"
+  passrc; placed 0; G "$M" commit -qm place; clean_status "$PH"; validate_board "$M" "$PH"; echo "$OUT"
+  PH=cherry; fresh "$A" main "$B" main; G "$M" cherry-pick FETCH_HEAD >/dev/null 2>&1 || fail "cherry-pick: git should finish by itself"
+  passrc; placed 0; G "$M" commit -qm place; clean_status "$PH"; validate_board "$M" "$PH"; echo "$OUT"
+  # phase 5: an untracked draft.txt in Done, which B deleted: the folder stays, named by the lane's title with its file, exit 0
+  PH=untracked; fresh "$A" main "$B" main; printf 'my draft\n' > "$D/$DONE/draft.txt"
+  G "$M" merge -q --no-edit FETCH_HEAD >/dev/null 2>&1 || fail "untracked: git should finish by itself"
+  passrc; placed 1
+  grep -qF 'Left on disk: the deleted lane "Done" still holds files git does not track (draft.txt); the app skips that folder, so move them into a card or delete it.' <<<"$OUT" \
+    || { echo "$OUT"; fail "$PH: the report doesn't name the kept lane folder"; }
+  [ "$(cat "$D/$DONE/draft.txt")" = "my draft" ] && [ "$(ls -A "$D/$DONE")" = draft.txt ] || fail "$PH: the untracked draft.txt was touched"
+  echo "$OUT"; exit 0 ;;
 esac
 
 # ---- side A (earlier, except TR2)

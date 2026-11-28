@@ -976,6 +976,104 @@ def restamp(data, model):
     return join_doc(e, body).encode()
 
 
+def tracked(repo, p):
+    """git's index paths at or under repo path p (literal: a board name may hold glob characters)."""
+    return set(git(repo, 'ls-files', '-z', '--', ':(literal)' + p).decode().split('\0')) - {''}
+
+
+def history(repo):
+    """Where the pass looks back: the operation's other side, then HEAD."""
+    return [r for r in (op_state(repo)[2], 'HEAD') if r]
+
+
+def lane_deleted(repo, board, lane, hist):
+    """The commit that deleted <board>/<lane>/index.md, when that file is neither on disk nor in git's index; else None.
+    A folder that never had an index.md, or a lane being deleted by hand and not committed, has none."""
+    p = '%s/%s/index.md' % (board, lane)
+    if os.path.isfile(os.path.join(repo, p)) or tracked(repo, p):
+        return None
+    out = git(repo, 'log', '-1', '--format=%H', '--no-renames', '--diff-filter=D', *hist, '--', ':(literal)' + p, check=False)
+    return out.decode().strip() or None
+
+
+def earlier_place(repo, board, card, loc, hist):
+    """The card's location in the parent of the commit that added its index.md at loc, searched from each of hist in turn.
+    None for a card new there."""
+    p = ':(literal)%s/index.md' % '/'.join([board] + list(loc))
+    for r in hist:
+        c = git(repo, 'log', '-1', '--format=%H', '--no-renames', '--diff-filter=A', r, '--', p, check=False).decode().strip()
+        if c:
+            parent = rev(repo, c + '^')
+            return Trees(repo).card(parent, board, card)[0] if parent else None
+    return None
+
+
+def keep_beside(repo, p, data, title, notes):
+    """Before the pass writes `data` at p in a trash arrival: a file already there that git does not track and that is not this
+    document (its `created` differs, or it has none) is renamed beside it, <name>.local.<ext>, and named in the report. The same
+    bytes, or the same `created` (an interrupted run's leftover), are overwritten as before."""
+    fp = os.path.join(repo, p)
+    if not os.path.isfile(fp) or tracked(repo, p):
+        return
+    cur = open(fp, 'rb').read()
+    if cur == data or (created_of(cur) is not None and created_of(cur) == created_of(data)):
+        return
+    d, name = os.path.split(p)
+    stem, dot, ext = name.rpartition('.') if '.' in name.lstrip('.') else (name, '', '')
+    n, q = 1, stem + '.local' + dot + ext
+    while os.path.exists(os.path.join(repo, d, q)):
+        n += 1
+        q = '%s.local%d%s%s' % (stem, n, dot, ext)
+    os.rename(fp, os.path.join(repo, d, q))
+    notes['kept'].append('"%s" `%s` as `%s`' % (title, '/'.join(classify(p)['within'] or [name]), q))
+
+
+def place_gone(repo, board, card, loc, others, model, notes, fresh=True, fill=None, lines=(), note=True):
+    """Move a card folder out of a lane git deleted, to gone_home: tracked files by `git mv`, untracked ones carried along, never
+    over a file already there (keep_beside first, in a trash arrival); then fill(new folder, arrival) writes what the caller adds.
+    A trash arrival (`fresh`, into .trash/): index.md restamped by the merge signer, LANE_GONE after `lines` in the merge comment.
+    The emptied lane folder is pruned. note: the "Placed out of a deleted lane" line. -> (new location, title)"""
+    to = gone_home(repo, board, card, loc, others)
+    src, dst = '/'.join([board] + list(loc)), '/'.join([board] + list(to))
+    arrival = fresh and is_trash(to)
+    title = 'untitled'
+    if os.path.isfile(os.path.join(repo, src, 'index.md')):
+        title = title_of(open(os.path.join(repo, src, 'index.md'), encoding='utf-8', errors='replace').read())
+    held = tracked(repo, src)
+    for root, _, fs in os.walk(os.path.join(repo, src)):
+        for f in sorted(fs):
+            p = os.path.relpath(os.path.join(root, f), repo)
+            q = dst + p[len(src):]
+            if arrival:
+                keep_beside(repo, q, open(os.path.join(repo, p), 'rb').read(), title, notes)
+            if os.path.exists(os.path.join(repo, q)):
+                continue
+            os.makedirs(os.path.dirname(os.path.join(repo, q)), exist_ok=True)
+            if p in held:
+                git(repo, 'mv', '-k', '--', p, q)
+            else:
+                os.rename(os.path.join(repo, p), os.path.join(repo, q))
+    added = fill(dst, arrival) if fill else []
+    prune(repo, src)
+    prune(repo, '/'.join([board, loc[0]]))
+    idx = dst + '/index.md'
+    if os.path.isfile(os.path.join(repo, idx)):
+        if arrival:
+            write_atomic(repo, idx, restamp(open(os.path.join(repo, idx), 'rb').read(), model))
+            added.append(idx)
+        title = title_of(open(os.path.join(repo, idx), encoding='utf-8', errors='replace').read())
+    losses = [{'line': l} for l in lines] + ([{'line': LANE_GONE}] if arrival else [])
+    if losses:
+        added.append(post_losses(repo, dst, losses, model))
+    if added:
+        git(repo, 'add', '-f', '--', *added)
+    if note:
+        notes['lanegone'].append('"%s" to %s: its lane was deleted' % (title, 'the trash' if is_trash(to) else lane_title(repo, board, to[0])))
+        if losses:
+            notes['comments'].append('"%s" (%s)' % (title, '; '.join(l['line'] for l in losses)))
+    return to, title
+
+
 def process_card(repo, trees, revs, board, card, model, notes, um):
     base, ours, theirs = revs
     (lb, fb), (lo, fo), (lt, ft) = (trees.card(r, board, card) for r in revs)
@@ -1097,6 +1195,8 @@ def process_card(repo, trees, revs, board, card, model, notes, um):
             if w in files:
                 mode, data = files[w]
                 p = final_dir + '/' + w
+                if trash_arrival:
+                    keep_beside(repo, p, data, title, notes)
                 write_atomic(repo, p, data)
                 if mode == '100755':
                     os.chmod(os.path.join(repo, p), 0o755)
@@ -1167,14 +1267,14 @@ def rehome(repo, notes, model):
     Added against a delete, the card has no index.md anywhere: restore the survivor's whole card there."""
     out = git(repo, 'ls-files', '-z').decode().split('\0')
     held = {(c['board'], c['card']) for c in map(classify, unmerged(repo)) if c and c['cls'] == 'card'}
-    items = {}
+    hist, items = history(repo), {}
     for p in out:
         c = classify(p) if p else None
         if c and c['cls'] == 'card':
             items.setdefault((c['board'], c['card']), {}).setdefault(c['loc'], []).append(p)
     for (board, card), locs in items.items():
         try:
-            rehome_card(repo, board, card, locs, held, notes, model)
+            rehome_card(repo, board, card, locs, held, notes, model, hist)
         except Exception as e:  # one card's trouble never stops the rest
             notes['skipped'].append('%s (%s)' % (card[:8], e))
 
@@ -1195,11 +1295,32 @@ def disk_homes(repo, board, card):
     return out
 
 
-def rehome_card(repo, board, card, locs, held, notes, model):
+def card_locs(repo, board, card):
+    """{location: [tracked paths]} of one card."""
+    locs = {}
+    for p in tracked(repo, board):
+        c = classify(p)
+        if c and c['cls'] == 'card' and c['card'] == card:
+            locs.setdefault(c['loc'], []).append(p)
+    return locs
+
+
+def rehome_card(repo, board, card, locs, held, notes, model, hist, again=True):
     if (board, card) in held:
         return
     index_homes = {l for l, ps in locs.items() if '/'.join([board] + list(l) + ['index.md']) in ps}
     homes = disk_homes(repo, board, card)
+    gone = [l for l in index_homes if len(l) == 2 and not is_trash(l) and lane_deleted(repo, board, l[0], hist)]
+    if gone and len(index_homes) == 1:
+        # git finished with the card in a lane it deleted (added there, or moved in): placed as a conflicted card would be
+        if homes != index_homes:
+            notes['skipped'].append('%s (git and the disk disagree on where the card is: commit the move first)' % card[:8])
+            return
+        earlier = earlier_place(repo, board, card, gone[0], hist)
+        place_gone(repo, board, card, gone[0], [earlier], model, notes, fresh=not is_trash(earlier))
+        if again:  # its orphans, if any, follow it to the new home
+            rehome_card(repo, board, card, card_locs(repo, board, card), held, notes, model, hist, False)
+        return
     orphans = [l for l in locs if l not in index_homes]
     if not orphans:
         return
@@ -1224,6 +1345,8 @@ def rehome_card(repo, board, card, locs, held, notes, model):
             git(repo, 'mv', '-k', '--', p, dst)
             moved.append(dst)
         prune(repo, src)
+        if lane_gone(repo, board, l):  # a deleted lane's folder, empty once its last file is re-homed
+            prune(repo, '/'.join([board, l[0]]))
     if moved:
         notes['rehomed'].append('%d file%s of "%s"' % (len(moved), '' if len(moved) == 1 else 's', title))
 
@@ -1253,35 +1376,54 @@ def restore_deleted(repo, board, card, loc, paths, notes, model):
     if not f:
         notes['unrestored'].append('%s (no index.md for this card in any tree to restore it from)' % card[:8])
         return
-    home, where, losses = '/'.join([board] + list(loc)), '', []
+    line = 'One side deleted this card for good; the other added a comment, attachment or relation to it, so the whole card is kept.'
+    written, ctitle = [], title_of(trees.blob(f['index.md'][1]).decode('utf-8', 'replace'))
+
+    def fill(home, arrival):
+        for w, (mode, objsha) in sorted(f.items()):
+            p = home + '/' + w
+            data = trees.blob(objsha)
+            if arrival:
+                keep_beside(repo, p, data, ctitle, notes)
+            if os.path.exists(os.path.join(repo, p)):
+                continue
+            write_atomic(repo, p, data)
+            if mode == '100755':
+                os.chmod(os.path.join(repo, p), 0o755)
+            written.append(p)
+        return list(written)
     if lane_gone(repo, board, loc):
-        to = gone_home(repo, board, card, loc)
-        dst = '/'.join([board] + list(to))
-        for p in paths:
-            q = dst + p[len(home):]
-            if os.path.exists(os.path.join(repo, p)) and not os.path.exists(os.path.join(repo, q)):
-                os.makedirs(os.path.dirname(os.path.join(repo, q)), exist_ok=True)
-                git(repo, 'mv', '-k', '--', p, q)
-        prune(repo, '/'.join([board, loc[0]]))
-        home, where = dst, ', to the trash: its lane was deleted'
-        if not is_trash(sl):
-            losses = [{'line': LANE_GONE}]
-    added = []
-    for w, (mode, objsha) in sorted(f.items()):
-        p = home + '/' + w
-        if os.path.exists(os.path.join(repo, p)):
-            continue
-        data = trees.blob(objsha)
-        write_atomic(repo, p, restamp(data, model) if losses and w == 'index.md' else data)
-        if mode == '100755':
-            os.chmod(os.path.join(repo, p), 0o755)
-        added.append(p)
-    n = len(added)
-    added.append(post_losses(repo, home, [{'line': 'One side deleted this card for good; the other added a comment, '
-                                                   'attachment or relation to it, so the whole card is kept.'}] + losses, model))
-    git(repo, 'add', '-f', '--', *added)
-    title = title_of(open(os.path.join(repo, home, 'index.md'), encoding='utf-8', errors='replace').read())
+        to, title = place_gone(repo, board, card, loc, (), model, notes, fresh=not is_trash(sl), fill=fill, lines=[line], note=False)
+        where = ', to the trash: its lane was deleted'
+    else:
+        home, where = '/'.join([board] + list(loc)), ''
+        added = fill(home, False) + [post_losses(repo, home, [{'line': line}], model)]
+        git(repo, 'add', '-f', '--', *added)
+        title = title_of(open(os.path.join(repo, home, 'index.md'), encoding='utf-8', errors='replace').read())
+    n = len(written)
     notes['restored'].append('"%s" (%d file%s%s)' % (title, n, '' if n == 1 else 's', where))
+
+
+def left_on_disk(repo):
+    """Lane-depth uuid folders with no index.md that hold files git does not track, on every board git tracks:
+    [(name, files)]. Named by the lane's title in the parent of the commit that deleted it, else by the folder's name."""
+    out, hist = [], history(repo)
+    for board in sorted({c['board'] for c in map(classify, tracked(repo, '.')) if c}):
+        root = os.path.join(repo, board)
+        for l in sorted(os.listdir(root)) if os.path.isdir(root) else []:
+            if not is_uuid(l) or not os.path.isdir(os.path.join(root, l)) or os.path.isfile(os.path.join(root, l, 'index.md')):
+                continue
+            d = '%s/%s' % (board, l)
+            files = sorted(p[len(d) + 1:] for p in git(repo, 'ls-files', '-z', '--others', '--', ':(literal)' + d).decode().split('\0') if p)
+            if not files:
+                continue
+            c = lane_deleted(repo, board, l, hist)
+            if c:
+                name = 'the deleted lane "%s"' % title_of(git(repo, 'cat-file', 'blob', '%s^:%s/index.md' % (c, d), check=False).decode('utf-8', 'replace'))
+            else:
+                name = 'the lane folder `%s`' % l
+            out.append((name, ', '.join(files[:5]) + (' and %d more' % (len(files) - 5) if len(files) > 5 else '')))
+    return out
 
 
 def refresh_install(repo):
@@ -1303,7 +1445,7 @@ def cmd_resolve(argv):
     how, base, theirs = op_state(repo)
     revs = (base, 'HEAD', theirs)
     trees = Trees(repo)
-    notes = {'placed': [], 'lanegone': [], 'comments': [], 'leftover': [], 'beside': [], 'carried': [], 'rehomed': [], 'skipped': [], 'restored': [], 'unrestored': [], 'paths': 0}
+    notes = {'placed': [], 'lanegone': [], 'comments': [], 'leftover': [], 'beside': [], 'carried': [], 'rehomed': [], 'skipped': [], 'restored': [], 'unrestored': [], 'kept': [], 'paths': 0}
     um = {p: s for p, s in unmerged(repo).items() if classify(p)} if how else {}
     boards = {classify(p)['board'] for p in um}
     cards, others = {}, []
@@ -1356,6 +1498,7 @@ def cmd_resolve(argv):
             git(repo, 'add', '-f', '--', *arts)
     staged_before = set(git(repo, 'diff', '--cached', '--name-only', '-z').decode().split('\0')) - {''} if not how else set()
     rehome(repo, notes, model)
+    left_disk = left_on_disk(repo)
     boards |= {classify(p)['board'] for p in git(repo, 'diff', '--cached', '--name-only', '-z').decode().split('\0')
                if p and classify(p)}
     # validate
@@ -1379,15 +1522,17 @@ def cmd_resolve(argv):
     # report: one paragraph
     s = []
     restored = 'Restored whole against a delete: %s.' % ', '.join(notes['restored'])
-    if not how and not notes['rehomed'] and not notes['restored']:
+    if not how and not notes['rehomed'] and not notes['restored'] and not notes['lanegone']:
         s.append('No merge, rebase or cherry-pick in progress%s.' % ('' if notes['skipped'] or notes['unrestored'] else ', and no file left behind by a move: nothing to resolve'))
     elif not how:
+        if notes['lanegone']:
+            s.append('Placed out of a deleted lane: %s. Staged, not committed: commit it.' % '; '.join(notes['lanegone']))
         if notes['rehomed']:
             s.append('Re-homed into their moved cards: %s. Staged, not committed: commit it.' % ', '.join(notes['rehomed']))
         if notes['restored']:
             s.append(restored + ' Staged, not committed: commit it.')
         if staged_before:
-            what = ' and '.join(x for x, y in (('re-home', notes['rehomed']), ('restore', notes['restored'])) if y)
+            what = ' and '.join(x for x, y in (('placement', notes['lanegone']), ('re-home', notes['rehomed']), ('restore', notes['restored'])) if y)
             s.append('Other changes were already staged (%d path%s); the %s is staged alongside them, so commit the %s paths alone if they are not yours to commit.' % (len(staged_before), '' if len(staged_before) == 1 else 's', what, what))
     else:
         s.append('Board merge%s: %d unmerged board path%s resolved.' % (' (%s)' % how if how else '', notes['paths'], '' if notes['paths'] == 1 else 's'))
@@ -1413,6 +1558,11 @@ def cmd_resolve(argv):
         s.append('Not re-homed: %s.' % '; '.join(notes['skipped']))
     if notes['unrestored']:
         s.append('Not restored against a delete: %s.' % '; '.join(notes['unrestored']))
+    if notes['kept']:
+        s.append('Already on disk where the pass wrote, so kept beside under a new name: %s.' % '; '.join(notes['kept']))
+    for name, files in left_disk:
+        s.append('Left on disk: %s still holds files git does not track (%s); the app skips that folder, so move them into a card '
+                 'or delete it.' % (name, files))
     if vals:
         s.append(' '.join(v + '.' for v in vals))
     if other:
