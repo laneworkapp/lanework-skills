@@ -12,11 +12,12 @@
 #   stamps: a zone-less or loosely written `modified` stamp; interrupt: the pass interrupted at its first write
 #   reactions: a comment's reactions changed on both sides (both add; one removes while the other adds; both add beside two
 #   identical entries with no emoji), `modified` untouched
+#   lanegone: one side removes a whole lane with `git rm -r`, the other changes a card in it: to the trash, or its other live place
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; SK="$ROOT/skills"
 VAL="$ROOT/Boards/Skills Pipeline.lanework"
-T="${1:?usage: merge-case.sh <dir> <mode>}"; MODE="${2:?merge, rebase, nodriver, clean, rebasemove, dirty, appside, delete, deleteadd, stamps, interrupt or reactions}"
-case "$MODE" in merge|rebase|nodriver|clean|rebasemove|dirty|appside|delete|deleteadd|stamps|interrupt|reactions) ;; *) echo "merge-case: unknown mode '$MODE'" >&2; exit 2 ;; esac
+T="${1:?usage: merge-case.sh <dir> <mode>}"; MODE="${2:?merge, rebase, nodriver, clean, rebasemove, dirty, appside, delete, deleteadd, stamps, interrupt, reactions or lanegone}"
+case "$MODE" in merge|rebase|nodriver|clean|rebasemove|dirty|appside|delete|deleteadd|stamps|interrupt|reactions|lanegone) ;; *) echo "merge-case: unknown mode '$MODE'" >&2; exit 2 ;; esac
 . "$SK/lanework/scripts/lib.sh"
 MRG="$SK/merge/scripts/lanework-merge.py"
 fail() { echo "merge-case ($MODE): $*" >&2; exit 1; }
@@ -117,9 +118,20 @@ full() { # <repo> <id> <tag>: a card in Ideas with every kind of child
 }
 bdir() { dirname "$(cardfile "$O" "$1")"; }  # the card's folder in the base
 allbase() { (cd "$(bdir "$1")" && find . -type f | sed 's#^\./##' | sort); }
-whole() { # <card dir> <id> <what>: every base file of the card there, byte for byte, and one merge comment
+restamped() { # <index.md> <what>: `modified` later than every side's (TA2 is the latest) and signed by the merge pass
+  local m; m=$(grep '^modified: ' "$1") || fail "$2: no modified line"
+  [[ "$(sed -E 's/^modified: \{at: ([^,]*),.*/\1/' <<<"$m")" > "$TA2" ]] && grep -qF 'session: "merge"' <<<"$m" || fail "$2: not restamped by the pass: $m"
+}
+whole() { # <card dir> <id> <what> [restamped]: every base file of the card there, byte for byte, and one merge comment;
+  # restamped: index.md differs from the base only in a `modified` the pass wrote
   local f; [ -f "$1/index.md" ] || fail "$3: no index.md in ${1#$W/}"
-  for f in $(allbase "$2"); do cmp -s "$(bdir "$2")/$f" "$1/$f" || fail "$3: ${2:0:8}/$f is not the base file, byte for byte"; done
+  for f in $(allbase "$2"); do
+    if [ -n "${4:-}" ] && [ "$f" = index.md ]; then
+      [ "$(grep -v '^modified: ' "$(bdir "$2")/$f")" = "$(grep -v '^modified: ' "$1/$f")" ] || fail "$3: ${2:0:8}/index.md differs from the base beyond its modified line"
+      restamped "$1/$f" "$3"; continue
+    fi
+    cmp -s "$(bdir "$2")/$f" "$1/$f" || fail "$3: ${2:0:8}/$f is not the base file, byte for byte"
+  done
   [ "$(mcount "$1")" = 1 ] || fail "$3: want 1 merge comment, got $(mcount "$1")"
 }
 case "$MODE" in
@@ -337,8 +349,9 @@ deleteadd)
       grep -rqF 'One side deleted this card for good; the other added a comment, attachment or relation to it, so the whole card is kept.' "$D/$IDEAS/$id/comments" || fail "$PH: ${id:0:8}'s merge comment doesn't name the delete"
     done
   }
-  trashed() { # E6: whole in .trash/, its added comment with it, no folder left in the deleted lane, the report says why
-    whole "$D/.trash/$E6" "$E6" "$PH E6"; [ -f "$D/.trash/$E6/comments/$EC6/index.md" ] || fail "$PH: E6's added comment is not in the trash"
+  trashed() { # E6: whole in .trash/, restamped by the pass, its added comment with it, no folder left in the deleted lane, the report says why
+    whole "$D/.trash/$E6" "$E6" "$PH E6" restamped; [ -f "$D/.trash/$E6/comments/$EC6/index.md" ] || fail "$PH: E6's added comment is not in the trash"
+    grep -rqF 'Its lane was deleted on the other side, so the card is in the trash.' "$D/.trash/$E6/comments" || fail "$PH: E6's merge comment doesn't say its lane was deleted"
     [ ! -e "$D/$APPROVED" ] || fail "$PH: a ghost lane folder is left: $(cd "$D/$APPROVED" && find . -type f)"
     grep -qF '"E6 base" (6 files, to the trash: its lane was deleted)' <<<"$OUT" || { echo "$OUT"; fail "$PH: the report doesn't say E6 went to the trash"; }
   }
@@ -459,6 +472,48 @@ reactions)
   [ "$(mcount "$D/$IDEAS/$K1")" = 0 ] && [ "$(mcount "$D/$IDEAS/$T1")" = 0 ] || fail "reactions: a merge comment for a merge that lost nothing"
   validate_board "$M" "reactions"; echo "both add:"; grep '^reactions' -A3 "$F1" | sed -n '/^---$/q;p'; echo "one removes, one adds:"; grep '^reactions' -A3 "$F2" | sed -n '/^---$/q;p'
   echo "both add beside two no-emoji entries:"; grep '^reactions' -A4 "$F3" | sed -n '/^---$/q;p'; exit 0 ;;
+lanegone)
+  # one side removes a whole lane (`git rm -r`), the other changes a card in it: git keeps the lane's index.md deleted
+  # G1, in Approved: ours removes the lane, theirs edits the body; G2, in Active: ours edits the body, theirs removes the lane;
+  # G3, in Ideas: ours moves it into Done and edits it (later), theirs removes Done (empty at the base) and edits it in Ideas
+  G1=$(uuid); G2=$(uuid); G3=$(uuid); full "$O" "$G1" G1; full "$O" "$G2" G2
+  mv "$O/$BN/$IDEAS/$G1" "$O/$BN/$APPROVED/$G1"; mv "$O/$BN/$IDEAS/$G2" "$O/$BN/$ACTIVE/$G2"
+  card "$O" "$IDEAS" "$G3" "G3 base" "$T0" "$BY0" "G3 base body."
+  cm "$O" gbase; validate_board "$O" "lanegone base"; G "$A" pull -q; G "$B" pull -q
+  G "$A" rm -rq "$BN/$APPROVED"; card "$B" "$APPROVED" "$G1" "G1 base" "$TB" "$BYB" "G1 body TOKEN_B_G1."
+  card "$A" "$ACTIVE" "$G2" "G2 base" "$TA" "$BYA" "G2 body TOKEN_A_G2."; G "$B" rm -rq "$BN/$ACTIVE"
+  mvcard "$A" "$IDEAS" "$G3" "$DONE"; card "$A" "$DONE" "$G3" "G3 base" "$TA2" "$BYA" "G3 body TOKEN_A_G3."
+  G "$B" rm -rq "$BN/$DONE"; card "$B" "$IDEAS" "$G3" "G3 base" "$TB" "$BYB" "G3 body TOKEN_B_G3."
+  cm "$A" a1; cm "$B" b1
+  gone() { # $PH: G1 and G2 whole in .trash/, restamped, saying why; G3 in Ideas; no folder left for a removed lane; the report names no uuid
+    local n id d f l
+    for n in G1 G2; do
+      id=${!n}; d="$D/.trash/$id"
+      [ -f "$d/index.md" ] || fail "$PH: $n is not in .trash/ ($(cd "$D" && find . -type d -name "$id"))"
+      for f in $(allbase "$id"); do [ "$f" = index.md ] || cmp -s "$(bdir "$id")/$f" "$d/$f" || fail "$PH: $n/$f is not the base file, byte for byte"; done
+      grep -qE "TOKEN_[AB]_$n" "$d/index.md" || fail "$PH: $n's edit is not in the trashed card"
+      restamped "$d/index.md" "$PH $n"
+      [ "$(mcount "$d")" = 1 ] || fail "$PH: $n: want 1 merge comment, got $(mcount "$d")"
+      grep -rqF 'Its lane was deleted on the other side, so the card is in the trash.' "$d/comments" || fail "$PH: $n's merge comment doesn't say its lane was deleted"
+      grep -qF "\"$n base\" to the trash: its lane was deleted" <<<"$OUT" || { echo "$OUT"; fail "$PH: the report doesn't say $n went to the trash"; }
+    done
+    [ -f "$D/$IDEAS/$G3/index.md" ] && grep -q TOKEN_A_G3 "$D/$IDEAS/$G3/index.md" && grep -rq TOKEN_B_G3 "$D/$IDEAS/$G3/comments" \
+      || fail "$PH: G3 is not in Ideas with the later body kept and the earlier in its merge comment ($(cd "$D" && find . -type d -name "$G3"))"
+    if grep -qF 'session: "merge"' "$D/$IDEAS/$G3/index.md"; then fail "$PH: G3 was restamped, but it never went to the trash"; fi
+    for l in APPROVED ACTIVE DONE; do [ ! -e "$D/${!l}" ] || fail "$PH: a folder is left for the removed lane $l: $(cd "$D/${!l}" && find . -type f)"; done
+    for l in "$APPROVED" "$ACTIVE" "$DONE"; do if grep -qF "${l:0:8}" <<<"$OUT"; then echo "$OUT"; fail "$PH: the report names a lane by its uuid"; fi; done
+    python3 "$VAL/.schema/bin/lanework-validate.py" --schema "$VAL/.schema" "$D" | grep -q 'index-less identity folders 0,' || fail "$PH: an index-less identity folder is left"
+  }
+  # phase 1: a merge
+  mclone; PH=merge
+  if G "$M" merge -q --no-edit FETCH_HEAD >/dev/null 2>&1; then fail "merge: git should stop on modify/delete"; fi
+  pass "$PH"; gone; G "$M" commit -q --no-edit; clean_status "$PH"; validate_board "$M" "$PH"; echo "$OUT"
+  # phase 2: the same as a rebase of side A onto side B, so ours and theirs swap
+  M="$W/R"; D="$M/$BN"; git clone -q "$A" "$M"; G "$M" config user.email r@t; G "$M" config user.name r
+  python3 "$MRG" install "$M" >/dev/null; G "$M" fetch -q "$B" main; PH=rebase
+  if G "$M" rebase -q FETCH_HEAD >/dev/null 2>&1; then fail "rebase: git should stop on modify/delete"; fi
+  pass "$PH"; gone; GIT_EDITOR=true G "$M" rebase --continue >/dev/null 2>&1 || fail "rebase --continue"
+  clean_status "$PH"; validate_board "$M" "$PH"; echo "$OUT"; exit 0 ;;
 esac
 
 # ---- side A (earlier, except TR2)
