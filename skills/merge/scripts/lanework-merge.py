@@ -956,6 +956,26 @@ def trashed_lane(repo, board, loc):
     return ('.trash', loc[0], loc[1]) if os.path.isfile(os.path.join(repo, board, '.trash', loc[0], 'index.md')) else None
 
 
+LANE_GONE = 'Its lane was deleted on the other side, so the card is in the trash.'
+
+
+def gone_home(repo, board, card, loc, others=()):
+    """Where a card whose lane is gone goes: the lane's trashed copy, else the first other location whose lane is live
+    or that is in the trash, else .trash/<card>. Never a lane folder with no index.md: the app skips it."""
+    return trashed_lane(repo, board, loc) or next((l for l in others if l and l != loc and not lane_gone(repo, board, l)),
+                                                  ('.trash', card))
+
+
+def restamp(data, model):
+    """index.md with `modified` set to now, signed by the pass: a trash arrival the pass made (the guide's stamp rule)."""
+    e, body = split_doc(data.decode('utf-8', 'replace').replace('\r\n', '\n'))
+    if e is None:
+        return data
+    line = ['modified: {at: %s, by: %s}' % (now_utc(), signer(model))]
+    e = [(k, line if k == 'modified' else ls) for k, ls in e] if fm_get(e, 'modified') else e + [('modified', line)]
+    return join_doc(e, body).encode()
+
+
 def process_card(repo, trees, revs, board, card, model, notes, um):
     base, ours, theirs = revs
     (lb, fb), (lo, fo), (lt, ft) = (trees.card(r, board, card) for r in revs)
@@ -992,8 +1012,10 @@ def process_card(repo, trees, revs, board, card, model, notes, um):
             L = locs[win]
     else:
         L = locs[win]
-    if lane_gone(repo, board, L):
-        L = trashed_lane(repo, board, L) or lo or lt
+    gone = lane_gone(repo, board, L)
+    if gone:
+        L = gone_home(repo, board, card, L, (lo, lt))
+    trash_arrival = gone and is_trash(L) and not any(is_trash(l) for l in (lb, lo, lt))
     old = [l for l in {lb, lo, lt} if l]
     old_dirs = ['/'.join([board] + list(l)) for l in old]
     final_dir = '/'.join([board] + list(L)) if L else None
@@ -1054,6 +1076,9 @@ def process_card(repo, trees, revs, board, card, model, notes, um):
             carried.append(p)
     if carried:
         notes['carried'].append('"%s" (%s)' % (title, ', '.join(carried)))
+    if trash_arrival and 'index.md' in files:
+        files['index.md'] = (files['index.md'][0], restamp(files['index.md'][1], model))
+        losses.append({'line': LANE_GONE})
     # move untracked strays (a draft, an earlier run's merge comment) to the final folder
     tracked = set(git(repo, 'ls-files', '-z', '--', *old_dirs).decode().split('\0')) if old_dirs else set()
     strays = []
@@ -1100,10 +1125,15 @@ def process_card(repo, trees, revs, board, card, model, notes, um):
     for d in old_dirs:
         if d != final_dir:
             prune(repo, d)
+    for l in old:  # a removed lane's folder, empty once its cards are placed
+        if lane_gone(repo, board, l):
+            prune(repo, '/'.join([board, l[0]]))
     if 'index.md' in files:
         title = title_of(text(files['index.md'][1]))
     where = 'gone' if not L else lane_title(repo, board, L[0]) if not is_trash(L) else 'the trash'
-    if lo and lt and lo != lt:
+    if gone:
+        notes['lanegone'].append('"%s" to %s: its lane was deleted' % (title, where))
+    elif lo and lt and lo != lt:
         notes['placed'].append('"%s" to %s' % (title, where))
     if losses:
         notes['comments'].append('"%s" (%s)' % (title, '; '.join(l['line'] for l in losses)))
@@ -1200,7 +1230,7 @@ def rehome_card(repo, board, card, locs, held, notes, model):
 
 def survivor(repo, board, card):
     """The first tree holding the card's index.md: the other side of an operation in progress, then HEAD;
-    else a parent of a merge HEAD; else the parent of the last commit that deleted it. -> (Trees, files)."""
+    else a parent of a merge HEAD; else the parent of the last commit that deleted it. -> (Trees, its location there, files)."""
     trees = Trees(repo)
     how, _, theirs = op_state(repo)
     ps = git(repo, 'rev-list', '--parents', '-n', '1', 'HEAD', check=False).decode().split()[1:]
@@ -1210,22 +1240,23 @@ def survivor(repo, board, card):
     if d:
         cands.append(d + '^')
     for r in cands:
-        f = trees.card(r, board, card)[1]
+        sl, f = trees.card(r, board, card)
         if 'index.md' in f:
-            return trees, f
-    return trees, {}
+            return trees, sl, f
+    return trees, None, {}
 
 
 def restore_deleted(repo, board, card, loc, paths, notes, model):
     """Restore the survivor's whole card into the one folder holding its added files. Never overwrites a file.
-    Its lane gone: the lane's trashed copy, as process_card places it, else the trash alone (no lane to show it in)."""
-    trees, f = survivor(repo, board, card)
+    Its lane gone: gone_home, as process_card places it (no other location here), restamped as a trash arrival."""
+    trees, sl, f = survivor(repo, board, card)
     if not f:
         notes['unrestored'].append('%s (no index.md for this card in any tree to restore it from)' % card[:8])
         return
-    home, where = '/'.join([board] + list(loc)), ''
+    home, where, losses = '/'.join([board] + list(loc)), '', []
     if lane_gone(repo, board, loc):
-        dst = '/'.join([board] + list(trashed_lane(repo, board, loc) or ('.trash', card)))
+        to = gone_home(repo, board, card, loc)
+        dst = '/'.join([board] + list(to))
         for p in paths:
             q = dst + p[len(home):]
             if os.path.exists(os.path.join(repo, p)) and not os.path.exists(os.path.join(repo, q)):
@@ -1233,18 +1264,21 @@ def restore_deleted(repo, board, card, loc, paths, notes, model):
                 git(repo, 'mv', '-k', '--', p, q)
         prune(repo, '/'.join([board, loc[0]]))
         home, where = dst, ', to the trash: its lane was deleted'
+        if not is_trash(sl):
+            losses = [{'line': LANE_GONE}]
     added = []
     for w, (mode, objsha) in sorted(f.items()):
         p = home + '/' + w
         if os.path.exists(os.path.join(repo, p)):
             continue
-        write_atomic(repo, p, trees.blob(objsha))
+        data = trees.blob(objsha)
+        write_atomic(repo, p, restamp(data, model) if losses and w == 'index.md' else data)
         if mode == '100755':
             os.chmod(os.path.join(repo, p), 0o755)
         added.append(p)
     n = len(added)
     added.append(post_losses(repo, home, [{'line': 'One side deleted this card for good; the other added a comment, '
-                                                   'attachment or relation to it, so the whole card is kept.'}], model))
+                                                   'attachment or relation to it, so the whole card is kept.'}] + losses, model))
     git(repo, 'add', '-f', '--', *added)
     title = title_of(open(os.path.join(repo, home, 'index.md'), encoding='utf-8', errors='replace').read())
     notes['restored'].append('"%s" (%d file%s%s)' % (title, n, '' if n == 1 else 's', where))
@@ -1269,7 +1303,7 @@ def cmd_resolve(argv):
     how, base, theirs = op_state(repo)
     revs = (base, 'HEAD', theirs)
     trees = Trees(repo)
-    notes = {'placed': [], 'comments': [], 'leftover': [], 'beside': [], 'carried': [], 'rehomed': [], 'skipped': [], 'restored': [], 'unrestored': [], 'paths': 0}
+    notes = {'placed': [], 'lanegone': [], 'comments': [], 'leftover': [], 'beside': [], 'carried': [], 'rehomed': [], 'skipped': [], 'restored': [], 'unrestored': [], 'paths': 0}
     um = {p: s for p, s in unmerged(repo).items() if classify(p)} if how else {}
     boards = {classify(p)['board'] for p in um}
     cards, others = {}, []
@@ -1359,6 +1393,8 @@ def cmd_resolve(argv):
         s.append('Board merge%s: %d unmerged board path%s resolved.' % (' (%s)' % how if how else '', notes['paths'], '' if notes['paths'] == 1 else 's'))
         if notes['placed']:
             s.append('Placed by the later stamp: %s.' % ', '.join(notes['placed']))
+        if notes['lanegone']:
+            s.append('Placed out of a deleted lane: %s.' % '; '.join(notes['lanegone']))
         if notes['comments']:
             s.append('Merge comments on %d card%s: %s.' % (len(notes['comments']), '' if len(notes['comments']) == 1 else 's', '; '.join(notes['comments'])))
         elif not notes['restored']:
