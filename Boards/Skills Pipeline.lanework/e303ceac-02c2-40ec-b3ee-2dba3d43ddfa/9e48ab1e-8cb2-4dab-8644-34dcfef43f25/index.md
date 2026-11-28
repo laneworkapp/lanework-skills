@@ -2,13 +2,10 @@
 schema: 1
 kind: card
 title: "An ask posted without waiting on its card goes unnoticed by every lint and by the arming pass"
-order: 1024
+order: 119808
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}, {text: "watch", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-11-26T12:53:20Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-11-28T21:30:17Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-11-28T22:00:17Z
+modified: {at: 2026-11-28T22:48:00Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 The arming pass reports a card whose newest ask is still open but whose `waiting` key is missing, so an ask posted with `post-comment.sh` no longer goes unnoticed.
 

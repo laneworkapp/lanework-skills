@@ -9,7 +9,7 @@ modified: {at: 2026-11-28T21:35:35Z, by: {name: claude, kind: agent, model: clau
 
 - **Stance**: standard, with an adversarial eye on false positives and false negatives of the new `unmarked` line
 - **Round**: 1
-- **Card**: [An ask posted without waiting on its card goes unnoticed by every lint and by the arming pass](lanework://Skills%20Pipeline/9e48ab1e-8cb2-4dab-8644-34dcfef43f25)
+- **Card**: [An ask posted without waiting on its card goes unnoticed by every lint and by the arming pass](../..)
 - **Branch**: `unmarked-ask` at `beff7fc9`, read off the branch; merge-base `79a4c968`
 
 **Blocking**: none.
