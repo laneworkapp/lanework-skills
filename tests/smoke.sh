@@ -2472,7 +2472,7 @@ AB="$T/Unmarked Pipeline.lanework"; AN="${AB##*/}"
 AK1=e3000000-0000-4000-8000-000000000001; AK2=e3000000-0000-4000-8000-000000000002; AK3=e3000000-0000-4000-8000-000000000003
 AK4=e3000000-0000-4000-8000-000000000004; AK5=e3000000-0000-4000-8000-000000000005; AK6=e3000000-0000-4000-8000-000000000006
 AK7=e3000000-0000-4000-8000-000000000007; AK8=e3000000-0000-4000-8000-000000000008; AK9=e3000000-0000-4000-8000-000000000009
-AKA=e3000000-0000-4000-8000-00000000000a; AKB=e3000000-0000-4000-8000-00000000000b
+AKA=e3000000-0000-4000-8000-00000000000a; AKB=e3000000-0000-4000-8000-00000000000b; AKC=e3000000-0000-4000-8000-00000000000c; AKD=e3000000-0000-4000-8000-00000000000d
 acard Ideas $AK1 "Ideas: ask, no mark" 1024; acom Ideas $AK1 f3000000-0000-4000-8000-000000000001 "$OLD2H" "$AGENT" "" "@anyone Which one?"
 acard Shaping $AK2 "Shaping: ask, no mark" 1024; acom Shaping $AK2 f3000000-0000-4000-8000-000000000002 "$OLD2H" "$AGENT" "" "@anyone Which one?"
 acard Ideas $AK3 "Ideas: ask, marked" 2048; acom Ideas $AK3 f3000000-0000-4000-8000-000000000003 "$OLD2H" "$AGENT" "" "@anyone Which one?"
@@ -2485,6 +2485,8 @@ acard Ideas $AK8 "Ideas: first ask answered, second open" 6144; acom Ideas $AK8 
 acard Ideas $AK9 "Ideas: ask, agent reply only" 7168; acom Ideas $AK9 f3000000-0000-4000-8000-000000000009 "$OLD3H" "$AGENT" "" "@anyone Which one?"; acom Ideas $AK9 f3000000-0000-4000-8000-000000000019 "$OLD2H" "$AGENT" f3000000-0000-4000-8000-000000000009 "Withdrawn."
 acard Active $AKA "Active: worked, ask, no mark" 1024; acom Active $AKA f3000000-0000-4000-8000-00000000000a "$OLD2H" "$AWS" "" "@anyone Which one?"
 acard Ideas $AKB "Ideas: ask, human comment older" 8192; acom Ideas $AKB f3000000-0000-4000-8000-00000000001b "$OLD3H" "$HUMAN" "" "Hm."; acom Ideas $AKB f3000000-0000-4000-8000-00000000000b "$OLD2H" "$AGENT" "" "@anyone Which one?"
+acard Ideas $AKC "Ideas: owner comment opens with a handle" 9216; acom Ideas $AKC f3000000-0000-4000-8000-00000000000c "$OLD2H" "$HUMAN" "" "@anyone note to self."
+acard Ideas $AKD "Ideas: ask and human comment, same second" 10240; acom Ideas $AKD f3000000-0000-4000-8000-00000000000d "$OLD2H" "$AGENT" "" "@anyone Which one?"; acom Ideas $AKD f3000000-0000-4000-8000-00000000001d "$OLD2H" "$HUMAN" "" "Hm."
 AKO=$("$AP" "$AB") || { echo "arm-pass.sh on the unmarked board failed"; exit 1; }
 AKL=$(basename "$(alane Ideas)"); AKS=$(basename "$(alane Shaping)"); AKV=$(basename "$(alane Active)")
 ukp() { printf 'unmarked\t%s\t%s\t%s\t%s\t-\t%s/%s/comments/%s/index.md\n' "$AN" "$1" "$2" "$3" "$4" "$1" "$5"; }
@@ -2493,10 +2495,11 @@ exp=$(ukp $AK1 Ideas "Ideas: ask, no mark" $AKL f3000000-0000-4000-8000-00000000
   ukp $AK8 Ideas "Ideas: first ask answered, second open" $AKL f3000000-0000-4000-8000-000000000028
   ukp $AK9 Ideas "Ideas: ask, agent reply only" $AKL f3000000-0000-4000-8000-000000000009
   ukp $AKA Active "Active: worked, ask, no mark" $AKV f3000000-0000-4000-8000-00000000000a
-  ukp $AKB Ideas "Ideas: ask, human comment older" $AKL f3000000-0000-4000-8000-00000000000b)
+  ukp $AKB Ideas "Ideas: ask, human comment older" $AKL f3000000-0000-4000-8000-00000000000b
+  ukp $AKD Ideas "Ideas: ask and human comment, same second" $AKL f3000000-0000-4000-8000-00000000000d)
 got=$(grep '^unmarked	' <<<"$AKO" | sort || true)
 [ "$got" = "$(sort <<<"$exp")" ] || { echo "arm-pass.sh unmarked lines:"; echo "want:"; sort <<<"$exp"; echo "got:"; echo "$got"; exit 1; }
-[ "$(grep -c '^unmarked	' <<<"$AKO")" = 6 ] || { echo "arm-pass.sh: want six unmarked lines:"; echo "$AKO"; exit 1; }
+[ "$(grep -c '^unmarked	' <<<"$AKO")" = 7 ] || { echo "arm-pass.sh: want seven unmarked lines:"; echo "$AKO"; exit 1; }
 ok "arm-pass.sh: an ask with no owner comment after or in reply to it and no waiting prints one unmarked line naming the ask, in any lane but Done (newest ask only; an agent's reply or a withdrawal answers nothing); marked, answered, record-only and Done print none"
 ! grep -q "^arm	$AN	$AK2	" <<<"$AKO" || { echo "unmarked card $AK2 still prints arm:"; echo "$AKO"; exit 1; }
 [ "$(grep "	$AKA	" <<<"$AKO" | cut -f1 | paste -sd, -)" = "unmarked,unstaked" ] || { echo "want unmarked then unstaked for $AKA:"; echo "$AKO"; exit 1; }
