@@ -5,7 +5,7 @@ title: "Merge: a card added to a lane the other side removed stays hidden, and t
 order: 1024
 labels: [{text: "merge", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-11-28T20:07:25Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-11-28T20:07:25Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-11-28T23:26:04Z}
 ---
 After a merge where one side removed a whole lane, the removed lane's folder can still be left on disk with no `index.md`, holding a card or file the pass never looks at, and the report says "validates".
 

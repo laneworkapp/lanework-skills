@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "Healer: fit lane stack weights into 1 to 12, matching the app"
-order: 2048
+order: 3072
 labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-11-28T23:11:29Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-11-28T23:11:29Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-11-28T23:26:08Z}
 ---
 The app's healer is getting a rule that fits lane stack weights into 1 to 12. The plugin's own healer, `skills/lanework/scripts/heal-board.py`, must give the same answers, and today it has no such rule.
 

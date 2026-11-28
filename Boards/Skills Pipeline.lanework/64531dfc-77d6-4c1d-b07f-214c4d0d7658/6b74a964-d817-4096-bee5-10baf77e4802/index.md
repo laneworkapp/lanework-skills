@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "Watch: an ask settled off the board keeps printing as unmarked"
-order: 1024
+order: 2048
 labels: [{text: "watch", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-11-28T21:36:25Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-11-28T21:36:25Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-11-28T23:26:08Z}
 ---
 An ask that was settled off the board (a ruling relayed from chat, an ask withdrawn) keeps printing as `unmarked` on every arming pass, and the guide's remedy for that line would put a fresh waiting mark on a closed card.
 
