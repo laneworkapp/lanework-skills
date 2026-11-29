@@ -2,10 +2,13 @@
 schema: 1
 kind: card
 title: "Guide moved to v125: read the skills against it and move the stamp"
-order: 7168
+order: 4096
 labels: [{text: "repo", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-11-29T02:35:01Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-11-29T03:31:16Z}
+modified: {at: 2026-11-29T04:11:15Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+claimed:
+  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
+  until: 2026-11-29T04:41:14Z
 ---
 The board guide moved from v122 to v125. The read is done: one skill line contradicts the new guide. This card fixes that line, refreshes the app-written fixtures and moves the guide stamp.
 
