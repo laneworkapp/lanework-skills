@@ -1584,6 +1584,50 @@ rc=0; "$SK/work/scripts/lint-ask.sh" >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 2 ] |
 [ "$(grep -v -x -F -e "$RECAP" "$T/opt-79.md" | wc -w | tr -d ' ')" -eq 79 ] && [ "$(wc -w < "$T/opt-79.md" | tr -d ' ')" -gt 80 ] || { echo "fixture is not 79 own words plus the line"; exit 1; }
 "$SK/work/scripts/lint-ask.sh" "$T/opt-79.md"; ok "lint-ask leaves the Recap line out of the 80-word count"
 
+# the options the app draws as buttons (AskShape): every bullet below line 1, up to the tail lines, is `- Label: text`, two or more
+ask_pass() { local o; o=$("$SK/work/scripts/lint-ask.sh" "$T/$1.md") || { echo "lint-ask failed $1: $2" >&2; echo "$o" >&2; exit 1; }; }
+ask_fail() { local o; o=$("$SK/work/scripts/lint-ask.sh" "$T/$1.md") && { echo "lint-ask passed $1: $2" >&2; exit 1; }; printf '%s\n' "$o"; }
+askf() { { printf '@anyone Should the drag fix go in now?\n\nOptions:\n'; printf '%s\n' "$2"; printf '\nIf no answer: blocked.\nContext: body.\n'; } > "$T/$1.md"; }
+askf ob-bare "- Build it now
+- Wait while I try the drag check
+- Leave it out and close the card
+$RECAP"
+o=$(ask_fail ob-bare "bare phrases"); [ "$(grep -c 'not an option line' <<<"$o")" -eq 3 ] && grep -q 'Build it now' <<<"$o" && grep -q 'Wait while I try' <<<"$o" && grep -q 'Leave it out' <<<"$o" || { echo "want one line per unlabelled bullet, got:"; echo "$o"; exit 1; }
+askf ob-one "- Yes: Build it now"
+askf ob-one-recap "- Yes: Build it now
+$RECAP"
+ask_fail ob-one "one option alone" >/dev/null
+ask_pass ob-one-recap "one option plus Recap"
+askf ob-comma "- Yes, fix it: Build it now
+$RECAP"
+askf ob-comma-mid "- Yes, fix it: Build it now
+$RECAP
+- No: Leave it"
+ask_pass ob-comma "comma label with Recap last"; ask_fail ob-comma-mid "Recap not last after a comma label" | grep -q 'standing line' || { echo "want the standing-line violation"; exit 1; }
+L24=aaaaaaaaaaaaaaaaaaaaaaaa; L25=${L24}a; NA=$(printf 'Na\303\257ve'); NA24=$NA$(printf 'a%.0s' $(seq 1 19))
+askf ob-24 "- $L24: text
+$RECAP"; askf ob-25 "- $L25: text
+$RECAP"; askf ob-uni "- $NA24: text
+$RECAP"
+ask_pass ob-24 "24-character label"; ask_fail ob-25 "25-character label" >/dev/null; ask_pass ob-uni "24 characters holding a non-ASCII letter (more than 24 bytes)"
+askf ob-digit "- 1st: text
+$RECAP"; askf ob-colon "- A:B: text
+$RECAP"; askf ob-notext "- Yes: 
+$RECAP"; askf ob-nocolon "- Yes:text
+$RECAP"
+for f in ob-digit ob-colon ob-notext ob-nocolon; do ask_fail $f "bad option line" >/dev/null; done
+askf ob-indent "  - Yes: Build it now
+	- No: Leave it
+$RECAP"
+ask_pass ob-indent "indented option lines"
+askf ob-indent-bare "  - Build it now
+$RECAP"; ask_fail ob-indent-bare "an indented bare bullet" >/dev/null
+printf '@anyone Should the drag fix go in now?\n\nOptions:\n- Yes: Build it now\n- No: Leave it out\n%s\n\nIf no answer: blocked.\nContext: body.\n- not an option at all\n- Another one\n' "$RECAP" > "$T/ob-after.md"
+ask_pass ob-after "a bullet after Context:"
+printf '@anyone Should the drag fix go in now?\n\nIf no answer: blocked.\nContext: body.\n' > "$T/ob-none.md"; ask_pass ob-none "an ask with no bullets"
+printf '**Fixed the drag.**\n\n- Moved the card\n- Closed the lane\n\nNothing is owed in reply.\n' > "$T/ob-record.md"; ask_pass ob-record "a record that mentions nobody"
+ok "lint-ask reads options as the app does: one violation per bare bullet, two or more options, comma labels, the 24-character limit counted in characters, indented lines, nothing after the tail lines, records untouched"
+
 # guide v117+: asks address @anyone; the board's own stamp gates it (ask_handle), older boards keep the handle
 G118="$T/G118.lanework"; G117="$T/G117.lanework"; G116="$T/G116.lanework"; G114="$T/G114.lanework"; GNONE="$T/GNone.lanework"
 mkguide "$G118" 118; mkguide "$G117" 117; mkguide "$G116" 116; mkguide "$G114" 114; mkdir -p "$GNONE"

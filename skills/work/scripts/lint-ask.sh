@@ -8,8 +8,10 @@
 # mention of someone else stays a record. An ask must fit references/writing.md § The ask: handle on the first
 # line (and every other @handle it names, outside code spans and URLs), under 80 words, one question, one clause per sentence (no em-dash, no semicolon),
 # no hedging, a blank line after any list, every card it names linked (`lanework://<board-id>/<card-id>`
-# somewhere in the body for each bare eight-hex id), and, when it lists options, the standing line
-# `- Recap: Explain this in plain terms first` as the last of them (that line is left out of the word count). One line per violation on stdout and exit 1; silent exit 0
+# somewhere in the body for each bare eight-hex id), and options the way the app draws buttons: below the first line
+# up to the first `Why now:` / `If no answer:` / `Context:` line, every `- ` bullet is `- Label: text` (label starts with a
+# letter, no colon, 24 characters or fewer, counted as characters), a list holds two or more, and the standing line
+# `- Recap: Explain this in plain terms first` is the last option (that line is left out of the word count). One line per violation on stdout and exit 1; silent exit 0
 # when clean. Exit 2 (message on stderr): no argument, or <file> unreadable.
 set -u
 . "$(dirname "$0")/../../lanework/scripts/lib.sh"
@@ -35,8 +37,41 @@ for h in $(printf '%s\n' "$body" | sed -E "$strip" | grep -o -E '(^|[^[:alnum:]_
   printf '%s\n' "$first" | grep -q -i -E "(^|[^[:alnum:]_])@$h([^[:alnum:]_-]|$)" || say "handle @$h is not on the first line"
 done
 recap='- Recap: Explain this in plain terms first'
-lastopt=$(printf '%s\n' "$body" | grep -E '^[[:space:]]*- [A-Za-z][A-Za-z0-9 -]{0,20}: ' | tail -1)
-[ -z "$lastopt" ] || [ "$lastopt" = "$recap" ] || say "options must end with the standing line: $recap"
+# the option rule is the app's (AskShape): in the span below the first line up to the first `Why now:` / `If no answer:` / `Context:` line, every
+# `- ` bullet is an option line (`- Label: text`, label a letter first, no colon, 24 characters or fewer, text after `: `), and a list holds two or more.
+# python counts characters; BSD awk and bash 3.2 count bytes in some locales.
+opts=$(printf '%s\n' "$body" | /usr/bin/python3 -I -c '
+import sys
+recap = sys.argv[1]
+lines = sys.stdin.read().split("\n")
+i = 0
+while i < len(lines) and not lines[i].strip(" \t"):
+    i += 1
+i += 1
+bullets = good = 0
+last = None
+for line in lines[i:]:
+    t = line.strip(" \t")
+    if t.startswith(("Why now:", "If no answer:", "Context:")):
+        break
+    rest = line.lstrip(" \t")
+    if not rest.startswith("- "):
+        continue
+    bullets += 1
+    rest = rest[2:]
+    k = rest.find(": ")
+    label = rest[:k] if k >= 0 else ""
+    if k >= 0 and label and label[0].isascii() and label[0].isalpha() and ":" not in label and len(label) <= 24 and rest[k + 2:]:
+        good += 1
+        last = line
+    else:
+        print("not an option line (`- Label: text`, label 24 characters or fewer, a letter first, no colon): " + line)
+if bullets and good < 2:
+    print("%d option line(s); options come two or more, each `- Label: text`" % good)
+if last is not None and last != recap:
+    print("options must end with the standing line: " + recap)
+' "$recap")
+[ -z "$opts" ] || while IFS= read -r l; do say "$l"; done <<<"$opts"
 words=$(printf '%s\n' "$body" | grep -v -x -F -e "$recap" | wc -w | tr -d ' ')
 [ "$words" -lt 80 ] || say "$words words; an ask stays under 80"
 q=$(printf '%s\n' "$body" | grep -o '?' | wc -l | tr -d ' ')
