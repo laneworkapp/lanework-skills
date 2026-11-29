@@ -15,6 +15,6 @@ The `before` column is the parent of the `after` commit; each `before` file is i
 
 Not here: the app clearing `waiting`. Every `waiting` removal in the history was an agent's write.
 
-Last re-copy, at guide v120: only `card-move.*` is new. The history holds no lane rewrite, retitle or posted answer by the app after the guide moved to v120 (2026-11-22T11:53Z), so the other three keep their bytes, re-pointed at the same commits on the rewritten `main`.
+Last re-copy, at guide v125: nothing replaced, all four kinds keep their bytes. The history holds no app lane rewrite or retitle after the v120 copy. It does hold newer owner card moves (`0936f00e`, `2e5855a0`, among others) and owner comments (`f1756101`, `cbf4d80b`, `25feb175`), each checked against the fixture of its kind: the same keys in the same order, an unstamped `modified`, a quoted human stamp, no final newline on a comment. Same shape, so copying them would only churn the diff and the card ids in `tests/merge-case.sh`. Uncommitted app writes in a working tree are not a source.
 
 Re-copy at each guide-version bump (the repo `CLAUDE.md` names the step): find fresh app writes with `git log -p -- "Boards/Skills Pipeline.lanework"` and look for `modified: {at: …}` with no `by`, then replace these files and the ids at the top of the `appside` case in `tests/merge-case.sh`.

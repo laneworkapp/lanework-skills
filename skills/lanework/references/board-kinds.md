@@ -25,7 +25,7 @@ Work from raw idea to built. **Lanes = stages of commitment; a card's lane says 
 | Deferred | none | the owner puts a card off: move it in with one line why |
 
 - **Default label kinds**: priority, component, type (`templates/label-kinds.md`).
-- **Common additions**: `Rejected` and `Deferred` (both collapsed, terminal; rows above). A busy Done: a `modified` `filter` (newer than 2d) + `group` by `modified`, descending (shapes: guide § Frontmatter, lanes).
+- **Common additions**: `Rejected` and `Deferred` (both collapsed, terminal; rows above). A busy Done: a `modified` `filter` (newer, `days: 2`) + `group` by `modified`, descending (shapes: guide § Frontmatter, lanes).
 
 ## Design loop
 
