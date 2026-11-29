@@ -21,9 +21,11 @@ Work from raw idea to built. **Lanes = stages of commitment; a card's lane says 
 | Approved | agent | the owner moves a card in, which is the go-ahead: take the first in pick order (`references/reading.md` § Pick order) into Active |
 | Active | agent | an agent moves a card in as it starts: build, evidence, move to Done |
 | Done | none | the agent that built a card moves it in when its done-when is met |
+| Rejected | none | the owner rules a proposal out: move it in with one line why |
+| Deferred | none | the owner puts a card off: move it in with one line why |
 
 - **Default label kinds**: priority, component, type (`templates/label-kinds.md`).
-- **Common additions**: `Rejected` (collapsed, terminal, one line why), `Deferred` (collapsed). A busy Done: a `modified` `filter` (newer than 2d) + `group` by `modified`, descending (shapes: guide § Frontmatter, lanes).
+- **Common additions**: `Rejected` and `Deferred` (both collapsed, terminal; rows above). A busy Done: a `modified` `filter` (newer than 2d) + `group` by `modified`, descending (shapes: guide § Frontmatter, lanes).
 
 ## Design loop
 

@@ -6,7 +6,7 @@
 # `in-reply-to` it, and the card has no `waiting` (flow or block form). One line per card on stdout:
 #   QUOTED <card> <ask uuid>      an agent comment `in-reply-to` the ask has a `>` line and a `**Given**` line
 #   NO-QUOTE <card> <ask uuid>    none does (also an ask that never got a mark: the two look alike; watch/scripts/arm-pass.sh
-#                                 prints the same cards as `unmarked`, any lane but Done)
+#                                 prints these as `unmarked`, any lane but Done and the `none` lanes of board-kinds.md; not the QUOTED ones)
 # then `QUOTED <n>, NO-QUOTE <m>` (listed cards only).
 # `--since <ts>` (UTC, 2026-11-14T15:30:00Z, as lint-leases.sh) lists only cards cleared at or after it: a card's clear time is the
 # newest created.at among its ask and the agent comments in-reply-to it (an ask with no record: its own time). The tally counts the
@@ -16,7 +16,7 @@
 # (`lint-waiting-clears.sh: could not read <path>` on stderr, before the listed cards; what was read still lists). Skips .trash, .log, .schema and attachments.
 # An ask here is looser than lint-ask.sh's: that one needs the board's human handle (guide line, or the anyone handle)
 # on line 1 and checks the shape; this one takes any `@` that starts the first non-blank line and checks nothing else.
-# Agent = a `created.by` with `kind: agent`; human = no `by`, or `kind: human`; any other kind (a shortcut) is neither an ask nor an answer.
+# Agent = a `created.by` with `kind: agent`; human = no `by`, or `kind: human`; any other kind, or a `by` with no kind (a shortcut), is neither an ask nor an answer.
 # A quote is a `>` line with text after it, a Given line starts `**Given**:`; both count outside a code fence only.
 set -u
 . "$(dirname "$0")/../../lanework/scripts/lib.sh"
@@ -56,13 +56,13 @@ comment_row() {
       at = ""
       if (match(cr, /(^|[ {,])at:[ \t]*["\x27]?[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z/)) { s = substr(cr, RSTART, RLENGTH); match(s, /[0-9]{4}-.*$/); at = substr(s, RSTART); sub(/\.[0-9]+Z$/, "Z", at) }
       kind = "human"
-      if (cr ~ /(^|[ {,])by:/ && match(cr, /kind:[ \t]*["\x27]?[A-Za-z]+/)) { kind = substr(cr, RSTART, RLENGTH); sub(/^kind:[ \t]*["\x27]?/, "", kind); if (kind != "agent" && kind != "human") kind = "other" }
+      if (cr ~ /(^|[ {,])by:/) { kind = "other"; if (match(cr, /kind:[ \t]*["\x27]?[A-Za-z]+/)) { kind = substr(cr, RSTART, RLENGTH); sub(/^kind:[ \t]*["\x27]?/, "", kind); if (kind != "agent" && kind != "human") kind = "other" } }
       printf "%s\t%s\t%s\t%d\t%d\t%s\n", at, kind, irt, ask + 0, (q && g) + 0, id
     }' "$(dp "$1")"
 }
 # has_waiting <card index.md>: a top-level `waiting:` key in the frontmatter, flow or block
 dp() { case "$1" in -*) printf './%s' "$1" ;; *) printf '%s' "$1" ;; esac; }   # a path that starts with - is no awk option
-has_waiting() { awk 'NR == 1 && $0 == "---" { fm = 1; next } fm && $0 == "---" { exit } fm && /^waiting:/ { f = 1 } END { exit !f }' "$(dp "$1")"; }
+has_waiting() { awk '{ sub(/\r$/, "") } NR == 1 && $0 == "---" { fm = 1; next } fm && $0 == "---" { exit } fm && /^waiting:/ { f = 1 } END { exit !f }' "$(dp "$1")"; }
 quoted=0; noquote=0; unread=0
 LIST=$(mktemp "${TMPDIR:-/tmp}/lw-wc.XXXXXX") || exit 2; trap 'rm -f "$LIST"' EXIT
 board_index_files "$board" "$LIST" || unread=1

@@ -2487,6 +2487,20 @@ acard Active $AKA "Active: worked, ask, no mark" 1024; acom Active $AKA f3000000
 acard Ideas $AKB "Ideas: ask, human comment older" 8192; acom Ideas $AKB f3000000-0000-4000-8000-00000000001b "$OLD3H" "$HUMAN" "" "Hm."; acom Ideas $AKB f3000000-0000-4000-8000-00000000000b "$OLD2H" "$AGENT" "" "@anyone Which one?"
 acard Ideas $AKC "Ideas: owner comment opens with a handle" 9216; acom Ideas $AKC f3000000-0000-4000-8000-00000000000c "$OLD2H" "$HUMAN" "" "@anyone note to self."
 acard Ideas $AKD "Ideas: ask and human comment, same second" 10240; acom Ideas $AKD f3000000-0000-4000-8000-00000000000d "$OLD2H" "$AGENT" "" "@anyone Which one?"; acom Ideas $AKD f3000000-0000-4000-8000-00000000001d "$OLD2H" "$HUMAN" "" "Hm."
+# settled off the board: the trial'"'"'s ruling record closes an ask; a lane the actor table marks none (Rejected) is not swept for unmarked asks
+AKE=e3000000-0000-4000-8000-00000000000e; AKF=e3000000-0000-4000-8000-00000000000f; AKG=e3000000-0000-4000-8000-000000000010
+AKH=e3000000-0000-4000-8000-000000000011; AKI=e3000000-0000-4000-8000-000000000012; AKJ=e3000000-0000-4000-8000-000000000013
+mkdir -p "$AB/e3000000-0000-4000-8000-0000000000a1"
+printf -- '---\nschema: 1\nkind: lane\ntitle: "Rejected"\norder: 7168\ncreated:  {at: %s}\nmodified: {at: %s}\n---\nRejected. The owner rules a card out; it ends here.\n' "$OLD" "$OLD" > "$AB/e3000000-0000-4000-8000-0000000000a1/index.md"
+TRIAL=$'**Owner ruled off the board.**\n\n> Go with the first.\n\n**Given**: the owner, in chat'
+acard Ideas $AKE "Ideas: ask closed by the trial record" 11264; acom Ideas $AKE f3000000-0000-4000-8000-00000000000e "$OLD3H" "$AGENT" "" "@anyone Which one?"; acom Ideas $AKE f3000000-0000-4000-8000-00000000001e "$OLD2H" "$AGENT" f3000000-0000-4000-8000-00000000000e "$TRIAL"
+acard Rejected $AKF "Rejected: ask, no mark" 1024; acom Rejected $AKF f3000000-0000-4000-8000-00000000000f "$OLD2H" "$AGENT" "" "@anyone Which one?"
+acard Ideas $AKG "Ideas: ask closed by a plain relayed ruling" 12288; acom Ideas $AKG f3000000-0000-4000-8000-000000000010 "$OLD3H" "$AGENT" "" "@anyone Which one?"; acom Ideas $AKG f3000000-0000-4000-8000-000000000020 "$OLD2H" "$AGENT" f3000000-0000-4000-8000-000000000010 $'The owner ruled in chat: the first.\n\nGiven: the owner'
+# the three small differences: a by with no kind is not the owner; an offset stamp is unreadable; a CRLF card with waiting is marked
+acard Ideas $AKH "Ideas: ask, then a comment by with no kind" 13312; acom Ideas $AKH f3000000-0000-4000-8000-000000000011 "$OLD3H" "$AGENT" "" "@anyone Which one?"; acom Ideas $AKH f3000000-0000-4000-8000-000000000021 "$OLD2H" '{name: claude}' "" "Noted."
+acard Ideas $AKI "Ideas: ask stamped with an offset" 14336; acom Ideas $AKI f3000000-0000-4000-8000-000000000012 "2026-11-28T10:00:00+01:00" "$AGENT" "" "@anyone Which one?"
+acard Ideas $AKJ "Ideas: CRLF card with waiting" 15360; acom Ideas $AKJ f3000000-0000-4000-8000-000000000013 "$OLD2H" "$AGENT" "" "@anyone Which one?"
+AW_SINCE="$OLD2H" perl -0pi -e 's/\n---\nBody/\nwaiting: {for: anyone, since: $ENV{AW_SINCE}, comment: f3000000-0000-4000-8000-000000000013}\n---\nBody/; s/\n/\r\n/g' "$(alane Ideas)/$AKJ/index.md"
 AKO=$("$AP" "$AB") || { echo "arm-pass.sh on the unmarked board failed"; exit 1; }
 AKL=$(basename "$(alane Ideas)"); AKS=$(basename "$(alane Shaping)"); AKV=$(basename "$(alane Active)")
 ukp() { printf 'unmarked\t%s\t%s\t%s\t%s\t-\t%s/%s/comments/%s/index.md\n' "$AN" "$1" "$2" "$3" "$4" "$1" "$5"; }
@@ -2496,19 +2510,23 @@ exp=$(ukp $AK1 Ideas "Ideas: ask, no mark" $AKL f3000000-0000-4000-8000-00000000
   ukp $AK9 Ideas "Ideas: ask, agent reply only" $AKL f3000000-0000-4000-8000-000000000009
   ukp $AKA Active "Active: worked, ask, no mark" $AKV f3000000-0000-4000-8000-00000000000a
   ukp $AKB Ideas "Ideas: ask, human comment older" $AKL f3000000-0000-4000-8000-00000000000b
-  ukp $AKD Ideas "Ideas: ask and human comment, same second" $AKL f3000000-0000-4000-8000-00000000000d)
+  ukp $AKD Ideas "Ideas: ask and human comment, same second" $AKL f3000000-0000-4000-8000-00000000000d
+  ukp $AKG Ideas "Ideas: ask closed by a plain relayed ruling" $AKL f3000000-0000-4000-8000-000000000010
+  ukp $AKH Ideas "Ideas: ask, then a comment by with no kind" $AKL f3000000-0000-4000-8000-000000000011)
 got=$(grep '^unmarked	' <<<"$AKO" | sort || true)
 [ "$got" = "$(sort <<<"$exp")" ] || { echo "arm-pass.sh unmarked lines:"; echo "want:"; sort <<<"$exp"; echo "got:"; echo "$got"; exit 1; }
-[ "$(grep -c '^unmarked	' <<<"$AKO")" = 7 ] || { echo "arm-pass.sh: want seven unmarked lines:"; echo "$AKO"; exit 1; }
-ok "arm-pass.sh: an ask with no owner comment after or in reply to it and no waiting prints one unmarked line naming the ask, in any lane but Done (newest ask only; an agent's reply or a withdrawal answers nothing); marked, answered, record-only and Done print none"
+[ "$(grep -c '^unmarked	' <<<"$AKO")" = 9 ] || { echo "arm-pass.sh: want nine unmarked lines:"; echo "$AKO"; exit 1; }
+ok "arm-pass.sh: an ask with no owner comment after or in reply to it and no waiting prints one unmarked line naming the ask, in any lane but Done (newest ask only; an agent's reply or a withdrawal answers nothing); marked, answered, record-only and Done print none; the trial's ruling record closes an ask (a plain relayed ruling does not), a Rejected lane is not swept, an offset stamp is unreadable, a by with no kind is no owner, a CRLF card's waiting counts"
 ! grep -q "^arm	$AN	$AK2	" <<<"$AKO" || { echo "unmarked card $AK2 still prints arm:"; echo "$AKO"; exit 1; }
 [ "$(grep "	$AKA	" <<<"$AKO" | cut -f1 | paste -sd, -)" = "unmarked,unstaked" ] || { echo "want unmarked then unstaked for $AKA:"; echo "$AKO"; exit 1; }
 ok "arm-pass.sh: an unmarked card in an agent lane is no arm (it waits on the owner); one with no lease worked by a session prints unmarked then unstaked"
-# the lint and the arming pass name the same cards (the lint also lists Done: the arming pass never sweeps it)
-LW=$("$SK/work/scripts/lint-waiting-clears.sh" "$AB" | awk 'NF == 3 { print $2 }' | sort) || true
-AKU=$(awk -F'\t' '$1 == "unmarked" { print $3 }' <<<"$AKO" | sort)
-[ "$LW" = "$(printf '%s\n%s\n' "$AKU" "$AK7" | sort)" ] || { echo "lint-waiting-clears.sh and arm-pass.sh name different cards:"; echo "lint:"; echo "$LW"; echo "arm-pass:"; echo "$AKU"; exit 1; }
-ok "lint-waiting-clears.sh and arm-pass.sh name the same cards on one fixture (the lint also lists the Done card)"
+# the lint and the arming pass name the same cards: the arming pass's unmarked cards are the lint's NO-QUOTE cards minus Done and the none lanes (Rejected)
+LWO=$("$SK/work/scripts/lint-waiting-clears.sh" "$AB") || true
+LWC=$(awk '$1 == "NO-QUOTE" { print $2 }' <<<"$LWO" | sort); AKC2=$(awk -F'\t' '$1 == "unmarked" { print $3 }' <<<"$AKO" | sort)
+[ "$LWC" = "$(printf '%s\n%s\n%s\n' "$AKC2" "$AK7" "$AKF" | sort)" ] || { echo "lint-waiting-clears.sh and arm-pass.sh name different cards:"; echo "lint:"; echo "$LWC"; echo "arm-pass:"; echo "$AKC2"; exit 1; }
+[ "$(awk 'NF == 3 && $1 == "QUOTED" { print $2 }' <<<"$LWO")" = "$AKE" ] || { echo "lint-waiting-clears.sh: want QUOTED for $AKE only:"; echo "$LWO"; exit 1; }
+for u in $AKE $AKF $AKI $AKJ; do ! grep -q "^unmarked	$AN	$u	" <<<"$AKO" || { echo "arm-pass.sh prints unmarked for $u:"; echo "$AKO"; exit 1; }; done
+ok "lint-waiting-clears.sh and arm-pass.sh name the same cards on one fixture (the lint also lists Done and Rejected; the trial record is QUOTED there and no unmarked line here)"
 validate "$AB" >/dev/null; ok "the unmarked fixture board validates"
 }
 
@@ -2815,7 +2833,8 @@ ok "Approved takes the top card unasked; Ideas, Issues and Tasks bodies have age
 [ "$(grep -rlE '^\| lane \| who acts \|' "$SK" | sed "s#^$SK/##")" = "lanework/references/board-kinds.md" ] || { echo "the lane -> actor table must live only in lanework/references/board-kinds.md"; exit 1; }
 for l in Ideas Issues Tasks Shaping Proposed Approved Active Done; do grep -qE "^\| $l \|" "$SK/lanework/references/board-kinds.md" || { echo "board-kinds.md table has no $l row"; exit 1; }; done
 ! grep -qE '^\| (Done|Dead ends|Filed|Facts|Settled|Decisions|Parked|Resolved|Out of scope) \| agent ' "$SK/lanework/references/board-kinds.md" || { echo "a lane an agent only files into is marked agent (a work order for the arming pass): use none"; exit 1; }
-ok "the lane -> actor table lives only in board-kinds.md, with a row per pipeline lane"
+for l in Rejected Deferred; do grep -qE "^\| $l \| none \|" "$SK/lanework/references/board-kinds.md" || { echo "board-kinds.md Pipeline table has no none row for $l (the arming pass reads none rows)"; exit 1; }; done
+ok "the lane -> actor table lives only in board-kinds.md, with a row per pipeline lane, and none rows for Rejected and Deferred"
 [ "$(grep -rl --exclude-dir=__pycache__ 'claiming it with a comment' "$SK" | sed "s#^$SK/##")" = "heal/scripts/heal-descriptors.py" ] || { echo "'claiming it with a comment' must appear under skills/ only in heal/scripts/heal-descriptors.py:"; grep -rl --exclude-dir=__pycache__ 'claiming it with a comment' "$SK"; exit 1; }
 AB=$(lane_body "$P" Active); { ! grep -q 'claiming it with a comment' <<<"$AB" && grep -qF 'holds it with a lease while it works' <<<"$AB"; } || { echo "a founded pipeline board's Active body: $AB"; exit 1; }
 ok "'claiming it with a comment' lives under skills/ only in the heal's old-body table, and a board founded from the template has an Active body that holds the card with a lease"

@@ -31,16 +31,16 @@ Every script that writes to a board also leaves a small signature file in it, so
 
 | skill | files | `SKILL.md` words | words an agent reads |
 |---|---|---|---|
-| `lanework` | 10 | 382 | 5,885 |
-| `work` | 16 | 508 | 8,272 |
-| `watch` | 4 | 182 | 2,304 |
+| `lanework` | 10 | 382 | 5,923 |
+| `work` | 16 | 508 | 8,294 |
+| `watch` | 4 | 182 | 2,346 |
 | `discovery` | 14 | 510 | 3,022 |
 | `plan` | 9 | 467 | 2,926 |
 | `merge` | 2 | 379 | 2,343 |
 | `heal` | 2 | 311 | 897 |
 | `import` | 2 | 406 | 871 |
 
-Measured with `wc -w` on 2026-10-10 (`discovery` on 2026-11-20, `plan` on 2026-11-23, `import` on 2026-11-26, `lanework` on 2026-11-27, `work`, `watch` and `merge` on 2026-11-28), over the Markdown an agent reads: `SKILL.md`, references, and the templates it fills in. Scripts, and the templates only a script reads (the lane sets and board bodies passed to `found-board.sh`), are left out: they never enter context.
+Measured with `wc -w` on 2026-10-10 (`discovery` on 2026-11-20, `plan` on 2026-11-23, `import` on 2026-11-26, `lanework`, `work`, `watch` and `merge` on 2026-11-28), over the Markdown an agent reads: `SKILL.md`, references, and the templates it fills in. Scripts, and the templates only a script reads (the lane sets and board bodies passed to `found-board.sh`), are left out: they never enter context.
 
 #### `lanework`
 
@@ -48,7 +48,7 @@ Measured with `wc -w` on 2026-10-10 (`discovery` on 2026-11-20, `plan` on 2026-1
 |---|---|
 | `SKILL.md` | 382 |
 | `references/authority.md` | 129 |
-| `references/board-kinds.md` | 1,248 |
+| `references/board-kinds.md` | 1,286 |
 | `references/finding.md` | 386 |
 | `references/format.md` | 143 |
 | `references/founding.md` | 468 |
@@ -56,7 +56,7 @@ Measured with `wc -w` on 2026-10-10 (`discovery` on 2026-11-20, `plan` on 2026-1
 | `references/writes.md` | 2,485 |
 | `templates/index.md` | 76 |
 | `templates/label-kinds.md` | 254 |
-| **total** | **5,885** |
+| **total** | **5,923** |
 
 #### `work`
 
@@ -68,7 +68,7 @@ Measured with `wc -w` on 2026-10-10 (`discovery` on 2026-11-20, `plan` on 2026-1
 | `references/fixer.md` | 432 |
 | `references/lead.md` | 1,140 |
 | `references/reviewer.md` | 415 |
-| `references/sweep.md` | 882 |
+| `references/sweep.md` | 904 |
 | `references/team.md` | 532 |
 | `references/tiers.md` | 97 |
 | `references/traps.md` | 445 |
@@ -78,17 +78,17 @@ Measured with `wc -w` on 2026-10-10 (`discovery` on 2026-11-20, `plan` on 2026-1
 | `templates/fixer-phase1-report.md` | 236 |
 | `templates/fixer-phase2-report.md` | 136 |
 | `templates/review-verdict.md` | 328 |
-| **total** | **8,272** |
+| **total** | **8,294** |
 
 #### `watch`
 
 | file | words |
 |---|---|
 | `SKILL.md` | 182 |
-| `references/arming.md` | 945 |
+| `references/arming.md` | 987 |
 | `references/events.md` | 556 |
 | `references/responding.md` | 621 |
-| **total** | **2,304** |
+| **total** | **2,346** |
 
 #### `discovery`
 
