@@ -2,13 +2,10 @@
 schema: 1
 kind: card
 title: "Watch: an ask settled off the board keeps printing as unmarked"
-order: 1024
+order: 122880
 labels: [{text: "watch", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-11-28T21:36:25Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-11-29T02:16:11Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-11-29T02:46:11Z
+modified: {at: 2026-11-29T04:10:37Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 An ask that was settled off the board keeps printing as `unmarked` on every arming pass, and the remedy row tells the agent to put a fresh waiting mark on it, even when the card is rejected or the owner's own trial record has closed the ask. The fix has four parts. The arming pass stops printing `unmarked` in lanes nobody acts in, and it accepts the trial's ruling record as closing an ask. The remedy row says to read the card first, and to set no mark when the ask was settled off the board. Three small differences between the two scripts that hold the rule are fixed as well.
 
