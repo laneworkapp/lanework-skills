@@ -731,6 +731,7 @@ blocked)
     fresh "$A" a2 "$B" b2; if G "$M" merge -q --no-edit FETCH_HEAD >/dev/null 2>&1; then fail "$PH: the merge should stop on K and Y"; fi
     plain "$IDEAS/$K/comments"; passrc; WHY='a plain file `comments` stands where a folder goes'
     checked "K base" "Left unmerged, untouched: \"K base\" ($WHY)"
+    grep -qF 'Board merge (merge): 1 of 2 unmerged board paths resolved.' <<<"$OUT" || { echo "$OUT"; fail "$PH: the report doesn't say 1 of 2 paths resolved"; }
     G "$M" diff --name-only --diff-filter=U | grep -qF "$K/index.md" && [ "$(homes "$K")" = "$IDEAS/$K " ] || fail "$PH: K is not left unmerged in Ideas"
     [ -z "$(G "$M" diff --name-only --diff-filter=U | grep -F "$Y" || true)" ] && grep -q TOKEN_B_Y "$D/$IDEAS/$Y/index.md" && [ "$(mcount "$D/$IDEAS/$Y")" = 1 ] \
       || { echo "$OUT"; fail "$PH: Y, the other card, is not merged"; }
