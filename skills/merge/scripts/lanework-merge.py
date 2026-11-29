@@ -763,7 +763,7 @@ def post_losses(repo, card_path, losses, model):
         for cid in sorted(os.listdir(cdir)):
             p = '%s/comments/%s/index.md' % (card_path, cid)
             fp = os.path.join(repo, p)
-            if is_uuid(cid) and os.path.isfile(fp) and not in_head(repo, p):
+            if is_uuid(cid) and os.path.isfile(fp) and not in_head(repo, p) and not in_way(repo, p):  # never through a symlink
                 text = open(fp, encoding='utf-8').read()
                 if is_merge_comment(text):
                     fm_end = text.index('\n---\n', 3) + 5
@@ -1040,26 +1040,26 @@ def blocked(notes, title, within, why=None, key='blocked'):
 
 
 def in_way(repo, p):
-    """The first folder of repo path p below its board folder that is no real folder (a plain file, or a symlink live or dead:
-    never written through), repo-relative; else None. The board folder and above: never looked at (a symlinked parent works).
-    The guards on p itself (keep_beside, lexists) never see a parent."""
+    """The first path of repo path p below its board folder that is in the way, repo-relative, else None: a folder that is no
+    real folder (a plain file, or a symlink live or dead: never written through), or p itself a symlink. The board folder and
+    above: never looked at (a symlinked parent works). A plain file at p itself: the guards on p (keep_beside, lexists)."""
     segs = p.split('/')
     b = next((i for i, s in enumerate(segs[:-1]) if s.endswith('.lanework')), -1)
-    for i in range(b + 2, len(segs)):
+    for i in range(b + 2, len(segs) + 1):
         d = '/'.join(segs[:i])
         f = os.path.join(repo, d)
-        if os.path.islink(f) or (os.path.lexists(f) and not os.path.isdir(f)):
+        if os.path.islink(f) or (i < len(segs) and os.path.lexists(f) and not os.path.isdir(f)):
             return d
         if not os.path.lexists(f):
             return None
     return None
 
 
-def why_way(repo, card_dir, f, what='a folder'):
-    """The report's reason for a write under card_dir that f (in_way's) blocks, f named board-relative."""
+def why_way(repo, card_dir, f, what='a folder', p=None):
+    """The report's reason for a write to p under card_dir that f (in_way's) blocks, f named board-relative."""
     c = classify(f + '/-')
     kind = 'a symlink' if os.path.islink(os.path.join(repo, f)) else 'a plain file'
-    where = what if f.startswith(card_dir + '/') else 'its card folder'
+    where = 'a card file' if f == p else what if f.startswith(card_dir + '/') else 'its card folder'
     return '%s `%s` stands where %s goes' % (kind, '/'.join(c['rel'][:-1]) if c else f, where)
 
 
@@ -1078,10 +1078,12 @@ def place_gone(repo, board, card, loc, others, model, notes, fresh=True, fill=No
         title = 'untitled'
         if os.path.isfile(os.path.join(repo, src, 'index.md')):
             title = title_of(open(os.path.join(repo, src, 'index.md'), encoding='utf-8', errors='replace').read())
-    way = in_way(repo, dst + '/index.md') or ((lines or arrival) and in_way(repo, dst + '/comments/-/index.md'))
-    if way:  # the card stays whole where it is
-        blocked(notes, title, None, 'the whole card: ' + why_way(repo, dst, way, 'its merge comment'))
-        return None, title
+    heads = [dst + '/index.md'] + ([dst + '/comments/-/index.md'] if lines or arrival else [])
+    for q in heads + [dst + os.path.join(r, f)[len(os.path.join(repo, src)):] for r, _, fs in os.walk(os.path.join(repo, src)) for f in fs]:
+        way = in_way(repo, q)
+        if way and (q in heads or way == q):  # the card stays whole where it is; a symlink at one of its files too
+            blocked(notes, title, None, 'the whole card: ' + why_way(repo, dst, way, 'its merge comment', q))
+            return None, title
     held = tracked(repo, src)
     for root, _, fs in os.walk(os.path.join(repo, src)):
         for f in sorted(fs):
@@ -1099,7 +1101,7 @@ def place_gone(repo, board, card, loc, others, model, notes, fresh=True, fill=No
                     blocked(notes, title, p[len(src) + 1:])
                 continue
             if in_way(repo, q):
-                blocked(notes, title, p[len(src) + 1:], why_way(repo, dst, in_way(repo, q)))
+                blocked(notes, title, p[len(src) + 1:], why_way(repo, dst, in_way(repo, q), p=q))
                 continue
             os.makedirs(os.path.dirname(os.path.join(repo, q)), exist_ok=True)
             if p in held:
@@ -1242,7 +1244,7 @@ def process_card(repo, trees, revs, board, card, model, notes, um):
         for q in [final_dir + '/' + w for w in files] + list(extras) + [final_dir + p[len(d):] for d, p in strays] + \
                 ([final_dir + '/comments/-/index.md'] if losses else []):
             if in_way(repo, q):
-                blocked(notes, title, None, why_way(repo, final_dir, in_way(repo, q)), 'unmerged')
+                blocked(notes, title, None, why_way(repo, final_dir, in_way(repo, q), p=q), 'unmerged')
                 return None
     if carried:
         notes['carried'].append('"%s" (%s)' % (title, ', '.join(carried)))
@@ -1339,17 +1341,19 @@ def rehome(repo, notes, model):
 
 
 def disk_homes(repo, board, card):
-    """Card folders for this uuid that hold an index.md on disk (lane/<card>, .trash/<card>, .trash/<lane>/<card>)."""
+    """Card folders for this uuid that hold an index.md on disk (lane/<card>, .trash/<card>, .trash/<lane>/<card>); a symlink
+    there is none (the pass then names it in its way)."""
     root, out = os.path.join(repo, board), set()
+    real = lambda f: os.path.isfile(f) and not os.path.islink(f)
     for l in os.listdir(root):
-        if is_uuid(l) and os.path.isfile(os.path.join(root, l, card, 'index.md')):
+        if is_uuid(l) and real(os.path.join(root, l, card, 'index.md')):
             out.add((l, card))
     t = os.path.join(root, '.trash')
     if os.path.isdir(t):
-        if os.path.isfile(os.path.join(t, card, 'index.md')):
+        if real(os.path.join(t, card, 'index.md')):
             out.add(('.trash', card))
         for l in os.listdir(t):
-            if is_uuid(l) and os.path.isfile(os.path.join(t, l, card, 'index.md')):
+            if is_uuid(l) and real(os.path.join(t, l, card, 'index.md')):
                 out.add(('.trash', l, card))
     return out
 
@@ -1408,7 +1412,7 @@ def rehome_card(repo, board, card, locs, held, notes, model, hist, solo=False, a
             if os.path.lexists(os.path.join(repo, dst)) or not os.path.exists(os.path.join(repo, p)):
                 continue
             if in_way(repo, dst):  # left where it is, named on every run
-                blocked(notes, title, p[len(src) + 1:], why_way(repo, home, in_way(repo, dst)), 'blocked' if lane_gone(repo, board, l) else 'skipped')
+                blocked(notes, title, p[len(src) + 1:], why_way(repo, home, in_way(repo, dst), p=dst), 'blocked' if lane_gone(repo, board, l) else 'skipped')
                 continue
             os.makedirs(os.path.dirname(os.path.join(repo, dst)), exist_ok=True)
             git(repo, 'mv', '-k', '--', p, dst)
@@ -1451,7 +1455,7 @@ def restore_deleted(repo, board, card, loc, paths, notes, model):
     home = '/'.join([board] + list(gone_home(repo, board, card, loc, ()) if lane_gone(repo, board, loc) else loc))
     for q in [home + '/' + w for w in f] + [home + p[len(src):] for p in paths] + [home + '/comments/-/index.md']:
         if in_way(repo, q):  # restored whole or not at all: the added files stay where they are
-            blocked(notes, ctitle, None, why_way(repo, home, in_way(repo, q)), 'unrestored')
+            blocked(notes, ctitle, None, why_way(repo, home, in_way(repo, q), p=q), 'unrestored')
             return
 
     def fill(home, arrival):
