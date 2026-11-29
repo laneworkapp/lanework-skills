@@ -1031,6 +1031,13 @@ def keep_beside(repo, p, data, title, notes):
     notes['kept'].append('"%s" `%s` as `%s`' % (title, '/'.join(classify(p)['within'] or [name]), q))
 
 
+def blocked(notes, title, within):
+    """A card file left in a deleted lane's folder: a different file is already at its new place."""
+    b = '"%s" `%s`' % (title, within)
+    if b not in notes['blocked']:
+        notes['blocked'].append(b)
+
+
 def place_gone(repo, board, card, loc, others, model, notes, fresh=True, fill=None, lines=(), note=True, gone_line=LANE_GONE):
     """Move a card folder out of a lane git deleted, to gone_home: tracked files by `git mv`, untracked ones carried along, never
     over a file already there (keep_beside first, in a trash arrival): the same bytes there → the source dropped, the copy staged;
@@ -1050,14 +1057,14 @@ def place_gone(repo, board, card, loc, others, model, notes, fresh=True, fill=No
             q = dst + p[len(src):]
             if arrival:
                 keep_beside(repo, q, open(os.path.join(repo, p), 'rb').read(), title, notes)
-            if os.path.exists(os.path.join(repo, q)):
-                if open(os.path.join(repo, q), 'rb').read() == open(os.path.join(repo, p), 'rb').read():
+            if os.path.lexists(os.path.join(repo, q)):
+                if os.path.isfile(os.path.join(repo, q)) and open(os.path.join(repo, q), 'rb').read() == open(os.path.join(repo, p), 'rb').read():
                     if p in held:  # the copy there stands in for it: staged, so git keeps the file at its new place
                         git(repo, 'rm', '-q', '--cached', '--', p)
                         git(repo, 'add', '-f', '--', q)
                     os.remove(os.path.join(repo, p))
-                else:
-                    notes['blocked'].append('"%s" `%s`' % (title, p[len(src) + 1:]))
+                else:  # a different file, or no regular file at all (a folder of that name): both kept
+                    blocked(notes, title, p[len(src) + 1:])
                 continue
             os.makedirs(os.path.dirname(os.path.join(repo, q)), exist_ok=True)
             if p in held:
@@ -1287,7 +1294,7 @@ def rehome(repo, notes, model):
         try:
             rehome_card(repo, board, card, locs, held, notes, model, hist, solo)
         except Exception as e:  # one card's trouble never stops the rest
-            notes['skipped'].append('%s (%s)' % (card[:8], e))
+            notes['skipped'].append('%s (%s)' % (card[:8], str(e).replace(repo + os.sep, '')))  # never an absolute path
 
 
 def disk_homes(repo, board, card):
@@ -1354,7 +1361,10 @@ def rehome_card(repo, board, card, locs, held, notes, model, hist, solo=False, a
         src = '/'.join([board] + list(l))
         for p in locs[l]:
             dst = home + p[len(src):]
-            if os.path.exists(os.path.join(repo, dst)) or not os.path.exists(os.path.join(repo, p)):
+            if os.path.lexists(os.path.join(repo, dst)) and os.path.exists(os.path.join(repo, p)) and lane_gone(repo, board, l) and not (
+                    os.path.isfile(os.path.join(repo, dst)) and open(os.path.join(repo, dst), 'rb').read() == open(os.path.join(repo, p), 'rb').read()):
+                blocked(notes, title, p[len(src) + 1:])  # a rerun after a collision names it again
+            if os.path.lexists(os.path.join(repo, dst)) or not os.path.exists(os.path.join(repo, p)):
                 continue
             os.makedirs(os.path.dirname(os.path.join(repo, dst)), exist_ok=True)
             git(repo, 'mv', '-k', '--', p, dst)
@@ -1408,7 +1418,8 @@ def restore_deleted(repo, board, card, loc, paths, notes, model):
             written.append(p)
         return list(written)
     if lane_gone(repo, board, loc):
-        to, title = place_gone(repo, board, card, loc, (), model, notes, fresh=not is_trash(sl), fill=fill, lines=[line], note=False)
+        to, title = place_gone(repo, board, card, loc, (), model, notes, fresh=not is_trash(sl), fill=fill, lines=[line], note=False,
+                               gone_line=LANE_GONE_SOLO if op_state(repo)[0] is None else LANE_GONE)
         where = ', to the trash: its lane was deleted'
     else:
         home, where = '/'.join([board] + list(loc)), ''
@@ -1538,7 +1549,7 @@ def cmd_resolve(argv):
     s = []
     restored = 'Restored whole against a delete: %s.' % ', '.join(notes['restored'])
     if not how and not notes['rehomed'] and not notes['restored'] and not notes['lanegone']:
-        s.append('No merge, rebase or cherry-pick in progress%s.' % ('' if notes['skipped'] or notes['unrestored'] else ', and no file left behind by a move: nothing to resolve'))
+        s.append('No merge, rebase or cherry-pick in progress%s.' % ('' if notes['skipped'] or notes['unrestored'] or notes['blocked'] else ', and no file left behind by a move: nothing to resolve'))
     elif not how:
         if notes['lanegone']:
             s.append('Placed out of a deleted lane: %s. Staged, not committed: commit it.' % '; '.join(notes['lanegone']))

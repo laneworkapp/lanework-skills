@@ -352,7 +352,7 @@ deleteadd)
   }
   trashed() { # E6: whole in .trash/, restamped by the pass, its added comment with it, no folder left in the deleted lane, the report says why
     whole "$D/.trash/$E6" "$E6" "$PH E6" restamped; [ -f "$D/.trash/$E6/comments/$EC6/index.md" ] || fail "$PH: E6's added comment is not in the trash"
-    grep -rqF 'Its lane was deleted on the other side, so the card is in the trash.' "$D/.trash/$E6/comments" || fail "$PH: E6's merge comment doesn't say its lane was deleted"
+    grep -rqF 'Its lane was deleted, so the card is in the trash.' "$D/.trash/$E6/comments" || fail "$PH: E6's merge comment doesn't say its lane was deleted, with no other side (no operation in progress)"
     [ ! -e "$D/$APPROVED" ] || fail "$PH: a ghost lane folder is left: $(cd "$D/$APPROVED" && find . -type f)"
     grep -qF '"E6 base" (6 files, to the trash: its lane was deleted)' <<<"$OUT" || { echo "$OUT"; fail "$PH: the report doesn't say E6 went to the trash"; }
   }
@@ -521,9 +521,9 @@ laneadd)
   # adds N to Approved, moves XM (bare), XE (bare) and XB (and edits it) from Ideas into Approved, comments on C4 in Approved,
   # adds NT to Active, comments NC on N. XM carries a base comment XQ. Branches a2/b2 add conflicts elsewhere: K edited on both,
   # G1 edited on B.
-  for n in N NT XM XE XB C4 C4C K G1 NC XQ; do eval "$n=$(uuid)"; done
+  for n in N NT XM XE XB C4 C4C K G1 NC NC2 XQ XR; do eval "$n=$(uuid)"; done
   for n in XM XE XB K; do card "$O" "$IDEAS" "${!n}" "$n base" "$T0" "$BY0" "$n base body."; done
-  comment "$O/$BN/$IDEAS/$XM" "$XQ" "$T0" "$BY0" "XM base comment."
+  comment "$O/$BN/$IDEAS/$XM" "$XQ" "$T0" "$BY0" "XM base comment."; comment "$O/$BN/$IDEAS/$XE" "$XR" "$T0" "$BY0" "XE base comment."
   for n in C4 G1; do card "$O" "$APPROVED" "${!n}" "$n base" "$T0" "$BY0" "$n base body."; done
   cm "$O" labase; validate_board "$O" "laneadd base"; G "$A" pull -q; G "$B" pull -q
   mvcard "$A" "$APPROVED" "$C4" "$IDEAS"; G "$A" rm -rq "$BN/$APPROVED"; card "$A" "$IDEAS" "$XE" "XE base" "$TA" "$BYA" "XE body TOKEN_A_XE."
@@ -531,7 +531,7 @@ laneadd)
   G "$B" rm -rq "$BN/$DONE"; card "$B" "$APPROVED" "$N" "N new" "$TB" "$BYB" "N body TOKEN_B_N."
   for n in XM XE XB; do mvcard "$B" "$IDEAS" "${!n}" "$APPROVED"; done; card "$B" "$APPROVED" "$XB" "XB base" "$TB" "$BYB" "XB body TOKEN_B_XB."
   comment "$B/$BN/$APPROVED/$C4" "$C4C" "$TB" "$BYB" "C4 comment TOKEN_B_C4."; card "$B" "$ACTIVE" "$NT" "NT new" "$TB" "$BYB" "NT body."
-  comment "$B/$BN/$APPROVED/$N" "$NC" "$TB" "$BYB" "N comment TOKEN_B_NC."; cm "$B" b1
+  comment "$B/$BN/$APPROVED/$N" "$NC" "$TB" "$BYB" "N comment TOKEN_B_NC."; comment "$B/$BN/$APPROVED/$N" "$NC2" "$TB" "$BYB" "N comment two."; cm "$B" b1
   G "$A" checkout -qb a2; card "$A" "$IDEAS" "$K" "K base" "$TA" "$BYA" "K body TOKEN_A_K."; cm "$A" a2; G "$A" checkout -q main
   G "$B" checkout -qb b2; card "$B" "$IDEAS" "$K" "K base" "$TB" "$BYB" "K body TOKEN_B_K."
   card "$B" "$APPROVED" "$G1" "G1 base" "$TB" "$BYB" "G1 body TOKEN_B_G1."; cm "$B" b2; G "$B" checkout -q main
@@ -607,17 +607,29 @@ laneadd)
   [ "$(cat "$D/$DONE/draft.txt")" = "my draft" ] && [ "$(ls -A "$D/$DONE")" = draft.txt ] || fail "$PH: the untracked draft.txt was touched"
   echo "$OUT"
   # phase 6: files already where a placement moves to. A copy of N's comment, the same bytes, at .trash/N: the source is dropped and
-  # the copy staged. A different comment of the person's at Ideas/XM/comments/XQ: both kept, named, so Approved's folder stays.
+  # the copy staged. A different comment of the person's at Ideas/XM/comments/XQ; XE's comment XR with one more trailing newline at
+  # Ideas/XE; a folder named index.md where N's second comment goes: each kept both ways, named, so Approved's folder stays.
   PH=collide; fresh "$A" main "$B" main; G "$M" merge -q --no-edit FETCH_HEAD >/dev/null 2>&1 || fail "collide: git should finish by itself"
   mkdir -p "$D/.trash/$N/comments/$NC"; cp "$D/$APPROVED/$N/comments/$NC/index.md" "$D/.trash/$N/comments/$NC/index.md"
   comment "$D/$IDEAS/$XM" "$XQ" "$TA" "$BYA" "PERSONS_OWN_XQ."; cp "$D/$APPROVED/$XM/comments/$XQ/index.md" "$W/xq.tracked"
-  passrc
-  [ -n "$(G "$M" ls-files -- "$BN/.trash/$N/comments/$NC/index.md")" ] && [ ! -e "$D/$APPROVED/$N" ] || fail "$PH: N's same-bytes comment: the source was not dropped, or the copy not staged"
-  [ -f "$D/$IDEAS/$XM/index.md" ] && grep -q PERSONS_OWN_XQ "$D/$IDEAS/$XM/comments/$XQ/index.md" && cmp -s "$W/xq.tracked" "$D/$APPROVED/$XM/comments/$XQ/index.md" \
-    || fail "$PH: XM's two differing comments: one was lost or overwritten"
-  grep -qF "Left in a deleted lane, a different file already at its new place: \"XM base\" \`comments/$XQ/index.md\`; both are kept, so that lane folder stays until you remove one." <<<"$OUT" \
-    && grep -qF 'FAILS validation' <<<"$OUT" && [ "$RC" = 1 ] || { echo "$OUT"; fail "$PH: the report doesn't name the file kept in the deleted lane (rc $RC)"; }
-  h=$(snap); passrc; [ "$(snap)" = "$h" ] || fail "$PH: a second run changed the board"; echo "$OUT"
+  mkdir -p "$D/$IDEAS/$XE/comments/$XR"; { cat "$D/$APPROVED/$XE/comments/$XR/index.md"; echo; } > "$D/$IDEAS/$XE/comments/$XR/index.md"
+  cp "$D/$IDEAS/$XE/comments/$XR/index.md" "$W/xr.person"; cp "$D/$APPROVED/$XE/comments/$XR/index.md" "$W/xr.tracked"
+  mkdir -p "$D/.trash/$N/comments/$NC2/index.md"; printf 'kept\n' > "$D/.trash/$N/comments/$NC2/index.md/keep.txt"
+  cp "$D/$APPROVED/$N/comments/$NC2/index.md" "$W/nc2.tracked"
+  collided() { # the files the collisions keep, both ways, and the sentence naming each; $1 = which run
+    [ -n "$(G "$M" ls-files -- "$BN/.trash/$N/comments/$NC/index.md")" ] && [ ! -e "$D/$APPROVED/$N/comments/$NC" ] || fail "$PH $1: N's same-bytes comment: the source was not dropped, or the copy not staged"
+    [ -f "$D/$IDEAS/$XM/index.md" ] && grep -q PERSONS_OWN_XQ "$D/$IDEAS/$XM/comments/$XQ/index.md" && cmp -s "$W/xq.tracked" "$D/$APPROVED/$XM/comments/$XQ/index.md" \
+      || fail "$PH $1: XM's two differing comments: one was lost or overwritten"
+    cmp -s "$W/xr.person" "$D/$IDEAS/$XE/comments/$XR/index.md" && cmp -s "$W/xr.tracked" "$D/$APPROVED/$XE/comments/$XR/index.md" || fail "$PH $1: XE's comments, a trailing newline apart: one was lost"
+    restamped "$D/.trash/$N/index.md" "$PH $1 N"; [ "$(mcount "$D/.trash/$N")" = 1 ] || fail "$PH $1: N is half placed: want one merge comment"
+    grep -qx kept "$D/.trash/$N/comments/$NC2/index.md/keep.txt" && cmp -s "$W/nc2.tracked" "$D/$APPROVED/$N/comments/$NC2/index.md" || fail "$PH $1: N's second comment or the folder in its way was lost"
+    local x; for x in "\"XM base\" \`comments/$XQ/index.md\`" "\"XE base\" \`comments/$XR/index.md\`" "\"N new\" \`comments/$NC2/index.md\`"; do
+      grep -qF "$x" <<<"$OUT" || { echo "$OUT"; fail "$PH $1: the report doesn't name $x"; }; done
+    grep -qF "Left in a deleted lane, a different file already at its new place: " <<<"$OUT" && grep -qF "; both are kept, so that lane folder stays until you remove one." <<<"$OUT" \
+      && grep -qF 'FAILS validation' <<<"$OUT" && [ "$RC" = 1 ] || { echo "$OUT"; fail "$PH $1: the report doesn't say the files are kept in the deleted lane (rc $RC)"; }
+    if grep -qF 'nothing to resolve' <<<"$OUT" || grep -qF "$W" <<<"$OUT" || grep -q Errno <<<"$OUT"; then echo "$OUT"; fail "$PH $1: the report says nothing to resolve, or prints an absolute path or an error"; fi
+  }
+  passrc; collided "first run"; h=$(snap); passrc; [ "$(snap)" = "$h" ] || fail "$PH: a second run changed the board"; collided "second run"; echo "$OUT"
   # phase 7, no operation and nothing to place. (a) Issues deleted, re-created with the same uuid (a revert), F2 committed into it, then
   # its index.md removed by hand, uncommitted (`git rm`, then `rm`); (b) a uuid folder that never had an index.md, F1 committed in it;
   # (d) Proposed deleted, F4 committed into its folder, its index.md back in git's index but not on disk. Then (c) an untracked
