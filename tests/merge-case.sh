@@ -15,7 +15,8 @@
 #   lanegone: one side removes a whole lane with `git rm -r`, the other changes a card in it: to the trash, or its other live place
 #   laneadd: one side deletes a lane, the other adds a card to it or moves one in; git finishes, the pass places them
 #   blocked [phase...]: a plain file or a symlink where the pass needs a folder (phases: comments card trash attach restore stopped
-#   linkcomments linkcard deadlink linkattach linkstopped rerun vialink linkmc linkid linkattid linksame linkindex deadindex;
+#   linkcomments linkcard deadlink linkattach linkstopped rerun vialink linkmc linkid linkattid linksame linkindex deadindex
+#   ebdone ebtrash xatrash;
 #   default all)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; SK="$ROOT/skills"
@@ -683,8 +684,10 @@ blocked)
   # through a symlinked parent folder, the same report and placement as through its real path. linkmc: a symlink at
   # .trash/N/comments/<id> to an outside merge comment, never appended to. linkid, linkattid: a symlink at the folder holding a
   # moved file (.trash/N/comments/NC, Ideas/XA/attachments/XAT). linksame, linkindex, deadindex: a symlink at a file itself
-  # (.trash/N/comments/NC/index.md to the same bytes; .trash/N/index.md to other bytes; .trash/N/index.md to nothing)
-  PHASES="${3:-comments card trash attach restore stopped linkcomments linkcard deadlink linkattach linkstopped rerun vialink linkmc linkid linkattid linksame linkindex deadindex}"
+  # (.trash/N/comments/NC/index.md to the same bytes; .trash/N/index.md to other bytes; .trash/N/index.md to nothing).
+  # ebdone, ebtrash, xatrash: another home of the card behind a symlinked index.md (Done/EB, .trash/EB to an outside file;
+  # .trash/XA back to Approved/XA/index.md): never restored or placed a second time, the link named
+  PHASES="${3:-comments card trash attach restore stopped linkcomments linkcard deadlink linkattach linkstopped rerun vialink linkmc linkid linkattid linksame linkindex deadindex ebdone ebtrash xatrash}"
   for n in N NC XA XAT EB EC K Y; do eval "$n=$(uuid)"; done; while [[ "$K" > "$Y" ]]; do K=$(uuid); done
   card "$O" "$IDEAS" "$XA" "XA base" "$T0" "$BY0" "XA base body."; a="$O/$BN/$IDEAS/$XA/attachments/$XAT"; mkdir -p "$a"; printf 'XA-bytes' > "$a/blob.png"
   printf -- '---\nschema: 1\nkind: attachment\ntitle: "shot"\nextension: png\ncreated:  {at: %s, by: %s}\nmodified: {at: %s, by: %s}\n---\n' "$T0" "$BY0" "$T0" "$BY0" > "$a/index.md"
@@ -748,7 +751,7 @@ blocked)
       WHY="a symlink \`.trash/$N/index.md\` stands where a card file goes" ;;
     deadindex) link ".trash/$N/index.md" dead; WHY="a symlink \`.trash/$N/index.md\` stands where a card file goes" ;;
     esac
-    passrc; checked "N new" "$LEFT\"N new\" (the whole card: $WHY)"
+    passrc; case "$PH" in linkindex|deadindex) checked "N new" "Not re-homed: \"N new\" ($WHY)" ;; *) checked "N new" "$LEFT\"N new\" (the whole card: $WHY)" ;; esac
     [ "$(homes "$N")" = "$APPROVED/$N " ] && grep -q TOKEN_B_NC "$D/$APPROVED/$N/comments/$NC/index.md" || fail "$PH: N is not whole in Approved: $(homes "$N")"
     if grep -qF '"N new" to the trash' <<<"$OUT"; then echo "$OUT"; fail "$PH: N named as placed"; fi
     again "N new" "$WHY" ;;
@@ -803,6 +806,20 @@ blocked)
     grep -q TOKEN_B_NC "$D/$APPROVED/$N/comments/$NC/index.md" && [ "$(homes "$N")" = ".trash/$N " ] || { echo "$OUT"; fail "$PH: NC not left in Approved, or N not in the trash: $(homes "$N")"; }
     [ "$RC" = 1 ] || { echo "$OUT"; fail "$PH: exit $RC, want 1 (the left file is a second identity)"; }
     again "N new" "$WHY" ;;
+  ebdone|ebtrash|xatrash)  # one home only, no second copy, the link and its target unchanged, named; a second run a no-op
+    finished; case "$PH" in
+    ebdone) link "$DONE/$EB/index.md" file "$O/$BN/$IDEAS/$EB/index.md"; C=$EB; TT=${EB:0:8}; WANT="Not restored against a delete: \"${EB:0:8}\" (a symlink \`$DONE/$EB/index.md\`" ;;
+    ebtrash) printf 'OUTSIDE-FILE\n' > "$W/$PH.src"; link ".trash/$EB/index.md" file "$W/$PH.src"; C=$EB; TT=${EB:0:8}; WANT="Not restored against a delete: \"${EB:0:8}\" (a symlink \`.trash/$EB/index.md\`" ;;
+    xatrash) OUTSIDE="$W/$PH.outside"; mkdir -p "$OUTSIDE" "$D/.trash/$XA"; LINK="../../$APPROVED/$XA/index.md"; ln -s "$LINK" "$D/.trash/$XA/index.md"
+      PLAIN=".trash/$XA/index.md"; OUTSUM=$(osum); C=$XA; TT="XA base"; WANT="Not re-homed: \"XA base\" (a symlink \`.trash/$XA/index.md\`" ;;
+    esac
+    passrc; WANT="$WANT stands where a card file goes)"; checked "$TT" "$WANT"
+    if [ "$C" = "$EB" ]; then
+      [ -z "$(homes "$EB")" ] && grep -q TOKEN_B_EB "$D/$IDEAS/$EB/comments/$EC/index.md" || fail "$PH: EB restored beside its linked home: $(homes "$EB")"
+    else
+      [ "$(homes "$XA")" = "$APPROVED/$XA " ] && cmp -s "$O/$BN/$IDEAS/$XA/index.md" "$D/$APPROVED/$XA/index.md" || fail "$PH: XA placed beside its linked home, or its index.md changed: $(homes "$XA")"
+    fi
+    again "$TT" "$WANT" ;;
   vialink)
     finished; ln -s "$W" "$W/via"; M="$W/via/$PH"; passrc; VIA=$OUT; VRC=$RC; M="$W/$PH"
     [ "$VRC" = 0 ] && [ "$(homes "$N")" = ".trash/$N " ] && grep -qF '"N new" to the trash: its lane was deleted' <<<"$VIA" || { echo "$VIA"; fail "$PH: N not placed in the trash through the symlinked parent"; }

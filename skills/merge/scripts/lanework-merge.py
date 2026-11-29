@@ -1342,9 +1342,9 @@ def rehome(repo, notes, model):
 
 def disk_homes(repo, board, card):
     """Card folders for this uuid that hold an index.md on disk (lane/<card>, .trash/<card>, .trash/<lane>/<card>); a symlink
-    there is none (the pass then names it in its way)."""
+    there, live or dead, counts (rehome_card names it)."""
     root, out = os.path.join(repo, board), set()
-    real = lambda f: os.path.isfile(f) and not os.path.islink(f)
+    real = lambda f: os.path.isfile(f) or os.path.islink(f)
     for l in os.listdir(root):
         if is_uuid(l) and real(os.path.join(root, l, card, 'index.md')):
             out.add((l, card))
@@ -1373,6 +1373,12 @@ def rehome_card(repo, board, card, locs, held, notes, model, hist, solo=False, a
         return
     index_homes = {l for l, ps in locs.items() if '/'.join([board] + list(l) + ['index.md']) in ps}
     homes = disk_homes(repo, board, card)
+    link = next((p for p in ('/'.join([board] + list(l) + ['index.md']) for l in sorted(homes)) if os.path.islink(os.path.join(repo, p))), None)
+    if link:  # a home behind a symlinked index.md: nothing placed, restored or moved, the link named
+        real = [p for p in ('/'.join([board] + list(l) + ['index.md']) for l in sorted(index_homes)) if os.path.isfile(os.path.join(repo, p)) and not os.path.islink(os.path.join(repo, p))]
+        title = title_of(open(os.path.join(repo, real[0]), encoding='utf-8', errors='replace').read()) if real else card[:8]
+        blocked(notes, title, None, why_way(repo, '', link, p=link), 'skipped' if index_homes else 'unrestored')
+        return
     live = os.path.isfile(os.path.join(repo, board, 'index.md'))  # a board deleted whole: nothing is placed in it
     gone = [l for l in index_homes if live and len(l) == 2 and not is_trash(l) and lane_deleted(repo, board, l[0], hist)]
     if gone and len(index_homes) == 1:
