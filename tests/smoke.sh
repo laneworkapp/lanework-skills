@@ -1636,12 +1636,20 @@ sed 's/python3 -I -c/no-such-python-here -I -c/' "$SK/work/scripts/lint-ask.sh" 
 askf ob-bare3 "$BARE3"
 o=$("$NP/work/scripts/lint-ask.sh" "$T/ob-bare3.md" 2>/dev/null) && { echo "lint-ask passed a bare-phrase ask with no interpreter"; exit 1; }
 grep -q 'option check could not run' <<<"$o" || { echo "missing interpreter: want the could-not-run line, got:"; echo "$o"; exit 1; }
+STUB="$T/stubpy"; mkdir -p "$STUB"; printf '#!/bin/sh\nexit 0\n' > "$STUB/python3"; chmod +x "$STUB/python3"
+o=$(PATH="$STUB:$PATH" "$SK/work/scripts/lint-ask.sh" "$T/ob-bare3.md" 2>/dev/null) && { echo "lint-ask passed a bare-phrase ask with a stub python3 that prints nothing"; exit 1; }
+grep -q 'option check could not run' <<<"$o" || { echo "stub python3: want the could-not-run line, got:"; echo "$o"; exit 1; }
+askf ob-fake "- option-check-done
+- Wait while I try the drag check
+$RECAP"; ask_fail ob-fake "a body line equal to the sentinel" | grep -q 'not an option line' || { echo "a body line equal to the sentinel faked a clean run"; exit 1; }
 # the two-or-more rule on its own: the Recap line is the only bullet
 askf ob-only-recap "$RECAP"
 o=$(ask_fail ob-only-recap "Recap as the only option"); [ "$o" = "1 option line(s); options come two or more, each \`- Label: text\`" ] || { echo "want exactly the count line, got:"; echo "$o"; exit 1; }
 # Unicode spaces end the span as in the app, a decomposed first letter is not an ASCII letter
 NB=$(printf '\302\240'); E1=$(printf 'E\314\201')
 printf '@anyone Should the drag fix go in now?\n\n- Yes: Build it now\n%sWhy now: later.\n- No: Leave it out\n%s\n' "$NB" "$RECAP" > "$T/ob-nbsp.md"; ask_fail ob-nbsp "a no-break space before Why now:" >/dev/null
+ZW=$(printf '\342\200\213')
+printf '@anyone Should the drag fix go in now?\n\n- Yes: Build it now\n%sWhy now: later.\n- No: Leave it out\n%s\n' "$ZW" "$RECAP" > "$T/ob-zwsp.md"; ask_fail ob-zwsp "U+200B before Why now:" >/dev/null
 askf ob-comb "- ${E1}tude: Build it now
 - No: Leave it out
 $RECAP"; ask_fail ob-comb "E plus a combining accent" >/dev/null

@@ -46,8 +46,8 @@ import sys, unicodedata
 recap = sys.argv[1]
 def out(s):
     sys.stdout.buffer.write((s + "\n").encode("utf-8", "surrogateescape"))
-def trim(s):   # Swift .whitespaces: category Zs plus tab
-    z = lambda c: c == "\t" or unicodedata.category(c) == "Zs"
+def trim(s):   # Swift .whitespaces: category Zs, tab, U+200B
+    z = lambda c: c in "\t\u200b" or unicodedata.category(c) == "Zs"
     a, b = 0, len(s)
     while a < b and z(s[a]):
         a += 1
@@ -80,8 +80,11 @@ if bullets and good < 2:
     out("%d option line(s); options come two or more, each `- Label: text`" % good)
 if last is not None and last != recap:
     out("options must end with the standing line: " + recap)
+out("option-check-done")   # the last line of python output; a stub or a crash cannot print it, and a body line is only ever quoted after a prefix
 ' "$recap" 2>/dev/null); prc=$?
-[ "$prc" -eq 0 ] || say "the option check could not run (python3 exit $prc); nothing here was checked for options"
+if [ "$prc" -ne 0 ] || [ "$(printf '%s\n' "$opts" | tail -1)" != "option-check-done" ]; then
+  say "the option check could not run (python3 exit $prc); nothing here was checked for options"; opts=""
+else opts=$(printf '%s\n' "$opts" | sed '$d'); fi
 [ -z "$opts" ] || while IFS= read -r l; do say "$l"; done <<<"$opts"
 words=$(printf '%s\n' "$body" | grep -v -x -F -e "$recap" | wc -w | tr -d ' ')
 [ "$words" -lt 80 ] || say "$words words; an ask stays under 80"
