@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "Read the skills against the lane filter, list lane and stack weight changes"
-order: 2048
+order: 121856
 labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-11-29T02:28:00Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-11-29T03:22:10Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-11-29T03:31:33Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
 ---
 The app changed several lane keys on 2026-11-28, and the skills should be read against them once this board carries the new guide.
 
