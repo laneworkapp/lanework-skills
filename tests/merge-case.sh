@@ -14,11 +14,12 @@
 #   identical entries with no emoji), `modified` untouched
 #   lanegone: one side removes a whole lane with `git rm -r`, the other changes a card in it: to the trash, or its other live place
 #   laneadd: one side deletes a lane, the other adds a card to it or moves one in; git finishes, the pass places them
+#   blocked [phase...]: a plain file where the pass needs a folder (phases: comments card attach restore stopped; default all)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; SK="$ROOT/skills"
 VAL="$ROOT/Boards/Skills Pipeline.lanework"
-T="${1:?usage: merge-case.sh <dir> <mode>}"; MODE="${2:?merge, rebase, nodriver, clean, rebasemove, dirty, appside, delete, deleteadd, stamps, interrupt, reactions, lanegone or laneadd}"
-case "$MODE" in merge|rebase|nodriver|clean|rebasemove|dirty|appside|delete|deleteadd|stamps|interrupt|reactions|lanegone|laneadd) ;; *) echo "merge-case: unknown mode '$MODE'" >&2; exit 2 ;; esac
+T="${1:?usage: merge-case.sh <dir> <mode>}"; MODE="${2:?merge, rebase, nodriver, clean, rebasemove, dirty, appside, delete, deleteadd, stamps, interrupt, reactions, lanegone, laneadd or blocked}"
+case "$MODE" in merge|rebase|nodriver|clean|rebasemove|dirty|appside|delete|deleteadd|stamps|interrupt|reactions|lanegone|laneadd|blocked) ;; *) echo "merge-case: unknown mode '$MODE'" >&2; exit 2 ;; esac
 . "$SK/lanework/scripts/lib.sh"
 MRG="$SK/merge/scripts/lanework-merge.py"
 fail() { echo "merge-case ($MODE): $*" >&2; exit 1; }
@@ -669,6 +670,76 @@ laneadd)
   [ -f "$D/$IDEAS/$N2/index.md" ] && [ ! -f "$D/index.md" ] || fail "$PH: the harness did not leave N2 in a deleted board"
   h=$(snap); passrc; [ "$OUT" = "$NOTHING" ] && [ "$RC" = 0 ] && [ "$(snap)" = "$h" ] || { echo "$OUT"; fail "$PH: the pass acted in a deleted board"; }
   echo "$OUT"; exit 0 ;;
+blocked)
+  # a plain file (the person's) where the pass needs a folder; each phase a fresh clone. Side A removes Approved and removes EB
+  # whole; side B adds N (a comment NC) to Approved, moves XA (an attachment) bare into Approved, comments on EB. Git finishes.
+  # comments: N bound for .trash/N, a plain file at .trash/N/comments; card: one at .trash/N; attach: XA bound back to Ideas, one
+  # at Ideas/XA/attachments; restore: EB restored against its delete, one at Ideas/EB/attachments; stopped: K and Y edited on both
+  # sides of branches off the base (git stops on both), one at Ideas/K/comments, K resolved first
+  PHASES="${3:-comments card attach restore stopped}"
+  for n in N NC XA XAT EB EC K Y; do eval "$n=$(uuid)"; done; while [[ "$K" > "$Y" ]]; do K=$(uuid); done
+  card "$O" "$IDEAS" "$XA" "XA base" "$T0" "$BY0" "XA base body."; a="$O/$BN/$IDEAS/$XA/attachments/$XAT"; mkdir -p "$a"; printf 'XA-bytes' > "$a/blob.png"
+  printf -- '---\nschema: 1\nkind: attachment\ntitle: "shot"\nextension: png\ncreated:  {at: %s, by: %s}\nmodified: {at: %s, by: %s}\n---\n' "$T0" "$BY0" "$T0" "$BY0" > "$a/index.md"
+  full "$O" "$EB" EB; for n in K Y; do card "$O" "$IDEAS" "${!n}" "$n base" "$T0" "$BY0" "$n base body."; done
+  cm "$O" blbase; validate_board "$O" "blocked base"; G "$A" pull -q; G "$B" pull -q
+  G "$A" checkout -qb a2; for n in K Y; do card "$A" "$IDEAS" "${!n}" "$n base" "$TA" "$BYA" "$n body TOKEN_A_$n."; done; cm "$A" a2; G "$A" checkout -q main
+  G "$B" checkout -qb b2; for n in K Y; do card "$B" "$IDEAS" "${!n}" "$n base" "$TB" "$BYB" "$n body TOKEN_B_$n."; done; cm "$B" b2; G "$B" checkout -q main
+  G "$A" rm -rq "$BN/$APPROVED" "$BN/$IDEAS/$EB"; cm "$A" a1
+  card "$B" "$APPROVED" "$N" "N new" "$TB" "$BYB" "N body."; comment "$B/$BN/$APPROVED/$N" "$NC" "$TB" "$BYB" "N comment TOKEN_B_NC."
+  mvcard "$B" "$IDEAS" "$XA" "$APPROVED"; comment "$B/$BN/$IDEAS/$EB" "$EC" "$TB" "$BYB" "EB added TOKEN_B_EB."; cm "$B" b1
+  fresh() { # <clone from> <branch> <fetch from> <branch>
+    M="$W/$PH"; D="$M/$BN"; git clone -q -b "$2" "$1" "$M"; G "$M" config user.email m@t; G "$M" config user.name m
+    python3 "$MRG" install "$M" >/dev/null; G "$M" fetch -q "$3" "$4"
+  }
+  finished() { fresh "$A" main "$B" main; G "$M" merge -q --no-edit FETCH_HEAD >/dev/null 2>&1 || fail "$PH: git should finish by itself"; }
+  snap() { { (cd "$D" && find . -type f | LC_ALL=C sort | while IFS= read -r f; do shasum "$f"; done); G "$M" ls-files -s; } | shasum; }
+  passrc() { RC=0; OUT=$("$SK/merge/scripts/merge-board.sh" "$M" </dev/null 2>&1) || RC=$?; }
+  plain() { mkdir -p "$(dirname "$D/$1")"; printf 'PERSONS-PLAIN-FILE %s\n' "$PH" > "$D/$1"; cp "$D/$1" "$W/$PH.plain"; PLAIN=$1; }
+  homes() { (cd "$D" && find . -path "*/$1/index.md" | sed 's#^\./##; s#/index\.md$##' | LC_ALL=C sort | tr '\n' ' '); }
+  checked() { # <title> <text>: no error, the plain file as placed, the report names the card and the file in the way
+    if grep -q 'Errno\|Traceback' <<<"$OUT"; then echo "$OUT"; fail "$PH: an Errno or a traceback"; fi
+    cmp -s "$W/$PH.plain" "$D/$PLAIN" || fail "$PH: the plain file at $PLAIN was moved or changed"
+    grep -qF "\"$1\"" <<<"$OUT" && grep -qF "$2" <<<"$OUT" || { echo "$OUT"; fail "$PH: the report doesn't name \"$1\" with: $2"; }
+  }
+  again() { # the checks once more on a second run, which changes nothing
+    local h first=$OUT; h=$(snap); passrc; checked "$@"; [ "$(snap)" = "$h" ] || { echo "$OUT"; fail "$PH: a second run changed the board"; }; OUT=$first
+  }
+  LEFT='Left in a deleted lane, a different file already at its new place: '
+  for PH in $PHASES; do case "$PH" in
+  comments|card)
+    finished; [ "$PH" = comments ] && plain ".trash/$N/comments" || plain ".trash/$N"
+    WHY='a plain file `comments` stands where its merge comment goes'; [ "$PH" = card ] && WHY='a plain file stands where its card folder goes'
+    passrc; checked "N new" "$LEFT\"N new\" (the whole card: $WHY)"
+    [ "$(homes "$N")" = "$APPROVED/$N " ] && grep -q TOKEN_B_NC "$D/$APPROVED/$N/comments/$NC/index.md" || fail "$PH: N is not whole in Approved: $(homes "$N")"
+    if grep -qF '"N new" to the trash' <<<"$OUT"; then echo "$OUT"; fail "$PH: N named as placed"; fi
+    again "N new" "$WHY" ;;
+  attach)
+    finished; plain "$IDEAS/$XA/attachments"; passrc
+    WHY='a plain file `attachments` stands where a folder goes'
+    checked "XA base" "$LEFT\"XA base\" \`attachments/$XAT/blob.png\` ($WHY); \"XA base\" \`attachments/$XAT/index.md\` ($WHY); both are kept"
+    [ "$(homes "$XA")" = "$IDEAS/$XA " ] && grep -qF '"XA base" to Ideas: its lane was deleted' <<<"$OUT" || { echo "$OUT"; fail "$PH: XA's index.md is not in Ideas alone: $(homes "$XA")"; }
+    for f in blob.png index.md; do cmp -s "$O/$BN/$IDEAS/$XA/attachments/$XAT/$f" "$D/$APPROVED/$XA/attachments/$XAT/$f" || fail "$PH: XA's $f is not left in Approved"; done
+    [ "$RC" = 1 ] || { echo "$OUT"; fail "$PH: exit $RC, want 1 (the left files are a second identity)"; }
+    again "XA base" "$WHY" ;;
+  restore)
+    finished; plain "$IDEAS/$EB/attachments"; passrc; WHY='a plain file `attachments` stands where a folder goes'
+    checked "EB base" "Not restored against a delete: \"EB base\" ($WHY)."
+    [ -z "$(homes "$EB")" ] && grep -q TOKEN_B_EB "$D/$IDEAS/$EB/comments/$EC/index.md" || fail "$PH: EB was restored in part, or its added comment moved: $(homes "$EB")"
+    if grep -q 'Restored whole' <<<"$OUT"; then echo "$OUT"; fail "$PH: EB named as restored"; fi
+    again "EB base" "$WHY" ;;
+  stopped)
+    fresh "$A" a2 "$B" b2; if G "$M" merge -q --no-edit FETCH_HEAD >/dev/null 2>&1; then fail "$PH: the merge should stop on K and Y"; fi
+    plain "$IDEAS/$K/comments"; passrc; WHY='a plain file `comments` stands where a folder goes'
+    checked "K base" "Left unmerged, untouched: \"K base\" ($WHY)"
+    G "$M" diff --name-only --diff-filter=U | grep -qF "$K/index.md" && [ "$(homes "$K")" = "$IDEAS/$K " ] || fail "$PH: K is not left unmerged in Ideas"
+    [ -z "$(G "$M" diff --name-only --diff-filter=U | grep -F "$Y" || true)" ] && grep -q TOKEN_B_Y "$D/$IDEAS/$Y/index.md" && [ "$(mcount "$D/$IDEAS/$Y")" = 1 ] \
+      || { echo "$OUT"; fail "$PH: Y, the other card, is not merged"; }
+    if grep -qF 'Nothing is committed: commit the merge.' <<<"$OUT"; then echo "$OUT"; fail "$PH: the report says to commit with K unmerged"; fi
+    [ "$RC" = 1 ] || { echo "$OUT"; fail "$PH: exit $RC with a path unmerged"; }
+    again "K base" "$WHY" ;;
+  *) fail "unknown phase $PH" ;;
+  esac; echo "$PH: $OUT"; done
+  exit 0 ;;
 esac
 
 # ---- side A (earlier, except TR2)

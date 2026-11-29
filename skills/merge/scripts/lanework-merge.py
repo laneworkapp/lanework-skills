@@ -1031,25 +1031,49 @@ def keep_beside(repo, p, data, title, notes):
     notes['kept'].append('"%s" `%s` as `%s`' % (title, '/'.join(classify(p)['within'] or [name]), q))
 
 
-def blocked(notes, title, within):
-    """A card file left in a deleted lane's folder: a different file is already at its new place."""
-    b = '"%s" `%s`' % (title, within)
-    if b not in notes['blocked']:
-        notes['blocked'].append(b)
+def blocked(notes, title, within, why=None, key='blocked'):
+    """A card file not written: 'blocked', left in a deleted lane's folder, a different file already at its new place; or under
+    `key`, the report sentence of that case. within None: the whole card."""
+    b = '"%s"%s%s' % (title, ' `%s`' % within if within else '', ' (%s)' % why if why else '')
+    if b not in notes[key]:
+        notes[key].append(b)
 
 
-def place_gone(repo, board, card, loc, others, model, notes, fresh=True, fill=None, lines=(), note=True, gone_line=LANE_GONE):
+def in_way(repo, p):
+    """The nearest existing ancestor of repo path p when it is not a folder (a plain file where the pass needs one), repo-relative;
+    else None. The guards on p itself (keep_beside, lexists) never see a parent."""
+    d = os.path.dirname(os.path.join(repo, p))
+    while not os.path.lexists(d):
+        d = os.path.dirname(d)
+    return None if os.path.isdir(d) else os.path.relpath(d, repo)
+
+
+def why_way(card_dir, f, what='a folder'):
+    """The report's reason for a write under card_dir that the plain file f blocks."""
+    if f.startswith(card_dir + '/'):
+        return 'a plain file `%s` stands where %s goes' % (f[len(card_dir) + 1:], what)
+    return 'a plain file stands where its card folder goes'
+
+
+def place_gone(repo, board, card, loc, others, model, notes, fresh=True, fill=None, lines=(), note=True, gone_line=LANE_GONE,
+               title=None):
     """Move a card folder out of a lane git deleted, to gone_home: tracked files by `git mv`, untracked ones carried along, never
     over a file already there (keep_beside first, in a trash arrival): the same bytes there → the source dropped, the copy staged;
-    different → both kept, named. Then fill(new folder, arrival) writes what the caller adds.
+    different, or a plain file where a folder goes → both kept, named. Then fill(new folder, arrival) writes what the caller adds.
     A trash arrival (`fresh`, into .trash/): index.md restamped by the merge signer, gone_line after `lines` in the merge comment.
-    The emptied lane folder is pruned. note: the "Placed out of a deleted lane" line. -> (new location, title)"""
+    A plain file at the new folder, or where that merge comment goes → nothing moved, named. The emptied lane folder is pruned.
+    note: the "Placed out of a deleted lane" line. -> (new location or None, title)"""
     to = gone_home(repo, board, card, loc, others)
     src, dst = '/'.join([board] + list(loc)), '/'.join([board] + list(to))
     arrival = fresh and is_trash(to)
-    title = 'untitled'
-    if os.path.isfile(os.path.join(repo, src, 'index.md')):
-        title = title_of(open(os.path.join(repo, src, 'index.md'), encoding='utf-8', errors='replace').read())
+    if title is None:
+        title = 'untitled'
+        if os.path.isfile(os.path.join(repo, src, 'index.md')):
+            title = title_of(open(os.path.join(repo, src, 'index.md'), encoding='utf-8', errors='replace').read())
+    way = in_way(repo, dst + '/index.md') or ((lines or arrival) and in_way(repo, dst + '/comments/-/index.md'))
+    if way:  # the card stays whole where it is
+        blocked(notes, title, None, 'the whole card: ' + why_way(dst, way, 'its merge comment'))
+        return None, title
     held = tracked(repo, src)
     for root, _, fs in os.walk(os.path.join(repo, src)):
         for f in sorted(fs):
@@ -1065,6 +1089,9 @@ def place_gone(repo, board, card, loc, others, model, notes, fresh=True, fill=No
                     os.remove(os.path.join(repo, p))
                 else:  # a different file, or no regular file at all (a folder of that name): both kept
                     blocked(notes, title, p[len(src) + 1:])
+                continue
+            if in_way(repo, q):
+                blocked(notes, title, p[len(src) + 1:], why_way(dst, in_way(repo, q)))
                 continue
             os.makedirs(os.path.dirname(os.path.join(repo, q)), exist_ok=True)
             if p in held:
@@ -1190,8 +1217,6 @@ def process_card(repo, trees, revs, board, card, model, notes, um):
             extras.update(ex)
             losses += ls
             carried.append(p)
-    if carried:
-        notes['carried'].append('"%s" (%s)' % (title, ', '.join(carried)))
     if trash_arrival and 'index.md' in files:
         files['index.md'] = (files['index.md'][0], restamp(files['index.md'][1], model))
         losses.append({'line': LANE_GONE})
@@ -1205,6 +1230,14 @@ def process_card(repo, trees, revs, board, card, model, notes, um):
                 p = os.path.relpath(os.path.join(root, f), repo)
                 if p not in tracked:
                     strays.append((d, p))
+    if final_dir:  # a plain file where a folder goes: the card left unmerged and untouched, the pass carries on
+        for q in [final_dir + '/' + w for w in files] + list(extras) + [final_dir + p[len(d):] for d, p in strays] + \
+                ([final_dir + '/comments/-/index.md'] if losses else []):
+            if in_way(repo, q):
+                blocked(notes, title, None, why_way(final_dir, in_way(repo, q)), 'unmerged')
+                return None
+    if carried:
+        notes['carried'].append('"%s" (%s)' % (title, ', '.join(carried)))
     # write every final file first (in place), then remove what was not rewritten: an interruption leaves at
     # worst a second copy and the unmerged entries, never a lost edit, and a rerun resolves it
     added, written = [], set()
@@ -1338,9 +1371,9 @@ def rehome_card(repo, board, card, locs, held, notes, model, hist, solo=False, a
                                     % (title, ' and '.join('`%s`' % '/'.join(l) for l in sorted(homes | index_homes))))
             return
         earlier = earlier_place(repo, board, card, gone[0], hist)
-        place_gone(repo, board, card, gone[0], [earlier], model, notes, fresh=not is_trash(earlier),
-                   gone_line=LANE_GONE_SOLO if solo else LANE_GONE)
-        if again:  # its orphans, if any, follow it to the new home
+        to, _ = place_gone(repo, board, card, gone[0], [earlier], model, notes, fresh=not is_trash(earlier),
+                           gone_line=LANE_GONE_SOLO if solo else LANE_GONE)
+        if again and to:  # its orphans, if any, follow it to the new home
             rehome_card(repo, board, card, card_locs(repo, board, card), held, notes, model, hist, solo, False)
         return
     orphans = [l for l in locs if l not in index_homes]
@@ -1365,6 +1398,9 @@ def rehome_card(repo, board, card, locs, held, notes, model, hist, solo=False, a
                     os.path.isfile(os.path.join(repo, dst)) and open(os.path.join(repo, dst), 'rb').read() == open(os.path.join(repo, p), 'rb').read()):
                 blocked(notes, title, p[len(src) + 1:])  # a rerun after a collision names it again
             if os.path.lexists(os.path.join(repo, dst)) or not os.path.exists(os.path.join(repo, p)):
+                continue
+            if in_way(repo, dst):  # left where it is, named on every run
+                blocked(notes, title, p[len(src) + 1:], why_way(home, in_way(repo, dst)), 'blocked' if lane_gone(repo, board, l) else 'skipped')
                 continue
             os.makedirs(os.path.dirname(os.path.join(repo, dst)), exist_ok=True)
             git(repo, 'mv', '-k', '--', p, dst)
@@ -1403,6 +1439,12 @@ def restore_deleted(repo, board, card, loc, paths, notes, model):
         return
     line = 'One side deleted this card for good; the other added a comment, attachment or relation to it, so the whole card is kept.'
     written, ctitle = [], title_of(trees.blob(f['index.md'][1]).decode('utf-8', 'replace'))
+    src = '/'.join([board] + list(loc))
+    home = '/'.join([board] + list(gone_home(repo, board, card, loc, ()) if lane_gone(repo, board, loc) else loc))
+    for q in [home + '/' + w for w in f] + [home + p[len(src):] for p in paths] + [home + '/comments/-/index.md']:
+        if in_way(repo, q):  # restored whole or not at all: the added files stay where they are
+            blocked(notes, ctitle, None, why_way(home, in_way(repo, q)), 'unrestored')
+            return
 
     def fill(home, arrival):
         for w, (mode, objsha) in sorted(f.items()):
@@ -1419,7 +1461,7 @@ def restore_deleted(repo, board, card, loc, paths, notes, model):
         return list(written)
     if lane_gone(repo, board, loc):
         to, title = place_gone(repo, board, card, loc, (), model, notes, fresh=not is_trash(sl), fill=fill, lines=[line], note=False,
-                               gone_line=LANE_GONE_SOLO if op_state(repo)[0] is None else LANE_GONE)
+                               gone_line=LANE_GONE_SOLO if op_state(repo)[0] is None else LANE_GONE, title=ctitle)
         where = ', to the trash: its lane was deleted'
     else:
         home, where = '/'.join([board] + list(loc)), ''
@@ -1471,7 +1513,7 @@ def cmd_resolve(argv):
     how, base, theirs = op_state(repo)
     revs = (base, 'HEAD', theirs)
     trees = Trees(repo)
-    notes = {'placed': [], 'lanegone': [], 'comments': [], 'leftover': [], 'beside': [], 'carried': [], 'rehomed': [], 'skipped': [], 'restored': [], 'unrestored': [], 'kept': [], 'blocked': [], 'paths': 0}
+    notes = {'placed': [], 'lanegone': [], 'comments': [], 'leftover': [], 'beside': [], 'carried': [], 'rehomed': [], 'skipped': [], 'restored': [], 'unrestored': [], 'kept': [], 'blocked': [], 'unmerged': [], 'paths': 0}
     um = {p: s for p, s in unmerged(repo).items() if classify(p)} if how else {}
     boards = {classify(p)['board'] for p in um}
     cards, others = {}, []
@@ -1561,7 +1603,8 @@ def cmd_resolve(argv):
             what = ' and '.join(x for x, y in (('placement', notes['lanegone']), ('re-home', notes['rehomed']), ('restore', notes['restored'])) if y)
             s.append('Other changes were already staged (%d path%s); the %s is staged alongside them, so commit the %s paths alone if they are not yours to commit.' % (len(staged_before), '' if len(staged_before) == 1 else 's', what, what))
     else:
-        s.append('Board merge%s: %d unmerged board path%s resolved.' % (' (%s)' % how if how else '', notes['paths'], '' if notes['paths'] == 1 else 's'))
+        s.append('Board merge%s: %s%d unmerged board path%s resolved.' % (' (%s)' % how if how else '', '%d of ' % (notes['paths'] - len(left)) if left else '',
+                                                                       notes['paths'], '' if notes['paths'] == 1 else 's'))
         if notes['placed']:
             s.append('Placed by the later stamp: %s.' % ', '.join(notes['placed']))
         if notes['lanegone']:
@@ -1582,6 +1625,8 @@ def cmd_resolve(argv):
             s.append('Uncommitted edits carried into the merge as ours, and staged: %s.' % '; '.join(notes['carried']))
     if notes['skipped']:
         s.append('Not re-homed: %s.' % '; '.join(notes['skipped']))
+    if notes['unmerged']:
+        s.append('Left unmerged, untouched: %s; remove that file, then run merge-board.sh again.' % '; '.join(notes['unmerged']))
     if notes['unrestored']:
         s.append('Not restored against a delete: %s.' % '; '.join(notes['unrestored']))
     if notes['kept']:
@@ -1596,7 +1641,9 @@ def cmd_resolve(argv):
         s.append(' '.join(v + '.' for v in vals))
     if other:
         s.append('Conflicts outside any board are left for you: %s.' % ', '.join(other))
-    if how:
+    if how and left:
+        s.append('Nothing is committed, and %d board path%s still unmerged: do not commit yet.' % (len(left), ' is' if len(left) == 1 else 's are'))
+    elif how:
         s.append('Nothing is committed: %s.' % ('commit the merge' if how == 'merge' else 'run git %s --continue' % how))
     if how == 'rebase':
         s.append('After the rebase finishes, run merge-board.sh once more and commit the re-home.')
