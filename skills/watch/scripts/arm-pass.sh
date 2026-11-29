@@ -36,7 +36,8 @@
 # Exit 0 = swept. Exit 1 = `lease.sh list` failed or is missing (above). Exit 2 = usage or setup, nothing printed:
 # no argument, not a board, no board-kinds.md (when no lane titles are given).
 # Owner = no `by`, or `by.kind: human` (either quote). CRLF files are read. Every comment's `created.at` orders the thread,
-# read only from a UTC stamp (`...Z`, fractions read to the second): an offset stamp is unreadable.
+# sorted by its stamp as written; the strict read (a UTC stamp `...Z`, fractions read to the second: an offset stamp is
+# unreadable, as in the lint) applies only where a stamp decides an ask, an owner answer to an ask, or a trial record.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lib.sh"
 USAGE="usage: arm-pass.sh <board> [<agent lane title>...]"
@@ -63,10 +64,11 @@ KINDS="$(dirname "${BASH_SOURCE[0]}")/../../lanework/references/board-kinds.md"
 has_waiting() { awk '{ sub(/\r$/, "") } NR == 1 && $0 == "---" { fm = 1; next } fm && $0 == "---" { exit } fm && /^waiting:/ { f = 1; exit } END { exit !f }' "$1"; }
 title_of() { local t; t=$(strip_quotes "$(fm_value "$1" title)"); printf '%s' "${t:--}"; }
 
-# row <comment index.md>: "<at>|<author>|<in-reply-to>|<created.by.session of an agent other than the app, else empty>|<1 if created.by.kind is agent>|<1 if the body has a > quote and a **Given**: line outside a code fence>|<first body line>"
+# row <comment index.md>: "<at>|<at if a UTC stamp, else empty>|<author>|<in-reply-to>|<created.by.session of an agent other than the app, else empty>|<1 if created.by.kind is agent>|<1 if the body has a > quote and a **Given**: line outside a code fence>|<first body line>"
 row() {
   awk '
-    function flush() { if (key == "created") { at = ""; if (match(blk, /at: *["\x27]?[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9](\.[0-9]+)?Z/)) { at = substr(blk, RSTART, RLENGTH); sub(/at: *["\x27]?/, "", at); sub(/\.[0-9]+Z$/, "Z", at) }
+    function flush() { if (key == "created") { at = ""; if (match(blk, /at: *["\x27]?[^,}"\x27 ]+/)) { at = substr(blk, RSTART, RLENGTH); sub(/at: *["\x27]?/, "", at); sub(/\.[0-9]+Z$/, "Z", at) }
+      uat = ""; if (match(blk, /at: *["\x27]?[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9](\.[0-9]+)?Z/)) { uat = substr(blk, RSTART, RLENGTH); sub(/at: *["\x27]?/, "", uat); sub(/\.[0-9]+Z$/, "Z", uat) }
       who = (blk !~ /by:/ || blk ~ /kind: *["\x27]?human/) ? "owner" : (blk ~ /name: *["\x27]?board["\x27]?[ ,}]/ ? "board" : "agent")
       if (match(blk, /session: *("[^"]*"|\x27[^\x27]*\x27|[^,}|]*)/)) { ses = substr(blk, RSTART, RLENGTH); sub(/^session: */, "", ses); gsub(/^["\x27]|["\x27]$/, "", ses); sub(/[ \t]+$/, "", ses); gsub(/\|/, "/", ses) }
       b2 = blk; sub(/session: *("[^"]*"|\x27[^\x27]*\x27|[^,}|]*)/, "", b2); nm = ""
@@ -84,7 +86,7 @@ row() {
     n >= 2 && /^[ \t]*(```|~~~)/ { fence = !fence; next }
     n >= 2 && !fence && /^>[ \t]*[^ \t]/ { q = 1 }
     n >= 2 && !fence && /^\*\*Given\*\*:/ { g = 1 }
-    END { printf "%s|%s|%s|%s|%d|%d|%s\n", at, who, rep, ses, isag, (q && g) + 0, first }
+    END { printf "%s|%s|%s|%s|%s|%d|%d|%s\n", at, uat, who, rep, ses, isag, (q && g) + 0, first }
   ' "$1"
 }
 
@@ -122,12 +124,12 @@ done | sort -n | while IFS=$'\t' read -r _ lane; do
     done | awk -F'|' '{ print $3 "|" $0 }' | sort | cut -d'|' -f2-)
     own_uuid=; own_path=; st_sess=; st_path=; ask_uuid=; ask_at=; ask_path=
     declare -a replies=() own_ats=() own_reps=() trial_reps=()
-    while IFS='|' read -r uuid path at who rep ses isag qt first; do
+    while IFS='|' read -r uuid path at uat who rep ses isag qt first; do
       [ -n "$uuid" ] || continue
-      if [ "$isag" = 1 ] && [ -n "$at" ]; then case "$first" in @*) ask_uuid=$uuid; ask_at=$at; ask_path="${path#"$BOARD"/}/index.md" ;; esac; fi   # rows are in (at, uuid) order: the last ask is the newest
-      if [ "$who" = owner ] && [ -n "$at" ]; then own_ats+=("$at"); own_reps+=("$rep"); fi
+      if [ "$isag" = 1 ] && [ -n "$uat" ]; then case "$first" in @*) ask_uuid=$uuid; ask_at=$uat; ask_path="${path#"$BOARD"/}/index.md" ;; esac; fi   # rows are in (at, uuid) order: the last ask is the newest
+      if [ "$who" = owner ] && [ -n "$uat" ]; then own_ats+=("$uat"); own_reps+=("$rep"); fi
       [ -z "$ses" ] || { st_sess=$ses; st_path="${path#"$BOARD"/}/index.md"; }   # the latest agent comment with a session, rows in time order
-      [ "$isag" = 1 ] && [ "$qt" = 1 ] && [ -n "$rep" ] && trial_reps+=("$rep")   # the trial's ruling record, in reply to an ask
+      [ "$isag" = 1 ] && [ "$qt" = 1 ] && [ -n "$uat" ] && [ -n "$rep" ] && trial_reps+=("$rep")   # the trial's ruling record, in reply to an ask
       [ "$who" = board ] && continue   # the app'"'"'s move receipt: no reply
       [ "$who" = owner ] && { own_uuid=$uuid; own_path="${path#"$BOARD"/}/index.md"; }
       [ "$who" = agent ] && [ -n "$rep" ] && replies+=("$rep")

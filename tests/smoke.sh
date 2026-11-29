@@ -2501,6 +2501,22 @@ acard Ideas $AKH "Ideas: ask, then a comment by with no kind" 13312; acom Ideas 
 acard Ideas $AKI "Ideas: ask stamped with an offset" 14336; acom Ideas $AKI f3000000-0000-4000-8000-000000000012 "2026-11-28T10:00:00+01:00" "$AGENT" "" "@anyone Which one?"
 acard Ideas $AKJ "Ideas: CRLF card with waiting" 15360; acom Ideas $AKJ f3000000-0000-4000-8000-000000000013 "$OLD2H" "$AGENT" "" "@anyone Which one?"
 AW_SINCE="$OLD2H" perl -0pi -e 's/\n---\nBody/\nwaiting: {for: anyone, since: $ENV{AW_SINCE}, comment: f3000000-0000-4000-8000-000000000013}\n---\nBody/; s/\n/\r\n/g' "$(alane Ideas)/$AKJ/index.md"
+# a trial record closes an ask only when it is a real record: readable stamp, a quote with text, outside a fence, in reply to the newest ask itself
+AKK=e3000000-0000-4000-8000-000000000014; AKM=e3000000-0000-4000-8000-000000000015; AKN=e3000000-0000-4000-8000-000000000016
+AKP=e3000000-0000-4000-8000-000000000017; AKQ=e3000000-0000-4000-8000-000000000018; AKR=e3000000-0000-4000-8000-000000000019
+AKT=e3000000-0000-4000-8000-00000000001a; AKX=e3000000-0000-4000-8000-00000000001b
+mk_trial() { # <uuid-suffix> <title> <order> <reply at> <reply body>: an ask, then a reply to it by an agent
+  acard Ideas "e3000000-0000-4000-8000-0000000000$1" "$2" "$3"; acom Ideas "e3000000-0000-4000-8000-0000000000$1" "f3000000-0000-4000-8000-0000000000$1" "$OLD3H" "$AGENT" "" "@anyone Which one?"
+  acom Ideas "e3000000-0000-4000-8000-0000000000$1" "f3000000-0000-4000-8000-0000000001$1" "$4" "$AGENT" "f3000000-0000-4000-8000-0000000000$1" "$5"; }
+mk_trial 14 "Ideas: trial record stamped with an offset" 16384 "2026-11-28T08:00:00+01:00" "$TRIAL"
+mk_trial 15 "Ideas: trial record with an empty quote" 17408 "$OLD2H" $'**Owner ruled off the board.**\n\n>\n\n**Given**: the owner, in chat'
+mk_trial 16 "Ideas: trial record inside a backtick fence" 18432 "$OLD2H" $'```\n> Go with the first.\n**Given**: the owner, in chat\n```'
+mk_trial 19 "Ideas: trial record inside a tilde fence" 19456 "$OLD2H" $'~~~\n> Go with the first.\n**Given**: the owner, in chat\n~~~'
+acard Ideas $AKP "Ideas: second ask after a trial record" 20480; acom Ideas $AKP f3000000-0000-4000-8000-000000000017 "$OLD3H" "$AGENT" "" "@anyone Which one?"; acom Ideas $AKP f3000000-0000-4000-8000-000000000117 "$OLD2H" "$AGENT" f3000000-0000-4000-8000-000000000017 "$TRIAL"; acom Ideas $AKP f3000000-0000-4000-8000-000000000217 "$NOWS" "$AGENT" "" "@anyone And then?"
+acard Ideas $AKQ "Ideas: trial record in reply to another uuid" 21504; acom Ideas $AKQ f3000000-0000-4000-8000-000000000018 "$OLD3H" "$AGENT" "" "@anyone Which one?"; acom Ideas $AKQ f3000000-0000-4000-8000-000000000118 "$OLD2H" "$AGENT" f3000000-0000-4000-8000-0000000009ff "$TRIAL"
+# a stamp that is not UTC still orders the thread: it decides no ask, but it is the newest owner comment, unanswered; and the newest session comment
+acard Ideas $AKT "Ideas: owner comment stamped with an offset, newest" 22528; acom Ideas $AKT f3000000-0000-4000-8000-00000000001a "$OLD3H" "$HUMAN" "" "Why?"; acom Ideas $AKT f3000000-0000-4000-8000-00000000011a "$OLD2H" "$AGENT" f3000000-0000-4000-8000-00000000001a "Because."; acom Ideas $AKT f3000000-0000-4000-8000-00000000021a "2099-01-01T00:00:00+01:00" "" "" "And now?"
+acard Active $AKX "Active: worked, newer session comment stamped with an offset" 23552; acom Active $AKX f3000000-0000-4000-8000-00000000001b "$OLD3H" "$AWS" "" "Building."; acom Active $AKX f3000000-0000-4000-8000-00000000011b "2099-01-01T00:00:00+01:00" "$AWS" "" "Still building."
 AKO=$("$AP" "$AB") || { echo "arm-pass.sh on the unmarked board failed"; exit 1; }
 AKL=$(basename "$(alane Ideas)"); AKS=$(basename "$(alane Shaping)"); AKV=$(basename "$(alane Active)")
 ukp() { printf 'unmarked\t%s\t%s\t%s\t%s\t-\t%s/%s/comments/%s/index.md\n' "$AN" "$1" "$2" "$3" "$4" "$1" "$5"; }
@@ -2512,20 +2528,36 @@ exp=$(ukp $AK1 Ideas "Ideas: ask, no mark" $AKL f3000000-0000-4000-8000-00000000
   ukp $AKB Ideas "Ideas: ask, human comment older" $AKL f3000000-0000-4000-8000-00000000000b
   ukp $AKD Ideas "Ideas: ask and human comment, same second" $AKL f3000000-0000-4000-8000-00000000000d
   ukp $AKG Ideas "Ideas: ask closed by a plain relayed ruling" $AKL f3000000-0000-4000-8000-000000000010
-  ukp $AKH Ideas "Ideas: ask, then a comment by with no kind" $AKL f3000000-0000-4000-8000-000000000011)
+  ukp $AKH Ideas "Ideas: ask, then a comment by with no kind" $AKL f3000000-0000-4000-8000-000000000011
+  ukp $AKK Ideas "Ideas: trial record stamped with an offset" $AKL f3000000-0000-4000-8000-000000000014
+  ukp $AKM Ideas "Ideas: trial record with an empty quote" $AKL f3000000-0000-4000-8000-000000000015
+  ukp $AKN Ideas "Ideas: trial record inside a backtick fence" $AKL f3000000-0000-4000-8000-000000000016
+  ukp $AKR Ideas "Ideas: trial record inside a tilde fence" $AKL f3000000-0000-4000-8000-000000000019
+  ukp $AKP Ideas "Ideas: second ask after a trial record" $AKL f3000000-0000-4000-8000-000000000217
+  ukp $AKQ Ideas "Ideas: trial record in reply to another uuid" $AKL f3000000-0000-4000-8000-000000000018)
 got=$(grep '^unmarked	' <<<"$AKO" | sort || true)
 [ "$got" = "$(sort <<<"$exp")" ] || { echo "arm-pass.sh unmarked lines:"; echo "want:"; sort <<<"$exp"; echo "got:"; echo "$got"; exit 1; }
-[ "$(grep -c '^unmarked	' <<<"$AKO")" = 9 ] || { echo "arm-pass.sh: want nine unmarked lines:"; echo "$AKO"; exit 1; }
+[ "$(grep -c '^unmarked	' <<<"$AKO")" = 15 ] || { echo "arm-pass.sh: want fifteen unmarked lines:"; echo "$AKO"; exit 1; }
 ok "arm-pass.sh: an ask with no owner comment after or in reply to it and no waiting prints one unmarked line naming the ask, in any lane but Done (newest ask only; an agent's reply or a withdrawal answers nothing); marked, answered, record-only and Done print none; the trial's ruling record closes an ask (a plain relayed ruling does not), a Rejected lane is not swept, an offset stamp is unreadable, a by with no kind is no owner, a CRLF card's waiting counts"
 ! grep -q "^arm	$AN	$AK2	" <<<"$AKO" || { echo "unmarked card $AK2 still prints arm:"; echo "$AKO"; exit 1; }
 [ "$(grep "	$AKA	" <<<"$AKO" | cut -f1 | paste -sd, -)" = "unmarked,unstaked" ] || { echo "want unmarked then unstaked for $AKA:"; echo "$AKO"; exit 1; }
+AKAP=$(printf 'comment\t%s\t%s\tIdeas\tIdeas: owner comment stamped with an offset, newest\towner\t%s/%s/comments/%s/index.md' "$AN" $AKT $AKL $AKT f3000000-0000-4000-8000-00000000021a)
+grep -qxF "$AKAP" <<<"$AKO" || { echo "an offset-stamped newest owner comment must still print comment:"; echo "want: $AKAP"; echo "$AKO"; exit 1; }
+AKUS=$(printf 'unstaked\t%s\t%s\tActive\tActive: worked, newer session comment stamped with an offset\t-\t%s/%s/comments/%s/index.md' "$AN" $AKX $AKV $AKX f3000000-0000-4000-8000-00000000011b)
+grep -qxF "$AKUS" <<<"$AKO" || { echo "unstaked must name the newest session comment whatever its stamp:"; echo "want: $AKUS"; echo "$AKO"; exit 1; }
+ok "arm-pass.sh: a stamp that is not UTC still orders the thread: an offset-stamped owner comment that is newest and unanswered prints comment, and unstaked names the newest session comment"
+# the none rows are read when lane titles are passed too: an open ask in Rejected still prints no unmarked line
+AKT2=$("$AP" "$AB" Shaping Approved Active) || { echo "arm-pass.sh with lane titles failed"; exit 1; }
+! grep -q "^unmarked	$AN	$AKF	" <<<"$AKT2" || { echo "lane titles given: Rejected still prints unmarked:"; echo "$AKT2"; exit 1; }
+[ "$(grep -c '^unmarked	' <<<"$AKT2")" = 15 ] || { echo "lane titles given: want fifteen unmarked lines:"; echo "$AKT2"; exit 1; }
+ok "arm-pass.sh: with lane titles passed, the none lanes of board-kinds.md are still not swept for unmarked asks"
 ok "arm-pass.sh: an unmarked card in an agent lane is no arm (it waits on the owner); one with no lease worked by a session prints unmarked then unstaked"
 # the lint and the arming pass name the same cards: the arming pass's unmarked cards are the lint's NO-QUOTE cards minus Done and the none lanes (Rejected)
 LWO=$("$SK/work/scripts/lint-waiting-clears.sh" "$AB") || true
 LWC=$(awk '$1 == "NO-QUOTE" { print $2 }' <<<"$LWO" | sort); AKC2=$(awk -F'\t' '$1 == "unmarked" { print $3 }' <<<"$AKO" | sort)
 [ "$LWC" = "$(printf '%s\n%s\n%s\n' "$AKC2" "$AK7" "$AKF" | sort)" ] || { echo "lint-waiting-clears.sh and arm-pass.sh name different cards:"; echo "lint:"; echo "$LWC"; echo "arm-pass:"; echo "$AKC2"; exit 1; }
 [ "$(awk 'NF == 3 && $1 == "QUOTED" { print $2 }' <<<"$LWO")" = "$AKE" ] || { echo "lint-waiting-clears.sh: want QUOTED for $AKE only:"; echo "$LWO"; exit 1; }
-for u in $AKE $AKF $AKI $AKJ; do ! grep -q "^unmarked	$AN	$u	" <<<"$AKO" || { echo "arm-pass.sh prints unmarked for $u:"; echo "$AKO"; exit 1; }; done
+for u in $AKE $AKF $AKI $AKJ $AKT; do ! grep -q "^unmarked	$AN	$u	" <<<"$AKO" || { echo "arm-pass.sh prints unmarked for $u:"; echo "$AKO"; exit 1; }; done
 ok "lint-waiting-clears.sh and arm-pass.sh name the same cards on one fixture (the lint also lists Done and Rejected; the trial record is QUOTED there and no unmarked line here)"
 validate "$AB" >/dev/null; ok "the unmarked fixture board validates"
 }
