@@ -2,13 +2,10 @@
 schema: 1
 kind: card
 title: "Merge: a plain file where a folder is needed leaves a re-homed card half placed"
-order: 3072
+order: 124928
 labels: [{text: "merge", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-11-29T00:46:17Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-11-29T03:33:14Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-11-29T04:03:12Z
+modified: {at: 2026-11-29T05:16:04Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 When the placement pass has to move a card and a plain file sits where one of the card's folders must go, the pass stops halfway through that card. No text is lost, but the card ends up split across two folders, and in a stopped merge the whole pass dies with a Python traceback.
 

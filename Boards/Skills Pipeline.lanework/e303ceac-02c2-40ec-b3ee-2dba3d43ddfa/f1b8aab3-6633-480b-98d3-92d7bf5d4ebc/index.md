@@ -2,13 +2,10 @@
 schema: 1
 kind: card
 title: "Healer: catch up to heal v9, with the stack weight fit"
-order: 2048
+order: 123904
 labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-11-28T23:11:29Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-11-29T03:05:30Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-11-29T03:35:29Z
+modified: {at: 2026-11-29T05:16:03Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 The plugin healer, `skills/lanework/scripts/heal-board.py`, moves from heal version 6 to 9 so it gives the same answers as the app: it gains the three rules the app added since, ending with H20, which fits a lane stack whose weights run above 12 into 1 to 12.
 
