@@ -519,16 +519,19 @@ laneadd)
   # git finishing on its own with a card left in a lane the other side deleted. Side A: moves C4 out of Approved into Ideas,
   # removes Approved (`git rm -r`, G1 with it), edits XE in Ideas, moves Active into .trash/. Side B, one commit: removes Done,
   # adds N to Approved, moves XM (bare), XE (bare) and XB (and edits it) from Ideas into Approved, comments on C4 in Approved,
-  # adds NT to Active. Branches a2/b2 add conflicts elsewhere: K edited on both, G1 edited on B.
-  for n in N NT XM XE XB C4 C4C K G1; do eval "$n=$(uuid)"; done
+  # adds NT to Active, comments NC on N. XM carries a base comment XQ. Branches a2/b2 add conflicts elsewhere: K edited on both,
+  # G1 edited on B.
+  for n in N NT XM XE XB C4 C4C K G1 NC XQ; do eval "$n=$(uuid)"; done
   for n in XM XE XB K; do card "$O" "$IDEAS" "${!n}" "$n base" "$T0" "$BY0" "$n base body."; done
+  comment "$O/$BN/$IDEAS/$XM" "$XQ" "$T0" "$BY0" "XM base comment."
   for n in C4 G1; do card "$O" "$APPROVED" "${!n}" "$n base" "$T0" "$BY0" "$n base body."; done
   cm "$O" labase; validate_board "$O" "laneadd base"; G "$A" pull -q; G "$B" pull -q
   mvcard "$A" "$APPROVED" "$C4" "$IDEAS"; G "$A" rm -rq "$BN/$APPROVED"; card "$A" "$IDEAS" "$XE" "XE base" "$TA" "$BYA" "XE body TOKEN_A_XE."
   mkdir -p "$A/$BN/.trash"; G "$A" mv "$BN/$ACTIVE" "$BN/.trash/$ACTIVE"; cm "$A" a1
   G "$B" rm -rq "$BN/$DONE"; card "$B" "$APPROVED" "$N" "N new" "$TB" "$BYB" "N body TOKEN_B_N."
   for n in XM XE XB; do mvcard "$B" "$IDEAS" "${!n}" "$APPROVED"; done; card "$B" "$APPROVED" "$XB" "XB base" "$TB" "$BYB" "XB body TOKEN_B_XB."
-  comment "$B/$BN/$APPROVED/$C4" "$C4C" "$TB" "$BYB" "C4 comment TOKEN_B_C4."; card "$B" "$ACTIVE" "$NT" "NT new" "$TB" "$BYB" "NT body."; cm "$B" b1
+  comment "$B/$BN/$APPROVED/$C4" "$C4C" "$TB" "$BYB" "C4 comment TOKEN_B_C4."; card "$B" "$ACTIVE" "$NT" "NT new" "$TB" "$BYB" "NT body."
+  comment "$B/$BN/$APPROVED/$N" "$NC" "$TB" "$BYB" "N comment TOKEN_B_NC."; cm "$B" b1
   G "$A" checkout -qb a2; card "$A" "$IDEAS" "$K" "K base" "$TA" "$BYA" "K body TOKEN_A_K."; cm "$A" a2; G "$A" checkout -q main
   G "$B" checkout -qb b2; card "$B" "$IDEAS" "$K" "K base" "$TB" "$BYB" "K body TOKEN_B_K."
   card "$B" "$APPROVED" "$G1" "G1 base" "$TB" "$BYB" "G1 body TOKEN_B_G1."; cm "$B" b2; G "$B" checkout -q main
@@ -549,7 +552,8 @@ laneadd)
     local n id
     [ -f "$D/.trash/$N/index.md" ] || fail "$PH: N is not in .trash/ ($(cd "$D" && find . -type d -name "$N"))"
     grep -q TOKEN_B_N "$D/.trash/$N/index.md" || fail "$PH: N's body is not in the trashed card"; restamped "$D/.trash/$N/index.md" "$PH N"
-    [ "$(mcount "$D/.trash/$N")" = 1 ] && grep -rqF "$LANE_GONE_LINE" "$D/.trash/$N/comments" || fail "$PH: N: want one merge comment saying its lane was deleted"
+    [ "$(mcount "$D/.trash/$N")" = 1 ] && grep -rqF "$LANE_GONE_LINE" "$D/.trash/$N/comments" || fail "$PH: N: want one merge comment saying: $LANE_GONE_LINE"
+    grep -q TOKEN_B_NC "$D/.trash/$N/comments/$NC/index.md" 2>/dev/null || fail "$PH: N's comment did not move with it"
     for n in XM XE XB; do
       id=${!n}; [ -f "$D/$IDEAS/$id/index.md" ] || fail "$PH: $n is not back in Ideas ($(cd "$D" && find . -type d -name "$id"))"
       if grep -qF 'session: "merge"' "$D/$IDEAS/$id/index.md"; then fail "$PH: $n was restamped, but it went back to a live lane"; fi
@@ -569,7 +573,9 @@ laneadd)
     local h; h=$(snap); local first=$OUT; pass "$PH, second run"; [ "$(snap)" = "$h" ] || { echo "$OUT"; fail "$PH: a second run of the pass changed the board"; }
     if grep -q 'Placed out of a deleted lane' <<<"$OUT"; then echo "$OUT"; fail "$PH: a second run placed a card again"; fi; OUT=$first
   }
-  LANE_GONE_LINE='Its lane was deleted on the other side, so the card is in the trash.'
+  # the merge comment's line: no operation in progress, so no other side to name; a stopped merge names it
+  SOLO_LINE='Its lane was deleted, so the card is in the trash.'; OTHER_LINE='Its lane was deleted on the other side, so the card is in the trash.'
+  LANE_GONE_LINE=$SOLO_LINE
   # phase 1: a merge git finishes alone
   PH=merge; fresh "$A" main "$B" main
   G "$M" merge -q --no-edit FETCH_HEAD >/dev/null 2>&1 || fail "merge: git should finish by itself"
@@ -581,11 +587,12 @@ laneadd)
   G "$M" commit -qm place; clean_status "$PH"; validate_board "$M" "$PH"; echo "$OUT"
   # phase 2: a merge git stops on K (both edited) and G1 (edited against its lane's delete); a hand-made index.md already sits at
   # .trash/G1, where the pass writes G1: kept beside as index.local.md
-  PH=stopped; fresh "$A" a2 "$B" b2
+  PH=stopped; fresh "$A" a2 "$B" b2; LANE_GONE_LINE=$OTHER_LINE
   if G "$M" merge -q --no-edit FETCH_HEAD >/dev/null 2>&1; then fail "stopped: the merge should stop on K and G1"; fi
   person "$G1"; passrc; [ -z "$(G "$M" diff --name-only --diff-filter=U)" ] || fail "$PH: unmerged paths left"; placed 0
   grep -qF '"G1 base" to the trash: its lane was deleted' <<<"$OUT" && grep -qF 'Nothing is committed: commit the merge.' <<<"$OUT" || { echo "$OUT"; fail "$PH: the report"; }
   kept "$G1" "G1 base"; G "$M" commit -q --no-edit; clean_status "$PH"; inhead TOKEN_A_K TOKEN_B_K TOKEN_B_G1; validate_board "$M" "$PH"; echo "$OUT"
+  LANE_GONE_LINE=$SOLO_LINE
   # phase 3: a rebase of A onto B; phase 4: a cherry-pick of B's commit onto A. Git finishes both.
   PH=rebase; fresh "$A" main "$B" main; G "$M" rebase -q FETCH_HEAD >/dev/null 2>&1 || fail "rebase: git should finish by itself"
   passrc; placed 0; G "$M" commit -qm place; clean_status "$PH"; validate_board "$M" "$PH"; echo "$OUT"
@@ -598,6 +605,57 @@ laneadd)
   grep -qF 'Left on disk: the deleted lane "Done" still holds files git does not track (draft.txt); the app skips that folder, so move them into a card or delete it.' <<<"$OUT" \
     || { echo "$OUT"; fail "$PH: the report doesn't name the kept lane folder"; }
   [ "$(cat "$D/$DONE/draft.txt")" = "my draft" ] && [ "$(ls -A "$D/$DONE")" = draft.txt ] || fail "$PH: the untracked draft.txt was touched"
+  echo "$OUT"
+  # phase 6: files already where a placement moves to. A copy of N's comment, the same bytes, at .trash/N: the source is dropped and
+  # the copy staged. A different comment of the person's at Ideas/XM/comments/XQ: both kept, named, so Approved's folder stays.
+  PH=collide; fresh "$A" main "$B" main; G "$M" merge -q --no-edit FETCH_HEAD >/dev/null 2>&1 || fail "collide: git should finish by itself"
+  mkdir -p "$D/.trash/$N/comments/$NC"; cp "$D/$APPROVED/$N/comments/$NC/index.md" "$D/.trash/$N/comments/$NC/index.md"
+  comment "$D/$IDEAS/$XM" "$XQ" "$TA" "$BYA" "PERSONS_OWN_XQ."; cp "$D/$APPROVED/$XM/comments/$XQ/index.md" "$W/xq.tracked"
+  passrc
+  [ -n "$(G "$M" ls-files -- "$BN/.trash/$N/comments/$NC/index.md")" ] && [ ! -e "$D/$APPROVED/$N" ] || fail "$PH: N's same-bytes comment: the source was not dropped, or the copy not staged"
+  [ -f "$D/$IDEAS/$XM/index.md" ] && grep -q PERSONS_OWN_XQ "$D/$IDEAS/$XM/comments/$XQ/index.md" && cmp -s "$W/xq.tracked" "$D/$APPROVED/$XM/comments/$XQ/index.md" \
+    || fail "$PH: XM's two differing comments: one was lost or overwritten"
+  grep -qF "Left in a deleted lane, a different file already at its new place: \"XM base\" \`comments/$XQ/index.md\`; both are kept, so that lane folder stays until you remove one." <<<"$OUT" \
+    && grep -qF 'FAILS validation' <<<"$OUT" && [ "$RC" = 1 ] || { echo "$OUT"; fail "$PH: the report doesn't name the file kept in the deleted lane (rc $RC)"; }
+  h=$(snap); passrc; [ "$(snap)" = "$h" ] || fail "$PH: a second run changed the board"; echo "$OUT"
+  # phase 7, no operation and nothing to place. (a) Issues deleted, re-created with the same uuid (a revert), F2 committed into it, then
+  # its index.md removed by hand, uncommitted (`git rm`, then `rm`); (b) a uuid folder that never had an index.md, F1 committed in it;
+  # (d) Proposed deleted, F4 committed into its folder, its index.md back in git's index but not on disk. Then (c) an untracked
+  # card folder in Tasks, deleted; then F4 with a second index.md (two homes); then F4 alone, placed with no operation in progress.
+  PH=negative; M="$W/$PH"; D="$M/$BN"; git clone -q "$O" "$M"; G "$M" config user.email m@t; G "$M" config user.name m; python3 "$MRG" install "$M" >/dev/null
+  ISSUES=$(lane "$O" Issues); TASKS=$(lane "$O" Tasks); PROPOSED=$(lane "$O" Proposed); for n in F1 F2 F4 FC NL; do eval "$n=$(uuid)"; done
+  G "$M" rm -rq "$BN/$ISSUES"; G "$M" commit -qm "delete Issues"; G "$M" revert --no-edit HEAD >/dev/null 2>&1 || fail "$PH: revert"
+  card "$M" "$ISSUES" "$F2" "F2 card" "$TA" "$BYA" "F2 body."; card "$M" "$NL" "$F1" "F1 card" "$TA" "$BYA" "F1 body."
+  P0=$(G "$M" rev-parse HEAD); G "$M" rm -rq "$BN/$PROPOSED"; cm "$M" "F2, F1, delete Proposed"
+  card "$M" "$PROPOSED" "$F4" "F4 card" "$TA" "$BYA" "F4 body."; cm "$M" "F4 into the deleted Proposed"
+  G "$M" checkout -q "$P0" -- "$BN/$PROPOSED/index.md"; rm "$D/$PROPOSED/index.md"
+  NOTHING='No merge, rebase or cherry-pick in progress, and no file left behind by a move: nothing to resolve.'
+  none() { # <row>: the report starts as before the branch, nothing placed, nothing changed
+    local h; h=$(snap); passrc
+    [ "${OUT#"$NOTHING"}" != "$OUT" ] && ! grep -q 'Placed out of a deleted lane\|Not re-homed' <<<"$OUT" && [ "$(snap)" = "$h" ] || { echo "$OUT"; fail "$PH: $1: the pass acted"; }
+  }
+  none "(b) and (d)"; [ "$RC" = 0 ] || { echo "$OUT"; fail "$PH: (b) and (d): exit $RC"; }
+  G "$M" rm -q "$BN/$ISSUES/index.md"; none "(a) Issues re-created, its index.md removed with git rm"; G "$M" checkout -q HEAD -- "$BN/$ISSUES/index.md"
+  rm "$D/$ISSUES/index.md"; none "(a) Issues re-created, its index.md removed with rm"; G "$M" checkout -q -- "$BN/$ISSUES/index.md"
+  G "$M" rm -rq "$BN/$TASKS"; G "$M" commit -qm "delete Tasks" -- "$BN/$TASKS"; card "$M" "$TASKS" "$FC" "FC draft" "$TA" "$BYA" "FC body."
+  none "(c) an untracked card folder in a deleted lane"
+  grep -qF "Left on disk: the deleted lane \"Tasks\" still holds files git does not track ($FC/index.md)" <<<"$OUT" || { echo "$OUT"; fail "$PH: (c) not named"; }
+  [ -f "$D/$TASKS/$FC/index.md" ] || fail "$PH: (c) the untracked card was moved"
+  G "$M" rm -q --cached "$BN/$PROPOSED/index.md"; mkdir "$D/$IDEAS/$F4"; cp "$D/$PROPOSED/$F4/index.md" "$D/$IDEAS/$F4/index.md"
+  h=$(snap); passrc
+  grep -qF 'Not re-homed: "F4 card" (still hidden in a deleted lane: it has an index.md in both `' <<<"$OUT" && grep -qF "\`$IDEAS/$F4\`" <<<"$OUT" \
+    && grep -qF "\`$PROPOSED/$F4\`" <<<"$OUT" && ! grep -q 'commit the move first' <<<"$OUT" && [ "$(snap)" = "$h" ] || { echo "$OUT"; fail "$PH: two homes: not named as still hidden, or something moved"; }
+  rm "$D/$IDEAS/$F4/index.md"; rmdir "$D/$IDEAS/$F4"; passrc
+  [ -f "$D/.trash/$F4/index.md" ] && grep -qF '"F4 card" to the trash: its lane was deleted' <<<"$OUT" || { echo "$OUT"; fail "$PH: F4 not placed in the trash"; }
+  restamped "$D/.trash/$F4/index.md" "$PH F4"; grep -rqF "$SOLO_LINE" "$D/.trash/$F4/comments" || fail "$PH: F4's merge comment doesn't say its lane was deleted"
+  if grep -rqF 'on the other side' "$D/.trash/$F4/comments"; then fail "$PH: F4 was placed with no operation in progress, but its comment names an other side"; fi
+  echo "$OUT"
+  # phase 8: the whole board deleted on one side, a card added to its Ideas on the other: nothing placed in a board that is gone
+  PH=deadboard; M="$W/$PH"; D="$M/$BN"; git clone -q "$O" "$M"; G "$M" config user.email m@t; G "$M" config user.name m; python3 "$MRG" install "$M" >/dev/null
+  N2=$(uuid); G "$M" checkout -qb add; card "$M" "$IDEAS" "$N2" "N2 new" "$TB" "$BYB" "N2 body."; cm "$M" add
+  G "$M" checkout -q main; G "$M" rm -rq "$BN"; G "$M" commit -qm "delete the board"; G "$M" merge -q --no-edit add >/dev/null 2>&1 || fail "$PH: git should finish"
+  [ -f "$D/$IDEAS/$N2/index.md" ] && [ ! -f "$D/index.md" ] || fail "$PH: the harness did not leave N2 in a deleted board"
+  h=$(snap); passrc; [ "$OUT" = "$NOTHING" ] && [ "$RC" = 0 ] && [ "$(snap)" = "$h" ] || { echo "$OUT"; fail "$PH: the pass acted in a deleted board"; }
   echo "$OUT"; exit 0 ;;
 esac
 
