@@ -5,7 +5,10 @@ title: "The ask lint passes options the app will not draw as buttons"
 order: 1024
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-11-29T15:03:11Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
-modified: {at: 2026-11-29T15:18:06Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-11-29T15:18:46Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+claimed:
+  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
+  until: 2026-11-29T15:48:44Z
 ---
 `lint-ask.sh` passes an ask whose options the app will not draw as buttons. An ask posted on another project board passed the lint and showed no answer buttons.
 
