@@ -1040,19 +1040,27 @@ def blocked(notes, title, within, why=None, key='blocked'):
 
 
 def in_way(repo, p):
-    """The nearest existing ancestor of repo path p when it is not a folder (a plain file where the pass needs one), repo-relative;
-    else None. The guards on p itself (keep_beside, lexists) never see a parent."""
-    d = os.path.dirname(os.path.join(repo, p))
-    while not os.path.lexists(d):
-        d = os.path.dirname(d)
-    return None if os.path.isdir(d) else os.path.relpath(d, repo)
+    """The first folder of repo path p below its board folder that is no real folder (a plain file, or a symlink live or dead:
+    never written through), repo-relative; else None. The board folder and above: never looked at (a symlinked parent works).
+    The guards on p itself (keep_beside, lexists) never see a parent."""
+    segs = p.split('/')
+    b = next((i for i, s in enumerate(segs[:-1]) if s.endswith('.lanework')), -1)
+    for i in range(b + 2, len(segs)):
+        d = '/'.join(segs[:i])
+        f = os.path.join(repo, d)
+        if os.path.islink(f) or (os.path.lexists(f) and not os.path.isdir(f)):
+            return d
+        if not os.path.lexists(f):
+            return None
+    return None
 
 
-def why_way(card_dir, f, what='a folder'):
-    """The report's reason for a write under card_dir that the plain file f blocks."""
-    if f.startswith(card_dir + '/'):
-        return 'a plain file `%s` stands where %s goes' % (f[len(card_dir) + 1:], what)
-    return 'a plain file stands where its card folder goes'
+def why_way(repo, card_dir, f, what='a folder'):
+    """The report's reason for a write under card_dir that f (in_way's) blocks, f named board-relative."""
+    c = classify(f + '/-')
+    kind = 'a symlink' if os.path.islink(os.path.join(repo, f)) else 'a plain file'
+    where = what if f.startswith(card_dir + '/') else 'its card folder'
+    return '%s `%s` stands where %s goes' % (kind, '/'.join(c['rel'][:-1]) if c else f, where)
 
 
 def place_gone(repo, board, card, loc, others, model, notes, fresh=True, fill=None, lines=(), note=True, gone_line=LANE_GONE,
@@ -1072,7 +1080,7 @@ def place_gone(repo, board, card, loc, others, model, notes, fresh=True, fill=No
             title = title_of(open(os.path.join(repo, src, 'index.md'), encoding='utf-8', errors='replace').read())
     way = in_way(repo, dst + '/index.md') or ((lines or arrival) and in_way(repo, dst + '/comments/-/index.md'))
     if way:  # the card stays whole where it is
-        blocked(notes, title, None, 'the whole card: ' + why_way(dst, way, 'its merge comment'))
+        blocked(notes, title, None, 'the whole card: ' + why_way(repo, dst, way, 'its merge comment'))
         return None, title
     held = tracked(repo, src)
     for root, _, fs in os.walk(os.path.join(repo, src)):
@@ -1091,7 +1099,7 @@ def place_gone(repo, board, card, loc, others, model, notes, fresh=True, fill=No
                     blocked(notes, title, p[len(src) + 1:])
                 continue
             if in_way(repo, q):
-                blocked(notes, title, p[len(src) + 1:], why_way(dst, in_way(repo, q)))
+                blocked(notes, title, p[len(src) + 1:], why_way(repo, dst, in_way(repo, q)))
                 continue
             os.makedirs(os.path.dirname(os.path.join(repo, q)), exist_ok=True)
             if p in held:
@@ -1234,7 +1242,7 @@ def process_card(repo, trees, revs, board, card, model, notes, um):
         for q in [final_dir + '/' + w for w in files] + list(extras) + [final_dir + p[len(d):] for d, p in strays] + \
                 ([final_dir + '/comments/-/index.md'] if losses else []):
             if in_way(repo, q):
-                blocked(notes, title, None, why_way(final_dir, in_way(repo, q)), 'unmerged')
+                blocked(notes, title, None, why_way(repo, final_dir, in_way(repo, q)), 'unmerged')
                 return None
     if carried:
         notes['carried'].append('"%s" (%s)' % (title, ', '.join(carried)))
@@ -1400,7 +1408,7 @@ def rehome_card(repo, board, card, locs, held, notes, model, hist, solo=False, a
             if os.path.lexists(os.path.join(repo, dst)) or not os.path.exists(os.path.join(repo, p)):
                 continue
             if in_way(repo, dst):  # left where it is, named on every run
-                blocked(notes, title, p[len(src) + 1:], why_way(home, in_way(repo, dst)), 'blocked' if lane_gone(repo, board, l) else 'skipped')
+                blocked(notes, title, p[len(src) + 1:], why_way(repo, home, in_way(repo, dst)), 'blocked' if lane_gone(repo, board, l) else 'skipped')
                 continue
             os.makedirs(os.path.dirname(os.path.join(repo, dst)), exist_ok=True)
             git(repo, 'mv', '-k', '--', p, dst)
@@ -1443,7 +1451,7 @@ def restore_deleted(repo, board, card, loc, paths, notes, model):
     home = '/'.join([board] + list(gone_home(repo, board, card, loc, ()) if lane_gone(repo, board, loc) else loc))
     for q in [home + '/' + w for w in f] + [home + p[len(src):] for p in paths] + [home + '/comments/-/index.md']:
         if in_way(repo, q):  # restored whole or not at all: the added files stay where they are
-            blocked(notes, ctitle, None, why_way(home, in_way(repo, q)), 'unrestored')
+            blocked(notes, ctitle, None, why_way(repo, home, in_way(repo, q)), 'unrestored')
             return
 
     def fill(home, arrival):
@@ -1611,7 +1619,7 @@ def cmd_resolve(argv):
             s.append('Placed out of a deleted lane: %s.' % '; '.join(notes['lanegone']))
         if notes['comments']:
             s.append('Merge comments on %d card%s: %s.' % (len(notes['comments']), '' if len(notes['comments']) == 1 else 's', '; '.join(notes['comments'])))
-        elif not notes['restored']:
+        elif not notes['restored'] and not (notes['unmerged'] and len(left) == notes['paths']):  # every card left is blocked: nothing resolved
             s.append('Nothing was lost, so no merge comment.')
         if notes['leftover']:
             s.append('Kept ours for %s.' % ', '.join(notes['leftover']))

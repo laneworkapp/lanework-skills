@@ -14,7 +14,8 @@
 #   identical entries with no emoji), `modified` untouched
 #   lanegone: one side removes a whole lane with `git rm -r`, the other changes a card in it: to the trash, or its other live place
 #   laneadd: one side deletes a lane, the other adds a card to it or moves one in; git finishes, the pass places them
-#   blocked [phase...]: a plain file where the pass needs a folder (phases: comments card attach restore stopped; default all)
+#   blocked [phase...]: a plain file or a symlink where the pass needs a folder (phases: comments card trash attach restore stopped
+#   linkcomments linkcard deadlink linkattach linkstopped rerun vialink; default all)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; SK="$ROOT/skills"
 VAL="$ROOT/Boards/Skills Pipeline.lanework"
@@ -675,8 +676,11 @@ blocked)
   # whole; side B adds N (a comment NC) to Approved, moves XA (an attachment) bare into Approved, comments on EB. Git finishes.
   # comments: N bound for .trash/N, a plain file at .trash/N/comments; card: one at .trash/N; attach: XA bound back to Ideas, one
   # at Ideas/XA/attachments; restore: EB restored against its delete, one at Ideas/EB/attachments; stopped: K and Y edited on both
-  # sides of branches off the base (git stops on both), one at Ideas/K/comments, K resolved first
-  PHASES="${3:-comments card attach restore stopped}"
+  # sides of branches off the base (git stops on both), one at Ideas/K/comments, K resolved first; trash: `.trash` itself a plain
+  # file. link*: a symlink to a folder outside the repo (OUTSIDE) in place of the plain file; deadlink: one to nothing, at
+  # .trash/N/comments. rerun: the stopped merge run again with only K left. vialink: no file in the way, the repo reached
+  # through a symlinked parent folder, the same report and placement as through its real path
+  PHASES="${3:-comments card trash attach restore stopped linkcomments linkcard deadlink linkattach linkstopped rerun vialink}"
   for n in N NC XA XAT EB EC K Y; do eval "$n=$(uuid)"; done; while [[ "$K" > "$Y" ]]; do K=$(uuid); done
   card "$O" "$IDEAS" "$XA" "XA base" "$T0" "$BY0" "XA base body."; a="$O/$BN/$IDEAS/$XA/attachments/$XAT"; mkdir -p "$a"; printf 'XA-bytes' > "$a/blob.png"
   printf -- '---\nschema: 1\nkind: attachment\ntitle: "shot"\nextension: png\ncreated:  {at: %s, by: %s}\nmodified: {at: %s, by: %s}\n---\n' "$T0" "$BY0" "$T0" "$BY0" > "$a/index.md"
@@ -694,11 +698,21 @@ blocked)
   finished() { fresh "$A" main "$B" main; G "$M" merge -q --no-edit FETCH_HEAD >/dev/null 2>&1 || fail "$PH: git should finish by itself"; }
   snap() { { (cd "$D" && find . -type f | LC_ALL=C sort | while IFS= read -r f; do shasum "$f"; done); G "$M" ls-files -s; } | shasum; }
   passrc() { RC=0; OUT=$("$SK/merge/scripts/merge-board.sh" "$M" </dev/null 2>&1) || RC=$?; }
-  plain() { mkdir -p "$(dirname "$D/$1")"; printf 'PERSONS-PLAIN-FILE %s\n' "$PH" > "$D/$1"; cp "$D/$1" "$W/$PH.plain"; PLAIN=$1; }
+  plain() { mkdir -p "$(dirname "$D/$1")"; printf 'PERSONS-PLAIN-FILE %s\n' "$PH" > "$D/$1"; cp "$D/$1" "$W/$PH.plain"; PLAIN=$1; LINK=; }
+  link() { # <board path> [dead]: a symlink there to the empty folder OUTSIDE, out of the repo; dead: to a path that doesn't exist
+    OUTSIDE="$W/$PH.outside"; mkdir -p "$OUTSIDE" "$(dirname "$D/$1")"; LINK="$OUTSIDE"; [ -n "${2:-}" ] && LINK="$W/$PH.nowhere"
+    ln -s "$LINK" "$D/$1"; PLAIN=$1
+  }
   homes() { (cd "$D" && find . -path "*/$1/index.md" | sed 's#^\./##; s#/index\.md$##' | LC_ALL=C sort | tr '\n' ' '); }
-  checked() { # <title> <text>: no error, the plain file as placed, the report names the card and the file in the way
-    if grep -q 'Errno\|Traceback' <<<"$OUT"; then echo "$OUT"; fail "$PH: an Errno or a traceback"; fi
-    cmp -s "$W/$PH.plain" "$D/$PLAIN" || fail "$PH: the plain file at $PLAIN was moved or changed"
+  checked() { # <title> <text>: no error, the file in the way as placed, the report names the card and the file in the way
+    if grep -q 'Errno\|Traceback\|beyond a symbolic link\|fatal:' <<<"$OUT"; then echo "$OUT"; fail "$PH: an Errno, a traceback or a git error"; fi
+    if [ -n "${LINK:-}" ]; then
+      [ -L "$D/$PLAIN" ] && [ "$(readlink "$D/$PLAIN")" = "$LINK" ] || fail "$PH: the symlink at $PLAIN was moved or changed"
+      [ -z "$(find "$OUTSIDE" -mindepth 1)" ] || fail "$PH: written through the symlink, outside the repo: $(cd "$OUTSIDE" && find . -mindepth 1)"
+      [ ! -e "$W/$PH.nowhere" ] || fail "$PH: written through the dead symlink"
+    else
+      cmp -s "$W/$PH.plain" "$D/$PLAIN" || fail "$PH: the plain file at $PLAIN was moved or changed"
+    fi
     grep -qF "\"$1\"" <<<"$OUT" && grep -qF "$2" <<<"$OUT" || { echo "$OUT"; fail "$PH: the report doesn't name \"$1\" with: $2"; }
   }
   again() { # the checks once more on a second run, which changes nothing
@@ -706,30 +720,39 @@ blocked)
   }
   LEFT='Left in a deleted lane, a different file already at its new place: '
   for PH in $PHASES; do case "$PH" in
-  comments|card)
-    finished; [ "$PH" = comments ] && plain ".trash/$N/comments" || plain ".trash/$N"
-    WHY='a plain file `comments` stands where its merge comment goes'; [ "$PH" = card ] && WHY='a plain file stands where its card folder goes'
+  comments|card|trash|linkcomments|linkcard|deadlink)
+    finished; case "$PH" in
+    comments) plain ".trash/$N/comments"; WHY="a plain file \`.trash/$N/comments\` stands where its merge comment goes" ;;
+    card) plain ".trash/$N"; WHY="a plain file \`.trash/$N\` stands where its card folder goes" ;;
+    trash) [ ! -e "$D/.trash" ] || fail "$PH: the harness left a .trash folder"; plain .trash; WHY='a plain file `.trash` stands where its card folder goes' ;;
+    linkcomments) link ".trash/$N/comments"; WHY="a symlink \`.trash/$N/comments\` stands where its merge comment goes" ;;
+    linkcard) link ".trash/$N"; WHY="a symlink \`.trash/$N\` stands where its card folder goes" ;;
+    deadlink) link ".trash/$N/comments" dead; WHY="a symlink \`.trash/$N/comments\` stands where its merge comment goes" ;;
+    esac
     passrc; checked "N new" "$LEFT\"N new\" (the whole card: $WHY)"
     [ "$(homes "$N")" = "$APPROVED/$N " ] && grep -q TOKEN_B_NC "$D/$APPROVED/$N/comments/$NC/index.md" || fail "$PH: N is not whole in Approved: $(homes "$N")"
     if grep -qF '"N new" to the trash' <<<"$OUT"; then echo "$OUT"; fail "$PH: N named as placed"; fi
     again "N new" "$WHY" ;;
-  attach)
-    finished; plain "$IDEAS/$XA/attachments"; passrc
-    WHY='a plain file `attachments` stands where a folder goes'
+  attach|linkattach)
+    finished; WHY="a plain file \`$IDEAS/$XA/attachments\` stands where a folder goes"
+    [ "$PH" = attach ] && plain "$IDEAS/$XA/attachments" || { link "$IDEAS/$XA/attachments"; WHY="a symlink \`$IDEAS/$XA/attachments\` stands where a folder goes"; }
+    passrc
     checked "XA base" "$LEFT\"XA base\" \`attachments/$XAT/blob.png\` ($WHY); \"XA base\" \`attachments/$XAT/index.md\` ($WHY); both are kept"
     [ "$(homes "$XA")" = "$IDEAS/$XA " ] && grep -qF '"XA base" to Ideas: its lane was deleted' <<<"$OUT" || { echo "$OUT"; fail "$PH: XA's index.md is not in Ideas alone: $(homes "$XA")"; }
     for f in blob.png index.md; do cmp -s "$O/$BN/$IDEAS/$XA/attachments/$XAT/$f" "$D/$APPROVED/$XA/attachments/$XAT/$f" || fail "$PH: XA's $f is not left in Approved"; done
     [ "$RC" = 1 ] || { echo "$OUT"; fail "$PH: exit $RC, want 1 (the left files are a second identity)"; }
     again "XA base" "$WHY" ;;
   restore)
-    finished; plain "$IDEAS/$EB/attachments"; passrc; WHY='a plain file `attachments` stands where a folder goes'
+    finished; plain "$IDEAS/$EB/attachments"; passrc; WHY="a plain file \`$IDEAS/$EB/attachments\` stands where a folder goes"
     checked "EB base" "Not restored against a delete: \"EB base\" ($WHY)."
     [ -z "$(homes "$EB")" ] && grep -q TOKEN_B_EB "$D/$IDEAS/$EB/comments/$EC/index.md" || fail "$PH: EB was restored in part, or its added comment moved: $(homes "$EB")"
     if grep -q 'Restored whole' <<<"$OUT"; then echo "$OUT"; fail "$PH: EB named as restored"; fi
     again "EB base" "$WHY" ;;
-  stopped)
+  stopped|linkstopped|rerun)
     fresh "$A" a2 "$B" b2; if G "$M" merge -q --no-edit FETCH_HEAD >/dev/null 2>&1; then fail "$PH: the merge should stop on K and Y"; fi
-    plain "$IDEAS/$K/comments"; passrc; WHY='a plain file `comments` stands where a folder goes'
+    WHY="a plain file \`$IDEAS/$K/comments\` stands where a folder goes"
+    [ "$PH" != linkstopped ] && plain "$IDEAS/$K/comments" || { link "$IDEAS/$K/comments"; WHY="a symlink \`$IDEAS/$K/comments\` stands where a folder goes"; }
+    passrc
     checked "K base" "Left unmerged, untouched: \"K base\" ($WHY)"
     grep -qF 'Board merge (merge): 1 of 2 unmerged board paths resolved.' <<<"$OUT" || { echo "$OUT"; fail "$PH: the report doesn't say 1 of 2 paths resolved"; }
     G "$M" diff --name-only --diff-filter=U | grep -qF "$K/index.md" && [ "$(homes "$K")" = "$IDEAS/$K " ] || fail "$PH: K is not left unmerged in Ideas"
@@ -737,7 +760,21 @@ blocked)
       || { echo "$OUT"; fail "$PH: Y, the other card, is not merged"; }
     if grep -qF 'Nothing is committed: commit the merge.' <<<"$OUT"; then echo "$OUT"; fail "$PH: the report says to commit with K unmerged"; fi
     [ "$RC" = 1 ] || { echo "$OUT"; fail "$PH: exit $RC with a path unmerged"; }
-    again "K base" "$WHY" ;;
+    again "K base" "$WHY"
+    if [ "$PH" = rerun ]; then  # only K left, blocked: nothing resolved, so no word on losses; with K freed, the sentence is back
+      passrc; grep -qF 'Board merge (merge): 0 of 1 unmerged board path resolved.' <<<"$OUT" || { echo "$OUT"; fail "$PH: the rerun doesn't say 0 of 1 resolved"; }
+      if grep -qF 'Nothing was lost' <<<"$OUT"; then echo "$OUT"; fail "$PH: the rerun resolved nothing but says nothing was lost"; fi
+      rm "$D/$PLAIN"; passrc; [ "$RC" = 0 ] && [ "$(mcount "$D/$IDEAS/$K")" = 1 ] || { echo "$OUT"; fail "$PH: K not merged once its file is gone"; }
+      passrc; grep -qF 'Nothing was lost, so no merge comment.' <<<"$OUT" || { echo "$OUT"; fail "$PH: control: a rerun with nothing blocked lost the sentence"; }
+    fi ;;
+  vialink)
+    finished; ln -s "$W" "$W/via"; M="$W/via/$PH"; passrc; VIA=$OUT; VRC=$RC; M="$W/$PH"
+    [ "$VRC" = 0 ] && [ "$(homes "$N")" = ".trash/$N " ] && grep -qF '"N new" to the trash: its lane was deleted' <<<"$VIA" || { echo "$VIA"; fail "$PH: N not placed in the trash through the symlinked parent"; }
+    restamped "$D/.trash/$N/index.md" "$PH N"; [ "$(mcount "$D/.trash/$N")" = 1 ] || fail "$PH: N has no merge comment"
+    if grep -q 'Errno\|Traceback\|stands where' <<<"$VIA"; then echo "$VIA"; fail "$PH: a symlinked parent read as in the way"; fi
+    PH=vialink-real; finished; passrc; PH=vialink
+    [ "$VIA" = "$OUT" ] && [ "$VRC" = "$RC" ] || { printf '%s\n%s\n' "$VIA" "$OUT"; fail "$PH: the report differs from the one through the real path"; }
+    OUT=$VIA ;;
   *) fail "unknown phase $PH" ;;
   esac; echo "$PH: $OUT"; done
   exit 0 ;;
