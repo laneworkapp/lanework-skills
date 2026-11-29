@@ -5,7 +5,7 @@ title: "Healer: catch up to heal v9, with the stack weight fit"
 order: 1024
 labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-11-28T23:11:29Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-11-29T02:27:45Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-11-29T02:35:00Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
 ---
 The plugin healer, `skills/lanework/scripts/heal-board.py`, moves from heal version 6 to 9 so it gives the same answers as the app: it gains the three rules the app added since, ending with H20, which fits a lane stack whose weights run above 12 into 1 to 12.
 
@@ -22,7 +22,7 @@ Read on the app repo `main` on 2026-11-29 (read only). The app session sent the 
 - The app healer is `Schema/1/bin/lanework-heal.py` (1906 lines, line 2 `# lanework-heal v9`), its catalog `Schema/1/HEAL.md` (catalog v9). They are the authority; this card restates nothing they say.
 - H18 and H19 are one per-lane function, about 65 lines. H20 is about 320 lines and is the first rule that reads several files: it runs last, over every lane as the other rules left it.
 - The app carries per-rule fixtures: `Schema/1/heal-fixtures/H18/` (4 cases), `H19/` (4), `H20/` (10), each a `before.lanework`, an `after.lanework` and an `expect.json` naming repairs and skips. `Fixtures/stack-weight-fit.json` holds 92 fit cases (110, 90 → 5, 4; 86, 114, 100 → 4, 6, 5; 13, 1 → 10, 1).
-- This board still ships healer v6. The app rewrites it when a build at v9 opens the board.
+- This board ships healer v9 since 2026-11-29 (the app rewrote it), so the side-by-side smoke cases run against v9 once the port is at v9.
 
 ## Scope
 
@@ -41,7 +41,7 @@ Not touched: the `heal` skill and its descriptor script, the guide stamp (v122 s
 
 - **All three rules, one card.** The heal version is one number and smoke fails when it differs from the stamp. Version 9 without H18 and H19 would claim rules the port lacks.
 - **The app fixtures are the test, not a rewritten table.** They are what the app healer is held to, so the same files hold the port. They are synthetic boards with made-up ids.
-- **The side-by-side run keeps its rule**: it runs only when a board healer is at the port version. This board is at v6, so until the app refreshes it the fixtures carry the proof, and smoke prints its usual note.
+- **The side-by-side run keeps its rule**: it runs only when a board healer is at the port version. This board is at v9, so the existing side-by-side cases run again once the port is at v9; until then smoke skips them with its note.
 - **A later port wins over an older board copy**, as `heal-board.py` already rules. A board whose own healer is at v6 gets H18 to H20 from the plugin.
 - **A hand port, not a vendored copy.** Unchanged from the owner ruling that the skill has its own full healer.
 
