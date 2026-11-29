@@ -1,0 +1,10 @@
+---
+schema: 1
+kind: lane
+title: "Done"
+order: 3072
+stack: true
+created:  {at: 2026-10-01T00:00:00Z, by: {name: claude, kind: agent, model: fixture}}
+modified: {at: 2026-10-01T00:00:00Z, by: {name: claude, kind: agent, model: fixture}}
+---
+The lane.

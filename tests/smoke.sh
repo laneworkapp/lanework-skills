@@ -621,6 +621,49 @@ diff <(cd "$HY" && find . -type f | sort | xargs sed -E 's/^(created|modified): 
   || { echo "skill heal and the board's lanework-heal.py disagree on compact-collection"; exit 1; }
 ok "heal's compact-collection matches the board's own heal (H17) byte for byte, stamp spacing aside"
 
+# the app's own fixtures for H18 to H20 (tests/fixtures/heal, copied from the app repo): per case, the dry run lists exactly
+# expect.json's repairs and skips and writes nothing, --apply on a copy of before.lanework lands on after.lanework byte for byte
+# (the plugin signature aside), and a second --apply changes nothing
+HFX="$ROOT/tests/fixtures/heal"; HFN=0
+heal_files() { (cd "$1" && find . -type f -not -name .plugin.lanework-signature -print0 | sort -z | xargs -0 shasum); }
+for hc in "$HFX"/H*/*/; do hc="${hc%/}"; hn="${hc#"$HFX"/}"; HFN=$((HFN + 1)); HB="$T/heal-fixture-$HFN/board.lanework"
+  mkdir -p "${HB%/*}"; cp -R "$hc/before.lanework" "$HB"; D0=$(heal_files "$HB")
+  O=$("$HEAL" "$HB" --ignore-board-copy 2>&1) || hfail "$hn: the dry run exited non-zero: $O"
+  GOT=$(python3 -B - "$O" <<'PY'
+import json, re, sys
+rep, sk = [], []
+for line in sys.argv[1].splitlines():
+    m = re.match(r"skip (.+?): ", line)
+    if m: sk.append(m.group(1)); continue
+    m = re.match(r"(.+?): (H\d\d) ", line)
+    if m: rep.append("%s: %s" % (m.group(1), m.group(2)))
+print(json.dumps({"repairs": sorted(rep), "skips": sorted(sk)}, sort_keys=True))
+PY
+)
+  WANT=$(python3 -B -c 'import json,sys; e=json.load(open(sys.argv[1])); print(json.dumps({"repairs": sorted(e["repairs"]), "skips": sorted(e["skips"])}, sort_keys=True))' "$hc/expect.json")
+  [ "$GOT" = "$WANT" ] && [ "$D0" = "$(heal_files "$HB")" ] || hfail "$hn: the dry run lists $GOT, expect.json $WANT (or it wrote): $O"
+  "$HEAL" "$HB" --apply --name fixer --model test --ignore-board-copy >/dev/null 2>&1 || hfail "$hn: --apply exited non-zero"
+  [ "$(heal_files "$HB")" = "$(heal_files "$hc/after.lanework")" ] || { diff -r "$HB" "$hc/after.lanework"; hfail "$hn: --apply differs from after.lanework"; }
+  A2=$("$HEAL" "$HB" --apply --name fixer --model test --ignore-board-copy 2>&1 | tail -1)
+  [ "$A2" = "0 repairs in 0 files" ] && [ "$(heal_files "$HB")" = "$(heal_files "$hc/after.lanework")" ] || hfail "$hn: a second --apply changed something: $A2"
+  echo "  heal fixture $hn: ok"
+done
+[ "$HFN" = 18 ] || hfail "the app heal fixtures: $HFN cases under tests/fixtures/heal, want 18"
+ok "heal: the app's 18 fixture cases for H18 to H20 each list exactly their expect.json, heal to after.lanework, and heal again to nothing"
+FIT=$(python3 -B - "$HEAL" "$HFX/stack-weight-fit.json" <<'PY'
+import importlib.util, json, sys; sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("hb", sys.argv[1]); hb = importlib.util.module_from_spec(spec); spec.loader.exec_module(hb)
+f = json.load(open(sys.argv[2]))
+assert (list(hb.STACK_RANGE), list(hb.STACK_TOLERANCE), hb.STACK_EXACT_LIMIT) == (f["range"], f["tolerance"], f["exactLimit"]), "the stack constants differ from the fixture's"
+bad = [c for c in f["cases"] if hb.stack_fit(c["targets"]) != c["weights"]]
+for c in bad:
+    print("fit %s: got %s, want %s" % (c["targets"], hb.stack_fit(c["targets"]), c["weights"]))
+print("%d of %d" % (len(f["cases"]) - len(bad), len(f["cases"])))
+PY
+) || hfail "the stack weight fit: $FIT"
+[ "$(tail -1 <<<"$FIT")" = "92 of 92" ] || hfail "the stack weight fit: $FIT"
+ok "heal: stack_fit answers all 92 of the app's stack weight fit cases"
+
 # heal-board.py is a hand port of the board's own heal at HEAL_VERSION (repo CLAUDE.md names it). The side-by-side cases heal one
 # throwaway board with each and compare the dry run, the files and the records; they run only when the board's healer
 # (SMOKE_BOARD_HEALER, else the Skills Pipeline board's) states that same version on its line 2. Older, missing or unreadable:
