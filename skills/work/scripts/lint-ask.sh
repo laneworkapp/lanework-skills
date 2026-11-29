@@ -39,20 +39,30 @@ done
 recap='- Recap: Explain this in plain terms first'
 # the option rule is the app's (AskShape): in the span below the first line up to the first `Why now:` / `If no answer:` / `Context:` line, every
 # `- ` bullet is an option line (`- Label: text`, label a letter first, no colon, 24 characters or fewer, text after `: `), and a list holds two or more.
-# python counts characters; BSD awk and bash 3.2 count bytes in some locales.
-opts=$(printf '%s\n' "$body" | /usr/bin/python3 -I -c '
-import sys
+# python counts characters (BSD awk and bash 3.2 count bytes in some locales) and trims Unicode spaces like the app; stdin is read as bytes, so an invalid byte cannot stop it.
+# Accepted limit: label length is counted in code points, stricter than the app for emoji sequences.
+opts=$(printf '%s\n' "$body" | python3 -I -c '
+import sys, unicodedata
 recap = sys.argv[1]
-lines = sys.stdin.read().split("\n")
+def out(s):
+    sys.stdout.buffer.write((s + "\n").encode("utf-8", "surrogateescape"))
+def trim(s):   # Swift .whitespaces: category Zs plus tab
+    z = lambda c: c == "\t" or unicodedata.category(c) == "Zs"
+    a, b = 0, len(s)
+    while a < b and z(s[a]):
+        a += 1
+    while b > a and z(s[b - 1]):
+        b -= 1
+    return s[a:b]
+lines = sys.stdin.buffer.read().decode("utf-8", "surrogateescape").split("\n")
 i = 0
-while i < len(lines) and not lines[i].strip(" \t"):
+while i < len(lines) and not trim(lines[i]):
     i += 1
 i += 1
 bullets = good = 0
 last = None
 for line in lines[i:]:
-    t = line.strip(" \t")
-    if t.startswith(("Why now:", "If no answer:", "Context:")):
+    if trim(line).startswith(("Why now:", "If no answer:", "Context:")):
         break
     rest = line.lstrip(" \t")
     if not rest.startswith("- "):
@@ -61,16 +71,17 @@ for line in lines[i:]:
     rest = rest[2:]
     k = rest.find(": ")
     label = rest[:k] if k >= 0 else ""
-    if k >= 0 and label and label[0].isascii() and label[0].isalpha() and ":" not in label and len(label) <= 24 and rest[k + 2:]:
+    if k >= 0 and label and label[0].isascii() and label[0].isalpha() and not (len(label) > 1 and unicodedata.category(label[1])[0] == "M") and ":" not in label and len(label) <= 24 and rest[k + 2:]:
         good += 1
         last = line
     else:
-        print("not an option line (`- Label: text`, label 24 characters or fewer, a letter first, no colon): " + line)
+        out("not an option line (`- Label: text`, label 24 characters or fewer, a letter first, no colon): " + line)
 if bullets and good < 2:
-    print("%d option line(s); options come two or more, each `- Label: text`" % good)
+    out("%d option line(s); options come two or more, each `- Label: text`" % good)
 if last is not None and last != recap:
-    print("options must end with the standing line: " + recap)
-' "$recap")
+    out("options must end with the standing line: " + recap)
+' "$recap" 2>/dev/null); prc=$?
+[ "$prc" -eq 0 ] || say "the option check could not run (python3 exit $prc); nothing here was checked for options"
 [ -z "$opts" ] || while IFS= read -r l; do say "$l"; done <<<"$opts"
 words=$(printf '%s\n' "$body" | grep -v -x -F -e "$recap" | wc -w | tr -d ' ')
 [ "$words" -lt 80 ] || say "$words words; an ask stays under 80"

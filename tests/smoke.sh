@@ -1626,6 +1626,25 @@ printf '@anyone Should the drag fix go in now?\n\nOptions:\n- Yes: Build it now\
 ask_pass ob-after "a bullet after Context:"
 printf '@anyone Should the drag fix go in now?\n\nIf no answer: blocked.\nContext: body.\n' > "$T/ob-none.md"; ask_pass ob-none "an ask with no bullets"
 printf '**Fixed the drag.**\n\n- Moved the card\n- Closed the lane\n\nNothing is owed in reply.\n' > "$T/ob-record.md"; ask_pass ob-record "a record that mentions nobody"
+# a failed option check never reads as clean: an invalid byte under a UTF-8 locale, an interpreter that is missing
+BARE3=$(printf '%s\n' "- Build it now" "- Wait while I try the drag check" "- Leave it out and close the card" "$RECAP")
+askf ob-bad-byte "$BARE3"; printf '\377' >> "$T/ob-bad-byte.md"
+o=$(LC_ALL=en_US.UTF-8 "$SK/work/scripts/lint-ask.sh" "$T/ob-bad-byte.md" 2>/dev/null) && { echo "lint-ask passed a bare-phrase ask holding an invalid byte"; exit 1; }
+[ "$(grep -c 'not an option line' <<<"$o")" -eq 3 ] || { echo "invalid byte: want the three bullet lines, got:"; echo "$o"; exit 1; }
+NP="$T/nopy/skills"; mkdir -p "$NP/work/scripts" "$NP/lanework"; cp "$SK/lanework/scripts/lib.sh" "$NP/lanework/" 2>/dev/null; mkdir -p "$NP/lanework/scripts"; cp "$SK/lanework/scripts/"* "$NP/lanework/scripts/" 2>/dev/null
+sed 's/python3 -I -c/no-such-python-here -I -c/' "$SK/work/scripts/lint-ask.sh" > "$NP/work/scripts/lint-ask.sh"; chmod +x "$NP/work/scripts/lint-ask.sh"
+askf ob-bare3 "$BARE3"
+o=$("$NP/work/scripts/lint-ask.sh" "$T/ob-bare3.md" 2>/dev/null) && { echo "lint-ask passed a bare-phrase ask with no interpreter"; exit 1; }
+grep -q 'option check could not run' <<<"$o" || { echo "missing interpreter: want the could-not-run line, got:"; echo "$o"; exit 1; }
+# the two-or-more rule on its own: the Recap line is the only bullet
+askf ob-only-recap "$RECAP"
+o=$(ask_fail ob-only-recap "Recap as the only option"); [ "$o" = "1 option line(s); options come two or more, each \`- Label: text\`" ] || { echo "want exactly the count line, got:"; echo "$o"; exit 1; }
+# Unicode spaces end the span as in the app, a decomposed first letter is not an ASCII letter
+NB=$(printf '\302\240'); E1=$(printf 'E\314\201')
+printf '@anyone Should the drag fix go in now?\n\n- Yes: Build it now\n%sWhy now: later.\n- No: Leave it out\n%s\n' "$NB" "$RECAP" > "$T/ob-nbsp.md"; ask_fail ob-nbsp "a no-break space before Why now:" >/dev/null
+askf ob-comb "- ${E1}tude: Build it now
+- No: Leave it out
+$RECAP"; ask_fail ob-comb "E plus a combining accent" >/dev/null
 ok "lint-ask reads options as the app does: one violation per bare bullet, two or more options, comma labels, the 24-character limit counted in characters, indented lines, nothing after the tail lines, records untouched"
 
 # guide v117+: asks address @anyone; the board's own stamp gates it (ask_handle), older boards keep the handle
