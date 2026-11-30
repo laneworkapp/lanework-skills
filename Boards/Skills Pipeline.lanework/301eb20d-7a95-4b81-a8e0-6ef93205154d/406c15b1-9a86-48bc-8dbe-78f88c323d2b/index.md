@@ -5,8 +5,7 @@ order: 1024
 created: {at: 2026-11-30T12:01:25Z}
 kind: card
 labels: [{text: lanework, kind: {type: skill, text: Skill}}]
-waiting: {for: anyone, since: 2026-11-30T12:02:39Z, comment: f6a326fb-20e5-40e6-a85e-767d3a8c1443}
-modified: {at: 2026-11-30T12:02:39Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-11-30T12:04:34Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
 ---
 New pipeline boards get the lane icons and tints the owner set on this board, in place of the mostly untinted set the skill founds today.
 
@@ -54,6 +53,6 @@ The glyphs already match. Only the tints differ. Proposed parked is a lane of th
 - **Other board kinds** (design loop, datapoint, discovery, plan): the title names pipeline boards.
 - **Lane width, presentation and stack** set on this board: layout, not icons.
 
-## Open call
+## Decided
 
-The Done tint is `#FFFFFFD8`, white. It suits a dark board background and may not show on a light one. Asked on the card.
+Ruled by the owner on this card, 2026-11-30: the Done tint is white, `#FFFFFFD8`, as on this board. Not taken: untinted, or `fern`.
