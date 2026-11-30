@@ -11,8 +11,10 @@
 # somewhere in the body for each bare eight-hex id), and options the way the app draws buttons: below the first line
 # up to the first `Why now:` / `If no answer:` / `Context:` line, every `- ` bullet is `- Label: text` (label starts with a
 # letter, no colon, 24 characters or fewer, counted as characters), a list holds two or more, and the standing line
-# `- Recap: Explain this in plain terms first` is the last option (that line is left out of the word count). One line per violation on stdout and exit 1; silent exit 0
-# when clean. Exit 2 (message on stderr): no argument, or <file> unreadable.
+# `- Recap: Explain this in plain terms first` is the last option (that line is left out of the word count). Also in that span: a
+# `* `, `+ `, `1. ` or `1) ` bullet is a violation (options use `- `); two or more options need a question reading (a `?` on the first
+# non-blank line, a handle starting it, or a line reading exactly `Options:` above the first option); a CRLF body is one violation and
+# skips the option check. One line per violation on stdout and exit 1; silent exit 0 when clean. Exit 2 (message on stderr): no argument, or <file> unreadable.
 set -u
 . "$(dirname "$0")/../../lanework/scripts/lib.sh"
 [ $# -ge 1 ] || { echo "usage: lint-ask.sh <file> [<board dir>]" >&2; exit 2; }; f=$1; board=${2:-}
@@ -38,11 +40,12 @@ for h in $(printf '%s\n' "$body" | sed -E "$strip" | grep -o -E '(^|[^[:alnum:]_
 done
 recap='- Recap: Explain this in plain terms first'
 # the option rule is the app's (AskShape): in the span below the first line up to the first `Why now:` / `If no answer:` / `Context:` line, every
-# `- ` bullet is an option line (`- Label: text`, label a letter first, no colon, 24 characters or fewer, text after `: `), and a list holds two or more.
+# `- ` bullet is an option line (`- Label: text`, label a letter first and second a plain character (no mark, format char, emoji modifier), no colon,
+# 24 characters or fewer, text after `: `), and a list holds two or more. The handle test for the question reading is the lint's own character set.
 # python counts characters (BSD awk and bash 3.2 count bytes in some locales) and trims Unicode spaces like the app; stdin is read as bytes, so an invalid byte cannot stop it.
 # Accepted limit: label length is counted in code points, stricter than the app for emoji sequences.
 opts=$(printf '%s\n' "$body" | python3 -I -c '
-import sys, unicodedata
+import re, sys, unicodedata
 recap = sys.argv[1]
 def out(s):
     sys.stdout.buffer.write((s + "\n").encode("utf-8", "surrogateescape"))
@@ -55,29 +58,44 @@ def trim(s):   # Swift .whitespaces: category Zs, tab, U+200B
         b -= 1
     return s[a:b]
 lines = sys.stdin.buffer.read().decode("utf-8", "surrogateescape").split("\n")
+if any(l.endswith("\r") for l in lines):   # CRLF: the app keeps the \r in every answer; say so, and skip the rest (no misleading Recap line)
+    out("CRLF line ends; write the comment with LF line ends")
+    out("option-check-done")
+    sys.exit(0)
 i = 0
 while i < len(lines) and not trim(lines[i]):
     i += 1
+first = lines[i] if i < len(lines) else ""
 i += 1
 bullets = good = 0
 last = None
+reads = False
 for line in lines[i:]:
     if trim(line).startswith(("Why now:", "If no answer:", "Context:")):
         break
     rest = line.lstrip(" \t")
+    if rest.startswith(("* ", "+ ")) or re.match(r"[0-9]+[.)] ", rest):
+        out("options use `- `, not this marker: " + line)
+        continue
     if not rest.startswith("- "):
+        if good == 0 and trim(line) == "Options:":
+            reads = True
         continue
     bullets += 1
     rest = rest[2:]
     k = rest.find(": ")
     label = rest[:k] if k >= 0 else ""
-    if k >= 0 and label and label[0].isascii() and label[0].isalpha() and not (len(label) > 1 and unicodedata.category(label[1])[0] == "M") and ":" not in label and len(label) <= 24 and rest[k + 2:]:
+    if k >= 0 and label and label[0].isascii() and label[0].isalpha() and not (len(label) > 1 and (unicodedata.category(label[1])[0] == "M" or unicodedata.category(label[1]) == "Cf" or "\U0001F3FB" <= label[1] <= "\U0001F3FF")) and ":" not in label and len(label) <= 24 and rest[k + 2:]:
         good += 1
         last = line
     else:
         out("not an option line (`- Label: text`, label 24 characters or fewer, a letter first, no colon): " + line)
 if bullets and good < 2:
     out("%d option line(s); options come two or more, each `- Label: text`" % good)
+h = first.lstrip(" \t")
+leads = len(h) > 1 and h[0] == "@" and (h[1].isalnum() or h[1] in "_-")
+if good >= 2 and not (reads or "?" in first or leads):
+    out("options draw no buttons: the first line needs a `?` or to start with a handle, or a line reading exactly `Options:` must sit above the first option")
 if last is not None and last != recap:
     out("options must end with the standing line: " + recap)
 out("option-check-done")   # the last line of python output; a stub or a crash cannot print it, and a body line is only ever quoted after a prefix
@@ -86,7 +104,7 @@ if [ "$prc" -ne 0 ] || [ "$(printf '%s\n' "$opts" | tail -1)" != "option-check-d
   say "the option check could not run (python3 exit $prc); nothing here was checked for options"; opts=""
 else opts=$(printf '%s\n' "$opts" | sed '$d'); fi
 [ -z "$opts" ] || while IFS= read -r l; do say "$l"; done <<<"$opts"
-words=$(printf '%s\n' "$body" | grep -v -x -F -e "$recap" | wc -w | tr -d ' ')
+words=$(printf '%s\n' "$body" | tr -d '\r' | grep -v -x -F -e "$recap" | wc -w | tr -d ' ')
 [ "$words" -lt 80 ] || say "$words words; an ask stays under 80"
 q=$(printf '%s\n' "$body" | grep -o '?' | wc -l | tr -d ' ')
 [ "$q" -le 1 ] || say "$q question marks; two asks are two comments"

@@ -1654,6 +1654,57 @@ askf ob-comb "- ${E1}tude: Build it now
 - No: Leave it out
 $RECAP"; ask_fail ob-comb "E plus a combining accent" >/dev/null
 ok "lint-ask reads options as the app does: one violation per bare bullet, two or more options, comma labels, the 24-character limit counted in characters, indented lines, nothing after the tail lines, records untouched"
+# other list markers, the question reading, hidden second characters and CRLF (each case differs from a clean ask in one thing)
+one_line() { local o; o=$(ask_fail "$1" "$2") || exit 1; [ "$(printf '%s\n' "$o" | wc -l | tr -d ' ')" -eq 1 ] && grep -q -F -e "$3" <<<"$o" || { echo "$1: want exactly one violation holding '$3', got:"; echo "$o"; exit 1; }; }
+for m in '* ' '+ ' '1. ' '1) ' '  12. '; do
+  askf ob-mk "${m}No: Leave it out
+- Yes: Build it now
+- Later: Wait
+$RECAP"
+  one_line ob-mk "marker '$m' among options" "${m}No: Leave it out"
+done
+askf ob-mk-all "* Yes: Build it now
+1. No: Leave it out
+- Later: Wait
+$RECAP"
+o=$(ask_fail ob-mk-all "starred and numbered options"); [ "$(grep -c 'options use' <<<"$o")" -eq 2 ] && grep -q 'Yes: Build it now' <<<"$o" && grep -q 'No: Leave it out' <<<"$o" || { echo "want one line per other-marker bullet, got:"; echo "$o"; exit 1; }
+printf '@anyone Should the drag fix go in now?\n\nOptions:\n- Yes: Build it now\n- No: Leave it out\n%s\n\nIf no answer: blocked.\nContext: body.\n* a starred note\n1. a numbered note\n' "$RECAP" > "$T/ob-mk-after.md"; ask_pass ob-mk-after "other markers after Context:"
+# the question reading: two options, no ? on line 1, handle not leading, no Options: line
+rd() { printf '%s\n\n%s- Yes: Build it now\n- No: Leave it out\n%s\n\nIf no answer: blocked.\nContext: body.\n' "$2" "$3" "$RECAP" > "$T/$1.md"; }
+rd rd-none 'Pick one for the drag fix, @anyone' ''
+one_line rd-none "no ?, handle mid-line, no Options: line" 'options draw no buttons'
+rd rd-opts 'Pick one for the drag fix, @anyone' $'Options:\n'; ask_pass rd-opts "an Options: line above the options"
+rd rd-q 'Should the drag fix go in, @anyone?' ''; ask_pass rd-q "a ? on line 1"
+rd rd-lead '@anyone pick one for the drag fix' ''; ask_pass rd-lead "a leading handle, no ?"
+rd rd-lead-sp '  @anyone pick one for the drag fix' ''; ask_pass rd-lead-sp "a leading handle after spaces"
+rd rd-late 'Pick one for the drag fix, @anyone' $'Intro line\nOptions:\n'; ask_pass rd-late "Options: above the first option with a line between"
+printf 'Pick one for the drag fix, @anyone\n\n- Yes: Build it now\n\nOptions:\n- No: Leave it out\n%s\n\nIf no answer: blocked.\nContext: body.\n' "$RECAP" > "$T/rd-below.md"
+one_line rd-below "Options: below the first option" 'options draw no buttons'
+rd rd-hnd 'Pick one for the drag fix, x@anyone and @anyone' ''; ask_fail rd-hnd "a handle that does not start the line" >/dev/null
+printf '@anyone Run the drag check and reply here when done.\n\nIf no answer: blocked.\nContext: body.\n' > "$T/rd-imp.md"; ask_pass rd-imp "an imperative ask with no options and no ?"
+printf 'Pick one, @anyone\n\n- Yes: Build it now\n%s\n\nIf no answer: blocked.\nContext: body.\n' "$RECAP" > "$T/rd-two.md"; one_line rd-two "exactly two options (one plus the Recap), no reading" 'options draw no buttons'
+printf 'Pick one, @anyone\n\n%s\n\nIf no answer: blocked.\nContext: body.\n' "$RECAP" > "$T/rd-recap.md"; one_line rd-recap "the Recap alone, no reading: the count line only" '1 option line(s)'
+rd rd-bare-at '@ pick one for the drag fix, @anyone' ''; one_line rd-bare-at "a bare @ is not a leading handle" 'options draw no buttons'
+# a hidden character after the first letter of a label: a format character, an emoji modifier or a tag character
+for cp in 200d 200c e0041 1f3fb 1f3ff; do
+  c=$(python3 -I -c "import sys; sys.stdout.buffer.write(chr(0x$cp).encode())")
+  askf ob-hid "- Yes: Build it now
+- A${c}: Leave it out
+- Later: Wait
+$RECAP"
+  one_line ob-hid "U+$cp after the first letter" 'not an option line'
+done
+askf ob-hid-ok "- Yes: Build it now
+- Ab: Leave it out
+$RECAP"; ask_pass ob-hid-ok "a plain second letter"
+# CRLF: one violation naming it, none of the option output
+printf '@anyone Should the drag fix go in now?\r\n\r\nOptions:\r\n- Yes: Build it now\r\n- No: Leave it out\r\n%s\r\n\r\nIf no answer: blocked.\r\nContext: body.\r\n' "$RECAP" > "$T/ob-crlf.md"
+one_line ob-crlf "CRLF line ends" 'CRLF'
+printf '@anyone Should the drag fix go in now?\n\nOptions:\n- Build it now\n- Leave it out\r\n' > "$T/ob-crlf1.md"; one_line ob-crlf1 "one CRLF line among bare options" 'CRLF'
+# the two asks shipped in templates/ask.md read as asks
+awk -v d="$T" '/^```markdown/{n++; f=1; next} /^```/{f=0} f{print > (d "/tpl" n ".md")}' "$SK/work/templates/ask.md"
+for n in 1 2; do ask_pass "tpl$n" "the fenced ask $n of templates/ask.md"; done
+ok "lint-ask also rejects * + 1. 1) options (one line each), two options with no ? / leading handle / Options: line, a hidden format character, emoji modifier or tag character after a label's first letter, and CRLF (one line, no Recap message), and passes the shipped template asks"
 
 # guide v117+: asks address @anyone; the board's own stamp gates it (ask_handle), older boards keep the handle
 G118="$T/G118.lanework"; G117="$T/G117.lanework"; G116="$T/G116.lanework"; G114="$T/G114.lanework"; GNONE="$T/GNone.lanework"

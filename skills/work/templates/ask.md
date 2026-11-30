@@ -3,7 +3,7 @@
 The one comment that mentions the human. Rules: `references/writing.md` § The ask. `@<handle>` = `@anyone` by default (`writing.md` § The ask); a person's handle only for a question that is theirs, a gate the board's sheet names. Several people: every handle on line 1 (`@a @b <the ask>`). Post with `scripts/post-ask.sh --for <handle>`: lint, clock stamp and the card's `waiting` in one step (`writing.md` § The ask).
 
 ```markdown
-[@anyone | @<handle>…] <the ask in one sentence: a question, or an imperative>
+@anyone <the ask in one sentence: a question, or an imperative>
 
 Options, only when choosing (the `Recap` line ends them, always):
 - A: <one line>
