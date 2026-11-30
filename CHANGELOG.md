@@ -1,5 +1,33 @@
 **November 2026**
 
+Version 0.12.0: Lanework scripts now leave a small signature file in each board they write to, so the app can tell which plugin version is working it.
+
+A new import skill converts Trello and Obsidian Kanban boards into files the Lanework app can import.
+
+Starting a card now takes its lease, moves it to Active and posts the start note in one step, and unleased work is flagged.
+
+Asks the app would show no answer buttons for are now caught before posting: unlabelled options, wrong bullet markers, no clear question, or Windows line endings.
+
+The watch now flags a question left on a card without its waiting mark, so it no longer goes unnoticed.
+
+The watch no longer keeps reporting asks in Rejected or Deferred lanes, or asks you already settled off the board.
+
+The skills now have their own board repair, which keeps values it used to drop, notes on the card what it replaced, and matches the app.
+
+Board repair now converts retired lane filter spellings and fits stack weights above 12 into 1 to 12, matching the app.
+
+Merging a board no longer loses a card that one side deleted while the other moved it or added a comment, attachment or relation.
+
+Cards edited in, added to or moved into a lane someone else deleted no longer vanish after a merge; they return to their old lane or the trash.
+
+The merge no longer stops halfway when a stray file sits where a card folder belongs; it names the file and keeps the card whole.
+
+Resolving board conflicts no longer writes through a symlink in a card; the card is kept whole and the report names the link.
+
+Plan tickets now record what they depend on as relations, so the app shows each dependency as a link between cards.
+
+Board scripts now refuse a signer name with leading or trailing spaces.
+
 The Trello and Obsidian import scripts now write labels as a list and comment dates as a map, the strict form the app's importer requires, and label names keep their colons and semicolons.
 
 Version 0.11.0: agents now pick the highest-priority card first when choosing what to work on next, then go by lane order.
