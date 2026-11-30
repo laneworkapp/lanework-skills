@@ -2,13 +2,10 @@
 schema: 1
 kind: card
 title: "The ask lint still passes some asks that draw no buttons"
-order: 1024
+order: 129024
 labels: [{text: "work", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}]
 created:  {at: 2026-11-29T15:49:06Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-11-30T00:23:44Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-11-30T00:53:43Z
+modified: {at: 2026-11-30T03:59:37Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 `lint-ask.sh` still passes some asks the app draws no buttons for. Found by the reviewer of [8df5f7a6](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/8df5f7a6-561d-487a-ae63-d256fb0a8843), outside that card.
 
