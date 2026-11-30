@@ -351,8 +351,11 @@ P="$T/Acme Pipeline.lanework"
   --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Acme --var verified='`make check`' --model smoke >/dev/null
 [ "$("$SK/lanework/scripts/read-board.sh" "$P" | grep -c '^== ')" -eq 8 ]; ok "pipeline founded, 8 lanes read"
 grep -q 'Verified means\*\* `make check`, run on the current head' "$P/index.md"; ok "pipeline vars rendered"
-[ "$(grep -x 'icon: .*' "$(lane_of "$P" Issues)")" = 'icon: {glyph: exclamationmark.triangle, color: carnation}' ] && [ "$(grep '^icon:' "$(lane_of "$P" Ideas)")" = 'icon: {glyph: lightbulb}' ] \
-  && [ "$(grep -l '^icon: ' "$P"/*/index.md | grep -c .)" -eq 8 ]; ok "pipeline lanes carry their template icons (Issues tinted, Ideas plain, all 8 set)"
+IC=$'Ideas\t{glyph: lightbulb, color: smokey-tangerine}\nIssues\t{glyph: exclamationmark.triangle, color: carnation}\nTasks\t{glyph: checklist, color: rich-lime}\nShaping\t{glyph: pencil.and.ruler, color: rich-indigo}\nProposed\t{glyph: hand.raised, color: rich-grapefruit}\nApproved\t{glyph: checkmark.seal, color: fern}\nActive\t{glyph: hammer, color: carnation}\nDone\t{glyph: checkmark.circle, color: "#FFFFFFD8"}'
+while IFS=$'\t' read -r ln want; do
+  [ "$(grep '^icon:' "$(lane_of "$P" "$ln")")" = "icon: $want" ] || { echo "pipeline lane $ln: want icon: $want, got $(grep '^icon:' "$(lane_of "$P" "$ln")")"; exit 1; }
+done <<<"$IC"
+[ "$(grep -l '^icon: ' "$P"/*/index.md | grep -c .)" -eq 8 ]; ok "pipeline lanes carry the eight owner icons and tints, each line whole (Done's quoted hex intact)"
 validate "$P" >/dev/null; ok "pipeline board validates"
 L=$(grep -l '^title: "Ideas"$' "$P"/*/index.md); if grep -q '^collapsed:' "$L"; then exit 1; fi
 tail -1 "$L" | grep -q '^The inbox and triage queue'
