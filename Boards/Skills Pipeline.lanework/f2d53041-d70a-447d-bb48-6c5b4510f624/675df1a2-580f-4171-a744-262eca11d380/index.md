@@ -5,7 +5,6 @@ title: "Asks no longer need a leading handle once the app draws buttons without 
 order: 6144
 labels: [{text: work, kind: {type: skill, text: Skill}}]
 created:  {at: 2026-11-20T02:07:52Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
-waiting: {for: anyone, since: 2026-11-30T11:31:28Z, comment: a045714a-646a-4bbf-8669-ef36d63f6b14}
 modified: {at: 2026-11-30T11:31:28Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
 ---
 The app is changing how it decides that a comment is a question, so an ask will no longer need a handle on its first line to get answer buttons. The skills should follow once that reaches a build, by making the leading handle optional.
