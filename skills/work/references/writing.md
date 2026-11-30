@@ -46,7 +46,7 @@ Fill `templates/ask.md`. Hard budget:
 - no hedging ("worth a try", "a note on whether" → imperative)
 - the default and when it applies, or "blocked"
 - blank line after every list: Markdown folds the next line into the last item (2026-09-14)
-- options: `- Label: text` on one line, label 24 characters or fewer, a letter first, no colon; two or more, or none; `- ` bullets only (not `*`, `+` or numbers), and two or more need a `?` or a handle on line 1, or an `Options:` line above them. Any other bullet above `Why now:` draws no button, and the lint fails it
+- options: `- Label: text` on one line, label 24 characters or fewer, a letter first, no colon; two or more, or none; `- ` bullets only (not `*`, `+` or numbers), and two or more need a `?` on line 1, line 1 starting with the handle, or an `Options:` line above them. Any other bullet above `Why now:` draws no button, and the lint fails it
 
 Post it with `scripts/post-ask.sh <board> <card> --body F --model m --for <anyone|handle>`: `--for` required, `@<handle>` on line 1. One step: lint (`lint-ask.sh`, fails on each mechanical item), a wait until one second past the card's newest comment, the ask stamped from the clock, then the card's `waiting` (shape: the guide's § Mentions; `comment` = the ask's uuid) and `modified` restamped. It refuses a second already on the card, a check not a lock: concurrent posters can collide.
 

@@ -12,9 +12,9 @@
 # up to the first `Why now:` / `If no answer:` / `Context:` line, every `- ` bullet is `- Label: text` (label starts with a
 # letter, no colon, 24 characters or fewer, counted as characters), a list holds two or more, and the standing line
 # `- Recap: Explain this in plain terms first` is the last option (that line is left out of the word count). Also in that span: a
-# `* `, `+ `, `1. ` or `1) ` bullet is a violation (options use `- `); two or more options need a question reading (a `?` on the first
-# non-blank line, a handle starting it, or a line reading exactly `Options:` above the first option); a CRLF body is one violation and
-# skips the option check. One line per violation on stdout and exit 1; silent exit 0 when clean. Exit 2 (message on stderr): no argument, or <file> unreadable.
+# `*`, `+`, `1.` or `1)` marker followed by a space or tab is a violation (options use `- `; `-` then a tab is not an option line); two or more
+# options need a question reading (a `?` on the first non-blank line, that line starting with a handle, or a line reading exactly `Options:`,
+# spaces and tabs around it allowed, above the first option); a CRLF body is one violation and skips the option check. One line per violation on stdout and exit 1; silent exit 0 when clean. Exit 2 (message on stderr): no argument, or <file> unreadable.
 set -u
 . "$(dirname "$0")/../../lanework/scripts/lib.sh"
 [ $# -ge 1 ] || { echo "usage: lint-ask.sh <file> [<board dir>]" >&2; exit 2; }; f=$1; board=${2:-}
@@ -74,8 +74,12 @@ for line in lines[i:]:
     if trim(line).startswith(("Why now:", "If no answer:", "Context:")):
         break
     rest = line.lstrip(" \t")
-    if rest.startswith(("* ", "+ ")) or re.match(r"[0-9]+[.)] ", rest):
+    if re.match(r"([*+]|[0-9]+[.)])[ \t]", rest):   # a tab after the marker is a list item too
         out("options use `- `, not this marker: " + line)
+        continue
+    if rest.startswith("-\t"):   # the app needs dash, then a space
+        bullets += 1
+        out("not an option line (`- Label: text`, label 24 characters or fewer, a letter first, no colon): " + line)
         continue
     if not rest.startswith("- "):
         if good == 0 and trim(line) == "Options:":
@@ -104,7 +108,7 @@ if [ "$prc" -ne 0 ] || [ "$(printf '%s\n' "$opts" | tail -1)" != "option-check-d
   say "the option check could not run (python3 exit $prc); nothing here was checked for options"; opts=""
 else opts=$(printf '%s\n' "$opts" | sed '$d'); fi
 [ -z "$opts" ] || while IFS= read -r l; do say "$l"; done <<<"$opts"
-words=$(printf '%s\n' "$body" | tr -d '\r' | grep -v -x -F -e "$recap" | wc -w | tr -d ' ')
+words=$(printf '%s\n' "$body" | LC_ALL=C tr -d '\r' | grep -v -x -F -e "$recap" | wc -w | tr -d ' ')
 [ "$words" -lt 80 ] || say "$words words; an ask stays under 80"
 q=$(printf '%s\n' "$body" | grep -o '?' | wc -l | tr -d ' ')
 [ "$q" -le 1 ] || say "$q question marks; two asks are two comments"

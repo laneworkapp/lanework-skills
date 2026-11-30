@@ -1656,7 +1656,7 @@ $RECAP"; ask_fail ob-comb "E plus a combining accent" >/dev/null
 ok "lint-ask reads options as the app does: one violation per bare bullet, two or more options, comma labels, the 24-character limit counted in characters, indented lines, nothing after the tail lines, records untouched"
 # other list markers, the question reading, hidden second characters and CRLF (each case differs from a clean ask in one thing)
 one_line() { local o; o=$(ask_fail "$1" "$2") || exit 1; [ "$(printf '%s\n' "$o" | wc -l | tr -d ' ')" -eq 1 ] && grep -q -F -e "$3" <<<"$o" || { echo "$1: want exactly one violation holding '$3', got:"; echo "$o"; exit 1; }; }
-for m in '* ' '+ ' '1. ' '1) ' '  12. '; do
+for m in '* ' '+ ' '1. ' '1) ' '  12. ' '2) ' '10) ' '10. ' $'*\t' $'+\t' $'1.\t' $'1)\t'; do
   askf ob-mk "${m}No: Leave it out
 - Yes: Build it now
 - Later: Wait
@@ -1685,6 +1685,33 @@ printf '@anyone Run the drag check and reply here when done.\n\nIf no answer: bl
 printf 'Pick one, @anyone\n\n- Yes: Build it now\n%s\n\nIf no answer: blocked.\nContext: body.\n' "$RECAP" > "$T/rd-two.md"; one_line rd-two "exactly two options (one plus the Recap), no reading" 'options draw no buttons'
 printf 'Pick one, @anyone\n\n%s\n\nIf no answer: blocked.\nContext: body.\n' "$RECAP" > "$T/rd-recap.md"; one_line rd-recap "the Recap alone, no reading: the count line only" '1 option line(s)'
 rd rd-bare-at '@ pick one for the drag fix, @anyone' ''; one_line rd-bare-at "a bare @ is not a leading handle" 'options draw no buttons'
+askf ob-dash-tab "$(printf -- '-\tNo: Leave it out')
+- Yes: Build it now
+- Later: Wait
+$RECAP"
+one_line ob-dash-tab "a dash then a tab is not an option line" 'not an option line'
+# a wrong marker after the first good option is still reported (a blank line keeps the list check quiet)
+printf '@anyone Should the drag fix go in now?\n\nOptions:\n- Yes: Build it now\n\n* No: Leave it out\n\n- Later: Wait\n%s\n\nIf no answer: blocked.\nContext: body.\n' "$RECAP" > "$T/ob-mk-late.md"
+one_line ob-mk-late "a marker after the first option" '* No: Leave it out'
+# Options: must be the whole line (spaces and tabs around it are trimmed)
+rd rd-opt-text 'Pick one for the drag fix, @anyone' $'Options: pick\n'; one_line rd-opt-text "Options: with text after the colon is not an Options: line" 'options draw no buttons'
+rd rd-opt-sp 'Pick one for the drag fix, @anyone' $'Options:  \t \n'; ask_pass rd-opt-sp "Options: with trailing spaces and a tab"
+rd rd-opt-lead 'Pick one for the drag fix, @anyone' $'\t Options:\n'; ask_pass rd-opt-lead "Options: after leading space and tab"
+# the reading is taken from the first NON-blank line; a ? anywhere on it counts
+printf '\n\n@anyone pick one for the drag fix\n\n- Yes: Build it now\n- No: Leave it out\n%s\n\nIf no answer: blocked.\nContext: body.\n' "$RECAP" > "$T/rd-blank.md"; ask_pass rd-blank "blank lines before the first line"
+rd rd-qmid 'Which one? Pick for the drag fix, @anyone' ''; ask_pass rd-qmid "a ? in the middle of line 1"
+for hh in '@_x' '@-x' '@a1' '@9'; do rd rd-h "$hh pick one for the drag fix" ''; ask_pass rd-h "the leading handle $hh"; done
+# CRLF on one middle line only (the last line is LF)
+printf '@anyone Should the drag fix go in now?\n\nOptions:\r\n- Yes: Build it now\n- No: Leave it out\n%s\n\nIf no answer: blocked.\nContext: body.\n' "$RECAP" > "$T/ob-crlf-mid.md"; one_line ob-crlf-mid "CRLF on a middle line only" 'CRLF'
+# a CRLF ask of 79 own words: counting its Recap line as 6 more would add a word-count line
+W=$(grep -v -x -F -e "$RECAP" "$T/ob-crlf-mid.md" | tr -d '\r' | wc -w | tr -d ' ')
+{ printf '@anyone Should the drag fix go in now?\r\n\r\nOptions:\r\n- Yes: Build it now\r\n- No: Leave it out\r\n%s\r\n\r\nIf no answer: blocked.\r\nContext: body.' "$RECAP"; for _ in $(seq 1 $((79 - W))); do printf ' word'; done; printf '\r\n'; } > "$T/ob-crlf-79.md"
+[ "$(tr -d '\r' < "$T/ob-crlf-79.md" | grep -v -x -F -e "$RECAP" | wc -w | tr -d ' ')" -eq 79 ] || { echo "ob-crlf-79 is not 79 own words"; exit 1; }
+one_line ob-crlf-79 "a CRLF ask under 80 words: the CRLF line only" 'CRLF'
+# an invalid byte must not cut the word count short under a UTF-8 locale
+{ printf '@anyone Should it go in? \377 '; for _ in $(seq 1 80); do printf 'word '; done; printf '\n'; } > "$T/ob-bad-words.md"
+o=$(LC_ALL=en_US.UTF-8 "$SK/work/scripts/lint-ask.sh" "$T/ob-bad-words.md" 2>/dev/null) && { echo "lint-ask passed an 86-word ask holding an invalid byte"; exit 1; }
+grep -q 'words; an ask stays under 80' <<<"$o" || { echo "invalid byte: want the word-count line, got:"; echo "$o"; exit 1; }
 # a hidden character after the first letter of a label: a format character, an emoji modifier or a tag character
 for cp in 200d 200c e0041 1f3fb 1f3ff; do
   c=$(python3 -I -c "import sys; sys.stdout.buffer.write(chr(0x$cp).encode())")
