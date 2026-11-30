@@ -1,14 +1,11 @@
 ---
 schema: 1
 title: capture and use lane icon configurations (glyph and color) for pipeline boards from this board
-order: 1024
+order: 130048
 created: {at: 2026-11-30T12:01:25Z}
 kind: card
 labels: [{text: lanework, kind: {type: skill, text: Skill}}]
-modified: {at: 2026-11-30T12:04:52Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-11-30T12:34:51Z
+modified: {at: 2026-11-30T13:06:03Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 New pipeline boards get the lane icons and tints the owner set on this board, in place of the mostly untinted set the skill founds today.
 
