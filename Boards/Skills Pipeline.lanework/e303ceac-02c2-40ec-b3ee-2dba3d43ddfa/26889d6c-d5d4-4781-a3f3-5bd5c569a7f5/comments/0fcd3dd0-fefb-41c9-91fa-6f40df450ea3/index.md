@@ -8,7 +8,7 @@ modified: {at: 2026-12-01T04:31:58Z, by: {name: claude, kind: agent, model: clau
 
 - **Stance**: adversarial, asked for by the lead
 - **Round**: 1
-- **Card**: [Boards/ becomes the preferred board folder, ahead of Lanework/](lanework://Skills Pipeline/26889d6c-d5d4-4781-a3f3-5bd5c569a7f5)
+- **Card**: [Boards/ becomes the preferred board folder, ahead of Lanework/](../..)
 - **Branch**: `boards-first` at `c3efd2e0007801ad17844fdcb04b009b2015d6ff`
 
 **Blocking**: none.
