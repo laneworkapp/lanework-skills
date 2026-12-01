@@ -2,13 +2,10 @@
 schema: 1
 kind: card
 title: "Boards/ becomes the preferred board folder, ahead of Lanework/"
-order: 1024
+order: 131072
 labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-01T03:38:57Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-01T04:17:31Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-01T04:47:28Z
+modified: {at: 2026-12-01T05:44:42Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 Make `Boards/` the preferred folder name for boards, ahead of `Lanework/`. Asked for by the owner in chat, 2026-11-30.
 

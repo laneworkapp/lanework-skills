@@ -2,13 +2,10 @@
 schema: 1
 kind: card
 title: "Guide v127: background is retired, the icon colour draws the edge"
-order: 2048
+order: 132096
 labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-01T03:49:56Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-01T04:17:36Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-01T04:47:34Z
+modified: {at: 2026-12-01T05:44:45Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 The board guide on this board moved from v125 to v127 on 2026-11-30. The skills are stamped v125 and need reading against the new guide.
 
