@@ -1803,8 +1803,8 @@ ok "heal-board and heal-descriptors refuse --name anyone, writing nothing"
 
 # handle-free asks (lib.sh handle_free_enabled): on a gated board the app's rule makes a body an ask; below it, today's rules
 HFN=$(grep -E '^handle_free_enabled\(\)' "$SK/lanework/scripts/lib.sh" | grep -o -E -e '-ge [0-9]+' | grep -o -E '[0-9]+')
-[ -n "$HFN" ] || { echo "the handle-free gate number is not readable in lib.sh"; exit 1; }
-HG="$T/HFGated.lanework"; HU="$T/HFUngated.lanework"; mkguide "$HG" "$HFN"; mkguide "$HU" "$((HFN - 1))"
+[ "$HFN" = 128 ] || { echo "the handle-free gate must be the guide's 128 (lib.sh handle_free_enabled), got '$HFN'"; exit 1; }   # pinned: the guide says a handle may be left off from 128 on
+HG="$T/HFGated.lanework"; HU="$T/HFUngated.lanework"; mkguide "$HG" 128; mkguide "$HU" 127
 hf_pass() { local o; o=$("$SK/work/scripts/lint-ask.sh" "$T/$1.md" "$HG") || { echo "gated lint failed $1: $2" >&2; echo "$o" >&2; exit 1; }; }
 hf_fail() { local o; o=$("$SK/work/scripts/lint-ask.sh" "$T/$1.md" "$HG") && { echo "gated lint passed $1: $2" >&2; exit 1; }; printf '%s\n' "$o"; }
 hf_same_below() { local a b; a=$("$SK/work/scripts/lint-ask.sh" "$T/$1.md" "$HU"; echo "rc=$?"); b=$("$SK/work/scripts/lint-ask.sh" "$T/$1.md"; echo "rc=$?"); [ "$a" = "$b" ] || { echo "$1: the ungated board lints differently from no board:"; echo "$a"; echo "$b"; exit 1; }; }
@@ -1843,19 +1843,19 @@ printf '**Fixed the drag.**\n\nNothing is owed in reply.\n' > "$T/hf-record.md"
 printf '**Fixed the drag.**\n\n- Moved the card\n- Closed the lane\n\nNothing is owed in reply.\n' > "$T/hf-record-list.md"
 hf_pass hf-ok "a handle-free ask with options and a ?"
 hf_pass hf-optsline "an Options: line, no ?"
-hf_fail hf-nolabel "a broken option line is linted, not skipped as a record" | grep -q 'not an option line' || { echo "hf-nolabel: want the option-shape violation"; exit 1; }
-hf_fail hf-recapmid "Recap not last" | grep -q 'standing line' || { echo "hf-recapmid: want the standing-line violation"; exit 1; }
-hf_fail hf-words "over the word limit" | grep -q 'words' || { echo "hf-words: want the word violation"; exit 1; }
-hf_fail hf-qq "two question marks" | grep -q 'question marks' || { echo "hf-qq: want the question-mark violation"; exit 1; }
+o=$(hf_fail hf-nolabel "a broken option line is linted, not skipped as a record"); grep -q 'not an option line' <<<"$o" || { echo "hf-nolabel: want the option-shape violation"; exit 1; }
+o=$(hf_fail hf-recapmid "Recap not last"); grep -q 'standing line' <<<"$o" || { echo "hf-recapmid: want the standing-line violation"; exit 1; }
+o=$(hf_fail hf-words "over the word limit"); grep -q 'words' <<<"$o" || { echo "hf-words: want the word violation"; exit 1; }
+o=$(hf_fail hf-qq "two question marks"); grep -q 'question marks' <<<"$o" || { echo "hf-qq: want the question-mark violation"; exit 1; }
 hf_pass hf-named "a named person leading line 1"
-hf_fail hf-named-late "a named person not on line 1" | grep -q 'handle @kim is not on the first line' || { echo "hf-named-late: want the handle violation"; exit 1; }
+o=$(hf_fail hf-named-late "a named person not on line 1"); grep -q 'handle @kim is not on the first line' <<<"$o" || { echo "hf-named-late: want the handle violation"; exit 1; }
 hf_pass hf-noq "no ? and no Options: line is no ask: a record"
 hf_pass hf-noopt "an ask with no options and no handle is a record to the lint"
 hf_pass hf-noopt-q "a question with no options and no handle is a record to the lint"
 hf_pass hf-anyone-noopt "an ask with no options keeps @anyone"
 hf_pass hf-record "a plain record"; hf_pass hf-record-list "a record holding a list"
 printf '%s\n\n%s' 'Should the drag fix go in now?' "$OPT2" | sed 's/$/\r/' > "$T/hf-crlf.md"
-hf_fail hf-crlf "a CRLF handle-free ask" | grep -q CRLF || { echo "hf-crlf: want the CRLF violation"; exit 1; }
+o=$(hf_fail hf-crlf "a CRLF handle-free ask"); grep -q CRLF <<<"$o" || { echo "hf-crlf: want the CRLF violation"; exit 1; }
 for f in hf-ok hf-optsline hf-nolabel hf-recapmid hf-words hf-qq hf-noq hf-noopt hf-noopt-q hf-record hf-record-list hf-crlf; do hf_same_below $f; done
 for f in hf-ok hf-optsline hf-nolabel hf-recapmid hf-words hf-qq hf-noq hf-record hf-crlf; do
   "$SK/work/scripts/lint-ask.sh" "$T/$f.md" "$HU" >/dev/null || { echo "ungated lint rejected $f, a body with no mention"; exit 1; }
@@ -1864,6 +1864,10 @@ done
 "$SK/work/scripts/lint-ask.sh" --shape "$T/hf-ok.md" "$HG" || { echo "--shape: a handle-free ask on a gated board"; exit 1; }
 if "$SK/work/scripts/lint-ask.sh" --shape "$T/hf-ok.md" "$HU"; then echo "--shape true below the gate"; exit 1; fi
 if "$SK/work/scripts/lint-ask.sh" --shape "$T/hf-noopt.md" "$HG"; then echo "--shape true for an ask with no options"; exit 1; fi
+o=$("$SK/work/scripts/lint-ask.sh" "$T/hf-recapmid.md" "$HG" || true); [ "$(head -1 <<<"$o")" = "read as an ask: a ? on line 1 or an Options: line, with two option lines, draws buttons" ] || { echo "hf-recapmid: want the leading read-as-an-ask line, got:"; echo "$o"; exit 1; }
+o=$("$SK/work/scripts/lint-ask.sh" "$T/hf-recapmid.md" "$HU" || true); ! grep -q 'read as an ask' <<<"$o" || { echo "the read-as-an-ask line appears below the gate"; exit 1; }
+printf '**Is it done?** Yes.\n\n- Fixed: the drag\n- Moved: the card\n' > "$T/hf-rec-q.md"
+o=$("$SK/work/scripts/lint-ask.sh" "$T/hf-rec-q.md" "$HG") && { echo "a record with a ? and two option lines passed on a gated board"; exit 1; }; grep -q '^read as an ask' <<<"$o" || { echo "want the read-as-an-ask line for a record read as an ask"; exit 1; }
 ok "lint-ask on a gated board lints a handle-free ask with options (option shape, Recap last, words, question marks), still needs a named person on line 1, leaves no-option bodies and records alone; below the gate every one lints as before"
 }
 
@@ -3886,12 +3890,14 @@ ok "post-ask.sh: a body failing lint-ask (for a person, and for anyone), --for n
 
 # post-ask on a gated copy of the board: a handle-free ask with options lands and sets waiting for anyone; below the gate it is refused as today
 HFN=$(grep -E '^handle_free_enabled\(\)' "$SK/lanework/scripts/lib.sh" | grep -o -E -e '-ge [0-9]+' | grep -o -E '[0-9]+')
-WG="$T/HelpersGated.lanework"; cp -R "$WB" "$WG"; mkguide "$WG" "$HFN"
+WG="$T/HelpersGated.lanework"; cp -R "$WB" "$WG"; mkguide "$WG" 128
 HFA=$(printf 'Ship the thing today?\n\nOptions:\n- A: Ship it.\n- B: Hold it.\n%s\n\nWhy now: it is ready.\nIf no answer: blocked.\nContext: the comment above.\n' "$RECAP"); printf '%s\n' "$HFA" > "$T/hfa.md"
 printf 'Run the trial and reply here when done.\n\nIf no answer: blocked.\nContext: the comment above.\n' > "$T/hfa-noopt.md"
 rc=0; "$PA" "$WB" "$C2F" --body "$T/hfa.md" --for anyone --model smoke >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 1 ] || { echo "post-ask below the gate, a handle-free ask: want exit 1, got $rc"; exit 1; }
+WF="$T/HelpersG127.lanework"; cp -R "$WB" "$WF"; mkguide "$WF" 127; rc=0; "$PA" "$WF" "$C2F" --body "$T/hfa.md" --for anyone --model smoke >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 1 ] || { echo "post-ask on a 127 board, a handle-free ask: want exit 1, got $rc"; exit 1; }
+printf '@bob Ship the thing today?\n\nOptions:\n- A: Ship it.\n- B: Hold it.\n%s\n\nWhy now: it is ready.\nIf no answer: blocked.\nContext: the comment above.\n' "$RECAP" > "$T/hfa-bob.md"
 SG=$(sum "$WG"); GCF=$(ls "$WG"/*/"$C2F"/index.md)
-for spec in "hfa-noopt anyone" "hfa kim"; do set -- $spec; rc=0; "$PA" "$WG" "$C2F" --body "$T/$1.md" --for "$2" --model smoke >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 1 ] || { echo "post-ask on a gated board, $1 --for $2: want exit 1, got $rc"; exit 1; }; done
+for spec in "hfa-noopt anyone" "hfa kim" "hfa-bob anyone"; do set -- $spec; rc=0; "$PA" "$WG" "$C2F" --body "$T/$1.md" --for "$2" --model smoke >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 1 ] || { echo "post-ask on a gated board, $1 --for $2: want exit 1, got $rc"; exit 1; }; done
 [ "$SG" = "$(sum "$WG")" ] || { echo "a refused gated post-ask wrote something"; exit 1; }
 HA=$("$PA" "$WG" "$C2F" --body "$T/hfa.md" --for anyone --model smoke --name fixer --session smoke) || { echo "post-ask on a gated board refused a handle-free ask"; exit 1; }
 HAF="$(dirname "$GCF")/comments/$HA/index.md"

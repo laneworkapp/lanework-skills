@@ -6,14 +6,14 @@ Two readers: the owner, who decides, and the next agent, who resumes cold. Both 
 
 Pasted verbatim into every farmed prompt (`templates/farmed-prompt.md`):
 
-> A comment is a **record** or an **ask**, never both. A record carries context and evidence and never mentions the human. An ask is one request for the human: `@anyone` (or a person's handle) on the first line, under 80 words, the shape in `work/templates/ask.md`, linted with `work/scripts/lint-ask.sh <file> <board>` before the `mv`, posted one second after the record it depends on, with the card's `waiting` set in the same pass. A choice or an action only the human can make is always an ask: never left in the body or a record alone. In a lead/fixer cycle, the question goes to the lead instead.
+> A comment is a **record** or an **ask**, never both. A record carries context and evidence and never mentions the human. An ask is one request for the human: addressed per `work/references/writing.md` § The ask (a handle on line 1, none for an options ask), under 80 words, the shape in `work/templates/ask.md`, linted with `work/scripts/lint-ask.sh <file> <board>` before the `mv`, posted one second after the record it depends on, with the card's `waiting` set in the same pass. A choice or an action only the human can make is always an ask: never left in the body or a record alone. In a lead/fixer cycle, the question goes to the lead instead.
 
 ## Record vs ask
 
 | kind | carries | mentions human | shape |
 |---|---|---|---|
 | **record** | reasoning, decisions, routes not taken, evidence, attachments | never | conclusion first, then labeled one-liners |
-| **ask** | one request the human must act on | always, line 1 | `templates/ask.md` |
+| **ask** | one request the human must act on | per § The ask (line 1, or none for options) | `templates/ask.md` |
 
 - Belong together → two comments, the ask 1s after, so it's last in the thread and the bell opens on it.
 - **The handle is a bell, not a cc.** Only in an ask: never a founding comment, START, closing report, or felt check inside a landing note. Measured: 167 of 618 agent comments mentioned the owner, typically 250–700 words with the request last, and the bell stopped meaning anything.

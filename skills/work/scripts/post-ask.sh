@@ -4,7 +4,7 @@
 # F = a bare ask body (work/templates/ask.md). --for is required, no default: the handle the ask
 # addresses, which must be on the body's first line as @<handle>. One exception, on a board whose guide has handle-free asks
 # (lib.sh handle_free_enabled): `--for anyone` with no @anyone on line 1 is accepted when the body has two or more options and reads as a
-# question (lint-ask.sh --shape), the app's rule; `waiting` is still written, `for: anyone`. `--for anyone` with `@anyone` on line 1 works
+# question (lint-ask.sh --shape), the app's rule, and line 1 starts with no handle (another handle leading is refused as on any board); `waiting` is still written, `for: anyone`. `--for anyone` with `@anyone` on line 1 works
 # everywhere as before: that is the form for an ask with no options. `--for <person>` always needs that handle on line 1. The body is linted with lint-ask.sh
 # twice: against the board, and with no board (so an ask to a person other than the guide's handle
 # is linted too). Then waits until the clock is at least one second past the card's newest comment
@@ -55,7 +55,7 @@ CARD=$(card)
 
 first=$(grep -v '^[[:space:]]*$' "$BODY" | head -1 || true)
 printf '%s\n' "$first" | grep -q -i -E "(^|[^[:alnum:]_])@$FOR([^[:alnum:]_-]|$)" \
-  || { [ "$(printf '%s' "$FOR" | tr 'A-Z' 'a-z')" = anyone ] && "$HERE/lint-ask.sh" --shape "$BODY" "$BOARD"; } \
+  || { [ "$(printf '%s' "$FOR" | tr 'A-Z' 'a-z')" = anyone ] && ! printf '%s\n' "$first" | grep -q -E '^[[:space:]]*@[[:alnum:]_-]' && "$HERE/lint-ask.sh" --shape "$BODY" "$BOARD"; } \
   || { echo "post-ask.sh: the body's first line does not address @$FOR; nothing written" >&2; exit 1; }
 for b in "$BOARD" ""; do
   "$HERE/lint-ask.sh" "$BODY" ${b:+"$b"} || { echo "post-ask.sh: the body fails lint-ask.sh; nothing written" >&2; exit 1; }

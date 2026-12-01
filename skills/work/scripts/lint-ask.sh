@@ -1,5 +1,6 @@
 #!/bin/bash
-# Lint an ask comment before it lands.   Usage: lint-ask.sh <file> [<board dir>]
+# Lint an ask comment before it lands.   Usage: lint-ask.sh [--shape] <file> [<board dir>]
+#   --shape  no lint: exit 0 when the body is a handle-free ask on <board> (guide at the gate, two or more options, reads as a question), 1 when not, 2 on a usage error
 #   <file>   a comment index.md (frontmatter + body) or a bare body file
 #   <board>  the .lanework folder; its CLAUDE.md names the human's handle, and on a board whose guide has `@anyone`
 #            `@anyone` is the human's handle too. Without it, the first @token outside code spans and URLs is taken as the handle.
@@ -120,7 +121,9 @@ if [ -z "$handle" ] || ! printf '%s\n' "$body" | grep -q -i -E "$mention"; then 
   optcheck; [ "$shape" = 1 ] || exit 0
   free=1
 fi
-v=0; say() { echo "$1"; v=1; }
+v=0; say() {   # a handle-free body read as an ask says so before its first violation, so a record's author sees why it was linted
+  if [ "$free" = 1 ] && [ "$v" = 0 ]; then echo "read as an ask: a ? on line 1 or an Options: line, with two option lines, draws buttons"; fi
+  echo "$1"; v=1; }
 first=$(printf '%s\n' "$body" | grep -v '^[[:space:]]*$' | head -1)
 [ "$free" = 1 ] || printf '%s\n' "$first" | grep -q -i -E "$mention" || say "handle @$handle is not on the first line"
 for h in $(printf '%s\n' "$body" | sed -E "$strip" | grep -o -E '(^|[^[:alnum:]_])@[[:alnum:]_-]+' | sed 's/.*@//' | sort -u -f); do   # several people: each on line 1
