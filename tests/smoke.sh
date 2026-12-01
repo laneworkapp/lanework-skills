@@ -332,7 +332,8 @@ F="$SK/lanework/references/finding.md"
 l=$(grep -n 'Lanework/' "$F" | head -1 | cut -d: -f1); b=$(grep -n 'Boards/' "$F" | head -1 | cut -d: -f1)
 [ -n "$l" ] && [ -n "$b" ] && [ "$b" -lt "$l" ] || { echo "finding.md must name Boards/ before Lanework/"; exit 1; }
 [ "$(grep -o 'for f in [A-Za-z ]*;' "$F" | head -1)" = "for f in Boards Lanework Pitlane;" ] || { echo "finding.md's find loop must run Boards Lanework Pitlane in that order"; exit 1; }
-ok "legacy folder name only in finding.md, which lists Boards/ first, in the table and the find loop"
+grep -q "first folder that exists, else \`Boards/\`" "$F" || { echo "finding.md must send a new board to Boards/ when no folder exists"; exit 1; }
+ok "legacy folder name only in finding.md, which lists Boards/ first, in the table and the find loop, and sends a new board there"
 
 # the runner: --list names every section once, in SECTIONS order; an unknown --only name is a usage error, exit 2, before anything
 # runs (no pid line, no scratch dir). Neither call runs a section, so this never recurses into a run
