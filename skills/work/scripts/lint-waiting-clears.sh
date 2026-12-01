@@ -16,6 +16,7 @@
 # (`lint-waiting-clears.sh: could not read <path>` on stderr, before the listed cards; what was read still lists). Skips .trash, .log, .schema and attachments.
 # An ask here is looser than lint-ask.sh's: that one needs the board's human handle (guide line, or the anyone handle)
 # on line 1 and checks the shape; this one takes any `@` that starts the first non-blank line and checks nothing else.
+# On a board whose guide has handle-free asks (lib.sh handle_free_enabled) an agent comment is also an ask when `lint-ask.sh --shape` says so (lib.sh shape_ask).
 # Agent = a `created.by` with `kind: agent`; human = no `by`, or `kind: human`; any other kind, or a `by` with no kind (a shortcut), is neither an ask nor an answer.
 # A quote is a `>` line with text after it, a Given line starts `**Given**:`; both count outside a code fence only.
 set -u
@@ -37,6 +38,7 @@ done
 [ -e "$board" ] || { echo "no such path: $board" >&2; exit 2; }
 d=$board; case "$d" in -*) d=./$d ;; esac   # a leading - is no option for test
 [ -d "$d" ] || { echo "lint-waiting-clears.sh: not a board folder: $board" >&2; exit 2; }
+gated=; ! handle_free_enabled "$board" || gated=1
 # comment_row <comment index.md>: created.at, agent|human|other, in-reply-to, ask (1/0), quoting (1/0), uuid; tab-separated
 comment_row() {
   local id="${1%/index.md}"; id="${id##*/}"
@@ -47,7 +49,9 @@ comment_row() {
     fm && $0 == "---" { fm = 0; body = 1; next }
     fm && /^[A-Za-z-]+:/ { key = $0; sub(/:.*/, "", key); if (key == "created") cr = cr " " $0; if (key == "in-reply-to") { irt = $0; sub(/^[^:]*:[ \t]*["\x27]?/, "", irt); sub(/["\x27 \t]*$/, "", irt) } next }
     fm && key == "created" && /^[ \t]/ { cr = cr " " $0; next }
-    body && !seen && $0 !~ /^[ \t]*$/ { seen = 1; ask = ($0 ~ /^@/) }
+    body && !seen && $0 !~ /^[ \t]*$/ { seen = 1; ask = ($0 ~ /^@/); qm = ($0 ~ /\?/) }   # the prefilter for a handle-free ask: qm, nb, opt
+    body && /^[ \t]*- [A-Za-z][^:]*: / { nb++ }
+    body && /^[ \t]*Options:[ \t]*$/ { opt = 1 }
     body && /^[ \t]*(```|~~~)/ { fence = !fence; next }
     body && !fence && /^>[ \t]*[^ \t]/ { q = 1 }
     body && !fence && /^\*\*Given\*\*:/ { g = 1 }
@@ -57,7 +61,7 @@ comment_row() {
       if (match(cr, /(^|[ {,])at:[ \t]*["\x27]?[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z/)) { s = substr(cr, RSTART, RLENGTH); match(s, /[0-9]{4}-.*$/); at = substr(s, RSTART); sub(/\.[0-9]+Z$/, "Z", at) }
       kind = "human"
       if (cr ~ /(^|[ {,])by:/) { kind = "other"; if (match(cr, /kind:[ \t]*["\x27]?[A-Za-z]+/)) { kind = substr(cr, RSTART, RLENGTH); sub(/^kind:[ \t]*["\x27]?/, "", kind); if (kind != "agent" && kind != "human") kind = "other" } }
-      printf "%s\t%s\t%s\t%d\t%d\t%s\n", at, kind, irt, ask + 0, (q && g) + 0, id
+      printf "%s\t%s\t%s\t%d\t%d\t%s\t%d\n", at, kind, irt, ask + 0, (q && g) + 0, id, (kind == "agent" && seen && !ask && nb >= 2 && (qm || opt)) + 0
     }' "$(dp "$1")"
 }
 # has_waiting <card index.md>: a top-level `waiting:` key in the frontmatter, flow or block
@@ -72,12 +76,23 @@ while IFS= read -r -d '' idx; do   # a card is <board>/<lane>/<card>/index.md; t
   case "$rel" in */*/*) continue ;; */*) ;; *) continue ;; esac
   card=${idx%/index.md};   # no $(dirname): it would strip a trailing newline from the name
   has_waiting "$idx" && continue
-  rows=""
+  rows=""; cands=""
   for c in "$card"/comments/*/index.md; do
     [ -f "$c" ] && [ -r "$c" ] || continue   # an unreadable one: the helper already printed its could-not-read line
-    rows="$rows$(comment_row "$c")"$'\n'
+    r=$(comment_row "$c"); rows="$rows${r%$'\t'*}"$'\n'
+    [ "${r##*$'\t'}" != 1 ] || cands="$cands${r%%$'\t'*}"$'\t'"$c"$'\n'   # a handle-free candidate: its stamp and path
   done
   [ -n "$rows" ] || continue
+  if [ -n "$gated" ] && [ -n "$cands" ]; then   # newest first, and only a candidate no older than the newest `@` ask can be the newest ask: --shape on each until one reads as an ask
+    top=$(printf '%s' "$rows" | awk -F'\t' '$2 == "agent" && $4 == 1 && $1 > m { m = $1 } END { print m }')
+    while IFS=$'\t' read -r cat cpath; do
+      [ -n "$cat" ] || continue; [ -z "$top" ] || [ ! "$cat" \< "$top" ] || break
+      if shape_ask "$cpath" "$board"; then
+        cid=${cpath%/index.md}; cid=$(show_name "${cid##*/}")
+        rows=$(printf '%s' "$rows" | LW_ID="$cid" awk -F'\t' -v OFS='\t' '$6 == ENVIRON["LW_ID"] { $4 = 1 } { print }'); break
+      fi
+    done < <(printf '%s' "$cands" | sort -r)
+  fi
   res=$(printf '%s' "$rows" | awk -F'\t' '
     $1 != "" { n++; c[n] = $1; k[n] = $2; r[n] = $3; a[n] = $4; q[n] = $5; u[n] = $6 }
     END {

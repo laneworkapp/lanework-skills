@@ -850,6 +850,18 @@ RC=0; "$SK/discovery/scripts/settle-question.sh" "$D" "$C2" --ruling "$T/r1.md" 
 RC=0; "$SK/discovery/scripts/settle-question.sh" "$D" "$C2" --ruling "$T/r1.md" --to parked --record "$T/rec.md" --reply "$A1" --model smoke >/dev/null 2>"$T/err.txt" || RC=$?
 [ "$RC" = 1 ] && grep -q "$A2" "$T/err.txt" && ! grep -q "$A1" "$T/err.txt" || { echo "stale --reply: the message must name the newest ask $A2, not $A1"; cat "$T/err.txt"; exit 1; }
 ok "settle-question refusal names the newest ask's id and the fence cause, not the passed --reply"
+# handle-free ask: with `waiting` gone, the newest ask is found by shape on a gated board; below the gate only a leading handle counts
+hf_settle() { local g="$1" B="$T/HF$1 Discovery.lanework" cid ask f o rc=0   # a question whose ask lost its handle and whose waiting was cleared, settled with a record
+  "$SK/discovery/scripts/found-discovery-board.sh" "$B" --model smoke >/dev/null; mkguide "$B" "$g"
+  o=$("$SK/discovery/scripts/file-question.sh" "$B" "Pricing" --round 1 --body "$T/q1.md" --model smoke 2>&1); cid=$(head -1 <<<"$o" | sed 's#.*/##'); ask=$(sed -n 's/^ask comment //p' <<<"$o")
+  f=$(ls "$B"/*/"$cid"/comments/"$ask"/index.md); perl -0pi -e 's/\n---\n.*\z/\n---\nWhich price?\n\n- A: free\n- B: paid\n- Recap: Explain this in plain terms first\n/s' "$f"
+  perl -0pi -e 's/^waiting: [^\n]*\n//m' "$B"/*/"$cid"/index.md
+  "$SK/discovery/scripts/settle-question.sh" "$B" "$cid" --ruling "$T/r1.md" --record "$T/rec.md" --model smoke >/dev/null 2>"$T/err.txt" || rc=$?
+  HFRC=$rc; HFASK=$ask; HFREC=$(cat "$B"/*/"$cid"/comments/*/index.md 2>/dev/null | grep -c "^in-reply-to: $ask\$" || true); }
+hf_settle 128; [ "$HFRC" = 0 ] && [ "$HFREC" = 1 ] || { echo "settle-question on a gated board: want the record in reply to the handle-free ask (rc $HFRC, replies $HFREC)"; cat "$T/err.txt"; exit 1; }
+ok "settle-question finds a handle-free ask as the newest ask on a gated board: the record is in reply to it and the waiting-clear lint reads it"
+hf_settle 127; [ "$HFRC" = 0 ] && [ "$HFREC" = 0 ] || { echo "settle-question below the gate: want a record in reply to nothing (rc $HFRC, replies $HFREC)"; cat "$T/err.txt"; exit 1; }
+ok "settle-question below the gate does not read a handle-free comment as the newest ask, as before"
 # only each comment's index.md is staged for the lint (the stub refuses with NO-QUOTE, so nothing is written)
 SKL="$T/sklist"; rm -rf "$SKL"; cp -R "$SK" "$SKL"; LS="$SKL/work/scripts/lint-waiting-clears.sh"
 printf '#!/bin/bash\nfind "$1" > "%s/listing.txt"\necho "NO-QUOTE x y"; exit 1\n' "$T" > "$LS"; chmod +x "$LS"
@@ -2208,6 +2220,30 @@ ok "lint-waiting-clears: one quoted line carrying **Given**: is not both a quote
 wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WASK"; printf 'waiting: {for: anyone, since: 2026-11-17T10:00:00Z, comment: x}\n' >> "$WLANE/${WC}1/index.md"
 wl_expect 1 "NO-QUOTE ${WC}1 ${WA}1\nQUOTED 0, NO-QUOTE 1"
 ok "lint-waiting-clears: a waiting: line in the card body is not the frontmatter key, the card is still listed"
+# handle-free asks: on a board whose guide line is at the gate (128) an agent comment that reads as a question with two options is an ask too
+WHF='Which route?\n\n- A: x\n- B: y\n- Recap: Explain this in plain terms first\n'; WHO='Pick one.\n\nOptions:\n- A: x\n- B: y\n- Recap: Explain this in plain terms first\n'
+WRECOPT='**Findings.**\n\n- A: x\n- B: y\n\nNo question here.\n'; WONE='Which route?\n\n- A: x\n'
+mkguide "$WB" 128; wl_reset
+wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WHF"; wl_card 2; wl_com 2 ${WA}1 10:00:00 agent - "$WHO"
+wl_expect 1 "NO-QUOTE ${WC}1 ${WA}1\nNO-QUOTE ${WC}2 ${WA}1\nQUOTED 0, NO-QUOTE 2"
+ok "lint-waiting-clears: on a gated board a handle-free ask (a ? on line 1, or an Options: line, with two option lines) and no waiting is NO-QUOTE"
+wl_com 1 ${WA}2 10:00:05 agent ${WA}1 "$WREC"; wl_com 2 ${WH}1 10:30:00 human - 'Looks fine.\n'
+wl_expect 0 "QUOTED ${WC}1 ${WA}1\nQUOTED 1, NO-QUOTE 0"
+ok "lint-waiting-clears: a handle-free ask is closed like any other, by a quoting record or by a later human comment"
+wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WRECOPT"; wl_card 2; wl_com 2 ${WA}1 10:00:00 agent - "$WONE"
+wl_card 3; wl_com 3 ${WA}1 10:00:00 human - "$WHF"; wl_card 4; wl_com 4 ${WA}1 10:00:00 shortcut - "$WHF"
+wl_card 5 'waiting: {for: anyone, since: 2026-11-17T10:00:00Z, comment: '${WA}1'}\n'; wl_com 5 ${WA}1 10:00:00 agent - "$WHF"
+wl_silent
+ok "lint-waiting-clears: option-shaped bullets with no question, a one-option question, a human's or shortcut's comment of the same shape, and a marked ask are silent"
+wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WASK"; wl_expect 1 "NO-QUOTE ${WC}1 ${WA}1\nQUOTED 0, NO-QUOTE 1"
+ok "lint-waiting-clears: a handle-led ask is listed on a gated board as before"
+for g in 127 none; do
+  if [ "$g" = none ]; then rm -f "$WB/CLAUDE.md" "$WB/AGENTS.md"; else mkguide "$WB" "$g"; fi
+  wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WHF"; wl_card 2; wl_com 2 ${WA}1 10:00:00 agent - "$WHO"
+  wl_silent
+  wl_card 3; wl_com 3 ${WA}1 10:00:00 agent - "$WASK"; wl_expect 1 "NO-QUOTE ${WC}3 ${WA}1\nQUOTED 0, NO-QUOTE 1"
+done
+ok "lint-waiting-clears: below the gate, and on a board with no guide stamp, a handle-free ask is not listed and a handle-led one is, as before"
 wl_reset
 }
 
@@ -2825,6 +2861,27 @@ LWC=$(awk '$1 == "NO-QUOTE" { print $2 }' <<<"$LWO" | sort); AKC2=$(awk -F'\t' '
 for u in $AKE $AKF $AKI $AKJ $AKT; do ! grep -q "^unmarked	$AN	$u	" <<<"$AKO" || { echo "arm-pass.sh prints unmarked for $u:"; echo "$AKO"; exit 1; }; done
 ok "lint-waiting-clears.sh and arm-pass.sh name the same cards on one fixture (the lint also lists Done and Rejected; the trial record is QUOTED there and no unmarked line here)"
 validate "$AB" >/dev/null; ok "the unmarked fixture board validates"
+# handle-free asks: at the gating guide version an agent comment that reads as a question with two options is an ask, `unmarked` when no mark and no answer
+HFA=$'Which route?\n\n- A: x\n- B: y\n- Recap: Explain this in plain terms first'; HFO=$'Pick one.\n\nOptions:\n- A: x\n- B: y\n- Recap: Explain this in plain terms first'
+HFR=$'**Findings.**\n\n- A: x\n- B: y\n\nNo question here.'
+H1=e4000000-0000-4000-8000-000000000001; H2=e4000000-0000-4000-8000-000000000002; H3=e4000000-0000-4000-8000-000000000003; H4=e4000000-0000-4000-8000-000000000004; H5=e4000000-0000-4000-8000-000000000005
+acard Ideas $H1 "Ideas: handle-free ask, no mark" 31744; acom Ideas $H1 f4000000-0000-4000-8000-000000000001 "$OLD2H" "$AGENT" "" "$HFA"
+acard Shaping $H2 "Shaping: Options ask, no mark" 32768; acom Shaping $H2 f4000000-0000-4000-8000-000000000002 "$OLD2H" "$AGENT" "" "$HFO"
+acard Ideas $H3 "Ideas: option bullets, no question" 33792; acom Ideas $H3 f4000000-0000-4000-8000-000000000003 "$OLD2H" "$AGENT" "" "$HFR"
+acard Ideas $H4 "Ideas: handle-led ask, no mark" 34816; acom Ideas $H4 f4000000-0000-4000-8000-000000000004 "$OLD2H" "$AGENT" "" "@anyone Which one?"
+acard Ideas $H5 "Ideas: handle-free ask, answered" 35840; acom Ideas $H5 f4000000-0000-4000-8000-000000000005 "$OLD3H" "$AGENT" "" "$HFA"; acom Ideas $H5 f4000000-0000-4000-8000-000000000015 "$OLD2H" "$HUMAN" "" "A."
+hf_unm() { "$AP" "$AB" | awk -F'\t' '$1 == "unmarked" && $3 ~ /^e4000000/ { print $3 }' | sort | paste -sd, -; }
+mkguide "$AB" 128
+[ "$(hf_unm)" = "$H1,$H2,$H4" ] || { echo "arm-pass.sh at the gate: want unmarked for $H1,$H2,$H4 only, got $(hf_unm)"; exit 1; }
+AHO=$("$AP" "$AB"); ! grep -q "^arm	$AN	$H2	" <<<"$AHO" || { echo "arm-pass.sh: the unmarked handle-free ask on $H2 still prints arm"; exit 1; }
+LWO=$("$SK/work/scripts/lint-waiting-clears.sh" "$AB" 2>&1 || true); [ "$(awk '$1 == "NO-QUOTE" && $2 ~ /^e4000000/ { print $2 }' <<<"$LWO" | sort | paste -sd, -)" = "$H1,$H2,$H4" ] || { echo "the clear lint names other cards than arm-pass.sh for the handle-free asks:"; echo "$LWO"; exit 1; }
+ok "arm-pass.sh at the gating guide version: a handle-free ask (a ? on line 1, or an Options: line) with no waiting and no answer is unmarked, as the clear lint lists it; option bullets with no question and an answered ask are not"
+for g in 127 none; do
+  if [ "$g" = none ]; then rm -f "$AB/CLAUDE.md" "$AB/AGENTS.md"; else mkguide "$AB" "$g"; fi
+  [ "$(hf_unm)" = "$H4" ] || { echo "arm-pass.sh with guide $g: want unmarked for $H4 only, got $(hf_unm)"; exit 1; }
+  AHO=$("$AP" "$AB"); grep -q "^arm	$AN	$H2	" <<<"$AHO" || { echo "arm-pass.sh with guide $g: want arm for $H2"; exit 1; }
+done
+ok "arm-pass.sh below the gating guide version, or with no guide stamp, leaves a handle-free ask unseen: no unmarked line, the card arms as before; a handle-led ask is still unmarked"
 }
 
 sec_start_card() {

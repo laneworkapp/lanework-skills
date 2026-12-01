@@ -70,18 +70,24 @@ waiting_comment() {
 }
 WAITING=0; WCOMMENT=$(waiting_comment "$CARD/index.md") && WAITING=1 || true
 [ -n "$REPLY" ] || REPLY="$WCOMMENT"
-# newest_ask: uuid of the card's newest agent comment whose first body line starts `@` (the lint's ask), for a card whose `waiting` is gone
+# newest_ask: uuid of the card's newest agent comment whose first body line starts `@` (the lint's ask), for a card whose `waiting` is gone;
+# on a board whose guide has handle-free asks also one that lint-ask.sh --shape reads as an ask (lib.sh shape_ask), after a cheap prefilter
 newest_ask() {
+  local gated= r
+  ! handle_free_enabled "$BOARD" || gated=1
   for ci in "$CARD"/comments/*/index.md; do
     [ -f "$ci" ] || continue
-    perl -pe 's/\r//g; s/^\xEF\xBB\xBF//' < "$ci" | awk -v id="$(basename "$(dirname "$ci")")" '
+    r=$(perl -pe 's/\r//g; s/^\xEF\xBB\xBF//' < "$ci" | awk -v id="$(basename "$(dirname "$ci")")" '
       NR == 1 && /^---[ \t]*$/ { fm = 1; next }
       fm && /^---[ \t]*$/ { fm = 0; body = 1; next }
       fm && /^[^ \t]/ { inc = ($0 ~ /^created:/) }
       fm && inc && /kind:[ \t]*["\x27]?agent/ { agent = 1 }
       fm && inc && match($0, /at:[ \t]*["\x27]?[0-9T:Z.-]+/) { at = substr($0, RSTART, RLENGTH); sub(/^at:[ \t]*["\x27]?/, "", at) }
-      body && !done && /[^ \t]/ { done = 1; ask = ($0 ~ /^@/) }
-      END { if (agent && ask) print at, id }'
+      body && !done && /[^ \t]/ { done = 1; ask = ($0 ~ /^@/); qm = ($0 ~ /\?/) }
+      body && /^[ \t]*- [A-Za-z][^:]*: / { nb++ }
+      body && /^[ \t]*Options:[ \t]*$/ { opt = 1 }
+      END { if (agent && ask) print at, id; else if (agent && done && nb >= 2 && (qm || opt)) print at, id, "shape" }')
+    case "$r" in *" shape") [ -n "$gated" ] && shape_ask "$ci" "$BOARD" && printf '%s\n' "${r% shape}" ;; ?*) printf '%s\n' "$r" ;; esac
   done | sort | tail -1 | cut -d' ' -f2
 }
 if [ -z "$REPLY" ] && [ "$WAITING" = 0 ]; then REPLY=$(newest_ask || true); fi   # waiting cleared (by the app after a click): --record answers the newest ask
@@ -114,6 +120,7 @@ if [ -n "$RECORD" ]; then
 fi
 if [ "$LINT" = 1 ]; then   # the waiting-clear lint on the card as it will land: one lane, one card
   LC="$STAGE/lint/lane/$CID"; mkdir -p "$LC/comments"; cp "$STAGE/index.md" "$LC/index.md"
+  cp "$BOARD/CLAUDE.md" "$STAGE/lint/" 2>/dev/null || cp "$BOARD/AGENTS.md" "$STAGE/lint/" 2>/dev/null || true   # the guide line: the lint reads its handle-free gate from it
   for ci in "$CARD"/comments/*/index.md; do   # the lint reads only each comment's index.md: attachments stay out
     [ -f "$ci" ] || continue; ! is_recap_click "$ci" || continue; cd_=$(basename "$(dirname "$ci")"); mkdir -p "$LC/comments/$cd_"; cp "$ci" "$LC/comments/$cd_/index.md"
   done

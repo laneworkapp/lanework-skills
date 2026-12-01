@@ -119,6 +119,18 @@ cite_enabled() { local v; v=$(guide_version "$1" || true); [ -n "$v" ] && [ "$v"
 # an ask leads with its handle as before. cite_enabled's shape.
 handle_free_enabled() { local v; v=$(guide_version "$1" || true); [ -n "$v" ] && [ "$v" -ge 128 ]; }
 
+# shape_ask <comment index.md> <board>: exit 0 when the comment's body is a handle-free ask on a gated board (work/scripts/lint-ask.sh --shape), else 1.
+# The checks that find an ask by a leading `@` (lint-waiting-clears, arm-pass, settle-question) call it only for a comment that passed their own cheap
+# prefilter (no leading `@`, two `- Label: ` lines, and a `?` on the first non-blank line or an `Options:` line) and only where handle_free_enabled.
+shape_ask() {
+  local lint="$LIB_DIR/../../work/scripts/lint-ask.sh" t rc
+  [ -f "$lint" ] || return 1
+  t=$(mktemp "${TMPDIR:-/tmp}/lw-shape.XXXXXX") || return 1
+  perl -pe 's/\r//g; s/^\xEF\xBB\xBF//' < "$1" 2>/dev/null | awk 'NR==1 && $0=="---" {fm=1; next} fm && $0=="---" {fm=0; next} !fm' > "$t"
+  rc=0; bash "$lint" --shape "$t" "$2" >/dev/null 2>&1 || rc=$?
+  rm -f "$t"; return "$rc"
+}
+
 # relations_enabled <board>: true when the board's guide line is new enough to have relations (guide § Relations) and its .schema a relation.json.
 # Below it, or with no readable stamp, a relation fails the board's own validator: a script writes none there. cite_enabled's shape.
 relations_enabled() { local v; v=$(guide_version "$1" || true); [ -n "$v" ] && [ "$v" -ge 111 ]; }
