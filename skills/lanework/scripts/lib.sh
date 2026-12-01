@@ -119,9 +119,18 @@ cite_enabled() { local v; v=$(guide_version "$1" || true); [ -n "$v" ] && [ "$v"
 # an ask leads with its handle as before. cite_enabled's shape.
 handle_free_enabled() { local v; v=$(guide_version "$1" || true); [ -n "$v" ] && [ "$v" -ge 128 ]; }
 
+# shape_ready: exit 0 when shape_ask can run (lint-ask.sh beside lanework, python3 working). Otherwise one stderr warning per run (LW_SHAPE_WARNED
+# carries it to child scripts) and exit 1: the caller reads no handle-free ask, never a false one, and the sweep goes on.
+shape_ready() {
+  [ -z "${LW_SHAPE_WARNED:-}" ] || return 1
+  if [ -f "$LIB_DIR/../../work/scripts/lint-ask.sh" ] && python3 -I -c 'import re, sys, unicodedata' >/dev/null 2>&1; then return 0; fi
+  echo "lanework: this board's guide has handle-free asks but work/scripts/lint-ask.sh or python3 is unavailable: asks with no leading handle are not read" >&2
+  export LW_SHAPE_WARNED=1; return 1
+}
+
 # shape_ask <comment index.md> <board>: exit 0 when the comment's body is a handle-free ask on a gated board (work/scripts/lint-ask.sh --shape), else 1.
 # The checks that find an ask by a leading `@` (lint-waiting-clears, arm-pass, settle-question) call it only for a comment that passed their own cheap
-# prefilter (no leading `@`, two `- Label: ` lines, and a `?` on the first non-blank line or an `Options:` line) and only where handle_free_enabled.
+# prefilter (no leading `@`, two `- Label: ` lines, and a `?` or an `Options:` anywhere: a superset, --shape decides) and only where handle_free_enabled and shape_ready.
 shape_ask() {
   local lint="$LIB_DIR/../../work/scripts/lint-ask.sh" t rc
   [ -f "$lint" ] || return 1

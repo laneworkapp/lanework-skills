@@ -51,7 +51,7 @@ LEASE="$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lease.sh"
 LEASES=; LEASE_OK=1
 if [ -f "$LEASE" ] && LEASES=$(bash "$LEASE" list "$BOARD"); then :
 else LEASES=; LEASE_OK=; echo "arm-pass.sh: lease.sh list failed or is missing: no arm, held or stale lines; comment lines only" >&2; fi
-GATED=; ! handle_free_enabled "$BOARD" || GATED=1
+GATED=; ! handle_free_enabled "$BOARD" || ! shape_ready || GATED=1
 AGENT_LANES=$'\n'
 if [ $# -gt 0 ]; then for t in "$@"; do AGENT_LANES+="$t"$'\n'; done
 else
@@ -66,7 +66,7 @@ KINDS="$(dirname "${BASH_SOURCE[0]}")/../../lanework/references/board-kinds.md"
 has_waiting() { awk '{ sub(/\r$/, "") } NR == 1 && $0 == "---" { fm = 1; next } fm && $0 == "---" { exit } fm && /^waiting:/ { f = 1; exit } END { exit !f }' "$1"; }
 title_of() { local t; t=$(strip_quotes "$(fm_value "$1" title)"); printf '%s' "${t:--}"; }
 
-# row <comment index.md>: "<at>|<at if a UTC stamp, else empty>|<author>|<in-reply-to>|<created.by.session of an agent other than the app, else empty>|<1 if created.by.kind is agent>|<1 if the body has a > quote and a **Given**: line outside a code fence>|<1 if it could be a handle-free ask: no leading @, two `- Label: ` lines, a ? on line 1 or an Options: line>|<first body line>"
+# row <comment index.md>: "<at>|<at if a UTC stamp, else empty>|<author>|<in-reply-to>|<created.by.session of an agent other than the app, else empty>|<1 if created.by.kind is agent>|<1 if the body has a > quote and a **Given**: line outside a code fence>|<1 if it could be a handle-free ask: no leading @, two `- Label: ` lines, a ? or an Options: line anywhere (lint-ask.sh --shape decides)>|<first body line>"
 row() {
   awk '
     function flush() { if (key == "created") { at = ""; if (match(blk, /at: *["\x27]?[^,}"\x27 ]+/)) { at = substr(blk, RSTART, RLENGTH); sub(/at: *["\x27]?/, "", at); sub(/\.[0-9]+Z$/, "Z", at) }
@@ -86,11 +86,12 @@ row() {
              next }
     n >= 2 && !got && $0 !~ /^[ \t\r]*$/ { first = $0; sub(/\r$/, "", first); got = 1 }
     n >= 2 && /^[ \t]*- [A-Za-z][^:]*: / { nb++ }
-    n >= 2 && /^[ \t]*Options:[ \t]*$/ { opt = 1 }
+    n >= 2 && /Options:/ { opt = 1 }
+    n >= 2 && /\?/ { qm = 1 }
     n >= 2 && /^[ \t]*(```|~~~)/ { fence = !fence; next }
     n >= 2 && !fence && /^>[ \t]*[^ \t]/ { q = 1 }
     n >= 2 && !fence && /^\*\*Given\*\*:/ { g = 1 }
-    END { printf "%s|%s|%s|%s|%s|%d|%d|%d|%s\n", at, uat, who, rep, ses, isag, (q && g) + 0, (got && first !~ /^@/ && nb >= 2 && (first ~ /\?/ || opt)) + 0, first }
+    END { printf "%s|%s|%s|%s|%s|%d|%d|%d|%s\n", at, uat, who, rep, ses, isag, (q && g) + 0, (got && first !~ /^@/ && nb >= 2 && (qm || opt)) + 0, first }
   ' "$1"
 }
 

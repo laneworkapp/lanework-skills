@@ -862,6 +862,31 @@ hf_settle 128; [ "$HFRC" = 0 ] && [ "$HFREC" = 1 ] || { echo "settle-question on
 ok "settle-question finds a handle-free ask as the newest ask on a gated board: the record is in reply to it and the waiting-clear lint reads it"
 hf_settle 127; [ "$HFRC" = 0 ] && [ "$HFREC" = 0 ] || { echo "settle-question below the gate: want a record in reply to nothing (rc $HFRC, replies $HFREC)"; cat "$T/err.txt"; exit 1; }
 ok "settle-question below the gate does not read a handle-free comment as the newest ask, as before"
+# a newer handle-free ask after an `@` ask, waiting cleared: the staged lint reads the gate from the same guide file as newest_ask (CLAUDE.md with no stamp, AGENTS.md at the gate)
+hf_settle2() { local mode="$1" B="$T/HF2$1 Discovery.lanework" cid ask f o rc=0 nd at
+  "$SK/discovery/scripts/found-discovery-board.sh" "$B" --model smoke >/dev/null; mkguide "$B" 128
+  if [ "$mode" = split ]; then mv "$B/CLAUDE.md" "$B/AGENTS.md"; printf 'No stamp here.\n' > "$B/CLAUDE.md"; fi
+  o=$("$SK/discovery/scripts/file-question.sh" "$B" "Pricing" --round 1 --body "$T/q1.md" --model smoke 2>&1); cid=$(head -1 <<<"$o" | sed 's#.*/##'); ask=$(sed -n 's/^ask comment //p' <<<"$o")
+  perl -0pi -e 's/^waiting: [^\n]*\n//m' "$B"/*/"$cid"/index.md
+  nd="$(dirname "$(ls "$B"/*/"$cid"/index.md)")/comments/$(uuidgen | tr A-Z a-z)"; mkdir -p "$nd"; at=$(date -u -v+1M +%FT%TZ)
+  printf -- '---\nschema: 1\nkind: comment\ncreated: {at: %s, by: {name: claude, kind: agent, model: x}}\n---\nWhich price?\n\n- A: free\n- B: paid\n- Recap: Explain this in plain terms first\n' "$at" > "$nd/index.md"
+  rd="$(dirname "$nd")/$(uuidgen | tr A-Z a-z)"; mkdir -p "$rd"; printf -- '---\nschema: 1\nkind: comment\ncreated: {at: %s}\n---\nRecap: Explain this in plain terms first\n' "$(date -u -v+2M +%FT%TZ)" > "$rd/index.md"   # the click that lets the lint run
+  "$SK/discovery/scripts/settle-question.sh" "$B" "$cid" --ruling "$T/r1.md" --record "$T/rec.md" --model smoke >/dev/null 2>"$T/err.txt" || rc=$?
+  HFRC=$rc; HFREC=$(cat "$B"/*/"$cid"/comments/*/index.md 2>/dev/null | grep -c "^in-reply-to: $(basename "$nd")\$" || true); }
+hf_settle2 plain; [ "$HFRC" = 0 ] && [ "$HFREC" = 1 ] || { echo "settle-question, CLAUDE.md at the gate: want the record in reply to the newer handle-free ask (rc $HFRC, replies $HFREC)"; cat "$T/err.txt"; exit 1; }
+hf_settle2 split; [ "$HFRC" = 0 ] && [ "$HFREC" = 1 ] || { echo "settle-question, CLAUDE.md without a stamp and AGENTS.md at the gate: want the record in reply to the newer handle-free ask (rc $HFRC, replies $HFREC)"; cat "$T/err.txt"; exit 1; }
+ok "settle-question reads the gate for newest_ask and the staged lint from the same guide file: CLAUDE.md with no stamp and AGENTS.md at the gate settles in reply to a newer handle-free ask"
+# a handle-free candidate with no created.at beside a live ask: the settle succeeds with nothing on stderr
+B="$T/HF3 Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$B" --model smoke >/dev/null; mkguide "$B" 128
+o=$("$SK/discovery/scripts/file-question.sh" "$B" "Pricing" --round 1 --body "$T/q1.md" --model smoke 2>&1); cid=$(head -1 <<<"$o" | sed 's#.*/##'); ask=$(sed -n 's/^ask comment //p' <<<"$o")
+perl -0pi -e 's/\n---\n.*\z/\n---\nIs sync free?\n\nWhy now: soon.\n/s' "$(ls "$B"/*/"$cid"/comments/"$ask"/index.md)"   # no `@` ask: the lint has no cutoff stamp, so a stampless candidate reaches the shape check
+for st in '{by: {name: claude, kind: agent, model: x}}' '{at: 2026-12-01T10:00:00+01:00, by: {name: claude, kind: agent, model: x}}'; do
+  nd="$(dirname "$(ls "$B"/*/"$cid"/index.md)")/comments/$(uuidgen | tr A-Z a-z)"; mkdir -p "$nd"
+  printf -- '---\nschema: 1\nkind: comment\ncreated: %s\n---\nWhich price?\n\n- A: free\n- B: paid\n- Recap: Explain this in plain terms first\n' "$st" > "$nd/index.md"
+done
+RC=0; "$SK/discovery/scripts/settle-question.sh" "$B" "$cid" --ruling "$T/r1.md" --record "$T/rec.md" --reply "$ask" --model smoke >/dev/null 2>"$T/err.txt" || RC=$?
+[ "$RC" = 0 ] && [ ! -s "$T/err.txt" ] || { echo "settle-question with unstamped handle-free candidates: want rc 0 and no stderr (rc $RC)"; cat "$T/err.txt"; exit 1; }
+ok "settle-question on a gated board settles with a handle-free comment that has an offset stamp or no created.at beside the ask: exit 0, nothing on stderr"
 # only each comment's index.md is staged for the lint (the stub refuses with NO-QUOTE, so nothing is written)
 SKL="$T/sklist"; rm -rf "$SKL"; cp -R "$SK" "$SKL"; LS="$SKL/work/scripts/lint-waiting-clears.sh"
 printf '#!/bin/bash\nfind "$1" > "%s/listing.txt"\necho "NO-QUOTE x y"; exit 1\n' "$T" > "$LS"; chmod +x "$LS"
@@ -2237,6 +2262,25 @@ wl_silent
 ok "lint-waiting-clears: option-shaped bullets with no question, a one-option question, a human's or shortcut's comment of the same shape, and a marked ask are silent"
 wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WASK"; wl_expect 1 "NO-QUOTE ${WC}1 ${WA}1\nQUOTED 0, NO-QUOTE 1"
 ok "lint-waiting-clears: a handle-led ask is listed on a gated board as before"
+# a candidate with no UTC stamp (an offset stamp, or no created.at) is no ask, as for an `@` one: no stderr, no shell error, the verdict as without it
+wl_raw() { local d="$WLANE/$WC$1/comments/$2"; mkdir -p "$d"; { printf -- '---\nschema: 1\nkind: comment\ncreated: %s\n---\n' "$3"; printf "$4"; } > "$d/index.md"; }
+wl_reset; wl_card 1; wl_raw 1 ${WA}1 '{at: 2026-11-17T10:00:00+01:00, by: {name: claude, kind: agent, model: x}}' "$WHF"
+wl_card 2; wl_raw 2 ${WA}1 '{by: {name: claude, kind: agent, model: x}}' "$WHF"
+wl_card 3; wl_com 3 ${WA}1 10:00:00 agent - "$WASK"; wl_raw 3 ${WA}2 '{by: {name: claude, kind: agent, model: x}}' "$WHF"; wl_raw 3 ${WA}3 '{at: 2026-11-17T10:00:00+01:00, by: {name: claude, kind: agent, model: x}}' "$WHF"
+wl_expect 1 "NO-QUOTE ${WC}3 ${WA}1\nQUOTED 0, NO-QUOTE 1"
+ok "lint-waiting-clears: on a gated board a handle-free candidate with an offset stamp or no created.at is no ask and prints nothing on stderr; beside an @ ask the verdict is the ask's"
+# the shape check trims Unicode spaces, so the prefilter reads a ? or an Options: anywhere (a line of only U+00A0 or U+200B above the question; U+00A0 after Options:)
+wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - '\xc2\xa0\nWhich route?\n\n- A: x\n- B: y\n- Recap: Explain this in plain terms first\n'
+wl_card 2; wl_com 2 ${WA}1 10:00:00 agent - '\xe2\x80\x8b\nWhich route?\n\n- A: x\n- B: y\n- Recap: Explain this in plain terms first\n'
+wl_card 3; wl_com 3 ${WA}1 10:00:00 agent - 'Pick one.\n\nOptions:\xc2\xa0\n- A: x\n- B: y\n- Recap: Explain this in plain terms first\n'
+wl_expect 1 "NO-QUOTE ${WC}1 ${WA}1\nNO-QUOTE ${WC}2 ${WA}1\nNO-QUOTE ${WC}3 ${WA}1\nQUOTED 0, NO-QUOTE 3"
+ok "lint-waiting-clears: a handle-free ask whose first line is only U+00A0 or U+200B, or whose Options: line ends in U+00A0, is read as the shape check reads it"
+# the shape check cannot run (no python3 on PATH): one stderr warning, no false ask, no abort
+wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WHF"; wl_card 2; wl_com 2 ${WA}1 10:00:00 agent - "$WASK"
+NOPY="$T/nopy-bin"; mkdir -p "$NOPY"; for t_ in awk sed grep sort perl head tail tr cat mktemp rm date basename dirname uuidgen find xargs wc cut ls mkdir env; do ln -sf "$(command -v $t_)" "$NOPY/$t_"; done
+rc=0; out=$(PATH="$NOPY" /bin/bash "$WL" "$WB" 2>&1) || rc=$?
+[ "$rc" = 1 ] && [ "$(grep -c '^lanework: ' <<<"$out")" = 1 ] && grep -q "^NO-QUOTE ${WC}2 " <<<"$out" && ! grep -q "^NO-QUOTE ${WC}1 " <<<"$out" || { echo "lint-waiting-clears without python3: want one warning, the @ ask listed, no false ask (rc $rc): $out"; exit 1; }
+ok "lint-waiting-clears: with python3 unavailable it warns once on stderr, lists the handle-led ask only and does not abort"
 for g in 127 none; do
   if [ "$g" = none ]; then rm -f "$WB/CLAUDE.md" "$WB/AGENTS.md"; else mkguide "$WB" "$g"; fi
   wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WHF"; wl_card 2; wl_com 2 ${WA}1 10:00:00 agent - "$WHO"
@@ -2876,6 +2920,14 @@ mkguide "$AB" 128
 AHO=$("$AP" "$AB"); ! grep -q "^arm	$AN	$H2	" <<<"$AHO" || { echo "arm-pass.sh: the unmarked handle-free ask on $H2 still prints arm"; exit 1; }
 LWO=$("$SK/work/scripts/lint-waiting-clears.sh" "$AB" 2>&1 || true); [ "$(awk '$1 == "NO-QUOTE" && $2 ~ /^e4000000/ { print $2 }' <<<"$LWO" | sort | paste -sd, -)" = "$H1,$H2,$H4" ] || { echo "the clear lint names other cards than arm-pass.sh for the handle-free asks:"; echo "$LWO"; exit 1; }
 ok "arm-pass.sh at the gating guide version: a handle-free ask (a ? on line 1, or an Options: line) with no waiting and no answer is unmarked, as the clear lint lists it; option bullets with no question and an answered ask are not"
+H6=e4000000-0000-4000-8000-000000000006; H7=e4000000-0000-4000-8000-000000000007; H8=e4000000-0000-4000-8000-000000000008; H9=e4000000-0000-4000-8000-000000000009
+acard Ideas $H6 "Ideas: handle-free ask, offset stamp" 36864; acom Ideas $H6 f4000000-0000-4000-8000-000000000006 "2026-11-28T10:00:00+01:00" "$AGENT" "" "$HFA"
+acard Ideas $H7 "Ideas: ask after a line of U+00A0" 37888; acom Ideas $H7 f4000000-0000-4000-8000-000000000007 "$OLD2H" "$AGENT" "" $'\xc2\xa0\n'"$HFA"
+acard Ideas $H8 "Ideas: ask after a line of U+200B" 38912; acom Ideas $H8 f4000000-0000-4000-8000-000000000008 "$OLD2H" "$AGENT" "" $'\xe2\x80\x8b\n'"$HFA"
+acard Ideas $H9 "Ideas: Options line ending in U+00A0" 39936; acom Ideas $H9 f4000000-0000-4000-8000-000000000009 "$OLD2H" "$AGENT" "" "${HFO/Options:/Options:$'\xc2\xa0'}"
+mkguide "$AB" 128; AHE=$("$AP" "$AB" 2>&1 >/dev/null || true); AHO=$("$AP" "$AB" 2>/dev/null)
+[ -z "$AHE" ] && [ "$(awk -F'\t' '$1 == "unmarked" && $3 ~ /^e4000000/ { print $3 }' <<<"$AHO" | sort | paste -sd, -)" = "$H1,$H2,$H4,$H7,$H8,$H9" ] || { echo "arm-pass.sh at the gate: want unmarked for $H1,$H2,$H4,$H7,$H8,$H9 (not the offset-stamped $H6), nothing on stderr; stderr [$AHE]"; echo "$AHO"; exit 1; }
+ok "arm-pass.sh at the gate: a handle-free ask with an offset stamp is no ask and prints nothing on stderr; one after a line of only U+00A0 or U+200B, or with an Options: line ending in U+00A0, is unmarked"
 for g in 127 none; do
   if [ "$g" = none ]; then rm -f "$AB/CLAUDE.md" "$AB/AGENTS.md"; else mkguide "$AB" "$g"; fi
   [ "$(hf_unm)" = "$H4" ] || { echo "arm-pass.sh with guide $g: want unmarked for $H4 only, got $(hf_unm)"; exit 1; }
