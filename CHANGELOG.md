@@ -1,3 +1,13 @@
+**December 2026**
+
+Version 0.13.0: Skills now follow guide v127: they never write a `background` key, and an icon colour also draws the edge of a card or lane.
+
+Asks with answer buttons no longer need a leading handle on boards with the newer guide; asks for a named person keep theirs.
+
+Boards are now kept in a Boards folder by default; Lanework and older Pitlane folders are still found.
+
+New pipeline boards now start with coloured lane icons.
+
 **November 2026**
 
 Version 0.12.0: Lanework scripts now leave a small signature file in each board they write to, so the app can tell which plugin version is working it.
