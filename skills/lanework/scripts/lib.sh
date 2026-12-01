@@ -114,6 +114,11 @@ ask_handle() {
 # mint a citation and write a bare title; below it, or with no readable stamp (a board no app has opened), it files as before. ask_handle's gate.
 cite_enabled() { local v; v=$(guide_version "$1" || true); [ -n "$v" ] && [ "$v" -ge 117 ]; }
 
+# handle_free_enabled <board>: true when the board's guide line is new enough for the builds that draw answer buttons on an ask with no leading handle
+# (two or more option lines and a `?` on line 1, or an `Options:` line). The one place the number lives. Below it, or with no readable stamp,
+# an ask leads with its handle as before. cite_enabled's shape.
+handle_free_enabled() { local v; v=$(guide_version "$1" || true); [ -n "$v" ] && [ "$v" -ge 128 ]; }
+
 # relations_enabled <board>: true when the board's guide line is new enough to have relations (guide § Relations) and its .schema a relation.json.
 # Below it, or with no readable stamp, a relation fails the board's own validator: a script writes none there. cite_enabled's shape.
 relations_enabled() { local v; v=$(guide_version "$1" || true); [ -n "$v" ] && [ "$v" -ge 111 ]; }

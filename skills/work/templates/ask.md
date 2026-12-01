@@ -1,9 +1,15 @@
 # Ask
 
-The one comment that mentions the human. Rules: `references/writing.md` § The ask. The block leads with `@anyone`, the default (`writing.md` § The ask); a person's handle replaces it only for a question that is theirs, a gate the board's sheet names (`@kim <the ask>`). Several people: every handle leads line 1 (`@a @b <the ask>`). Post with `scripts/post-ask.sh --for <handle>`: lint, clock stamp and the card's `waiting` in one step (`writing.md` § The ask).
+The one comment that asks the human. Rules: `references/writing.md` § The ask. Three cases:
+
+- **Options** (the usual ask, the one the template below shows): line 1 is the question, no handle, on a board whose guide line has handle-free asks (`writing.md` § The ask). Elsewhere it leads with `@anyone`.
+- **For a named person**, a gate the board's sheet names: their handle leads line 1 (`@kim <the ask>`), several people: every handle (`@a @b <the ask>`).
+- **No options** (an imperative, "reply here when done"): keeps `@anyone` on line 1, on every board.
+
+Post with `scripts/post-ask.sh --for <anyone|handle>`: lint, clock stamp and the card's `waiting` in one step.
 
 ```markdown
-@anyone <the ask in one sentence: a question, or an imperative>
+<the ask in one sentence: a question with a `?`>
 
 Options, only when choosing (the `Recap` line ends them, always):
 - A: <one line>

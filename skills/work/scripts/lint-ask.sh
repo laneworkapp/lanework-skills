@@ -3,6 +3,10 @@
 #   <file>   a comment index.md (frontmatter + body) or a bare body file
 #   <board>  the .lanework folder; its CLAUDE.md names the human's handle, and on a board whose guide has `@anyone`
 #            `@anyone` is the human's handle too. Without it, the first @token outside code spans and URLs is taken as the handle.
+# On a board whose guide has handle-free asks (lib.sh handle_free_enabled) a body is also an ask when it reads as a question by the app's rule (two or
+# more option lines, and a `?` on the first non-blank line or an `Options:` line above the first option) even with no handle anywhere: it is linted by
+# every check below except the handle on line 1. An ask for a named person still leads with that handle; an ask with no options is an ask only through
+# a mention. Below that guide, or with no <board>, none of this applies.
 # A body that mentions nobody is a record and passes untouched. A body is an ask for a handle when it names the
 # human (the board's handle, or `@anyone` where the guide has it) anywhere, or starts its first line with anyone's handle; a mid-sentence
 # mention of someone else stays a record. An ask must fit references/writing.md § The ask: handle on the first
@@ -17,7 +21,8 @@
 # spaces and tabs around it allowed, above the first option); a CRLF body is one violation and skips the option check. One line per violation on stdout and exit 1; silent exit 0 when clean. Exit 2 (message on stderr): no argument, or <file> unreadable.
 set -u
 . "$(dirname "$0")/../../lanework/scripts/lib.sh"
-[ $# -ge 1 ] || { echo "usage: lint-ask.sh <file> [<board dir>]" >&2; exit 2; }; f=$1; board=${2:-}
+mode=lint; [ "${1:-}" != --shape ] || { mode=shape; shift; }   # --shape <file> <board>: exit 0 when the body is a handle-free ask here (gated board, reads as a question with options), else 1; post-ask.sh's test
+[ $# -ge 1 ] || { echo "usage: lint-ask.sh [--shape] <file> [<board dir>]" >&2; exit 2; }; f=$1; board=${2:-}
 [ -r "$f" ] || { echo "lint-ask.sh: no such file: $f" >&2; exit 2; }
 body=$(awk 'NR==1 && $0=="---" {fm=1; next} fm && $0=="---" {fm=0; next} !fm' "$f")
 strip='s/`[^`]*`//g; s/\]\([^)]*\)/]/g; s#[[:alpha:]][[:alnum:]+.-]*://[^[:space:]>)]*##g'   # code spans, link targets, URLs
@@ -28,22 +33,15 @@ if [ -n "$board" ] && [ "$(ask_handle "$board" || true)" = anyone ] && printf '%
 # a leading handle wins: the ask is for that person (but on an older guide `@anyone` is nobody's handle)
 [ -z "$lead" ] || { [ "$lead" = anyone ] && [ -n "$board" ] && [ "$(ask_handle "$board" || true)" != anyone ]; } || handle=$lead
 [ -n "$handle" ] || handle=$(printf '%s\n' "$body" | sed -E "$strip" | grep -o -E '(^|[^[:alnum:]_])@[[:alnum:]_-]+' | head -1 | sed 's/.*@//')
-[ -n "$handle" ] || exit 0                                   # no mention anywhere: a record
-mention="(^|[^[:alnum:]_])@$handle([^[:alnum:]_-]|$)"
-printf '%s\n' "$body" | grep -q -i -E "$mention" || exit 0   # mentions someone else: not the human's ask
-v=0; say() { echo "$1"; v=1; }
-first=$(printf '%s\n' "$body" | grep -v '^[[:space:]]*$' | head -1)
-printf '%s\n' "$first" | grep -q -i -E "$mention" || say "handle @$handle is not on the first line"
-for h in $(printf '%s\n' "$body" | sed -E "$strip" | grep -o -E '(^|[^[:alnum:]_])@[[:alnum:]_-]+' | sed 's/.*@//' | sort -u -f); do   # several people: each on line 1
-  [ "$(printf '%s' "$h" | tr 'A-Z' 'a-z')" = "$(printf '%s' "$handle" | tr 'A-Z' 'a-z')" ] && continue
-  printf '%s\n' "$first" | grep -q -i -E "(^|[^[:alnum:]_])@$h([^[:alnum:]_-]|$)" || say "handle @$h is not on the first line"
-done
 recap='- Recap: Explain this in plain terms first'
+ran=""; opts=""; shape=0; optfail=""
 # the option rule is the app's (AskShape): in the span below the first line up to the first `Why now:` / `If no answer:` / `Context:` line, every
 # `- ` bullet is an option line (`- Label: text`, label a letter first and second a plain character (no mark, format char, emoji modifier), no colon,
 # 24 characters or fewer, text after `: `), and a list holds two or more. The handle test for the question reading is the lint's own character set.
 # python counts characters (BSD awk and bash 3.2 count bytes in some locales) and trims Unicode spaces like the app; stdin is read as bytes, so an invalid byte cannot stop it.
 # Accepted limit: label length is counted in code points, stricter than the app for emoji sequences.
+optcheck() {
+[ -z "$ran" ] || return 0; ran=1
 opts=$(printf '%s\n' "$body" | python3 -I -c '
 import re, sys, unicodedata
 recap = sys.argv[1]
@@ -60,6 +58,11 @@ def trim(s):   # Swift .whitespaces: category Zs, tab, U+200B
 lines = sys.stdin.buffer.read().decode("utf-8", "surrogateescape").split("\n")
 if any(l.endswith("\r") for l in lines):   # CRLF: the app keeps the \r in every answer; say so, and skip the rest (no misleading Recap line)
     out("CRLF line ends; write the comment with LF line ends")
+    z = [l.rstrip("\r") for l in lines]   # the shape marker only: the handle-free reading still sees a CRLF ask
+    nz = [l for l in z if trim(l)]
+    n = sum(1 for l in z if re.match(r"[ \t]*- [A-Za-z][^:]*: ", l))
+    if n >= 2 and nz and ("?" in nz[0] or any(trim(l) == "Options:" for l in nz[1:])):
+        out("shape-ask")
     out("option-check-done")
     sys.exit(0)
 i = 0
@@ -100,13 +103,32 @@ h = first.lstrip(" \t")
 leads = len(h) > 1 and h[0] == "@" and (h[1].isalnum() or h[1] in "_-")
 if good >= 2 and not (reads or "?" in first or leads):
     out("options draw no buttons: the first line needs a `?` or to start with a handle, or a line reading exactly `Options:` must sit above the first option")
+if good >= 2 and (reads or "?" in first or leads):
+    out("shape-ask")   # the app would draw buttons: the lint reads this as an ask even with no handle
 if last is not None and last != recap:
     out("options must end with the standing line: " + recap)
 out("option-check-done")   # the last line of python output; a stub or a crash cannot print it, and a body line is only ever quoted after a prefix
 ' "$recap" 2>/dev/null); prc=$?
-if [ "$prc" -ne 0 ] || [ "$(printf '%s\n' "$opts" | tail -1)" != "option-check-done" ]; then
-  say "the option check could not run (python3 exit $prc); nothing here was checked for options"; opts=""
-else opts=$(printf '%s\n' "$opts" | sed '$d'); fi
+if [ "$prc" -ne 0 ] || [ "$(printf '%s\n' "$opts" | tail -1)" != "option-check-done" ]; then optfail="the option check could not run (python3 exit $prc); nothing here was checked for options"; opts=""
+else shape=0; printf '%s\n' "$opts" | grep -q -x 'shape-ask' && shape=1; opts=$(printf '%s\n' "$opts" | sed '$d' | grep -v -x 'shape-ask' || true); fi
+}
+if [ "$mode" = shape ]; then { [ -n "$board" ] && handle_free_enabled "$board"; } || exit 1; optcheck; [ "$shape" = 1 ]; exit; fi
+mention="(^|[^[:alnum:]_])@$handle([^[:alnum:]_-]|$)"
+free=0   # 1: a handle-free ask (gated boards only): the app's rule reads it as a question
+if [ -z "$handle" ] || ! printf '%s\n' "$body" | grep -q -i -E "$mention"; then   # no mention anywhere, or only someone else's: a record unless the app reads it as an ask
+  { [ -n "$board" ] && handle_free_enabled "$board"; } || exit 0
+  optcheck; [ "$shape" = 1 ] || exit 0
+  free=1
+fi
+v=0; say() { echo "$1"; v=1; }
+first=$(printf '%s\n' "$body" | grep -v '^[[:space:]]*$' | head -1)
+[ "$free" = 1 ] || printf '%s\n' "$first" | grep -q -i -E "$mention" || say "handle @$handle is not on the first line"
+for h in $(printf '%s\n' "$body" | sed -E "$strip" | grep -o -E '(^|[^[:alnum:]_])@[[:alnum:]_-]+' | sed 's/.*@//' | sort -u -f); do   # several people: each on line 1
+  [ "$(printf '%s' "$h" | tr 'A-Z' 'a-z')" = "$(printf '%s' "$handle" | tr 'A-Z' 'a-z')" ] && continue
+  printf '%s\n' "$first" | grep -q -i -E "(^|[^[:alnum:]_])@$h([^[:alnum:]_-]|$)" || say "handle @$h is not on the first line"
+done
+optcheck
+if [ -n "$optfail" ]; then say "$optfail"; fi
 [ -z "$opts" ] || while IFS= read -r l; do say "$l"; done <<<"$opts"
 words=$(printf '%s\n' "$body" | LC_ALL=C tr -d '\r' | grep -v -x -F -e "$recap" | wc -w | tr -d ' ')
 [ "$words" -lt 80 ] || say "$words words; an ask stays under 80"

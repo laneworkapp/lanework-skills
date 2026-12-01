@@ -37,8 +37,13 @@ A call only the owner can make (between options, taste, scope, anything a done-w
 
 Fill `templates/ask.md`. Hard budget:
 
-- **address `@anyone`, `for: anyone`** (`lanework/scripts/lib.sh` `ask_handle` decides: older boards draw no buttons for it, so there the guide's handle). A person's handle only for a question that is theirs alone, a gate the board's sheet names. Never take it from the guide's "answers to" line (that says whose machine ran, not who is asked). Agents never act on `@anyone`
-- every handle on line 1, ask in that sentence: a question mark or an imperative
+- **address by case** (`templates/ask.md`; `lanework/scripts/lib.sh` `ask_handle` and `handle_free_enabled` decide):
+  - **options** → no handle: line 1 a question, then options, Recap last; `for: anyone`. Only on a board whose guide line has handle-free asks (`handle_free_enabled`); below it, and with no readable stamp, `@anyone` leads line 1 (older boards draw no buttons for it, so there the guide's handle)
+  - **a named person**, a question that is theirs alone or a gate the board's sheet names → their handle leads line 1, `for: <handle>`. It alone notifies them
+  - **no options** (an imperative) → `@anyone` on line 1, on every board
+
+  Buttons alert nobody; `waiting` is what marks, counts and chimes, so a blocking ask sets it either way. Never take a handle from the guide's "answers to" line (that says whose machine ran, not who is asked). Agents never act on `@anyone`
+- a question mark or an imperative in that line 1 sentence; a named person's handle leads it
 - one ask per comment; two asks = two comments
 - under 80 words; one clause per sentence (no em-dash, no semicolon)
 - no hashes, counts, log names or paths; those live in the record the ask points at
@@ -46,9 +51,9 @@ Fill `templates/ask.md`. Hard budget:
 - no hedging ("worth a try", "a note on whether" → imperative)
 - the default and when it applies, or "blocked"
 - blank line after every list: Markdown folds the next line into the last item (2026-09-14)
-- options: `- Label: text` on one line, label 24 characters or fewer, a letter first, no colon; two or more, or none; `- ` bullets only (not `*`, `+` or numbers), and two or more need a `?` on line 1, line 1 starting with the handle, or a line reading exactly `Options:` above them. Any other bullet above `Why now:` draws no button, and the lint fails it
+- options: `- Label: text` on one line, label 24 characters or fewer, a letter first, no colon; two or more, or none; `- ` bullets only (not `*`, `+` or numbers), and two or more need a `?` on line 1, line 1 starting with a handle, or a line reading exactly `Options:` above them. A handle-free ask with two or more options and a `?` or `Options:` is an ask to the lint too (a body with no options is one only through a mention). Any other bullet above `Why now:` draws no button, and the lint fails it
 
-Post it with `scripts/post-ask.sh <board> <card> --body F --model m --for <anyone|handle>`: `--for` required, `@<handle>` on line 1. One step: lint (`lint-ask.sh`, fails on each mechanical item), a wait until one second past the card's newest comment, the ask stamped from the clock, then the card's `waiting` (shape: the guide's § Mentions; `comment` = the ask's uuid) and `modified` restamped. It refuses a second already on the card, a check not a lock: concurrent posters can collide.
+Post it with `scripts/post-ask.sh <board> <card> --body F --model m --for <anyone|handle>`: `--for` required, `@<handle>` on line 1, except an options ask `--for anyone` where handle-free asks apply (`lint-ask.sh --shape` decides). One step: lint (`lint-ask.sh`, fails on each mechanical item), a wait until one second past the card's newest comment, the ask stamped from the clock, then the card's `waiting` (shape: the guide's § Mentions; `comment` = the ask's uuid) and `modified` restamped. It refuses a second already on the card, a check not a lock: concurrent posters can collide.
 
 Several people → `for: [a, b]`, by hand (`post-comment.sh --ahead 1`, then `waiting`), each `@`-named on line 1; only where the board's guide § Mentions allows a list (older builds never clear one). Any one answer clears it. It marks the card and counts it in the lane header for that human. **The app clears it**, once a human comment lands after `since` or replies to the ask by `in-reply-to`; an agent's reply never does.
 
