@@ -31,7 +31,7 @@ Every script that writes to a board also leaves a small signature file in it, so
 
 | skill | files | `SKILL.md` words | words an agent reads |
 |---|---|---|---|
-| `lanework` | 10 | 382 | 5,969 |
+| `lanework` | 10 | 382 | 5,971 |
 | `work` | 16 | 508 | 8,369 |
 | `watch` | 4 | 182 | 2,346 |
 | `discovery` | 14 | 510 | 3,022 |
@@ -49,14 +49,14 @@ Measured with `wc -w` on 2026-10-10 (`discovery` on 2026-11-20, `plan` on 2026-1
 | `SKILL.md` | 382 |
 | `references/authority.md` | 129 |
 | `references/board-kinds.md` | 1,286 |
-| `references/finding.md` | 386 |
+| `references/finding.md` | 388 |
 | `references/format.md` | 143 |
 | `references/founding.md` | 468 |
 | `references/reading.md` | 314 |
 | `references/writes.md` | 2,531 |
 | `templates/index.md` | 76 |
 | `templates/label-kinds.md` | 254 |
-| **total** | **5,969** |
+| **total** | **5,971** |
 
 #### `work`
 
@@ -186,7 +186,7 @@ The skills live under `skills/`, one folder each, and that folder is all that sh
 
 ## Defaults, not rules
 
-The board folder convention (`<repo root>/Lanework/<Board>.lanework`, and `~/Lanework/` for machine-level boards; `Boards/` is accepted too, and the older `Pitlane/` is found and offered a rename) and the pipeline lane set (Ideas → Shaping → Proposed → Approved → Active → Done, plus Issues and Tasks) are the defaults these skills ship with, not requirements.
+The board folder convention (`<repo root>/Boards/<Board>.lanework`, and `~/Boards/` for machine-level boards; `Lanework/` is accepted too, and the older `Pitlane/` is found and offered a rename to `Boards/`) and the pipeline lane set (Ideas → Shaping → Proposed → Approved → Active → Done, plus Issues and Tasks) are the defaults these skills ship with, not requirements.
 
 A board's actual folder layout, and each lane's own `index.md` body, always win over the defaults described here — the skills are written to defer to what a board's own files say.
 
@@ -200,7 +200,7 @@ Wherever a skill here disagrees with the in-board guide (`<board>.lanework/CLAUD
 
 ## Names
 
-The skills are named for what they do. `lanework` is the base, `work` files, sweeps and builds on a board, `watch` stays up and reacts to one, `discovery` examines a problem space, `plan` finds the way from an idea to a destination one decision at a time, `merge` resolves git conflicts on a board, `heal` brings existing boards up to date, and `import` brings boards in from Trello and Obsidian. The `Lanework/` folder is where a project keeps its boards. It was `Pitlane/` before, which is still found, and the agent offers once to rename it.
+The skills are named for what they do. `lanework` is the base, `work` files, sweeps and builds on a board, `watch` stays up and reacts to one, `discovery` examines a problem space, `plan` finds the way from an idea to a destination one decision at a time, `merge` resolves git conflicts on a board, `heal` brings existing boards up to date, and `import` brings boards in from Trello and Obsidian. The `Boards/` folder is where a project keeps its boards. `Lanework/` is accepted too, and `Pitlane/` before it, which is still found, and the agent offers once to rename it.
 
 ## Credits
 

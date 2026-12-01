@@ -324,15 +324,15 @@ kpn2='pg'; kpn2+='rep -x foo | grep -f pat'; kpn3='pk'; kpn3+='ill -9 sleep'
 hits=$(grep -rnE "$KILLPAT" "$ROOT/tests" || true); [ -z "$hits" ] || { echo "a process found or killed by pattern under tests/:"; echo "$hits"; exit 1; }
 ok "nothing under tests/ kills or waits on a process by pattern (pkill or pgrep with -f, or by name); pkill -P is allowed"
 
-# folder convention: Lanework/ first, then Boards/, then legacy Pitlane/; the legacy name lives only in finding.md
+# folder convention: Boards/ first, then Lanework/, then legacy Pitlane/; the legacy name lives only in finding.md
 hits=$(grep -rn Pitlane "$SK" || true)
 [ -z "$hits" ] || [ -z "$(grep -v '^[^:]*/lanework/references/finding\.md:[0-9]*:.*legacy' <<<"$hits")" ] \
   || { echo "Pitlane named outside finding.md's legacy entry:"; echo "$hits"; exit 1; }
 F="$SK/lanework/references/finding.md"
 l=$(grep -n 'Lanework/' "$F" | head -1 | cut -d: -f1); b=$(grep -n 'Boards/' "$F" | head -1 | cut -d: -f1)
-[ -n "$l" ] && [ -n "$b" ] && [ "$l" -lt "$b" ] || { echo "finding.md must name Lanework/ before Boards/"; exit 1; }
-[ "$(grep -o 'for f in [A-Za-z ]*;' "$F" | head -1)" = "for f in Lanework Boards Pitlane;" ] || { echo "finding.md's find loop must run Lanework Boards Pitlane in that order"; exit 1; }
-ok "legacy folder name only in finding.md, which lists Lanework/ first, in the table and the find loop"
+[ -n "$l" ] && [ -n "$b" ] && [ "$b" -lt "$l" ] || { echo "finding.md must name Boards/ before Lanework/"; exit 1; }
+[ "$(grep -o 'for f in [A-Za-z ]*;' "$F" | head -1)" = "for f in Boards Lanework Pitlane;" ] || { echo "finding.md's find loop must run Boards Lanework Pitlane in that order"; exit 1; }
+ok "legacy folder name only in finding.md, which lists Boards/ first, in the table and the find loop"
 
 # the runner: --list names every section once, in SECTIONS order; an unknown --only name is a usage error, exit 2, before anything
 # runs (no pid line, no scratch dir). Neither call runs a section, so this never recurses into a run
