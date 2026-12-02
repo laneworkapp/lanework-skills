@@ -1744,7 +1744,11 @@ LD="$T/LintDialect.lanework"; rm -rf "$LD"; mkdir -p "$LD/l/c/comments/x" "$LD/l
 printf -- '---\nschema: 1\nkind: comment\nnotes: |\n  a block scalar\n---\nA record.\n' > "$LD/l/c/comments/x/index.md"; cp "$T/q-spaced.md" "$LD/l/c/comments/y/index.md"
 o=$("$LA" --board "$LD") && { echo "lint-ask --board: want exit 1"; exit 1; }
 [ "$o" = "malformed l/c/comments/y/index.md: ask-not-a-mapping at #/ask: \`ask\` is string, not a mapping" ] || { echo "lint-ask --board: want the spaced-delimiter key only, never the key-less block scalar: $o"; exit 1; }
-ok "lint-ask reads --- with trailing whitespace as the app does (a malformed key there is reported, by --board too), reports a byte-order mark, and --board is silent on a key-less comment outside the reader's dialect"
+printf '\xef\xbb\xbf@anyone Which lane?\n' > "$T/bom-bare.md"; BB="$T/BomBelow.lanework"; rm -rf "$BB"; mkguide "$BB" 128
+o=$("$LA" "$T/bom-bare.md" "$BB"); rc=$?; [ "$rc" = 0 ] && ! grep -q 'byte-order mark' <<<"$o" || { echo "lint-ask below the gate: a bare body with a mark must get v0.12.0's result, exit 0 (rc $rc): $o"; exit 1; }
+"$LA" "$T/bom-bare.md" >/dev/null && { echo "lint-ask with no board passed a file with a mark"; exit 1; }
+mkguide "$BB" 130; "$LA" "$T/bom-bare.md" "$BB" >/dev/null && { echo "lint-ask at the gate passed a file with a mark"; exit 1; }
+ok "lint-ask reads --- with trailing whitespace as the app does (a malformed key there is reported, by --board too), reports a byte-order mark (with no board or at the gate; below it a key-less file gets v0.12.0's result), and --board is silent on a key-less comment outside the reader's dialect"
 # below the gate a key-less comment is linted by the v0.12.0 rules, unchanged (each case exits 1 there too)
 R1='- Recap: Explain this in plain terms first'
 printf '@anyone Which lane do we build?\n\nOptions:\n- 1A: Keep\n- B: Move\n%s\n' "$R1" > "$T/old-a.md"
@@ -2394,6 +2398,19 @@ printf '\xef\xbb\xbfWhich lane do we build?\n' > "$T/bombody.md"; rc=0
 printf '@Observable models: the store keeps one.\n\nWhich store do we use?\n' > "$T/atprose.md"
 "$SK/work/scripts/post-ask.sh" "$PK" "$PCARD" --body "$T/atprose.md" --model smoke --for anyone >/dev/null 2>"$T/err.txt" || { echo "post-ask at the gate refused @Observable prose"; cat "$T/err.txt"; exit 1; }
 ok "post-ask.sh at the gate refuses a body opening with a byte-order mark, and posts one opening with @Observable prose (a word then a colon)"
+# the opening-handle rule at the gate: @anyone, a --for handle or the board's own handle is always refused, emphasis or punctuation after it too
+SG0=$(sum "$PK")
+for spec in 'ann|@ann Question: which store?' 'anyone|@anyone Decision: keep or move?' 'anyone|@anyone Q: which one?' 'kim|@kim Ship: yes?' 'anyone|@kim Ship: yes?' \
+            'ann|@ann. Which store?' 'ann|**@ann** Which store?' 'anyone|@anyone Options:\n- A: x\n- B: y'; do
+  printf '%b\n' "${spec#*|}" > "$T/hb.md"; rc=0; "$SK/work/scripts/post-ask.sh" "$PK" "$PCARD" --body "$T/hb.md" --model smoke --for "${spec%%|*}" >"$T/out.txt" 2>&1 || rc=$?
+  [ "$rc" = 1 ] && grep -q '^body-shape: the body opens with a handle' "$T/out.txt" || { echo "post-ask at the gate, --for ${spec%%|*}, [${spec#*|}]: want the opening-handle refusal (rc $rc)"; cat "$T/out.txt"; exit 1; }
+done
+[ "$SG0" = "$(sum "$PK")" ] || { echo "a refused opening-handle post-ask wrote something"; exit 1; }
+printf '@ann. Which store?\n' > "$T/hb.md"; python3 -I -B "$SK/work/scripts/ask-key.py" emit --for ann > "$T/hb.yml"; rc=0
+"$PC" "$PK" "$PCARD" --body "$T/hb.md" --ask "$T/hb.yml" --model smoke >/dev/null 2>&1 || rc=$?; [ "$rc" = 1 ] && [ "$SG0" = "$(sum "$PK")" ] || { echo "post-comment --ask must refuse what post-ask refuses (rc $rc)"; exit 1; }
+printf '@2x assets: ship both.\n\nWhich store do we use?\n' > "$T/atprose2.md"
+"$SK/work/scripts/post-ask.sh" "$PK" "$PCARD" --body "$T/atprose2.md" --model smoke --for anyone >/dev/null 2>"$T/err.txt" || { echo "post-ask at the gate refused @2x prose"; cat "$T/err.txt"; exit 1; }
+ok "post-ask.sh at the gate refuses a body opening with @anyone, a --for handle or the board's handle, with a colon word after it, a period or ** emphasis, or Options: on line 1, the board unchanged (post-comment.sh --ask alike); @Observable and @2x prose post"
 # below the gate post-ask called the v0.12.0 way checks as v0.12.0 did; --option puts only a missing handle at line 1
 PO="$T/PostOld.lanework"; rm -rf "$PO"; cp -R "$PB" "$PO"; mkguide "$PO" 129
 printf 'Done. Tests pass.\n' > "$T/po1.md"; printf 'Which store, @ann?\n' > "$T/po2.md"; printf 'Context first.\n\n@ann Which store?\n' > "$T/po3.md"
