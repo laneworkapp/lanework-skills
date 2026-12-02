@@ -5,7 +5,7 @@ title: "One strict format for a question with options, agreed with the app"
 order: 1024
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-02T00:33:34Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-02T01:20:23Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-02T01:20:41Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
 waiting: {for: anyone, since: 2026-12-02T01:19:11Z, comment: 257fd2d4-635b-4ef6-8b69-7fbf1c373cb8}
 ---
 Owner direction, 2026-12-02: the skills and the app agree one strict, documented format for a question with options, so that no malformed question lands on a board and the app never misses one. This card holds the format the two sessions agreed, as revised by the owner comments below (options go in the key, the narrative stays in the body). It replaces the looser rule that [Asks no longer need a leading handle once the app draws buttons without one](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/675df1a2-580f-4171-a744-262eca11d380) put on `main`, and absorbs [Every ask leads with a handle again: revert the handle-free default](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/9809ff82-d5fb-4582-b517-3d0454b653a5).
@@ -59,6 +59,10 @@ A comment is a question if and only if it has this key.
 | two labels the same, ignoring case | left exactly as it is, reported as a skip for a hand fix |
 
 `for` is every handle that opens line 1, `anyone` when there are none. Option text is kept as written, the label trimmed. Where removing the options leaves two blank lines together they become one; the rest of the body is byte for byte. No file is restamped, so a healed comment does not show as edited. A second run changes nothing.
+
+The `waiting` test reads the comment own card only, and `waiting` is cleared on answer, so it catches questions still pending at heal time. Answered ones of that shape stay as they are, which costs nothing.
+
+Before-and-after cases to write with the app card: two or more options with a tail; the `Options:` form; the question-mark form with no handle; no options to `@anyone`; no options to a named handle, with and without a `waiting` mark pointing at it; one option; duplicate labels; a CRLF body; an already healed comment.
 
 The rule ships in the healer the app writes into each board and in its hand port, `lanework/scripts/heal-board.py`, with shared before-and-after cases. It must run when the app opens a board, or old questions show no buttons until someone runs the repair by hand. How it is triggered is an app design call. A board with several clones should be healed once and committed, since the heal rewrites every old question file.
 
