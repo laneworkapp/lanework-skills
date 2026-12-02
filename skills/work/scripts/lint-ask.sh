@@ -1,11 +1,11 @@
 #!/bin/bash
 # Lint a comment before it lands, or the questions already on a board.
-# Usage: lint-ask.sh [--writing] <file> [<board>] | lint-ask.sh --board <board> | lint-ask.sh --v012 <file> [<board>]
+# Usage: lint-ask.sh [--writing] <file> [<board>] | lint-ask.sh --board <board> | lint-ask.sh --old-form <file> [<board>]
 #   <file>     a comment index.md (frontmatter + body) or a bare body file (no frontmatter: no `ask` key)
 #   <board>    the board it lands on (its guide line sets lanework/scripts/lib.sh ASK_KEY_ONLY_GUIDE's gate)
 #   --writing  a writer is about to post this question (post-ask.sh, post-comment.sh --ask, discovery's file-question.sh): the two body
 #              shapes below are refused (`body-shape:` lines, exit 1) instead of warned
-#   --v012     the v0.12.0 lint alone, whatever the key or the gate (post-ask.sh below the gate runs it on the body as v0.12.0 did)
+#   --old-form     the v0.12.0 lint alone, whatever the key or the gate (post-ask.sh below the gate runs it on the body as v0.12.0 did)
 #   --board    the sweep's check (work/references/sweep.md): every live comment (<lane>/<card>/comments/<uuid>/index.md, dot folders skipped).
 #              One line per finding, the path relative to the board; prose rules are not applied:
 #                malformed <path>: <line>     a comment with a top-level `ask` key that breaks ASK.md, or whose frontmatter cannot be read
@@ -38,7 +38,7 @@
 set -u
 HERE="$(dirname "$0")"
 . "$HERE/../../lanework/scripts/lib.sh"
-USAGE="usage: lint-ask.sh [--writing] <file> [<board>] | lint-ask.sh --board <board> | lint-ask.sh --v012 <file> [<board>]"
+USAGE="usage: lint-ask.sh [--writing] <file> [<board>] | lint-ask.sh --board <board> | lint-ask.sh --old-form <file> [<board>]"
 # has_ask_line <file>: a top-level `ask` key line inside the frontmatter (line 1 `---` once trailing whitespace is dropped), any quoting
 has_ask_line() { LC_ALL=C awk 'NR == 1 { sub(/^\xEF\xBB\xBF/, ""); if ($0 !~ /^---[ \t\r]*$/) exit 1; fm = 1; next }
   fm && /^---[ \t\r]*$/ { exit !f } fm && /^["\x27]?ask["\x27]?[ \t]*:/ { f = 1 } END { exit !f }' "$1"; }
@@ -75,8 +75,8 @@ if [ "${1:-}" = --board ]; then
   done
   exit $hit
 fi
-writing=0; v012=0
-case "${1:-}" in --writing) writing=1; shift ;; --v012) v012=1; shift ;; esac
+writing=0; oldform=0
+case "${1:-}" in --writing) writing=1; shift ;; --old-form) oldform=1; shift ;; esac
 [ $# -eq 1 ] || [ $# -eq 2 ] || { echo "$USAGE" >&2; exit 2; }; f=$1; board=${2:-}
 [ -z "$board" ] || [ -d "$board" ] || { echo "lint-ask.sh: not a board folder: $board" >&2; exit 2; }
 [ -r "$f" ] && [ -f "$f" ] || { echo "lint-ask.sh: no such file: $f" >&2; exit 2; }
@@ -186,7 +186,7 @@ done
 exit $v
 }
 
-if [ "$v012" = 1 ]; then ( old_lint ); exit $?; fi
+if [ "$oldform" = 1 ]; then ( old_lint ); exit $?; fi
 if [ "$(head -c 3 "$f" | od -An -tx1 | tr -d ' \n')" = efbbbf ]; then   # below the gate a key-less file reads as v0.12.0 read it
   if [ -n "$board" ] && ! key_only_asks "$board" && ! has_ask_line "$f"; then ( old_lint ); exit $?; fi
   echo "byte-order mark: the file opens with a UTF-8 byte-order mark; the app refuses it (byte-order-mark): write it without one"; exit 1
