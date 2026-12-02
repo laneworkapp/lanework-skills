@@ -4444,7 +4444,7 @@ rc=0; O=$("$SK/work/scripts/lint-ask.sh" "$T/no-such-ask.md" 2>&1 >/dev/null) ||
 [ "$(wc -w < "$T/ask-80.md" | tr -d ' ')" -eq 80 ] || { echo "ask-80 fixture is not 80 words"; exit 1; }
 HG129="$T/Hdr129.lanework"; mkguide "$HG129" 129   # below the ask-key gate: a key-less @ body is an old-form question
 rc=0; O=$("$SK/work/scripts/lint-ask.sh" "$T/ask-80.md" "$HG129") || rc=$?
-[ "$rc" -eq 1 ] && grep -q '^80 words; a question.s body stays under 80' <<<"$O" || { echo "lint-ask, an 80-word ask: want exit 1 (rc $rc): $O"; exit 1; }
+[ "$rc" -eq 1 ] && grep -q '^80 words; an ask stays under 80' <<<"$O" || { echo "lint-ask, an 80-word ask: want exit 1 (rc $rc): $O"; exit 1; }
 O=$("$SK/work/scripts/lint-ask.sh" "$T/ask-79.md" "$HG129") && [ -z "$O" ] || { echo "lint-ask, a 79-word ask failed: $O"; exit 1; }
 ok "lint-ask.sh: an unreadable file prints 'lint-ask.sh: no such file: <f>' on stderr only, exit 2; an ask of exactly 80 words fails, 79 passes (before the fix: stdout message, 80 passed)"
 }
