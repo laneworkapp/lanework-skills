@@ -2953,6 +2953,8 @@ bml() { grep "	$1	" <<<"$AMO" | cut -f1,7 | paste -sd, - | sed -E 's#[^,	]*/comm
   || { echo "arm-pass.sh: a marked ask comment reads unlike the same one without: [$(bml "$BM1")] vs [$(bml "$BM2")]"; exit 1; }
 [ "$(bml "$BM1")" = "unmarked	f5000000-0000-4000-8000-000000000001/index.md" ] || { echo "BM1: want unmarked, got [$(bml "$BM1")]"; exit 1; }
 [ -z "$(bml "$BM3")" ] || { echo "BM3: a marked card with waiting still prints [$(bml "$BM3")]"; exit 1; }
+AMOC=$(LC_ALL=C "$AP" "$AB") || { echo "arm-pass.sh under LC_ALL=C on the byte-order-mark cards failed"; exit 1; }   # a UTF-8 locale's awk compares "---" by collation and ignores the mark: only the C locale pins has_waiting
+[ -z "$(grep "	$BM3	" <<<"$AMOC")" ] || { echo "BM3 under LC_ALL=C: a marked card with waiting still prints:"; grep "	$BM3	" <<<"$AMOC"; exit 1; }
 [ "$(bml "$BM4")" = "comment	f5000000-0000-4000-8000-000000000004/index.md" ] || { echo "BM4: want a comment line for a marked owner comment, got [$(bml "$BM4")]"; exit 1; }
 ok "arm-pass.sh: a leading byte-order mark on a comment or on a card's index.md reads as the file without it (a marked ask is unmarked as an unmarked-file ask is; a marked card with waiting is marked; a marked owner comment is a comment line)"
 }
