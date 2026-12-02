@@ -2934,6 +2934,27 @@ for g in 127 none; do
   AHO=$("$AP" "$AB"); grep -q "^arm	$AN	$H2	" <<<"$AHO" || { echo "arm-pass.sh with guide $g: want arm for $H2"; exit 1; }
 done
 ok "arm-pass.sh below the gating guide version, or with no guide stamp, leaves a handle-free ask unseen: no unmarked line, the card arms as before; a handle-led ask is still unmarked"
+# a leading UTF-8 byte-order mark is dropped from a comment and from a card's index.md: the file reads as it does without the mark (as the waiting-clear lint reads it)
+BM1=e5000000-0000-4000-8000-000000000001; BM2=e5000000-0000-4000-8000-000000000002; BM3=e5000000-0000-4000-8000-000000000003; BM4=e5000000-0000-4000-8000-000000000004
+for u in "$BM1" "$BM2" "$BM3" "$BM4"; do acard Ideas "$u" "Ideas: byte-order mark $u" 30000; done
+for u in "$BM1" "$BM2" "$BM3"; do acom Ideas "$u" "f5000000-0000-4000-8000-0000000000${u: -2}" "$OLD2H" "$AGENT" "" "@anyone Which one?"; done
+acom Ideas "$BM4" f5000000-0000-4000-8000-000000000004 "$OLD2H" "" "" "Why?"
+# BM1: plain ask; BM2: the ask comment has the mark; BM3: the ask comment and the card's index.md carry the mark, and the card waits; BM4: an owner comment with the mark
+bomify() { { printf '\357\273\277'; cat "$1"; } > "$1.tmp" && mv "$1.tmp" "$1"; }
+bomify "$(alane Ideas)/$BM2/comments/f5000000-0000-4000-8000-000000000002/index.md"
+bomify "$(alane Ideas)/$BM3/comments/f5000000-0000-4000-8000-000000000003/index.md"
+bomify "$(alane Ideas)/$BM4/comments/f5000000-0000-4000-8000-000000000004/index.md"
+AW_SINCE="$OLD2H" perl -0pi -e 's/\n---\nBody/\nwaiting: {for: anyone, since: $ENV{AW_SINCE}, comment: f5000000-0000-4000-8000-000000000003}\n---\nBody/' "$(alane Ideas)/$BM3/index.md"
+bomify "$(alane Ideas)/$BM3/index.md"
+head -c 3 "$(alane Ideas)/$BM3/index.md" | cmp -s - <(printf '\357\273\277') || { echo "bomify did not write a mark"; exit 1; }
+AMO=$("$AP" "$AB") || { echo "arm-pass.sh on the byte-order-mark cards failed"; exit 1; }
+bml() { grep "	$1	" <<<"$AMO" | cut -f1,7 | paste -sd, - | sed -E 's#[^,	]*/comments/##g'; }
+[ "$(bml "$BM1")" = "$(bml "$BM2" | sed "s/$BM2/$BM1/;s/f5000000-0000-4000-8000-000000000002/f5000000-0000-4000-8000-000000000001/")" ] \
+  || { echo "arm-pass.sh: a marked ask comment reads unlike the same one without: [$(bml "$BM1")] vs [$(bml "$BM2")]"; exit 1; }
+[ "$(bml "$BM1")" = "unmarked	f5000000-0000-4000-8000-000000000001/index.md" ] || { echo "BM1: want unmarked, got [$(bml "$BM1")]"; exit 1; }
+[ -z "$(bml "$BM3")" ] || { echo "BM3: a marked card with waiting still prints [$(bml "$BM3")]"; exit 1; }
+[ "$(bml "$BM4")" = "comment	f5000000-0000-4000-8000-000000000004/index.md" ] || { echo "BM4: want a comment line for a marked owner comment, got [$(bml "$BM4")]"; exit 1; }
+ok "arm-pass.sh: a leading byte-order mark on a comment or on a card's index.md reads as the file without it (a marked ask is unmarked as an unmarked-file ask is; a marked card with waiting is marked; a marked owner comment is a comment line)"
 }
 
 sec_start_card() {

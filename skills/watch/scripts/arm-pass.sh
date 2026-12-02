@@ -36,7 +36,7 @@
 # A comment signed `board` (the app's move receipt, a `moved:` key) counts for nothing: not a reply.
 # Exit 0 = swept. Exit 1 = `lease.sh list` failed or is missing (above). Exit 2 = usage or setup, nothing printed:
 # no argument, not a board, no board-kinds.md (when no lane titles are given).
-# Owner = no `by`, or `by.kind: human` (either quote). CRLF files are read. Every comment's `created.at` orders the thread,
+# Owner = no `by`, or `by.kind: human` (either quote). CRLF files are read, and a leading UTF-8 byte-order mark is dropped from a comment and from a card's index.md (the has-waiting read), as lib.sh does. Every comment's `created.at` orders the thread,
 # sorted by its stamp as written; the strict read (a UTC stamp `...Z`, fractions read to the second: an offset stamp is
 # unreadable, as in the lint) applies only where a stamp decides an ask, an owner answer to an ask, or a trial record.
 set -euo pipefail
@@ -63,7 +63,8 @@ NONE_LANES=$'\n'
 KINDS="$(dirname "${BASH_SOURCE[0]}")/../../lanework/references/board-kinds.md"
 [ ! -f "$KINDS" ] || NONE_LANES+="$(awk -F'|' '$3 ~ /^ *none *$/ { t=$2; gsub(/^ +| +$/, "", t); print t }' "$KINDS")"$'\n'
 # has_waiting <index.md>: the front matter has a `waiting` key (flow or block, CRLF read)
-has_waiting() { awk '{ sub(/\r$/, "") } NR == 1 && $0 == "---" { fm = 1; next } fm && $0 == "---" { exit } fm && /^waiting:/ { f = 1; exit } END { exit !f }' "$1"; }
+nobom() { perl -pe 's/^\xEF\xBB\xBF// if $. == 1' "$1"; }   # read through <(nobom f), not a pipe: awk's early exit would fail a pipefail pipeline with SIGPIPE
+has_waiting() { awk '{ sub(/\r$/, "") } NR == 1 && $0 == "---" { fm = 1; next } fm && $0 == "---" { exit } fm && /^waiting:/ { f = 1; exit } END { exit !f }' < <(nobom "$1"); }
 title_of() { local t; t=$(strip_quotes "$(fm_value "$1" title)"); printf '%s' "${t:--}"; }
 
 # row <comment index.md>: "<at>|<at if a UTC stamp, else empty>|<author>|<in-reply-to>|<created.by.session of an agent other than the app, else empty>|<1 if created.by.kind is agent>|<1 if the body has a > quote and a **Given**: line outside a code fence>|<1 if it could be a handle-free ask: no leading @, two `- Label: ` lines, a ? or an Options: line anywhere (lint-ask.sh --shape decides)>|<first body line>"
@@ -92,7 +93,7 @@ row() {
     n >= 2 && !fence && /^>[ \t]*[^ \t]/ { q = 1 }
     n >= 2 && !fence && /^\*\*Given\*\*:/ { g = 1 }
     END { printf "%s|%s|%s|%s|%s|%d|%d|%d|%s\n", at, uat, who, rep, ses, isag, (q && g) + 0, (got && first !~ /^@/ && nb >= 2 && (qm || opt)) + 0, first }
-  ' "$1"
+  ' < <(nobom "$1")
 }
 
 printf '%s\n' "$BOARD"/*/ | while IFS= read -r lane; do
