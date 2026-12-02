@@ -840,6 +840,20 @@ for L in $BOM_LOCALES; do
   [ "$(sum "$BH")" = "$s0" ] || { echo "heal-board.py --apply wrote to a board whose only damage is on a marked card ($L)"; exit 1; }
 done
 ok "heal-board.py skips a card that starts with a byte-order mark with a line naming the mark, and --apply writes nothing (C and UTF-8)"
+# heal-board.py H20 and a lane that starts with a UTF-8 byte-order mark, in both locales: Shaping and Proposed stacked with weight 20, Done
+# marked. The marked lane is read for the stacks and skipped by name; the two stacked lanes get their H20 repairs as on an unmarked board
+BHS="$T/bom-stack.lanework"; bom_pipeline "$BHS"
+for t in Shaping Proposed; do f=$(lane_of "$BHS" "$t"); awk '{ print } /^order:/ && !d { print "stack: {weight: 20}"; d = 1 }' "$f" > "$f.new" && mv "$f.new" "$f"; done
+plain=$(python3 "$HEAL" "$BHS" | grep ': H20 ' | sort); [ "$(grep -c . <<<"$plain")" = 2 ] || { echo "heal-board.py H20, unmarked: want 2 repairs: $plain"; exit 1; }
+BHSD=$(lane_of "$BHS" Done); bomify "$BHSD"; BHSR="${BHSD#"$BHS/"}"
+for L in $BOM_LOCALES; do
+  out=$(LC_ALL=$L python3 "$HEAL" "$BHS") || { echo "heal-board.py with a marked lane ($L) failed"; exit 1; }
+  { [ "$(grep ': H20 ' <<<"$out" | sort)" = "$plain" ] && grep -q "^skip $BHSR: starts with a UTF-8 byte-order mark" <<<"$out" && ! grep -q 'does not parse' <<<"$out"; } \
+    || { echo "heal-board.py H20 beside a marked lane ($L): want the 2 unmarked repairs and the mark's skip line:"; echo "$out"; exit 1; }
+done
+h0=$(shasum < "$BHSD"); python3 "$HEAL" "$BHS" --apply --model smoke >/dev/null && [ "$(shasum < "$BHSD")" = "$h0" ] && [ "$(python3 "$HEAL" "$BHS" | grep -c ': H20 ' || true)" = 0 ] \
+  || { echo "heal-board.py --apply beside a marked lane: want the stack fitted, the marked lane untouched"; exit 1; }
+ok "heal-board.py reads a marked lane for H20's stacks: the other lanes get their repairs as unmarked, the marked lane is skipped by name and never written (C and UTF-8)"
 }
 
 sec_discovery() {
@@ -5844,6 +5858,19 @@ for L in $BOM_LOCALES; do
   done
 done
 ok "lease.sh reads a claim through a byte-order mark (check held, list) and refuses stake, renew and release by name, nothing written (C and UTF-8)"
+# lease.sh stake over another session's lapsed claim on a card that starts with a UTF-8 byte-order mark: refused by name up front, so no
+# Takeover notice lands and nothing is written (C and UTF-8)
+BLO="$T/bom-takeover.lanework"; bom_pipeline "$BLO"; BLOID=$(basename "$BC"); BLOF="$BC/index.md"; BLOT=$(mktemp -d "$T/bom-takeover-tmp.XXXXXX")
+awk -v u="$(date -u -v-600S +%FT%TZ)" '{ print } /^modified:/ && !d { print "claimed:"; print "  by: {name: claude, kind: agent, model: smoke, session: \"S-gone\"}"; print "  until: " u; d = 1 }' "$BLOF" > "$BLOF.new" && mv "$BLOF.new" "$BLOF"
+bomify "$BLOF"
+for L in $BOM_LOCALES; do
+  s0=$(sum "$BLO"); rc=0
+  LC_ALL=$L CLAUDE_CODE_SESSION_ID=S-new CLAUDE_PID=999999 TMPDIR="$BLOT" LEASE_TEST_NOTICE_WAIT=0.5 LEASE_TEST_STAKE_WAIT=0.1 \
+    "$SK/lanework/scripts/lease.sh" stake "$BLO" "$BLOID" --model smoke >/dev/null 2>"$T/bom-err" || rc=$?
+  bom_refused "lease.sh stake over a lapsed claim on a marked card ($L)" "$rc" "$T/bom-err" "$BLOID" "$BLO" "$s0"
+  [ ! -d "$BC/comments" ] || { echo "lease.sh stake on a marked card ($L): a comment landed"; exit 1; }
+done
+ok "lease.sh stake over another session's lapsed claim on a card that starts with a byte-order mark is refused up front: no Takeover notice, nothing written (C and UTF-8)"
 }
 
 sec_usage_guard() {
