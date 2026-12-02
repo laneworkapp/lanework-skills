@@ -2,10 +2,13 @@
 schema: 1
 kind: card
 title: "A migrate skill that converts old questions to the ask key"
-order: 3072
+order: 1024
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-02T01:30:56Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-02T01:45:45Z}
+modified: {at: 2026-12-02T01:47:18Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+claimed:
+  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
+  until: 2026-12-02T02:17:16Z
 ---
 Owner direction, 2026-12-02: old questions are converted to the `ask` key by a Python script that migrates one board, shipped in a new `migrate` skill. Nothing for this goes into the app. The format and the conversion table are in [One strict format for a question with options, agreed with the app](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/435d64a9-aaf4-4470-8896-888c416ca3c5), § The format, item 6.
 
