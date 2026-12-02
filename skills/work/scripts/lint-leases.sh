@@ -19,7 +19,7 @@
 # A card is leased when it has a START (a session-less one too), or a lease-lost record, created at or after --since
 # (default: always). --first keeps the n leased cards with the earliest such comment, for the tally and the lost and
 # two-START findings; lapsed and no lease read every card. Several boards are counted together. Skips .trash, .log, .schema,
-# attachments; flow and block front matter, CRLF files. Symlinked boards, lanes and cards are followed. A board is counted
+# attachments; flow and block front matter, CRLF files, a leading UTF-8 byte-order mark (read through: lib.sh BOM_AWK). Symlinked boards, lanes and cards are followed. A board is counted
 # once however it is spelled (by its real folder); paths print as the caller spelled the first one.
 set -u
 . "$(dirname "$0")/../../lanework/scripts/lib.sh"
@@ -188,7 +188,7 @@ out=$(
   i=1
   while [ "$i" -le "$nb" ]; do
     eval "b=\$board_$i"
-    [ ! -s "$FD/$i" ] || LL_BOARD="$b" LL_SHOW="$b" LL_LOST="$LEASE_LOST_PREFIX" LL_START="$START_ERE" LL_SHAPE="$SHAPE_ERE" LL_WORK="$WORKING_LANES" xargs -0 awk "$SHOW_NAME_AWK$S1" < "$FD/$i"
+    [ ! -s "$FD/$i" ] || LL_BOARD="$b" LL_SHOW="$b" LL_LOST="$LEASE_LOST_PREFIX" LL_START="$START_ERE" LL_SHAPE="$SHAPE_ERE" LL_WORK="$WORKING_LANES" xargs -0 awk "$SHOW_NAME_AWK$BOM_AWK$S1" < "$FD/$i"
     i=$((i + 1))
   done | awk -v since="$since" -v first="$first" -v window="$window" -v grace="$grace" -v now="$nowe" "$S2" | sort
 )

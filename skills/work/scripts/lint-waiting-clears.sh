@@ -17,6 +17,7 @@
 # (`lint-waiting-clears.sh: could not read <path>` on stderr, before the listed cards; what was read still lists). Skips .trash, .log, .schema and attachments.
 # The key is read by its top-level `ask:` line alone (lint-ask.sh checks it); the `@` reading checks nothing else either.
 # A comment with no UTC stamp (none, or an offset) is no ask and orders nothing.
+# A leading UTF-8 byte-order mark on a card or comment is read through (lib.sh BOM_AWK).
 # Agent = a `created.by` with `kind: agent`; human = no `by`, or `kind: human`; any other kind, or a `by` with no kind (a shortcut), is neither an ask nor an answer.
 # A quote is a `>` line with text after it, a Given line starts `**Given**:`; both count outside a code fence only.
 set -u
@@ -42,7 +43,7 @@ keyonly=0; ! key_only_asks "$board" || keyonly=1
 # comment_row <comment index.md>: created.at, agent|human|other, in-reply-to, ask (1/0), quoting (1/0), uuid; tab-separated
 comment_row() {
   local id="${1%/index.md}"; id="${id##*/}"
-  LW_ID="$id" LW_KEYONLY="$keyonly" awk "$SHOW_NAME_AWK"'   # the id rides in the environment: awk -v rejects a newline in it
+  LW_ID="$id" LW_KEYONLY="$keyonly" awk "$SHOW_NAME_AWK$BOM_AWK"'   # the id rides in the environment: awk -v rejects a newline in it
     BEGIN { id = ENVIRON["LW_ID"]; keyonly = ENVIRON["LW_KEYONLY"] + 0 }
     { sub(/\r$/, "") }
     NR == 1 { if ($0 == "---") fm = 1; next }
@@ -67,7 +68,7 @@ comment_row() {
 }
 # has_waiting <card index.md>: a top-level `waiting:` key in the frontmatter, flow or block
 dp() { case "$1" in -*) printf './%s' "$1" ;; *) printf '%s' "$1" ;; esac; }   # a path that starts with - is no awk option
-has_waiting() { awk '{ sub(/\r$/, "") } NR == 1 && $0 == "---" { fm = 1; next } fm && $0 == "---" { exit } fm && /^waiting:/ { f = 1 } END { exit !f }' "$(dp "$1")"; }
+has_waiting() { awk "$BOM_AWK"'{ sub(/\r$/, "") } NR == 1 && $0 == "---" { fm = 1; next } fm && $0 == "---" { exit } fm && /^waiting:/ { f = 1 } END { exit !f }' "$(dp "$1")"; }
 quoted=0; noquote=0; unread=0
 LIST=$(mktemp "${TMPDIR:-/tmp}/lw-wc.XXXXXX") || exit 2; trap 'rm -f "$LIST"' EXIT
 board_index_files "$board" "$LIST" || unread=1

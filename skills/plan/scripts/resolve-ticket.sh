@@ -15,6 +15,7 @@
 # as before; another session's lease, live or lapsed, is exit 1, nothing written: stake it first (a lapsed one is taken
 # over). Another check failure: exit 1, nothing written. No lanework/scripts/lease.sh beside plan: one note, no check.
 # Exit 2, nothing written: usage (a missing positional, flag or flag value, an unknown flag, no --resolution file, a bad --to, no model (--model, else CLAUDE_MODEL)).
+# Exit 1, nothing written: the ticket, or a Blocked ticket this resolve would unblock, starts with a UTF-8 byte-order mark (lib.sh bom_free).
 # Exit 1 after the card landed: the release failed; lease.sh release by hand.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lib.sh"
@@ -71,6 +72,17 @@ case " $FROM " in *" $HERE_LANE "*) ;; *)
   else echo "resolve-ticket.sh: ${CID:0:8} is in $HERE_LANE: only a Frontier, Blocked or Working ticket goes out of scope" >&2; fi
   exit 1 ;;
 esac
+
+bom_free "$CARD/index.md" || exit 1   # a ticket that starts with a byte-order mark: never written (lib.sh bom_free)
+if [ "$TO" = resolved ]; then   # and no Blocked ticket this resolve would unblock: each is refused before anything is written
+  BL=$(lane_by_title "$BOARD" Blocked || true)
+  for g in ${BL:+"$BL"/*/index.md}; do
+    [ -f "$g" ] && has_bom "$g" || continue
+    deps=$(deps_of "$BOARD" "$(dirname "$g")"); [ -n "$deps" ] || continue
+    all=1; while IFS= read -r d; do [ "$d" = "$CID" ] || [ "$(lane_of "$BOARD" "$d" || true)" = Resolved ] || { all=0; break; }; done <<<"$deps"
+    [ "$all" -eq 0 ] || { bom_note "$g"; exit 1; }
+  done
+fi
 
 LEASE="$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lease.sh"; HELD=""
 if [ ! -f "$LEASE" ]; then

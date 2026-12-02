@@ -19,7 +19,7 @@ BOARD_ID=$(fm_value "$BOARD/index.md" id)
 
 # waiting_set <index.md>: a `waiting` with a value, inline or opened out into block lines by the compact form
 waiting_set() {
-  awk 'NR==1 && $0=="---" { fm=1; next } fm && $0=="---" { exit }
+  awk "$BOM_AWK"'NR==1 && $0=="---" { fm=1; next } fm && $0=="---" { exit }
     fm && w && /^[ \t]/ { f=1; exit }
     fm { w=0 }
     fm && /^waiting:/ { v=$0; sub(/^waiting:[ \t]*/, "", v); if (v != "") { f=1; exit } w=1 }

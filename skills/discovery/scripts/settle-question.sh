@@ -9,7 +9,7 @@
 # (no owner comment answers the newest ask, and no record in reply to it) = exit 1, nothing written. So a click that left `waiting` cleared still needs --record or a real answer.
 # A `Recap:` click (a human comment whose first body line starts `Recap:`, a UTF-8 BOM ignored; any size) is not an owner answer: it stays out of the lint's copy.
 # Exit 2, nothing written: usage (a missing positional, flag or flag value, an unknown flag, an unreadable --ruling or --record, a --record without its quote and Given lines, a bad --to, no model (--model, else CLAUDE_MODEL)).
-# Exit 1, nothing written: no such lane or card, a NO-QUOTE, the lint missing or failing, the card moved during the settle, a brace in the stamp values.
+# Exit 1, nothing written: no such lane or card, a card that starts with a UTF-8 byte-order mark (lib.sh bom_free; a marked comment is read through), a NO-QUOTE, the lint missing or failing, the card moved during the settle, a brace in the stamp values.
 # Staged outside the board; the card path is re-resolved just before landing.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lib.sh"
@@ -58,10 +58,11 @@ is_recap_click() {
 find_card() { ls -d "$BOARD"/*/"$CID" 2>/dev/null | head -1 || true; }
 CARD=$(find_card)
 [ -n "$CARD" ] && [ -f "$CARD/index.md" ] || { echo "settle-question.sh: no card $CID on the board" >&2; exit 1; }
+bom_free "$CARD/index.md" || exit 1   # a card that starts with a byte-order mark: never written (lib.sh bom_free)
 
 # waiting_comment <card index.md>: `waiting.comment`, flow or block form; prints nothing (exit 1) when the card has no `waiting`
 waiting_comment() {
-  awk 'NR == 1 && /^---[ \t]*$/ { fm = 1; next } fm && /^---[ \t]*$/ { exit }
+  awk "$BOM_AWK"'NR == 1 && /^---[ \t]*$/ { fm = 1; next } fm && /^---[ \t]*$/ { exit }
     fm && /^[^ \t]/ { inw = 0 }
     fm && /^waiting:/ { w = 1; inw = 1; v = $0 }
     fm && inw && /^[ \t]/ { v = v " " $0 }
@@ -138,6 +139,7 @@ fi
 
 CARD=$(find_card)
 [ -n "$CARD" ] && [ -f "$CARD/index.md" ] || { echo "settle-question.sh: card $CID moved during settle; nothing written" >&2; exit 1; }
+bom_free "$CARD/index.md" || exit 1
 mv "$STAGE/index.md" "$CARD/index.md"
 if [ -n "$COID" ]; then mkdir -p "$CARD/comments"; mv "$STAGE/comment" "$CARD/comments/$COID"; fi
 if [ "$CARD" != "$DEST/$CID" ]; then mv "$CARD" "$DEST/$CID"; fi

@@ -4,6 +4,9 @@
 # `modified.at` and `waiting.since` to the clock. A stamp more than <slack> seconds ahead (default 60,
 # so the ask's deliberate one-second offset stays legal) is one line on stdout and exit 1:
 #   <path>: <field> <value> is <n>s ahead
+# So is an index.md of any kind that starts with a UTF-8 byte-order mark, which the app and the validator refuse (its stamps are
+# still read, through the mark). Fix = save it as UTF-8 without the mark:
+#   <path>: starts with a UTF-8 byte-order mark
 # Silent exit 0 when clean; exit 2 (message on stderr) on a missing path, a bad flag, no argument or a path it could not read
 # (`lint-stamps.sh: could not read <path>` on stderr, before the findings; what was read still prints). A symlinked board, lane or card is followed. Only
 # `...Z` stamps are compared, quoted or not, flow or block form, CRLF files included; an offset stamp is
@@ -34,6 +37,7 @@ fi
 epoch() { date -j -u -f %Y-%m-%dT%H:%M:%SZ "$1" +%s 2>/dev/null; }
 while IFS=$'\t' read -r -d $'\001' f field val; do
   [ -n "$f" ] || continue
+  if [ "$field" = mark ]; then echo "$f: starts with a UTF-8 byte-order mark"; v=1; continue; fi
   e=$(epoch "$val") || e=$nowe
   echo "$f: $field $val is $((e - nowe))s ahead"; v=1
 done < <(while IFS= read -r -d '' f; do
@@ -55,6 +59,8 @@ done < <(while IFS= read -r -d '' f; do
       return ""
     }
     BEGIN { f = ENVIRON["LW_F"] }
+    NR == 1 && index($0, "\357\273\277") == 1 { printf "%s\tmark\t\001", show_name(f) }
+    '"$BOM_AWK"'
     { sub(/\r$/, "") }
     NR == 1 && $0 != "---" { exit }
     NR > 1 && $0 == "---" { exit }

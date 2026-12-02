@@ -18,7 +18,8 @@
 # --release: after the comment lands, `lease.sh release`, only for a lease the check found held (never held: a
 # note on stderr, exit 0). Exit 1 after the comment
 # landed (its uuid printed): the release failed; release by hand.
-# Posting never restamps the card (a check that renews a lapsed lease does, through lease.sh).
+# Posting never restamps the card (a check that renews a lapsed lease does, through lease.sh). A card that starts with a UTF-8 byte-order
+# mark: a comment lands under it as ever; with --release, exit 1 before anything is written (lib.sh bom_free).
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lib.sh"
 USAGE="post-comment.sh <board> <card-uuid> --body F --model m [--name n] [--session s] [--in-reply-to u] [--ahead 0-30] [--release] [--ask K]"
@@ -57,6 +58,7 @@ card() {
   dirname "$m"
 }
 CARD=$(card)
+[ -z "$RELEASE" ] || bom_free "$CARD/index.md" || exit 1   # --release would write the card: refused before the comment lands (lib.sh bom_free)
 
 NOW=$(now_utc "$AHEAD"); BY=$(by_of "$NAME" "$MODEL" "$SESSION")
 # created.at in flow form (any spacing, by before or after at) or in block form

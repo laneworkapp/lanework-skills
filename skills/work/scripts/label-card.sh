@@ -11,7 +11,7 @@
 # about 20 s: "hold expired", exit 1, nothing written).
 # A card with CRLF line endings, or an index.md under an attachments/ or dot folder, is refused (exit 1). A label the card already has (text and kind, case aside) is a no-op: exit 0, nothing written.
 # Lease (lanework/references/writes.md § Lease): with CLAUDE_CODE_SESSION_ID set, `lease.sh check` first.
-# Exit 1, nothing written: not a board or card, CRLF line endings, an undefined kind, a value a closed kind does not list, a different
+# Exit 1, nothing written: not a board or card, a card that starts with a UTF-8 byte-order mark (lib.sh bom_free), CRLF line endings, an undefined kind, a value a closed kind does not list, a different
 # value of a `single` kind the card holds, the card changed meanwhile, the validator failed on the staged card, a test hold expired.
 # Exit 2, nothing written: no model (--model, else CLAUDE_MODEL), no label, a bad flag. Exit 3: the lease is lost.
 set -euo pipefail
@@ -43,6 +43,7 @@ CDIR=$(cd "$(dirname "$F")" && pwd -P); LDIR=$(dirname "$CDIR")
 for seg in "$(basename "$CDIR")" "$(basename "$LDIR")"; do
   case "$seg" in attachments|.*) echo "label-card.sh: not a card (under $seg): $CARDARG" >&2; exit 1 ;; esac
 done
+bom_free "$F" || exit 1   # a card that starts with a byte-order mark: never written (lib.sh bom_free)
 grep -q $'\r' "$F" && { echo "label-card.sh: $F has CRLF line endings, which this script does not rewrite; nothing written" >&2; exit 1; }
 CID=$(basename "$(dirname "$F")")
 

@@ -9,7 +9,7 @@
 #                                        "N min left" | "N min lapsed" | "-" (unreadable until), live | lapsed | voided, title
 #        lease.sh _timer  <board> <card-uuid> <session> <claude-pid>      internal: started detached by stake, check, renew
 # The holder is CLAUDE_CODE_SESSION_ID (never a flag); stake needs CLAUDE_PID, the session's process, which the timer
-# outlives by at most one poll. Exit: exit 0 ok (check: held); exit 1 refused (held by another, backed off, nothing to renew); exit 2 usage / no model (--model, else CLAUDE_MODEL) / no session id /
+# outlives by at most one poll. Exit: exit 0 ok (check: held); exit 1 refused (held by another, backed off, nothing to renew; stake, renew, release or a check's renewal on a card that starts with a UTF-8 byte-order mark: read through, never written, lib.sh bom_free); exit 2 usage / no model (--model, else CLAUDE_MODEL) / no session id /
 # no CLAUDE_PID (stake) / a session id with a slash, backslash, quote, space, comma or closing brace / not a board / not exactly one card with that uuid,
 # exit 3 lost (or renew on another session's claim); exit 4 check: never held.
 # Memory of the cards this session staked: ${TMPDIR:-/tmp}/lanework-lease/<session>/<board key>/<card-uuid>, the board key
@@ -58,7 +58,7 @@ card_file() { local f; if f=$(find_card); then printf '%s' "$f"; else echo "leas
 
 # read_claim <index.md>: CL_TEXT (the claimed lines, block or flow), CL_SESS, CL_NAME, CL_UNTIL
 read_claim() {
-  CL_TEXT=$(awk 'NR==1 && $0=="---" {fm=1; next} fm && $0=="---" {exit}
+  CL_TEXT=$(awk "$BOM_AWK"'NR==1 && $0=="---" {fm=1; next} fm && $0=="---" {exit}
     fm && c && /^[ \t]/ {print; next} fm {c=0} fm && /^claimed:/ {c=1; print}' "$1")
   CL_SESS=""; CL_NAME=""; CL_UNTIL=""
   local rs='session:[[:space:]]*"?([^",}[:space:]]*)' rn='name:[[:space:]]*("(([^"\\]|\\.)*)"|([^",}]*)|("[^",}]*))' ru='until:[[:space:]]*"?([^",}[:space:]]*)'
@@ -95,6 +95,7 @@ write_card() {
   for try in 1 2 3 4 5; do
     f=$(find_card) || { rm -rf "$stage"; return 1; }
     cp "$f" "$stage/read" 2>/dev/null || continue                      # moved meanwhile: read again
+    if has_bom "$stage/read"; then bom_note "$f"; rm -rf "$stage"; return 1; fi   # never written: lib.sh bom_free
     read_claim "$stage/read"
     case "$1" in
       renew) [ -n "$CL_TEXT" ] && [ "$CL_SESS" = "$SESSION" ] || { rm -rf "$stage"; return 5; } ;;
@@ -149,7 +150,7 @@ thread() {
   local f
   for f in "$1"/comments/*/index.md; do
     [ -f "$f" ] || continue
-    awk 'NR==1 && $0=="---" {fm=1; next}
+    awk "$BOM_AWK"'NR==1 && $0=="---" {fm=1; next}
       fm && /^created:/ {inc=1} fm && /^[^ \t]/ && !/^created:/ {inc=0}
       fm && inc && match($0, /at:[ \t]*"?[0-9][0-9TZ:.+-]*/) { a = substr($0, RSTART, RLENGTH); sub(/^at:[ \t]*"?/, "", a); inc=0 }
       fm && $0=="---" {fm=0; next}
@@ -367,4 +368,6 @@ release)
 esac
 exit 0
 }
-REDO=0; F=$(card_file); read_claim "$F"; status_of; decide
+REDO=0; F=$(card_file)
+case "$SUB" in stake|renew|release) bom_free "$F" || exit 1 ;; esac   # a marked card: read through, never written (check reads, and refuses only a renew it must write)
+read_claim "$F"; status_of; decide

@@ -14,7 +14,7 @@
 # card's folder, then the board's .schema validator on the card (skipped with a note when the board
 # has none). Prints the card's new path. No git, no commit.
 # Exit 2, nothing written: no model (--model, else CLAUDE_MODEL), a bad flag, fewer than 3 arguments, an id that is not a lowercase uuid or a prefix of 8+ characters, no match or several. Exit 1, nothing written: not a
-# board, an unreadable --comment, no such lane, the card already in that lane (a reorder rewrites `order` only), a card folder of that id already in the destination, no frontmatter,
+# board, an unreadable --comment, the card's index.md starting with a UTF-8 byte-order mark (lib.sh bom_free, ahead of the lease check), no such lane, the card already in that lane (a reorder rewrites `order` only), a card folder of that id already in the destination, no frontmatter,
 # a triple brace after the restamp, the comment refused. Exit 1 after the `mv`: the validator failed on
 # the card, or printed a DEPRECATED line (counts as failure).
 # The lease (lanework/references/writes.md § Lease), after the refusals above and before anything is
@@ -76,6 +76,7 @@ low_order() {
 }
 
 CARD=$(find_card); CID=$(basename "$CARD")
+bom_free "$CARD/index.md" || exit 1   # a card that starts with a byte-order mark: never written (lib.sh bom_free)
 DEST=$(lane_by_title "$BOARD" "$LANE_TITLE") || { echo "move-card.sh: no lane \"$LANE_TITLE\" on $BOARD" >&2; exit 1; }
 [ "$(dirname "$CARD")" != "$DEST" ] || { echo "move-card.sh: ${CID:0:8} is already in $LANE_TITLE; a reorder rewrites order only" >&2; exit 1; }
 [ ! -e "$DEST/$CID" ] || { echo "move-card.sh: $DEST/$CID already exists" >&2; exit 1; }
@@ -107,6 +108,7 @@ BY=$(by_of "$NAME" "$MODEL" "$SESSION")
 NOW=$(now_utc)
 STAGE=$(mktemp -d "${TMPDIR:-/tmp}/work-move.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
 CARD=$(find_card)   # fresh, in the same command as the write
+bom_free "$CARD/index.md" || exit 1
 # frontmatter only: order and modified rewritten whole (block-form continuation lines dropped), waiting dropped on --clear-waiting;
 # a missing order or modified is added before the closing ---
 LW_O="order: $ORDER" LW_M="modified: {at: $NOW, by: $BY}" awk -v clear="$CLEAR" '   # ENVIRON, not -v: awk -v interprets backslash escapes in a stamp value

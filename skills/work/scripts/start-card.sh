@@ -11,7 +11,7 @@
 # takeover's `prior:` line first.
 # Exit 2, nothing written: usage (a missing positional, flag or flag value, no --comment, an unknown flag), no model (--model, else
 # CLAUDE_MODEL), a stamp value lib.sh stamp_args_ok refuses.
-# Exit 1, nothing written: not a board, not a lowercase card uuid, no such card or several, an unreadable --comment or one that is
+# Exit 1, nothing written: not a board, not a lowercase card uuid, no such card or several, a card that starts with a UTF-8 byte-order mark (lib.sh bom_free), an unreadable --comment or one that is
 # no start record, no working lane, a plan board (a Frontier lane: plan/scripts/claim-ticket.sh takes its tickets), the card in a lane
 # other than Approved or the working lane (the lane named), no CLAUDE_CODE_SESSION_ID or no CLAUDE_PID (no session, no lease), no
 # lanework/scripts/lease.sh beside work; the stake refused (another session holds the card; lease.sh names it on stderr; a takeover
@@ -60,6 +60,7 @@ LANE=$(strip_quotes "$(fm_value "$DEST/index.md" title)")
 N=$(ls "$BOARD"/*/"$CID"/index.md 2>/dev/null | grep -c . || true)
 [ "$N" = 1 ] || { echo "start-card.sh: $N cards $CID on the board; need exactly one" >&2; exit 1; }
 SRC=$(dirname "$(dirname "$(ls "$BOARD"/*/"$CID"/index.md)")"); SRCT=$(strip_quotes "$(fm_value "$SRC/index.md" title)")
+bom_free "$SRC/$CID/index.md" || exit 1   # a card that starts with a byte-order mark: never staked, moved or recorded (lib.sh bom_free)
 ALREADY=""; [ "$SRC" != "$DEST" ] || ALREADY=1
 if [ -z "$ALREADY" ] && lane_by_title "$BOARD" Approved >/dev/null && [ "$SRCT" != Approved ]; then
   echo "start-card.sh: ${CID:0:8} is in ${SRCT:-a lane with no title}, not Approved: a card starts from Approved (or re-starts in $LANE); nothing written" >&2; exit 1
@@ -87,7 +88,7 @@ my_start() { local d f id
   for f in "$d"/comments/*/index.md; do
     [ -f "$f" ] || continue; id=$(basename "$(dirname "$f")")
     ! grep -qxF -- "$id" <<<"$PRE" || continue
-    [ "$(awk 'NR == 1 && $0 == "---" { fm = 1; next } fm && $0 == "---" { fm = 0; next } !fm && NF { sub(/\r$/, ""); print; exit }' "$f")" = "$FIRST" ] && { printf '%s' "$id"; return 0; }
+    [ "$(awk "$BOM_AWK"'NR == 1 && $0 == "---" { fm = 1; next } fm && $0 == "---" { fm = 0; next } !fm && NF { sub(/\r$/, ""); print; exit }' "$f")" = "$FIRST" ] && { printf '%s' "$id"; return 0; }
   done; return 1; }
 # the EXIT trap, from the board: a START of this call's = landed, nothing undone. Else the card back to its source lane at its old
 # order if this call moved it, then the release of what this call staked (kept when the move back failed). A stake that never landed
