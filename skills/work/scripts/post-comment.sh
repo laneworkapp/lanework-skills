@@ -8,7 +8,7 @@
 # Refuses (exit 1, nothing written) when a comment already on the card carries the same second (a
 # check, not a lock: posters started together can still collide), the comment fails lint-ask.sh (a malformed key or a question's
 # prose; below lib.sh ASK_KEY_ONLY_GUIDE a key-less body opening with a handle is an old-form question, linted as one), or, with no
-# --ask, the body is a look-alike (lint-ask.sh: a leading handle at the gate, or option lines that read as a question).
+# --ask, at the gate, the body is a look-alike (lint-ask.sh: a leading handle, or option lines that read as a question).
 # Exit 2, nothing written: no model (--model, else CLAUDE_MODEL), bad flag or --ahead, no card or several with that uuid.
 # The lease (lanework/references/writes.md § Lease), after every refusal above, just before the `mv`: with CLAUDE_CODE_SESSION_ID
 # set (never --session: that is a free stamp label), `lanework/scripts/lease.sh check`. Held (a lapsed own lease renewed) or

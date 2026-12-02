@@ -3,6 +3,7 @@
 
 usage: ask-key.py check <comment file>
        ask-key.py recap <comment file>
+       ask-key.py for <comment file>
        ask-key.py emit [--for <handle>]... [--option "<Label>: <text>"]... [--recap]
 
 The spec is the app's Schema/1/ASK.md. Standard library only. Everything between the two TRANSCRIBED markers below is copied
@@ -13,6 +14,7 @@ exactly as that validator does; the app's conformance vectors (Schema/1/ask-vect
 check: one line per fault, `<reason code>\t<instance locator>\t<message>`, the codes the fixed list of ASK.md § Reason codes.
   Exit 0: the comment carries a well-formed `ask`. Exit 1: it carries a malformed one (faults printed). Exit 3: no `ask` key, an
   ordinary comment (nothing printed). Exit 4: the frontmatter cannot be read: one line `unreadable\t<keyword>\t<why>`. Exit 2: usage.
+for: the handles `ask.for` names, one per line (strings of handle characters only); nothing for a missing or unreadable key.
 recap: exit 1 when the comment's `ask` has options and the last is not the standing Recap option (a skills-only rule), else 0.
 emit: prints the writer form of ASK.md § The form, `ask:` and its lines, nothing else: `for:` on its own line (one handle bare
   when it reads back as itself, else double-quoted; several as a flow list), `options:` as a block list of one flow mapping per
@@ -1000,9 +1002,23 @@ def recap_last(path):
     return 0 if isinstance(last, dict) and (last.get("label"), last.get("text")) == RECAP else 1
 
 
+def for_handles(path):
+    try:
+        ask = read_document(path).get("ask")
+    except FrontmatterFailure:
+        return 0
+    target = ask.get("for") if isinstance(ask, dict) else None
+    for handle in (target if isinstance(target, list) else [target]):
+        if isinstance(handle, str) and re.match(r"[A-Za-z0-9_-]+\Z", handle.strip()):
+            out(handle.strip())
+    return 0
+
+
 def main(argv):
     if len(argv) == 3 and argv[1] == "recap" and os.path.isfile(argv[2]):
         return recap_last(argv[2])
+    if len(argv) == 3 and argv[1] == "for" and os.path.isfile(argv[2]):
+        return for_handles(argv[2])
     if len(argv) >= 2 and argv[1] == "emit":
         return emit(argv[2:])
     if len(argv) == 3 and argv[1] == "check":

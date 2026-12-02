@@ -17,8 +17,10 @@
 #     a question. ask-key.py check, every rule of the app's Schema/1/ASK.md, one line per fault: `ask-<code> at <locator>: <why>` (the 14
 #     codes). Then the body's prose by the skills' rules: under 80 words, one `?`, no em-dash or semicolon, no hedging, a blank line after any
 #     list, every bare eight-hex card id linked. Body shapes (warnings; refused under --writing):
-#       an opening handle: the first non-blank body line starts `@<handle>` then a colon, a comma, whitespace or the end, unless the
-#       next word ends in a colon (`@Observable models:`, `@2x assets:` are prose)                -> name people with --for
+#       an opening handle: the first non-blank body line starts (after spaces and `*`/`_` emphasis) with `@anyone`, a handle the key's
+#       own ask.for names, or the board's ask or owner handle, case-insensitive, then any non-handle character; or with any other
+#       `@<handle>` then a colon, a comma, whitespace or the end, unless the next word ends in a colon (`@Observable models:`, `@2x
+#       assets:` are prose)                                                                        -> name people with --for
 #       a byte-order mark (U+FEFF) opening the body                                              -> write the body without it
 #       an options block: a line that is `Options:` (spaces around allowed), then, after blank lines, a list line (`- `, `* `, `+ `, `1.`,
 #       `1)`); or a line that is exactly `- Recap: Explain this in plain terms first`           -> give options with --option
@@ -28,7 +30,8 @@
 #     options, Recap last, the same prose rules; a body that mentions nobody is a record).
 #   no key otherwise (no <board>, or at the gate): an ordinary comment, nothing checked; a look-alike (a leading handle, or two or more
 #     `- Label: text` lines under a `?` on line 1 or an `Options:` line) prints one `warning: look-alike` line (post-comment.sh refuses it).
-# A file opening with a UTF-8 byte-order mark: one `byte-order mark` line, exit 1 (the app refuses the file). A keyed frontmatter that cannot
+# A file opening with a UTF-8 byte-order mark: one `byte-order mark` line, exit 1 (the app refuses the file), except a key-less file on a
+# board below the gate, which gets the v0.12.0 lint. A keyed frontmatter that cannot
 # be read: one `unreadable frontmatter` line, exit 1.
 # Exit 0: clean, warnings allowed. Exit 1: a fault or a violation. Exit 2 (message on stderr): no argument, <file> unreadable, a <board> that
 # is no folder, or ask-key.py could not run.
@@ -184,7 +187,8 @@ exit $v
 }
 
 if [ "$v012" = 1 ]; then ( old_lint ); exit $?; fi
-if [ "$(head -c 3 "$f" | od -An -tx1 | tr -d ' \n')" = efbbbf ]; then
+if [ "$(head -c 3 "$f" | od -An -tx1 | tr -d ' \n')" = efbbbf ]; then   # below the gate a key-less file reads as v0.12.0 read it
+  if [ -n "$board" ] && ! key_only_asks "$board" && ! has_ask_line "$f"; then ( old_lint ); exit $?; fi
   echo "byte-order mark: the file opens with a UTF-8 byte-order mark; the app refuses it (byte-order-mark): write it without one"; exit 1
 fi
 krc=3; keyout=""
@@ -208,7 +212,11 @@ shape() { if [ "$writing" = 1 ]; then say "body-shape: $1"; else echo "warning: 
 if printf '%s\n' "$first" | LC_ALL=C grep -q '^'$'\xef\xbb\xbf'; then
   shape "the body opens with a byte-order mark (U+FEFF); write it without one"
 fi
-if printf '%s\n' "$first" | grep -q -E '^[[:space:]]*@[[:alnum:]_-]+([:,]|[[:space:]]|$)' && ! printf '%s\n' "$first" | grep -q -E '^[[:space:]]*@[[:alnum:]_-]+[[:space:]]+[^[:space:]:]+:'; then
+# the handles this question asks: anyone, the key's own ask.for, and the board's ask and owner handles
+known="anyone"
+for h in $(python3 -I -B "$HERE/ask-key.py" for "$f" 2>/dev/null) ${board:+$(ask_handle "$board" 2>/dev/null || true) $(owner_handle "$board" 2>/dev/null || true)}; do known="$known|$h"; done
+if printf '%s\n' "$first" | grep -q -i -E "^[[:space:]]*[*_]*@($known)([^[:alnum:]_-]|\$)" \
+   || { printf '%s\n' "$first" | grep -q -E '^[[:space:]]*@[[:alnum:]_-]+([:,]|[[:space:]]|$)' && ! printf '%s\n' "$first" | grep -q -E '^[[:space:]]*@[[:alnum:]_-]+[[:space:]]+[^[:space:]:]+:'; }; then
   shape "the body opens with a handle; name who is asked with --for (ask.for), never in the body"
 fi
 if printf '%s\n' "$body" | awk '{ sub(/\r$/, "") }
