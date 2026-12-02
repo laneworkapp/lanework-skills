@@ -4,7 +4,10 @@ kind: card
 title: "Move the skills to guide v130"
 order: 1024
 created:  {at: 2026-12-02T21:04:40Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-02T21:33:15Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-02T22:22:29Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+claimed:
+  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
+  until: 2026-12-02T22:52:27Z
 ---
 ## Problem
 
@@ -60,4 +63,4 @@ Small: wording in two reference files and a stamp. No script changes, so no beha
 
 ## Recommendation
 
-Approve as written. It is a patch-sized change, and would ship as 0.13.1.
+Approve as written. The change is small, and would ship as 0.14.0: the repo counts a guide-version move as a minor bump.
