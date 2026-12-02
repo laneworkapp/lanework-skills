@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# lanework-heal v5
+# lanework-heal v9
 """lanework-heal: repair the known kinds of damage on a Lanework board. Python 3, standard library only.
 
     python3 .schema/bin/lanework-heal.py <board> [--apply --model M [--name N] [--session S]] [--ignore-board-copy]
@@ -34,6 +34,9 @@ Rules (`.schema/HEAL.md` has each one in full, with its before and after):
   H15 config-priorities the retired `config.priorities` roster, converted into a `priority` definition
   H16 config-collapse-empty the retired `config.collapse-empty`, removed whatever its value
   H17 compact-collection a list or mapping stored in another layout than the writer's compact form
+  H18 filter-days       a lane `filter` date clause's retired `value` duration, rewritten as whole `days`
+  H19 filter-attachments a lane `filter` attachments clause's retired `op` and `any`/`none`, rewritten as `value: true|false`
+  H20 stack-weights     a stack of lanes holding a `stack.weight` above 12, every weight rewritten as the stack's fit
 
 The board's copy wins: a copy of this script outside a board (an agent skill's) exits 2 where the
 board ships `.schema/bin/lanework-heal.py`, unless `--ignore-board-copy` is given.
@@ -41,8 +44,10 @@ board ships `.schema/bin/lanework-heal.py`, unless `--ignore-board-copy` is give
 Never touched: `.trash/`, `comments/.draft`, `comments/.trash`, `relations/.trash`, any key or
 entry no rule names, and a foreign entry's stamps (a kind the definitions don't name, or a closed
 kind's unlisted value). A missing `by` is not damage: it says the owner wrote the file, so no heal
-invents one. A repair that drops a fact (H04's third case, H12, H14) posts a comment on the card,
-signed as the running agent, quoting what was dropped; it posts before the file is rewritten.
+invents one. A repair that drops a value on a card (H03, H04's third case, H07 to H14) posts a
+comment on the card, signed as the running agent, quoting what was dropped; it posts before the file
+is rewritten. A value a repair would drop where no card can hold the record (a board or lane, and the
+board's own settings: H03, H04, H05, H15, H16) is left as written, as a `skip` line.
 
 Every rewritten list or mapping comes back in the writer's compact form: one flow line while it fits
 120 characters, else a block whose entries each stay on one line where theirs fits, and a stamp always
@@ -51,6 +56,7 @@ double-quoted, untouched entries included (a timestamp written plain in the app'
 plain); a whole-number float comes back as an integer (`2.0` as `2`), as the app's emitter does.
 """
 
+import math
 import os
 import re
 import shutil
@@ -78,7 +84,22 @@ ICON_KEYS = ("glyph", "color")
 # H15: the subkeys of `config` no build reads.
 RETIRED_PRIORITIES = "priorities"
 RETIRED_COLLAPSE_EMPTY = "collapse-empty"   # H16
+FILTER_DATES = ("modified", "created", "due")   # H18: the `by` of a date clause
+LEGACY_DURATION = re.compile(r"([0-9]+)([mhdwMHDW])")
+# H19: an attachments clause's four retired spellings, (op, value) to the boolean each meant.
+LEGACY_ATTACHMENTS = {("equal", "any"): True, ("not-equal", "none"): True, ("equal", "none"): False, ("not-equal", "any"): False}
 STAMP_KEYS = ("created", "modified")
+# H20: a stack's weights, as the app reads and writes them (LaneLayoutMath, card 82b3d065): whole numbers
+# from 1 to 12, a set within 1/50 of every lane's share counting as exact, the large-stack rule past 32
+# lanes, and a written weight read as at most 1000000000.
+STACK_RANGE = (1, 12)
+STACK_TOLERANCE = (1, 50)
+STACK_EXACT_LIMIT = 32
+STACK_WEIGHT_CAP = 1000000000
+# The plain words the app's YAML reader reads as `true` beside true/True/TRUE, and a number with an
+# exponent and no point, which it reads as a float.
+YAML11_TRUE = {"yes", "Yes", "YES", "on", "On", "ON"}
+EXPONENT = re.compile(r"[-+]?[0-9]+[eE][-+]?[0-9]+")
 # H17 leaves alone a value holding what this reader doesn't model: a block scalar, an anchor, an alias
 # or a tag, tested on each line with its quoted strings taken out.
 QUOTED = re.compile(r'"(?:[^"\\]|\\.)*"|\'(?:[^\']|\'\')*\'')
@@ -533,6 +554,14 @@ class Doc:
         v, _ = block([l for l in ls if l.strip() and not l.lstrip().startswith("#")], 0, 0)
         return v[key]
 
+    def last(self, key):
+        """The key's value from its last occurrence, the one the app reads, or None."""
+        ls = next((ls for k, ls in reversed(self.spans) if k == key), None)
+        if ls is None:
+            return None
+        v, _ = block([l for l in ls if l.strip() and not l.lstrip().startswith("#")], 0, 0)
+        return v[key]
+
     def set(self, key, lines):
         """The key's lines replaced; a comment on its line comes back on the first new one."""
         for span in self.spans:
@@ -694,6 +723,74 @@ def roster_definition(levels):
     out["single"] = True
     out["values"] = values
     return out
+
+
+def roster_keeps_all(levels):
+    """H15: whether converting the roster keeps every value it states: each level a name, or a mapping
+    of a `name` with a readable `value` and a text `color`, and nothing else."""
+    if not isinstance(levels, list):
+        return False
+    for lv in levels:
+        if is_text(lv):
+            continue
+        if not isinstance(lv, dict) or not is_text(lv.get("name")) or any(k not in ("name", "value", "color") for k in lv):
+            return False
+        if lv.get("value") is not None and numeric_rank(lv["value"]) is None:
+            return False
+        if lv.get("color") is not None and not is_text(lv["color"]):
+            return False
+    return True
+
+
+def shadowed_glyph(m):
+    """H05, H10: a bare `glyph:` the fold would drop: an `icon` beside it that is not a mapping, or that
+    names another glyph of its own."""
+    if not (isinstance(m, dict) and isinstance(m.get("glyph"), str) and "icon" in m):
+        return False
+    icon = m["icon"]
+    return not (isinstance(icon, dict) and ("glyph" not in icon or same_reading(icon["glyph"], m["glyph"])))
+
+
+def definition_drops(e):
+    """H05: whether respelling the definition entry `e` drops a bare glyph, on it or on a value."""
+    return isinstance(e, dict) and (shadowed_glyph(e) or any(shadowed_glyph(v) for v in (e.get("values") if isinstance(e.get("values"), list) else [])))
+
+
+def same_reading(a, b):
+    """Two stated values read alike: numbers by value, text case-folded and trimmed."""
+    if is_num(a) or is_num(b):
+        return numeric_rank(a) is not None and numeric_rank(a) == numeric_rank(b)
+    if isinstance(a, str) and isinstance(b, str):
+        return canon(a) == canon(b)
+    return a == b
+
+
+def lost_stamps(item, out):
+    """H07-H11, H13: whether the rewrite `out` of a card's label entry `item` no longer says something
+    `item` wrote: its own text, rank, colour or icon, or its kind's text, colour or icon, each compared
+    as read (a re-cased text is the same text). `item` is in the current spelling (`normalize_entry`),
+    so a retired name renamed is not a loss; a bare glyph a fold drops is `shadowed_glyph`'s."""
+    def says(m, o):
+        o = o if isinstance(o, dict) else {}
+        o_icon = o.get("icon") if isinstance(o.get("icon"), dict) else {}
+        for k in ("text", "rank", "color"):
+            if m.get(k) is not None and not same_reading(m[k], o.get(k)):
+                return False
+        icon = m.get("icon")
+        if isinstance(icon, dict):
+            if any(icon.get(k) is not None and not same_reading(icon[k], o_icon.get(k)) for k in ICON_KEYS):
+                return False
+        elif icon is not None and not same_reading(icon, o_icon.get("glyph")):
+            return False
+        return m.get("glyph") is None or same_reading(m["glyph"], o_icon.get("glyph"))
+    if not isinstance(item, dict):
+        return False
+    m = dict(item)
+    if "text" not in m and isinstance(m.get("value"), str):
+        m["text"] = m["value"]
+    kind = item.get("kind")
+    k = {key: kind.get(key) for key in ("text", "color", "icon", "glyph")} if isinstance(kind, dict) else {}
+    return not says({key: m.get(key) for key in ("text", "rank", "color", "icon", "glyph")}, out) or not says(k, out.get("kind") if isinstance(out, dict) else None)
 
 
 def definitions_of(entries):
@@ -869,6 +966,190 @@ def plain_unreadable(text):
     return ": " in text or text.endswith(":") or text == "-" or text.startswith("- ") or text[0] in "?@%`!&*"
 
 
+# ---------------------------------------------------------------- H20: a stack's weights
+
+def yaml_true(v):
+    """`true` as the app's YAML reader reads it: true/True/TRUE, and the plain yes/on words."""
+    return v is True or (isinstance(v, Plain) and str(v) in YAML11_TRUE)
+
+
+def yaml_number(v):
+    """A number as the app's YAML reader reads one, or None: an int, a float, or a plain `1e3`."""
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return v
+    if isinstance(v, Plain) and EXPONENT.fullmatch(v):
+        return float(v)
+    return None
+
+
+def stack_weight(v):
+    """A `stack.weight` as the app reads it (`LaneLayoutMath.stackSettings`): a whole number at least 1
+    and at most STACK_WEIGHT_CAP, a decimal at its nearest whole number (halves up), anything else 1."""
+    n = yaml_number(v)
+    if n is None:
+        return 1
+    if isinstance(n, float):
+        if not math.isfinite(n):
+            return 1
+        f = math.floor(n)
+        n = f + 1 if n - f >= 0.5 else f
+    return min(max(1, int(n)), STACK_WEIGHT_CAP)
+
+
+def stack_settings(stack, legacy):
+    """A lane's stack flag as the app reads it, or None when it carries none: (weight, starts a new
+    stack). `stack` as a mapping flags the lane and holds `weight` and `break`; `stack: true` is the
+    plain flag; the first pass's `stacked: true` is read where `stack` flags nothing."""
+    if isinstance(stack, dict):
+        weight, breaks = 1, False
+        for k, x in stack.items():
+            if k == "weight" and yaml_number(x) is not None:
+                weight = stack_weight(x)
+            elif k == "break" and yaml_true(x):
+                breaks = True
+        return weight, breaks
+    if yaml_true(stack) or yaml_true(legacy):
+        return 1, False
+    return None
+
+
+def stack_fit(targets):
+    """The app's fit (`LaneLayoutMath.stackWeightFit`, card 82b3d065), in whole numbers: the weights
+    from 1 to 12 whose shares come closest to the targets' shares, top lane first. A set whose every
+    lane's share is within 1/50 of its target's counts as exact, and the smallest sum of those wins;
+    with none, the smallest worst error, then the smallest sum. For one sum the set is the greedy's:
+    every lane at 1, each further unit to the lane furthest below its target, the upper lane on a tie.
+    Past 32 lanes each lane is round(12 * t / max t), halves up, held within 1 to 12."""
+    n = len(targets)
+    if n == 0:
+        return []
+    low, high = STACK_RANGE
+    t = [min(max(1, x), STACK_WEIGHT_CAP) for x in targets]
+    if n > STACK_EXACT_LIMIT:
+        largest = max(t)
+        return [min(high, max(low, (2 * high * x + largest) // (2 * largest))) for x in t]
+    total = sum(t)
+    num, den = STACK_TOLERANCE
+    best = None
+    for w in range(n * low, n * high + 1):
+        weights = [low] * n
+        for _ in range(w - n * low):
+            pick, key = -1, 0
+            for i in range(n):
+                if weights[i] < high:
+                    k = weights[i] * total - t[i] * w
+                    if pick < 0 or k < key:
+                        pick, key = i, k
+            weights[pick] += 1
+        worst = max(abs(weights[i] * total - t[i] * w) for i in range(n))
+        if den * worst <= num * w * total:
+            return weights
+        if best is None or worst * best[1] < best[0] * w:
+            best = (worst, w, weights)
+    return best[2]
+
+
+def value_text(line):
+    """A one-line `key: value`'s value, its inline comment and the blanks around it taken off."""
+    if line[:1] in "\"'":
+        try:
+            _, colon = (read_double if line[0] == '"' else read_single)(line, 0)
+        except ParseError:
+            return None
+    else:
+        colon = line.find(":")
+    if colon < 0 or line[colon:colon + 1] != ":":
+        return None
+    i = colon + 1
+    while i < len(line) and line[i] in " \t":
+        i += 1
+    h = comment_index(line, i)
+    return (line[colon + 1:h] if h is not None else line[colon + 1:]).strip()
+
+
+def flow_pieces(inner):
+    """A flow mapping's text between its braces, split at its own commas (not those inside quotes or
+    brackets), each piece as written."""
+    pieces, depth, start, i = [], 0, 0, 0
+    while i < len(inner):
+        c = inner[i]
+        if c in "\"'":
+            j = end_of_quoted(inner, i)
+            if j is None:
+                return None
+            i = j; continue
+        if c in "[{":
+            depth += 1
+        elif c in "]}":
+            depth -= 1
+        elif c == "," and depth == 0:
+            pieces.append(inner[start:i]); start = i + 1
+        i += 1
+    pieces.append(inner[start:])
+    return pieces
+
+
+def piece_key(piece):
+    """(key, index of the colon after it) of one `key: value` piece, or None."""
+    lead = len(piece) - len(piece.lstrip(" \t"))
+    s = piece[lead:]
+    if s[:1] in "\"'":
+        j = end_of_quoted(s, 0)
+        if j is None:
+            return None
+        key = s[1:j - 1]
+        rest = s[j:]
+        k = len(rest) - len(rest.lstrip(" \t"))
+        return (key, lead + j + k) if rest[k:k + 1] == ":" else None
+    for i, c in enumerate(s):
+        if c == ":" and (i + 1 == len(s) or s[i + 1] in " \t"):
+            return s[:i].strip(" \t"), lead + i
+    return None
+
+
+def respelled_stack(text, weight):
+    """`stack`'s one-line flow mapping `text` with its `weight` set to `weight`, or removed at 1, every
+    other byte as written: a new `weight` goes last, as the app's writer puts it, and a map left
+    empty is `{}`. `text` None (the lane is flagged by `stack: true` or `stacked: true`) is the map the
+    app writes, `{weight: N}`. None when `text` is no flow mapping this can split."""
+    if text is None:
+        return "{}" if weight == 1 else "{weight: %d}" % weight
+    if not (text.startswith("{") and text.endswith("}")):
+        return None
+    pieces = flow_pieces(text[1:-1])
+    if pieces is None:
+        return None
+    if not any(p.strip(" \t") for p in pieces):
+        pieces = []
+    keys = [piece_key(p) for p in pieces]
+    if any(k is None for k in keys):
+        return None
+    at = next((n for n, k in enumerate(keys) if k[0] == "weight"), None)
+    if weight == 1:
+        if at is None:
+            return text
+        gone = pieces.pop(at)
+        if pieces and at == 0:
+            pieces[0] = gone[:len(gone) - len(gone.lstrip(" \t"))] + pieces[0].lstrip(" \t")
+        if pieces and at == len(pieces):
+            pieces[-1] = pieces[-1].rstrip(" \t") + gone[len(gone.rstrip(" \t")):]
+        return "{" + ",".join(pieces) + "}" if pieces else "{}"
+    if at is not None:
+        p, colon = pieces[at], keys[at][1]
+        rest = p[colon + 1:]
+        lead = rest[:len(rest) - len(rest.lstrip(" \t"))] or " "
+        trail = rest[len(rest.rstrip(" \t")):] if rest.strip(" \t") else ""
+        pieces[at] = p[:colon + 1] + lead + str(weight) + trail
+        return "{" + ",".join(pieces) + "}"
+    if not pieces:
+        return "{weight: %d}" % weight
+    body = ",".join(pieces)
+    kept = body.rstrip(" \t")
+    return "{" + kept + ", weight: %d" % weight + body[len(kept):] + "}"
+
+
 # ---------------------------------------------------------------- one document's heal
 
 class Heal:
@@ -878,6 +1159,7 @@ class Heal:
         self.skips = []
         self.writes = []       # (path, new text)
         self.records = []      # (card dir, comment body)
+        self.lanes = []        # (path, healed doc or None when it cannot be read): H20's board pass
 
     def rel(self, path):
         return os.path.relpath(path, self.board)
@@ -955,6 +1237,15 @@ class Heal:
         color = doc.get("iconColor") if doc.has("iconColor") else None
         if is_text(icon) or (doc.has("iconColor") and (icon is None or isinstance(icon, dict))):
             new = {"glyph": icon} if is_text(icon) else dict(icon or {})
+            written = color is not None and not (isinstance(color, str) and not color.strip())
+            if written and not (is_text(color) and ("color" not in new or same_reading(new["color"], color))):
+                # H03: the retired colour would be dropped, kept in a record on the card
+                if card_of(self.board, doc.path) is None:
+                    self.skips.append((self.rel(doc.path), "iconColor would be dropped, and no card holds a record: left as written"))
+                    return self.heal_modified_by(doc, facts)
+                facts.append(("`iconColor: %s` in `%s`, because its `icon` mapping already names the colour %s, and the mapping wins." % (
+                    flow(color, plain_ok=True), self.rel(doc.path), flow(new["color"], plain_ok=True))) if is_text(color) else
+                    ("`iconColor: %s` in `%s`, which has no reading as a colour." % (flow(color, plain_ok=True), self.rel(doc.path))))
             if is_text(color) and "color" not in new:
                 new["color"] = color
             if new:
@@ -964,6 +1255,11 @@ class Heal:
             doc.remove("iconColor")
             self.note(doc.path, "H03", "bare-icon", "icon written as the mapping %s" % flow(new))
             changed = True
+        return self.heal_modified_by(doc, facts) or changed
+
+    def heal_modified_by(self, doc, facts):
+        """H04 `modified-by` folded into `modified.by` (the map wins where both say something)."""
+        changed = False
         if doc.has("modified-by"):
             who = doc.get("modified-by")
             mod = doc.get("modified") if doc.has("modified") else None
@@ -1005,6 +1301,11 @@ class Heal:
             out = []
             for e in entries:
                 n, c = normalize_definition(e)
+                if c and definition_drops(e):
+                    self.skips.append((self.rel(doc.path), "config.labels `%s` has a bare glyph its icon would replace, and a board has no thread to hold a record: left as written" % (
+                        e.get("type") or e.get("kind"))))
+                    out.append(e)
+                    continue
                 if c:
                     self.note(doc.path, "H05", "definition", "config.labels `%s` into the current spelling" % (n.get("type") if isinstance(n, dict) else n))
                     changed = True
@@ -1016,16 +1317,21 @@ class Heal:
             if RETIRED_PRIORITIES in cfg:
                 return changed
         if RETIRED_PRIORITIES in cfg:                                        # H15
-            roster = roster_definition(cfg[RETIRED_PRIORITIES])
+            v = cfg[RETIRED_PRIORITIES]
+            roster = roster_definition(v)
             listed = any(isinstance(e, dict) and is_text(e.get("type")) and canon(e["type"]) == "priority" for e in entries or [])
-            del cfg[RETIRED_PRIORITIES]
-            if roster is not None and not listed:
-                entries = (entries or []) + [roster]
-                self.note(doc.path, "H15", "config-priorities", "config.priorities converted into the `priority` definition")
+            if v is not None and v != [] and (listed or not roster_keeps_all(v)):
+                # H15: a roster the conversion can't carry whole is left as written: no thread holds a record
+                self.skips.append((self.rel(doc.path), "config.priorities would lose what it says, and a board has no thread to hold a record: left as written"))
             else:
-                self.note(doc.path, "H15", "config-priorities", "config.priorities removed: config.labels already defines `priority`" if listed
-                          else "config.priorities removed: it has no reading")
-            changed = True
+                del cfg[RETIRED_PRIORITIES]
+                if roster is not None and not listed:
+                    entries = (entries or []) + [roster]
+                    self.note(doc.path, "H15", "config-priorities", "config.priorities converted into the `priority` definition")
+                else:
+                    self.note(doc.path, "H15", "config-priorities", "config.priorities removed: config.labels already defines `priority`" if listed
+                              else "config.priorities removed: it has no reading")
+                changed = True
         for d in added:                                                      # H06
             if any(isinstance(e, dict) and is_text(e.get("type")) and canon(e["type"]) == canon(d["type"]) for e in entries or []):
                 continue
@@ -1033,9 +1339,12 @@ class Heal:
             self.note(doc.path, "H06", "added-definition", "config.labels gains `%s`, which the board's cards use" % d["type"])
             changed = True
         if RETIRED_COLLAPSE_EMPTY in cfg:                                    # H16
-            del cfg[RETIRED_COLLAPSE_EMPTY]
-            self.note(doc.path, "H16", "config-collapse-empty", "config.collapse-empty removed: no build reads it")
-            changed = True
+            if cfg[RETIRED_COLLAPSE_EMPTY] is not None:
+                self.skips.append((self.rel(doc.path), "config.collapse-empty has a value, and a board has no thread to hold a record: left as written"))
+            else:
+                del cfg[RETIRED_COLLAPSE_EMPTY]
+                self.note(doc.path, "H16", "config-collapse-empty", "config.collapse-empty removed: no build reads it")
+                changed = True
         if not changed:
             return False
         if entries is not None:
@@ -1048,6 +1357,9 @@ class Heal:
 
     def heal_labels(self, doc, card_dir):
         changed, dropped_facts = False, []
+        # what the card wrote, quoted in a record when a rewrite replaces any of it
+        written = (doc.raw_lines("labels") or []) + [l for key in RESERVED_KINDS for l in (doc.raw_lines(key) or [])]
+        restamped_facts = []
         raw = doc.get("labels") if doc.has("labels") else None
         items = None
         if isinstance(raw, list):
@@ -1067,7 +1379,7 @@ class Heal:
             if v is None:
                 continue
             listed = next((e for e in (items or []) if entry_of(normalize_entry(e)[0]) and canon(normalize_entry(e)[0]["kind"]["type"]) == key), None)
-            read = None
+            read, kept_whole = None, True
             if is_text(v):
                 read = flattened({"text": v.strip(), "kind": {"type": key}}, self.defs)
             elif isinstance(v, dict):
@@ -1077,6 +1389,7 @@ class Heal:
                     d = self.defs.get(key)
                     read = {k: m[k] for k in ("text", "rank", "color", "icon") if m.get(k) is not None}
                     read["kind"] = kind_quartet(d) if d else {"type": key}
+                    kept_whole = not (lost_stamps(m, read) or shadowed_glyph(v) or any(k not in LABEL_KEYS for k in m))
             if listed is not None:                                           # H12
                 said = read["text"] if read else flow(v)
                 doc.remove(key); changed = True
@@ -1090,6 +1403,8 @@ class Heal:
                 self.skips.append((self.rel(doc.path), "%s left in place: labels is not a list" % key))
                 continue
             items = (items or []) + [read]                                   # H11
+            if not kept_whole:                                               # H11: the rest kept in a record
+                restamped_facts.append("`%s:` at the card's root moved into `labels` as `%s`, keeping its `text`, `rank`, `color` and `icon`; the rest of what it wrote is quoted above." % (key, read["text"]))
             doc.remove(key); changed = True
             self.note(doc.path, "H11", "root-key", "%s: %s moved into labels" % (key, emit_str(read["text"])))
 
@@ -1110,6 +1425,8 @@ class Heal:
                 for rule, c in dict.fromkeys(codes):
                     if c != "bare-labels" or not is_text(raw):
                         self.note(doc.path, rule, c, "%s %s" % (emit_str(f["text"]), what[c]))
+                if lost_stamps(n, f) or shadowed_glyph(item) or (isinstance(item, dict) and shadowed_glyph(item.get("kind"))):   # H07-H10: kept in a record
+                    restamped_facts.append(self.restamp_fact(f))
                 out.append(f)
                 changed = True
                 continue
@@ -1117,6 +1434,8 @@ class Heal:
                 f = flattened(item, self.defs)
                 if not same(f, item):
                     self.note(doc.path, "H13", "stale-label", "%s re-stamped from the %s definition" % (emit_str(item["text"]), item["kind"]["type"]))
+                    if lost_stamps(item, f):                                 # H13: kept in a record
+                        restamped_facts.append(self.restamp_fact(f))
                     out.append(f); changed = True
                     continue
             out.append(item)
@@ -1142,13 +1461,21 @@ class Heal:
                 names = ", ".join("`%s`" % out[n]["text"] for n in went)
                 self.note(doc.path, "H14", "single-kind", "kept %s of single kind `%s`, dropped %s" % (emit_str(first["text"]), t, names))
                 dropped_facts.append("This board defines `%s` as a `single` kind, and this card carried %s of them in `labels`; the value readers show is what remains: the lowest `rank`, a repeated value counting once as first written, and the first in the list where ranks tie or none is ranked. Kept `%s`; dropped %s." % (t, spelled(len(went) + 1), first["text"], names))
-            dropped_facts.insert(0, "```yaml\n" + "\n".join(doc.raw_lines("labels") or []) + "\n```")
+            if not restamped_facts:
+                dropped_facts.insert(0, "```yaml\n" + "\n".join(doc.raw_lines("labels") or []) + "\n```")
+        if restamped_facts:
+            dropped_facts[:0] = ["```yaml\n" + "\n".join(written) + "\n```"] + restamped_facts
         if changed:
             if kept:
                 doc.set("labels", emit_key("labels", kept))
             else:
                 doc.remove("labels")
         return changed, dropped_facts
+
+    @staticmethod
+    def restamp_fact(entry):
+        return "`%s` took its stamps from this board's `%s` definition, which replaced what the card wrote for it; the lines above are as the card wrote them." % (
+            entry["text"], entry["kind"]["type"])
 
     def heal_layout(self, doc):
         """H17 compact-collection: a list or mapping whose stored lines (blank and comment lines not
@@ -1175,11 +1502,173 @@ class Heal:
             changed = True
         return changed
 
+    def heal_filter(self, doc):
+        """H18 filter-days: a lane `filter` date clause's retired `value` duration rewritten as `days`.
+        H19 filter-attachments, in the same pass: an attachments clause's retired `op` and `any`/`none`
+        rewritten as `value: true|false`."""
+        if not doc.has("filter") or doc.count("filter") > 1:
+            return False
+        ls = doc.raw_lines("filter")
+        if any(l.lstrip().startswith("#") for l in ls[1:]):
+            return False
+        if any(UNREAD.search(QUOTED.sub("", l)) for l in ls if l.strip() and not l.lstrip().startswith("#")):
+            return False
+        entries = doc.get("filter")
+        if not isinstance(entries, list):
+            return False
+        out, changed = [], False
+        for e in entries:
+            by = e.get("by") if isinstance(e, dict) else None
+            if isinstance(by, str) and by.strip().lower() == "attachments" and "op" in e:
+                op, v = e["op"], e.get("value")
+                has = None
+                if isinstance(op, str) and isinstance(v, str):
+                    has = LEGACY_ATTACHMENTS.get((op.strip().lower(), v.strip().lower()))
+                if has is None:
+                    self.skips.append((self.rel(doc.path), "filter `attachments` clause carries `op` but is not one of the four retired spellings (`equal`/`not-equal` with `any`/`none`): left as written"))
+                    out.append(e)
+                    continue
+                out.append({k: (has if k == "value" else x) for k, x in e.items() if k != "op"})   # H19
+                self.note(doc.path, "H19", "filter-attachments", "filter `attachments` clause `op: %s, value: %s` written as `value: %s`" % (op.strip(), v.strip(), "true" if has else "false"))
+                changed = True
+                continue
+            if not (isinstance(by, str) and by.strip().lower() in FILTER_DATES and "value" in e):
+                out.append(e)
+                continue
+            if "days" in e:
+                self.skips.append((self.rel(doc.path), "filter clause holds both `days` and `value`: `days` is read; remove `value` by hand"))
+                out.append(e)
+                continue
+            v = e["value"]
+            m = LEGACY_DURATION.fullmatch(v.strip()) if isinstance(v, str) else None
+            days = None
+            if m:
+                amount, unit = int(m.group(1)), m.group(2).lower()
+                days = 1 if unit in "mh" else (amount if unit == "d" else amount * 7)
+            if days is None or days < 1:
+                self.skips.append((self.rel(doc.path), "filter clause `value: %s` has no reading in whole days: left as written" % v))
+                out.append(e)
+                continue
+            out.append({("days" if k == "value" else k): (days if k == "value" else x) for k, x in e.items()})
+            self.note(doc.path, "H18", "filter-days", "filter `%s` clause `value: %s` written as `days: %d`" % (by.strip().lower(), v.strip(), days))
+            changed = True
+        if changed:
+            doc.set("filter", emit_key("filter", out))   # H18
+        return changed
+
+    def heal_stacks(self):
+        """H20 stack-weights, the one board-level rule: run once every lane has had its own rules, over
+        the lanes as healed so far. The stacks are found as the app finds them, and a stack holding a
+        weight above 12 has every lane's weight rewritten as the stack's fit."""
+        lanes, unreadable = [], []
+        for path, doc in self.lanes:
+            name = os.path.basename(os.path.dirname(path))
+            if doc is None:
+                unreadable.append(name); continue
+            try:
+                stack, legacy = doc.last("stack"), doc.last("stacked")
+                order, collapsed = yaml_number(doc.last("order")), doc.last("collapsed")
+            except ParseError:
+                unreadable.append(name); continue
+            if isinstance(order, float) and not math.isfinite(order):
+                order = None
+            lanes.append({"path": path, "doc": doc, "name": name, "stack": stack, "legacy": legacy,
+                          "order": None if order is None else float(order),
+                          "collapsed": collapsed is True or (isinstance(collapsed, str) and collapsed.lower() in ("true", "yes", "on", "y")),
+                          "settings": stack_settings(stack, legacy)})
+        # Board order (`Ranks.resolvedOrders`): a lane's `order`, a lane with none after every ranked
+        # one, 1024 apart in folder-name order; ties by folder name.
+        base = max((l["order"] for l in lanes if l["order"] is not None), default=0.0)
+        for step, l in enumerate(sorted((l for l in lanes if l["order"] is None), key=lambda l: l["name"])):
+            l["order"] = base + 1024.0 * (step + 1)
+        lanes.sort(key=lambda l: (l["order"], l["name"]))
+        # The stacks (`LaneLayoutMath.columns`): a run of neighbouring open lanes that all carry the
+        # flag, a `break: true` opening a new run; a collapsed or unflagged lane ends one, and a run
+        # of one lane is no stack.
+        runs, run = [], None
+        for l in lanes:
+            if l["collapsed"] or l["settings"] is None:
+                run = None
+            elif run is not None and not l["settings"][1]:
+                run.append(l)
+            else:
+                run = [l]; runs.append(run)
+        changed = False
+        for run in runs:
+            weights = [l["settings"][0] for l in run]
+            if len(run) < 2 or all(STACK_RANGE[0] <= w <= STACK_RANGE[1] for w in weights):
+                continue
+            def leave(why):
+                for l in run:
+                    self.skips.append((self.rel(l["path"]), "stack weights above 12 %s: left as written" % why))
+            if unreadable:
+                leave("beside a lane whose frontmatter does not parse (%s), so the stack it sits in is not known" % ", ".join(sorted(unreadable)))
+                continue
+            fit = stack_fit(weights)
+            edits, why = [], None
+            for l, w in zip(run, fit):
+                stack, doc = l["stack"], l["doc"]
+                spelled = stack.get("weight") if isinstance(stack, dict) else None
+                if (isinstance(spelled, int) and not isinstance(spelled, bool) and spelled == w) or (w == 1 and spelled is None):
+                    continue
+                if doc.count("stack") > 1:
+                    why = "with `stack` written twice in %s" % l["name"]; break
+                text = None
+                if isinstance(stack, dict):
+                    ls = doc.raw_lines("stack")
+                    text = value_text(ls[0]) if len(ls) == 1 and not UNREAD.search(QUOTED.sub("", ls[0])) else None
+                    new = respelled_stack(text, w) if text is not None else None
+                    want = [(k, x) for k, x in stack.items() if not (k == "weight" and w == 1)]
+                    if "weight" in stack or w == 1:
+                        want = [(k, (w if k == "weight" else x)) for k, x in want]
+                    else:
+                        want.append(("weight", w))
+                    try:
+                        ok = new is not None and list(inline(new).items()) == want
+                    except ParseError:
+                        ok = False
+                    if not ok:
+                        why = "with a `stack` in %s this heal cannot rewrite in place" % l["name"]; break
+                else:
+                    new = respelled_stack(None, w)
+                if len("stack: " + new) > FLOW_LIMIT:
+                    why = "with a `stack` in %s too long for one line" % l["name"]; break
+                edits.append((l, w, new, spelled))
+            if why:
+                leave(why); continue
+            for l, w, new, spelled in edits:
+                doc = l["doc"]
+                doc.set("stack", ["stack: " + new])   # H20
+                if l["settings"] is not None and stack_settings(l["stack"], None) is None and doc.has("stacked"):
+                    doc.remove("stacked")
+                    detail = "the flag `stacked: true` written as `stack: %s`" % new
+                elif not isinstance(l["stack"], dict):
+                    detail = "the flag `stack: true` written as `stack: %s`" % new
+                elif spelled is None:
+                    detail = "stack weight %d added" % w
+                elif w == 1:
+                    detail = "stack weight %s removed (1)" % spelled
+                else:
+                    detail = "stack weight %s written as %d" % (spelled, w)
+                self.note(l["path"], "H20", "stack-weights", "%s: the stack's %s fitted as %s" % (detail, weights, fit))
+                self.put_write(l["path"], doc.text())
+                changed = True
+        return changed
+
+    def put_write(self, path, text):
+        for n, (p, _) in enumerate(self.writes):
+            if p == path:
+                self.writes[n] = (path, text); return
+        self.writes.append((path, text))
+
     def heal_file(self, path, role, added=()):
         try:
             doc = Doc(path)
         except (ParseError, UnicodeDecodeError, OSError) as e:
-            self.skips.append((self.rel(path), "unreadable: %s" % e)); return
+            self.skips.append((self.rel(path), "unreadable: %s" % e))
+            if role == "lane":
+                self.lanes.append((path, None))
+            return
         mark = len(self.repairs)
         changed = self.heal_title(doc)
         try:
@@ -1193,9 +1682,16 @@ class Heal:
                 changed = c or changed
                 facts += more
             changed = self.heal_layout(doc) or changed
+            if role == "lane":
+                changed = self.heal_filter(doc) or changed
         except ParseError as e:
             del self.repairs[mark:]
-            self.skips.append((self.rel(path), "frontmatter does not parse (%s): left as written" % e)); return
+            self.skips.append((self.rel(path), "frontmatter does not parse (%s): left as written" % e))
+            if role == "lane":
+                self.lanes.append((path, None))
+            return
+        if role == "lane":
+            self.lanes.append((path, doc))
         if not changed:
             return
         self.writes.append((path, doc.text()))
@@ -1387,6 +1883,7 @@ def main(argv):
     h = Heal(board, defs)
     for path, role in docs:
         h.heal_file(path, role, added if role == "board" else ())
+    h.heal_stacks()                          # H20: the one rule that reads several files at once
 
     for rel, rule, code, detail in h.repairs:
         print("%s: %s %s %s" % (rel, rule, code, detail))

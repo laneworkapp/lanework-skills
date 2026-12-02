@@ -1,4 +1,4 @@
-<!-- lanework-heal-catalog v5 — the board heal's rule catalog, written into .schema/ by the Lanework app. Don't edit it here: it is rewritten whenever the app ships a newer one. -->
+<!-- lanework-heal-catalog v9 — the board heal's rule catalog, written into .schema/ by the Lanework app. Don't edit it here: it is rewritten whenever the app ships a newer one. -->
 
 # The heal catalog
 
@@ -39,6 +39,14 @@ with the board's format.
   signed by whoever runs the heal: `healer` when the app runs it, your own
   name when you run the script. Never sign `board`, `healer`, `shortcuts` or
   `tracker` yourself.
+- **No thread, no drop.** A board or a lane has no comments, so where a rule
+  would drop a fact from one (the board's own settings included), that value
+  is left as written and reported as a `skip`, for you to fix by hand. The
+  rest of the file still heals.
+- **What counts as dropped.** A value a person wrote that the file no longer
+  says afterwards. A text that only changes case, a retired name renamed
+  (`default` to `text`, `Label` to `Text`), and a value moved under another
+  key are not dropped.
 - **Unknown rides through.** A key or a subkey that no rule names is never
   removed, renamed or reordered. Inside a rewritten `labels` entry, unknown
   subkeys ride along at all three levels: on the entry, on its `kind`, and on
@@ -55,7 +63,9 @@ with the board's format.
   record twice when it is run again.
 
 **Order.** In each document the rules run in id order, each on the previous
-one's output. The definitions a card heals against come from the board's own
+one's output. H20 is the one rule that reads several files at once: it runs
+last, once the board's every lane has had its own rules, over the lanes as
+they left them. The definitions a card heals against come from the board's own
 `config.labels` (after H05, H06 and H15), plus the built-in `text` kind.
 
 **What the heal never does**: the app's writer folds some retired spellings
@@ -110,8 +120,10 @@ created:  {at: 2026-09-01T10:00:00Z, by: {name: claude}}   # after
 ## H03 · bare-icon
 
 - **Documents**: every document with a root `icon` or `iconColor`.
-- **Drops a fact**: no. Where both say a colour, the mapping's is the one the
-  app reads.
+- **Drops a fact**: yes, when the mapping already names another colour (the
+  mapping's is the one the app reads), or when `iconColor` has no text
+  reading. On a card's documents a record quotes it; on a board or a lane the
+  icon is left as written (skip).
 
 A flat `icon: <glyph>` becomes `icon: {glyph: …}`. The retired `iconColor` is
 folded into `icon.color` when the mapping has no colour of its own, and then
@@ -147,7 +159,9 @@ modified: {at: 2026-09-01T10:00:00Z, by: {name: claude}}   # after
 ## H05 · definition
 
 - **Documents**: the board's `index.md`, `config.labels`.
-- **Drops a fact**: no.
+- **Drops a fact**: only a bare `glyph:` beside an `icon` that names another
+  glyph (or isn't a mapping). That entry is left as written (skip); the
+  others are still respelled.
 
 Each definition entry in a retired spelling is rewritten in the current one:
 `kind:` for `type:` (a string `kind` on an entry with no `type`); a bare
@@ -182,7 +196,8 @@ the suggested one:
 ## H07 · bare-labels
 
 - **Documents**: a card's `labels`.
-- **Drops a fact**: no.
+- **Drops a fact**: yes, when the stamps it takes replace the entry's own `rank`,
+  `color` or kind `text`, as H13 does; the record quotes the card's `labels` lines.
 
 `labels: <scalar>` becomes a one-entry list. A bare string entry becomes a
 label map, and the `value:` alias on an entry becomes `text:`. The entry then
@@ -197,7 +212,7 @@ labels: [{text: "bug", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}
 ## H08 · string-kind
 
 - **Documents**: a card's `labels`.
-- **Drops a fact**: no.
+- **Drops a fact**: yes, as H07: the record quotes the card's `labels` lines.
 
 An entry's `kind: <name>` becomes the kind object `{type: <name>}`, then
 takes the stamps of that kind's definition. `priority` is written
@@ -211,7 +226,8 @@ labels: [{text: "High", rank: 1, color: "#E07A1F", icon: {glyph: "exclamationmar
 ## H09 · text-kind
 
 - **Documents**: a card's `labels`.
-- **Drops a fact**: no.
+- **Drops a fact**: yes, as H07 (the `text` kind is open, so an entry's own
+  `rank` goes): the record quotes the card's `labels` lines.
 
 A label with a `text` and no `kind` is a free label from before the `text`
 kind. It's stamped `kind: {type: text, text: Text, icon: {glyph: tag}}`, or
@@ -221,7 +237,8 @@ retired `default` type is renamed `text`.
 ## H10 · bare-glyph
 
 - **Documents**: a card's `labels`.
-- **Drops a fact**: no.
+- **Drops a fact**: yes, a bare `glyph:` beside an `icon` that names another
+  glyph, and as H07: the record quotes the card's `labels` lines.
 
 A bare `glyph:` on a `labels` entry, or on its `kind`, folds into `icon`. An
 `icon` mapping that already names a glyph keeps its own.
@@ -229,7 +246,9 @@ A bare `glyph:` on a `labels` entry, or on its `kind`, folds into `icon`. An
 ## H11 · root-key
 
 - **Documents**: a card.
-- **Drops a fact**: no.
+- **Drops a fact**: yes, a mapping's subkeys other than `text`, `rank`, `color`
+  and `icon`, and its own stamps where its definition replaces them: the
+  record quotes the root key's lines.
 
 The reserved root `priority:` key moves into `labels` as an entry of that
 kind, appended, and the key is removed. A root `component:` is an unknown key
@@ -262,7 +281,10 @@ wins, the key is removed, and the record quotes it.
 ## H13 · stale-label
 
 - **Documents**: a card's `labels`.
-- **Drops a fact**: no.
+- **Drops a fact**: yes, when the re-stamp replaces a `text` (other than its
+  case), `rank`, `color` or `icon` the entry wrote, or its kind's `text`,
+  `color` or `icon`. The record quotes the card's `labels` lines. A re-stamp
+  that only adds stamps or re-cases a text drops nothing.
 
 A recognised entry whose stamps differ from what its definition says now is
 re-stamped. Recognised means the board defines the entry's kind (the built-in
@@ -309,14 +331,18 @@ labels: [{text: "High", rank: 1, kind: {type: "priority"}}]                     
 ## H15 · config-priorities
 
 - **Documents**: the board's `index.md`.
-- **Drops a fact**: no.
+- **Drops a fact**: it would, so it doesn't: a roster with no reading, one
+  beside a `config.labels` that already defines `priority`, and one with a
+  level the conversion can't carry whole (a level that isn't a name or a
+  `{name, value, color}` mapping with a readable `value` and a text `color`)
+  are left as written (skip). An empty or null roster is removed.
 
 The retired roster `config.priorities` is converted into a `priority`
 definition in `config.labels` when the list defines none. Each level
 `{name, value, color}` becomes a value `{text, rank, color}`, and a bare
 string level is ranked by its position. Where the list already defines
-`priority`, its definition wins and the roster is simply removed. Either way
-the key goes, and `config` itself goes if it was the last subkey. The roster
+`priority`, its definition wins and the roster stays as written (skip). When
+the roster goes, `config` itself goes if it was the last subkey. The roster
 is read as the board's `priority` definition while its cards heal.
 
 ```yaml
@@ -327,14 +353,16 @@ config: {labels: [{type: "priority", text: "Priority", icon: {glyph: "flag"}, si
 ## H16 · config-collapse-empty
 
 - **Documents**: the board's `index.md`.
-- **Drops a fact**: no. No build reads the key.
+- **Drops a fact**: it would, so it doesn't. No build reads the key, but a
+  value written in it is left as written (skip).
 
-The retired `config.collapse-empty` is removed, whatever its value, and
+The retired `config.collapse-empty` is removed when it holds no value, and
 `config` goes with it if it was the last subkey.
 
 ```yaml
-config: {collapse-empty: true, show-statusbar: true}    # before
+config: {collapse-empty: ~, show-statusbar: true}       # before
 config: {show-statusbar: true}                          # after
+config: {collapse-empty: true, show-statusbar: true}    # left as written (skip)
 ```
 
 ## H17 · compact-collection
@@ -371,3 +399,107 @@ labels: [{text: "Low", rank: 3, kind: {type: "priority"}}]   # after
   value; and a key whose value holds a block scalar (`|`, `>`), an anchor, an
   alias or a tag (`&`, `*`, `!`). Rewriting any of these could lose or
   misread what was written.
+
+## H18 · filter-days
+
+- **Documents**: every lane's `index.md`.
+- **Drops a fact**: no. The app already reads the old `value` as these days,
+  so the clause reads the same before and after (owner ruling 2026-11-28:
+  minutes and hours mean today, `days: 1`).
+
+A `filter` clause whose `by` is `modified`, `created` or `due` and that
+carries the retired `value` duration has it rewritten as `days`, a whole
+number, in the same place: `Nd` becomes `days: N`, `Nw` becomes `days: 7×N`,
+and any `Nm` or `Nh` becomes `days: 1`. Every other key of the clause, and
+every other clause, rides through. The list comes back in the writer's
+compact form.
+
+```yaml
+filter: [{by: modified, op: newer, value: 3d}, {by: label, op: equal, value: done}]   # before
+filter: [{by: "modified", op: "newer", days: 3}, {by: "label", op: "equal", value: "done"}]   # after
+filter: [{by: created, op: older, value: 2h}]                                          # before
+filter: [{by: "created", op: "older", days: 1}]                                        # after
+```
+
+- **Left as written (skip)**: a clause holding both `days` and `value` (`days`
+  is what is read; the validator names the leftover `value`), and a `value`
+  with no reading in whole days (`0d`, `10`, `soon`).
+- **Left alone**: a `filter` written twice, or holding what H17 leaves alone.
+
+## H19 · filter-attachments
+
+- **Documents**: every lane's `index.md`.
+- **Drops a fact**: no. Each retired spelling is rewritten as the one boolean
+  it meant, and the app reads nothing else for an attachments clause.
+
+An attachments clause is `{by: attachments, value: true}` (cards with
+attachments) or `{by: attachments, value: false}` (cards with none), with no
+`op`. A `filter` clause whose `by` is `attachments` and that carries `op` in
+one of the four retired spellings has `op` removed and `value` rewritten as a
+boolean, in the same place: `equal` with `any`, and `not-equal` with `none`,
+become `value: true`; `equal` with `none`, and `not-equal` with `any`, become
+`value: false`. `op` and `value` are read trimmed and in any case, as the app
+read them. Every other key of the clause, and every other clause, rides
+through. The list comes back in the writer's compact form. Until it is healed,
+an entry in a retired spelling filters nothing, and the validator names it.
+
+```yaml
+filter: [{by: attachments, op: equal, value: any}]                                 # before
+filter: [{by: "attachments", value: true}]                                         # after
+filter: [{by: attachments, op: not-equal, value: any}, {by: label, op: equal, value: done}]   # before
+filter: [{by: "attachments", value: false}, {by: "label", op: "equal", value: "done"}]       # after
+```
+
+- **Left as written (skip)**: an attachments clause that carries `op` but is
+  none of the four spellings (`op: newer`, `value: some`, `value: true`
+  beside an `op`, or no `value`). The validator names it.
+- **Left alone**: an attachments clause with no `op` (the current form, or one
+  the validator names); a `filter` written twice, or holding what H17 leaves
+  alone.
+
+## H20 · stack-weights
+
+- **Documents**: every lane's `index.md`, read together, in board order.
+- **Drops a fact**: no. A weight is a lane's share of its stack, and the app
+  already draws a stack holding a weight above 12 at its fit, so every lane
+  keeps the share it was drawn at.
+
+A lane's `stack.weight` is a whole number from 1 to 12, 1 the default and
+never written. A **stack** is found as the app finds it: the lanes in board
+order (`order`, then folder name; a lane with no `order` after every one that
+has one), and a run of neighbouring lanes that each carry the flag
+(`stack: {…}`, `stack: true` or the older `stacked: true`) and are not
+collapsed. A lane with `break: true` in its `stack` starts a new run; a
+collapsed or unflagged lane ends one; a run of one lane is no stack. Each
+weight is read as the app reads it: a decimal at its nearest whole number,
+and anything below 1 or with no number reading (`0`, `-2`, `tall`) as 1.
+
+A stack holding a weight above 12 has every lane's weight rewritten as the
+stack's fit, the app's own: the whole numbers from 1 to 12, top lane first,
+whose shares come closest to the old ones, with smaller numbers preferred over
+precision. Any set within 2 percent of every lane's share counts as exact, and
+the one with the smallest sum is taken (`110` and `90` become `5` and `4`, not
+`11` and `9`). Only the `weight` value changes, in its place; every other byte
+of the file stays. A weight of 1 is removed, leaving `stack: {}` where nothing
+else is in the map. A lane flagged by `stack: true` or `stacked: true` reads as
+weight 1, and if its fit is not 1 it is written as `stack: {weight: N}`, the
+older key removed, as the app writes it.
+
+```yaml
+stack: {align: right, weight: 110}   # before, the stack's first lane
+stack: {weight: 90}                  # before, its second
+stack: {align: right, weight: 5}     # after
+stack: {weight: 4}                   # after
+stack: {weight: tall}                # before, in a stack being fitted
+stack: {}                            # after: it reads as 1, and its fit is 1
+```
+
+- **Left as written (skip)**: every lane of a stack the rule would fit while
+  the board has a lane whose frontmatter does not parse (its place and flag
+  are unknown, so the stack it sits in is too); and every lane of a stack one
+  of whose lanes it would rewrite but cannot in place: `stack` written twice,
+  stored over several lines or with an anchor or tag (what H17 leaves alone),
+  or past 120 characters once rewritten.
+- **Left alone**: a stack whose weights all read within 1 to 12, whatever
+  they are written as (`0`, `0.4`, `oops`); a lone flagged lane and a
+  collapsed one, which are in no stack.

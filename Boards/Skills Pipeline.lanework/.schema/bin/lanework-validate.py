@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# lanework-validate v4
+# lanework-validate v5
 """lanework-validate — a board, or one index.md, checked against the schema set beside this script.
 
     python3 .schema/bin/lanework-validate.py <path> [<path> ...]
@@ -22,7 +22,10 @@ A WARN line is a dangling `hero` or `in-reply-to`, or an `unknown-value`: a text
 `perspective`, a lane's `presentation` or `logging` that is not one of the words the schema lists
 in `examples` on its short-id-mode, board-perspective, lane-presentation and log-level definitions
 (compared after trim and case fold; booleans and numbers are never warned). The app keeps the bytes,
-and a newer app may define more words, so it is a warning and never a failure.
+and a newer app may define more words, so it is a warning and never a failure. A whole-board walk
+also warns `duplicate-cite-as` on each card whose `cite-as` another card in a lane shares, compared
+after trim and case fold (`.trash/` never counts); duplicates are allowed, and a single-file run,
+which cannot see its siblings, never prints one.
 
 A DEPRECATED line names a value the app still READS but no longer WRITES — the `deprecated: true`
 branch of the schema the value matched. A clean run prints no FAIL and no DEPRECATED line; that is
@@ -1471,6 +1474,7 @@ class BoardWalk:
         self.display_root = display_root
         self.report = report
         self.identities = {}
+        self.citations = []
 
     def run(self):
         self.report.populations.boards += 1
@@ -1496,6 +1500,7 @@ class BoardWalk:
                 continue
             self.walk_lane(entry)
         self.check_identities()
+        self.check_citations()
 
     def walk_lane(self, lane):
         self.register(lane)
@@ -1511,7 +1516,12 @@ class BoardWalk:
             if not is_identity_shaped(name):
                 self.report.populations.stray_folders += 1
                 continue
-            self.walk_card(entry)
+            document = self.walk_card(entry)
+            # A card in a lane is a citation's whole population; a trashed one never counts.
+            citation = text_of(document.get("cite-as")) if document else None
+            citation = citation.strip() if citation else None
+            if citation:
+                self.citations.append((citation, self.display(os.path.join(entry, INDEX_FILE))))
 
     def walk_card(self, card):
         self.register(card)
@@ -1530,6 +1540,7 @@ class BoardWalk:
             if canonical_identity(hero) not in attachments:
                 self.report.warnings.append(Warning(self.display(index), "hero",
                                                     "names %s, which is not one of this card's %d attachments" % (hero, len(attachments))))
+        return document
 
     def walk_comments(self, card):
         folder = os.path.join(card, COMMENTS_FOLDER)
@@ -1670,6 +1681,22 @@ class BoardWalk:
             else:
                 self.report.findings.append(Finding(paths, "duplicate-identity", "#/", identity,
                                                     "%d folders on this board claim the identity %s" % (len(folders), identity)))
+
+    def check_citations(self):
+        """Two live cards whose `cite-as` agree after trim and case fold (`CardCitation.duplicateKey`,
+        Pipeline card dd886660) each warn, naming the others. Duplicates stay allowed, so the line is a
+        WARN and the exit code never moves."""
+        groups = {}
+        for citation, path in self.citations:
+            groups.setdefault(citation.lower(), []).append((citation, path))
+        for key in sorted(groups):
+            members = groups[key]
+            if len(members) < 2:
+                continue
+            for citation, path in members:
+                others = ", ".join(sorted(other for _, other in members if other != path))
+                self.report.warnings.append(Warning(path, "duplicate-cite-as",
+                                                    '"%s" is also on %s' % (citation, others)))
 
     # -- Filesystem
 
