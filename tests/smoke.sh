@@ -1806,6 +1806,12 @@ printf 'Is sync free?\n\n## Options\n\n- A: free\n\n## Recommended\n\nA. Simple.
 FQ="$T/FQone Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$FQ" --model smoke >/dev/null; mkguide "$FQ" 130; S0=$(sum "$FQ")
 rc=0; O=$("$SK/discovery/scripts/file-question.sh" "$FQ" "One" --round 1 --body "$T/fq-one.md" --model smoke 2>&1) || rc=$?
 [ "$rc" = 1 ] && grep -q '^ask-options-one' <<<"$O" && [ "$S0" = "$(sum "$FQ")" ] || { echo "file-question with one option: rc $rc, $O"; exit 1; }
+for g in 120 none; do FQB="$T/FQbelow$g Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$FQB" --model smoke >/dev/null; [ "$g" = none ] || mkguide "$FQB" "$g"
+  O=$("$SK/discovery/scripts/file-question.sh" "$FQB" "One" --round 1 --body "$T/fq-one.md" --model smoke 2>&1) || { echo "file-question below the gate (v$g) refused one option: $O"; exit 1; }
+  FA="$(dirname "$(ls "$FQB"/*/"$(head -1 <<<"$O" | sed 's#.*/##')"/index.md)")/comments/$(sed -n 's/^ask comment //p' <<<"$O")/index.md"
+  grep -qx -- '- A: free' "$FA" && ! grep -q '^ask:' "$FA" || { echo "file-question below the gate (v$g): want the old form with its one option"; cat "$FA"; exit 1; }
+done
+ok "file-question.sh below the gate (v120, no guide stamp) files a question whose body has one option, as v0.12.0 did: the old form, warnings only"
 printf '@anyone Is sync free?\n\nOptions:\n- A: free\n- B: paid\n- Recap: Explain this in plain terms first\n' > "$T/fq-oldask.md"
 rc=0; O=$("$SK/discovery/scripts/file-question.sh" "$FQ" "Old" --round 1 --body "$T/fq-any.md" --ask "$T/fq-oldask.md" --model smoke 2>&1) || rc=$?
 [ "$rc" = 1 ] && grep -q '^body-shape: ' <<<"$O" && [ "$S0" = "$(sum "$FQ")" ] || { echo "file-question --ask with an old-form body at the gate: rc $rc, $O"; exit 1; }
@@ -2382,6 +2388,25 @@ printf 'Which lane do we build?\n\nWhat each does:\n\n- Keep: the bar stays\n- M
 PQ=$("$SK/work/scripts/post-ask.sh" "$PK" "$PCARD" --body "$T/prosebullets.md" --model smoke --for anyone --option "A: Keep" --option "B: Move") \
   && grep -qxF -- '- Keep: the bar stays' "$(ls "$PK"/*/"$PCARD"/comments/"$PQ"/index.md)" || { echo "post-ask at the gate refused a prose body with an ordinary bullet list"; exit 1; }
 ok "post-ask.sh at the gate refuses a body that opens with a handle or carries an Options: block (exit 1, body-shape lines naming --for and --option, the board byte-identical), and posts a prose body with an ordinary bullet list"
+printf '\xef\xbb\xbfWhich lane do we build?\n' > "$T/bombody.md"; rc=0
+"$SK/work/scripts/post-ask.sh" "$PK" "$PCARD" --body "$T/bombody.md" --model smoke --for anyone >"$T/out.txt" 2>&1 || rc=$?
+[ "$rc" = 1 ] && grep -q 'byte-order mark' "$T/out.txt" || { echo "post-ask at the gate: a body opening with a byte-order mark must be refused (rc $rc)"; cat "$T/out.txt"; exit 1; }
+printf '@Observable models: the store keeps one.\n\nWhich store do we use?\n' > "$T/atprose.md"
+"$SK/work/scripts/post-ask.sh" "$PK" "$PCARD" --body "$T/atprose.md" --model smoke --for anyone >/dev/null 2>"$T/err.txt" || { echo "post-ask at the gate refused @Observable prose"; cat "$T/err.txt"; exit 1; }
+ok "post-ask.sh at the gate refuses a body opening with a byte-order mark, and posts one opening with @Observable prose (a word then a colon)"
+# below the gate post-ask called the v0.12.0 way checks as v0.12.0 did; --option puts only a missing handle at line 1
+PO="$T/PostOld.lanework"; rm -rf "$PO"; cp -R "$PB" "$PO"; mkguide "$PO" 129
+printf 'Done. Tests pass.\n' > "$T/po1.md"; printf 'Which store, @ann?\n' > "$T/po2.md"; printf 'Context first.\n\n@ann Which store?\n' > "$T/po3.md"
+printf '@ann Which store?\r\n\r\nOptions:\r\n- A: Keep\r\n- B: Move\r\n- Recap: Explain this in plain terms first\r\n' > "$T/po4.md"
+SO=$(sum "$PO")
+for f in po1:ann po2:ann po3:ann po4:ann po1:anyone; do rc=0; "$SK/work/scripts/post-ask.sh" "$PO" "$PCARD" --body "$T/${f%%:*}.md" --for "${f#*:}" --model smoke >/dev/null 2>&1 || rc=$?
+  [ "$rc" = 1 ] || { echo "post-ask below the gate, ${f%%:*} --for ${f#*:}: want exit 1 as v0.12.0, got $rc"; exit 1; }; done
+[ "$SO" = "$(sum "$PO")" ] || { echo "a refused post-ask below the gate wrote something"; exit 1; }
+printf 'We need a store, @ann which one?\n' > "$T/po5.md"
+P5=$("$SK/work/scripts/post-ask.sh" "$PO" "$PCARD" --body "$T/po5.md" --for ann --model smoke) && P6=$("$SK/work/scripts/post-ask.sh" "$PO" "$PCARD" --body "$T/po5.md" --for ann --model smoke --option "A: Keep" --option "B: Move") \
+  && grep -qx 'We need a store, @ann which one?' "$(ls "$PO"/*/"$PCARD"/comments/"$P6"/index.md)" && [ "$(sed '1,/^---$/d' "$(ls "$PO"/*/"$PCARD"/comments/"$P5"/index.md)" | sed '1,/^---$/d')" = 'We need a store, @ann which one?' ] \
+  || { echo "post-ask below the gate: a line 1 that already addresses the handle gets no second one"; exit 1; }
+ok "post-ask.sh below the gate refuses what v0.12.0 refused (line 1 not addressing the handle, the handle on line 2, a CRLF body) writing nothing; a line 1 that already addresses it is written as is, with or without --option"
 
 # post-comment: the stamp stays near the clock, the card is found by its index.md, the same-second check is a check
 S6=$(sum "$PB")
