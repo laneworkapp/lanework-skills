@@ -19,7 +19,7 @@
 # frontmatter is rewritten: `waiting: {for: <handle or [list]>, since: <the ask's created.at>, comment: <the ask's uuid>}` (replacing
 # any earlier `waiting`) and `modified` whole with the caller's `by`. Staged outside the board, then `mv`. Prints the ask's uuid.
 # Exit 2, nothing written: no model (--model, else CLAUDE_MODEL), no --body, no --for, a bad flag or handle, `anyone` beside a handle, no card or several.
-# Exit 1, nothing written: not a board, not a lowercase uuid, the key refused (reason codes on stdout) or the comment failing lint-ask.sh,
+# Exit 1, nothing written: not a board, not a lowercase uuid, a card that starts with a UTF-8 byte-order mark (lib.sh bom_free; a marked comment is read through), the key refused (reason codes on stdout) or the comment failing lint-ask.sh,
 # the newest comment over 30 s ahead of the clock, post-comment.sh refused. Exit 3, nothing
 # written but the Lease lost record: post-comment.sh found this session's lease on the card lost
 # (lanework/references/writes.md § Lease); `waiting` untouched. Exit 1 after the ask landed: the card
@@ -62,6 +62,7 @@ card() {
   dirname "$m"
 }
 CARD=$(card)
+bom_free "$CARD/index.md" || exit 1   # `waiting` is written to the card: a marked card is refused before anything lands (lib.sh bom_free)
 
 KA=(); for h in "${FORS[@]}"; do KA+=(--for "$h"); done
 for o in ${OPTS[@]+"${OPTS[@]}"}; do KA+=(--option "$o"); done
@@ -114,7 +115,7 @@ newest() {
   local f t="" s
   for f in "$(card)"/comments/*/index.md; do   # an unmatched glob stays literal: the -f test skips it
     [ -f "$f" ] || continue
-    s=$(awk '
+    s=$(awk "$BOM_AWK"'
       FNR == 1 && $0 ~ /^---[ \t\r]*$/ { fm = 1; next }
       fm && $0 ~ /^---[ \t\r]*$/ { exit }
       fm && /^[A-Za-z-]+:/ { key = $0; sub(/:.*/, "", key) }

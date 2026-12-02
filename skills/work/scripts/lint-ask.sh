@@ -12,6 +12,8 @@
 #                look-alike <path>: <why>     no key, a body that reads like a question: at the gate any (below), below it one with
 #                                             option lines but no leading handle (a leading handle is an old-form question there)
 #              A key-less comment is never `malformed`. Exit 1 when any line printed, 0 when none, 2 when <board> is no folder.
+#              A comment opening with a UTF-8 byte-order mark is read through it: a keyed one prints its `byte-order mark` line and then the
+#              key's own faults; a key-less one is judged on its body.
 # Which reading applies:
 #   a top-level `ask` key (frontmatter opened and closed by a line that is `---` once trailing whitespace is dropped, as the app reads it):
 #     a question. ask-key.py check, every rule of the app's Schema/1/ASK.md, one line per fault: `ask-<code> at <locator>: <why>` (the 14
@@ -59,17 +61,19 @@ lookalike() {
 if [ "${1:-}" = --board ]; then
   [ $# -eq 2 ] && [ -d "$2" ] || { echo "$USAGE" >&2; exit 2; }
   gated=0; ! key_only_asks "$2" || gated=1
-  hit=0
+  hit=0; bt=$(mktemp "${TMPDIR:-/tmp}/lw-ask.XXXXXX") || exit 2; trap 'rm -f "$bt"' EXIT
   for c in "$2"/*/*/comments/*/index.md; do
     [ -f "$c" ] || continue
     rel=${c#"$2"/}
+    src=$c; if has_bom "$c"; then nobom "$c" > "$bt"; src=$bt; fi   # a comment already on the board: read through its mark (lib.sh nobom)
     if has_ask_line "$c"; then
       o=$(bash "$0" "$c") || true
+      [ "$src" = "$c" ] || o="$o"$'\n'"$(bash "$0" "$src" || true)"   # the mark's own line, then the key's faults as if unmarked
       while IFS= read -r l; do
         case "$l" in ask-*|"unreadable frontmatter"*|"byte-order mark"*) printf 'malformed %s: %s\n' "$rel" "$l"; hit=1 ;; esac
       done <<<"$o"
     else
-      l=$(lookalike "$(body_of "$c")" "$gated")
+      l=$(lookalike "$(body_of "$src")" "$gated")
       [ -z "$l" ] || { printf 'look-alike %s: %s\n' "$rel" "${l#warning: look-alike: }"; hit=1; }
     fi
   done
