@@ -19,7 +19,7 @@ for r in "<repo root>" "$HOME"; do for f in Boards Lanework Pitlane; do find -H 
 - Boards under more than one folder = several boards, not an error. Take the union, keep the order.
 - **New board** → the first folder that exists, else `Boards/`. Unsure which project or level → ask.
 - A path the user names, or a location declared in the project's `CLAUDE.md` or a board's body, beats all of this.
-- **A link to a board outside the project** → look its id (or a prefix of 8 or more hex digits) up in the app's index of opened boards, `~/Library/Containers/dev.rzen.indie.Lanework/Data/Library/Application Support/Lanework/boards.json`. A row's `path` can be stale: check the folder's `index.md` `id` matches before reading. Never edit the file.
+- **A link to a board outside the project** → look its id (or a prefix of 8 or more hex digits) up in the app's index of opened boards, `boards.json` (path: the board guide, under links; no path there → no lookup). A row's `path` can be stale: check the folder's `index.md` `id` matches before reading. Never edit the file.
 - **Never scan the filesystem.** The project is the work at hand or the one the user names; its three folders are the whole answer.
 
 ## Legacy offer
