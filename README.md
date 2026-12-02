@@ -70,7 +70,7 @@ Measured with `wc -w` on 2026-10-10 (`plan` on 2026-11-23, `import` on 2026-11-2
 | `references/fixer.md` | 432 |
 | `references/lead.md` | 1,140 |
 | `references/reviewer.md` | 415 |
-| `references/sweep.md` | 1,017 |
+| `references/sweep.md` | 1,061 |
 | `references/team.md` | 532 |
 | `references/tiers.md` | 97 |
 | `references/traps.md` | 445 |

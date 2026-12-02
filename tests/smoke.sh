@@ -1200,6 +1200,20 @@ for L in $BOM_LOCALES; do
     || { echo "settle-question.sh with a marked ask and no owner answer ($L): want exit 1, no owner answer, nothing written (rc $rc)"; cat "$T/bom-err"; exit 1; }
 done
 ok "settle-question.sh refuses a card that starts with a byte-order mark by name, and reads a marked ask through the mark (no owner answer: nothing written), C and UTF-8"
+# settle-question.sh on a board at the gate: the keyed ask comment file-question.sh wrote, given a UTF-8 byte-order mark, is read through
+# it by the owner-answer gate, in both locales: no owner answer, NO-QUOTE, nothing written
+BDK="$T/bom-settle-key Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$BDK" --model smoke >/dev/null; mkguide "$BDK" 130
+printf 'Is sync free?\n\n## Options\n\n- A: free\n- B: paid\n\n## Recommended\n\nA. Simple.\n' > "$T/bom-qk.md"; printf '**2026-09-27**: A, as recommended.\n' > "$T/bom-rk.md"
+BQK=$(bfirst "$SK/discovery/scripts/file-question.sh" "$BDK" "Keyed" --round 1 --body "$T/bom-qk.md" --model smoke)
+BQKD=$(dirname "$(ls "$BDK"/*/"$BQK"/index.md)"); BQKA=$(sed -n 's/^.*comment: *"\{0,1\}\([0-9a-f-]\{36\}\).*$/\1/p' "$BQKD/index.md" | head -1)
+grep -q '^ask:' "$BQKD/comments/$BQKA/index.md" || { echo "settle keyed mark case: the ask carries no key"; exit 1; }
+bomify "$BQKD/comments/$BQKA/index.md"
+for L in $BOM_LOCALES; do
+  s0=$(sum "$BDK"); rc=0; LC_ALL=$L "$SK/discovery/scripts/settle-question.sh" "$BDK" "$BQK" --ruling "$T/bom-rk.md" --model smoke >/dev/null 2>"$T/bom-err" || rc=$?
+  { [ "$rc" = 1 ] && grep -q 'no owner answer' "$T/bom-err" && [ "$(sum "$BDK")" = "$s0" ]; } \
+    || { echo "settle-question.sh with a marked keyed ask ($L): want exit 1, no owner answer, nothing written (rc $rc)"; cat "$T/bom-err"; exit 1; }
+done
+ok "settle-question.sh reads a keyed ask comment through a byte-order mark at the gate: no owner answer, nothing written (C and UTF-8)"
 }
 
 sec_plan() {
@@ -1918,6 +1932,29 @@ for s in "$SK/lanework/scripts/heal-board.py" "$SK/heal/scripts/heal-descriptors
   [ "$rc" -eq 64 ] && grep -q 'anyone is reserved for the app' "$T/anyone.err" && [ "$S0" = "$(sum "$AB")" ] || { echo "$s --name anyone: rc=$rc"; cat "$T/anyone.err"; exit 1; }
 done
 ok "heal-board and heal-descriptors refuse --name anyone, writing nothing"
+# lint-ask.sh --board and post-ask.sh over board files that start with a UTF-8 byte-order mark, in both locales, on a board at the gate.
+# --board reads a marked comment through the mark: a keyed one prints its byte-order mark line and the key's own faults, a key-less one is
+# judged on its body (the same look-alike as unmarked). post-ask.sh refuses a marked card by name before anything lands
+BA="$T/bom-ask.lanework"; bom_pipeline "$BA"; mkguide "$BA" 130; BAK="$BC/comments/f9000000-0000-4000-8000-0000000000a1"; BAL="$BC/comments/f9000000-0000-4000-8000-0000000000a2"
+mkdir -p "$BAK" "$BAL"
+printf -- '---\nschema: 1\nkind: comment\ncreated: {at: 2026-11-17T10:00:00Z, by: {name: claude, kind: agent, model: smoke}}\nask:\n  for: anyone\n  options:\n    - {label: A, text: "Only one"}\n---\nShip it?\n' > "$BAK/index.md"
+printf -- '---\nschema: 1\nkind: comment\ncreated: {at: 2026-11-17T10:00:01Z, by: {name: claude, kind: agent, model: smoke}}\n---\n@kim Ship it today?\n' > "$BAL/index.md"
+plain=$("$SK/work/scripts/lint-ask.sh" --board "$BA" || true)
+grep -q '^malformed .*f9000000-0000-4000-8000-0000000000a1/index.md: ask-' <<<"$plain" && grep -q '^look-alike .*f9000000-0000-4000-8000-0000000000a2' <<<"$plain" \
+  || { echo "lint-ask.sh --board unmarked: want a malformed key and a look-alike: $plain"; exit 1; }
+bomify "$BAK/index.md"; bomify "$BAL/index.md"
+for L in $BOM_LOCALES; do
+  rc=0; out=$(LC_ALL=$L "$SK/work/scripts/lint-ask.sh" --board "$BA") || rc=$?
+  { [ "$rc" = 1 ] && [ "$(grep -v 'byte-order mark' <<<"$out")" = "$plain" ] && grep -q '^malformed .*f9000000-0000-4000-8000-0000000000a1/index.md: byte-order mark' <<<"$out"; } \
+    || { echo "lint-ask.sh --board through marks ($L): want the unmarked lines plus the keyed comment's mark line (rc $rc):"; echo "$out"; exit 1; }
+done
+printf 'Ship the thing today?\n' > "$T/bom-ask.md"; BAC=$("$SK/work/scripts/file-card.sh" "$BA" Ideas "Ask me" --body "$T/bom-body.md" --model smoke 2>/dev/null); bomify "$BAC/index.md"
+for L in $BOM_LOCALES; do
+  s0=$(sum "$BA"); rc=0
+  LC_ALL=$L "$SK/work/scripts/post-ask.sh" "$BA" "$(basename "$BAC")" --body "$T/bom-ask.md" --for anyone --option "A: Ship" --option "B: Hold" --model smoke >/dev/null 2>"$T/bom-err" || rc=$?
+  bom_refused "post-ask.sh on a marked card ($L)" "$rc" "$T/bom-err" "$(basename "$BAC")" "$BA" "$s0"
+done
+ok "lint-ask.sh --board reads marked comments through the mark (a keyed one's faults, a key-less one's look-alike), and post-ask.sh refuses a marked card by name, nothing written (C and UTF-8)"
 }
 
 sec_lint_stamps() {
@@ -2322,6 +2359,18 @@ for L in $BOM_LOCALES; do
   [ "$rc" = 1 ] && [ "$out" = "$plain" ] || { echo "lint-waiting-clears through marks ($L): want the unmarked output (rc $rc): $out"; exit 1; }
 done
 ok "lint-waiting-clears reads a marked ask comment and a marked card's waiting through the mark: the unmarked output (C and UTF-8)"
+# lint-waiting-clears.sh on a board at the gate: a keyed ask comment that starts with a UTF-8 byte-order mark is still the card's ask, as
+# unmarked, in both locales
+BWK="$T/bom-waiting-key.lanework"; bom_pipeline "$BWK"; mkguide "$BWK" 130; BWKC="$BC/comments/f9000000-0000-4000-8000-0000000000b1"; mkdir -p "$BWKC"
+printf -- '---\nschema: 1\nkind: comment\ncreated: {at: 2026-11-17T10:00:00Z, by: {name: claude, kind: agent, model: smoke}}\nask:\n  for: anyone\n---\nShip it today?\n' > "$BWKC/index.md"
+rc=0; plain=$("$SK/work/scripts/lint-waiting-clears.sh" "$BWK") || rc=$?
+[ "$rc" = 1 ] && grep -q "^NO-QUOTE $(basename "$BC") f9000000-0000-4000-8000-0000000000b1" <<<"$plain" || { echo "lint-waiting-clears, keyed ask unmarked: want NO-QUOTE (rc $rc): $plain"; exit 1; }
+bomify "$BWKC/index.md"
+for L in $BOM_LOCALES; do
+  rc=0; out=$(LC_ALL=$L "$SK/work/scripts/lint-waiting-clears.sh" "$BWK") || rc=$?
+  [ "$rc" = 1 ] && [ "$out" = "$plain" ] || { echo "lint-waiting-clears, marked keyed ask ($L): want the unmarked output (rc $rc): $out"; exit 1; }
+done
+ok "lint-waiting-clears reads a keyed ask comment through a byte-order mark: the unmarked output (C and UTF-8)"
 }
 
 sec_lint_symlinks() {
