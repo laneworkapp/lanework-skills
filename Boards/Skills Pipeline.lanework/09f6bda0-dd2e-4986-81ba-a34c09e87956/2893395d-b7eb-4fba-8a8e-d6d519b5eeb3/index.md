@@ -5,7 +5,10 @@ title: "The arm pass skips a comment file that starts with a byte-order mark"
 order: 1024
 labels: [{text: "watch", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-02T00:25:15Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-02T03:53:28Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-02T10:32:11Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+claimed:
+  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
+  until: 2026-12-02T11:02:10Z
 ---
 `watch/scripts/arm-pass.sh` does not parse a comment file that starts with a UTF-8 byte-order mark. `work/scripts/lint-waiting-clears.sh` does. So the two disagree on such a comment: the lint reports an ask with no `waiting` mark, the arm pass does not class the card `unmarked`.
 
