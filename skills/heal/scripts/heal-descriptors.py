@@ -42,7 +42,8 @@ Pipeline boards also get, on the board sheet (`index.md` body):
                      bullet and its wrapped lines
 
 Never touched: `.trash/`, cards, comments, the guide, `.schema/`, `collapsed`, `order`, `width`, and any lane
-whose title is not in the matched set. `skip` lines name what was left for the owner.
+whose title is not in the matched set. `skip` lines name what was left for the owner, among them a lane or
+board sheet that starts with a UTF-8 byte-order mark (read through for the lane set, never written).
 """
 
 import hashlib
@@ -273,6 +274,16 @@ def insert_after_first_sentence(body, sentence):
     return lead + new + tail
 
 
+BOM = "\ufeff"
+BOM_SKIP = "starts with a UTF-8 byte-order mark, which the app and the validator refuse: save it as UTF-8 without the mark, then run again; left as written"
+
+
+def drop_bom(text):
+    """(text, had): a board document's text with a leading UTF-8 byte-order mark dropped. Every read goes through the mark; a file
+    that has one is never written (BOM_SKIP)."""
+    return (text[len(BOM):], True) if text.startswith(BOM) else (text, False)
+
+
 class Document:
     """A board file: frontmatter lines, a body, the file's own line ending."""
 
@@ -280,7 +291,7 @@ class Document:
         self.path = path
         with open(path, "rb") as f:
             self.raw = f.read()
-        text = self.raw.decode("utf-8")
+        text, self.bom = drop_bom(self.raw.decode("utf-8"))
         self.nl = "\r\n" if "\r\n" in text.split("\n", 1)[0] + "\n" else "\n"
         lines = text.split(self.nl)
         if not lines or lines[0].rstrip() != "---":
@@ -386,7 +397,18 @@ def lane_docs(board):
 
 
 def check_board(board, sets, perm):
-    """(info lines, changes [(path, where, code, detail, new body)], skips)"""
+    """(info lines, changes [(path, where, code, detail, new body)], skips). A file with a byte-order mark: read, its changes one skip."""
+    info, changes, skips = find_changes(board, sets, perm)
+    kept, marked = [], []
+    for c in changes:
+        if not c[0].bom:
+            kept.append(c)
+        elif c[1] not in marked:
+            marked.append(c[1]); skips.append((c[1], BOM_SKIP))
+    return info, kept, skips
+
+
+def find_changes(board, sets, perm):
     info, changes, skips = [], [], []
     lanes, titles = [], []
     for p in lane_docs(board):

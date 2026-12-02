@@ -16,7 +16,9 @@ LANEWORK_MERGE_MODEL (or --model) names the agent's model, else {name: merge, ..
 
 Exit codes:
   driver   exit 0 merged, file written. exit 1 stopped for the pass: text to keep, trash against a
-           later edit, a rename-paired card, a non-board path or an error (ours is kept, flagged).
+           later edit, a rename-paired card, a non-board path or an error (ours is kept, flagged). A board
+           document is read through a leading UTF-8 byte-order mark; one whose ours has the mark is an
+           error (ours kept byte for byte, never rewritten), and the pass leaves it unmerged too.
            --quiet writes the merged file and exits 0 even when one side's text would be lost;
            it still exits 1 for a non-board path, a rename-paired card or an error.
   resolve  exit 0 every unmerged board path resolved. exit 1 something is left or a touched board fails validation.
@@ -325,8 +327,21 @@ def item_lines(x, ind):
 
 # ---------------------------------------------------------------- documents
 
+BOM, BOM_BYTES = '\ufeff', b'\xef\xbb\xbf'
+
+
+class MarkedOurs(Exception):
+    """Our side of a board document starts with a UTF-8 byte-order mark: never merged over, left as a conflict."""
+
+
+def drop_bom(text):
+    """A board document's text with a leading UTF-8 byte-order mark dropped: every read goes through the mark."""
+    return text[len(BOM):] if text.startswith(BOM) else text
+
+
 def split_doc(text):
-    """-> (list of (key, [lines]) or None, body). Frontmatter keys keep their raw lines."""
+    """-> (list of (key, [lines]) or None, body). Frontmatter keys keep their raw lines; a leading byte-order mark is read through."""
+    text = drop_bom(text)
     if not text.startswith('---\n'):
         return None, text
     lines = text.split('\n')
@@ -666,9 +681,12 @@ def merge_bytes(repo, c, b, o, t):
         return ('\n'.join(head + rest) + '\n').encode(), [], {}, 'ours'
     kind = {'board': 'board', 'lane': 'lane'}.get(c['cls']) or doc_kind(c['within'])
     if kind and o is not None and t is not None:
+        if o.startswith(BOM_BYTES):   # a merge would rewrite our marked file: refused, so git keeps the conflict (ours byte for byte)
+            raise MarkedOurs('our side starts with a UTF-8 byte-order mark, which the app and the validator refuse: left as a conflict, '
+                             'ours kept as it is; save our copy as UTF-8 without the mark and commit it, then merge again')
         try:
-            so, st = o.decode('utf-8'), t.decode('utf-8')
-            sb = b.decode('utf-8') if b else ''
+            so, st = o.decode('utf-8'), drop_bom(t.decode('utf-8'))
+            sb = drop_bom(b.decode('utf-8')) if b else ''
         except UnicodeDecodeError:
             kind = None
         else:
@@ -968,7 +986,10 @@ def gone_home(repo, board, card, loc, others=()):
 
 
 def restamp(data, model):
-    """index.md with `modified` set to now, signed by the pass: a trash arrival the pass made (the guide's stamp rule)."""
+    """index.md with `modified` set to now, signed by the pass: a trash arrival the pass made (the guide's stamp rule).
+    A file with a byte-order mark is returned as it is: never rewritten."""
+    if data.startswith(BOM_BYTES):
+        return data
     e, body = split_doc(data.decode('utf-8', 'replace').replace('\r\n', '\n'))
     if e is None:
         return data
@@ -1531,7 +1552,7 @@ def cmd_resolve(argv):
     how, base, theirs = op_state(repo)
     revs = (base, 'HEAD', theirs)
     trees = Trees(repo)
-    notes = {'placed': [], 'lanegone': [], 'comments': [], 'leftover': [], 'beside': [], 'carried': [], 'rehomed': [], 'skipped': [], 'restored': [], 'unrestored': [], 'kept': [], 'blocked': [], 'unmerged': [], 'paths': 0}
+    notes = {'placed': [], 'lanegone': [], 'comments': [], 'leftover': [], 'beside': [], 'carried': [], 'rehomed': [], 'skipped': [], 'restored': [], 'unrestored': [], 'kept': [], 'blocked': [], 'unmerged': [], 'marked': [], 'paths': 0}
     um = {p: s for p, s in unmerged(repo).items() if classify(p)} if how else {}
     boards = {classify(p)['board'] for p in um}
     cards, others = {}, []
@@ -1561,7 +1582,10 @@ def cmd_resolve(argv):
         s, c = um[p], classify(p)
         if 2 in s and 3 in s:
             b = trees.blob(s[1][1]) if 1 in s else None
-            data, ls, ex, _ = merge_bytes(repo, c, b, trees.blob(s[2][1]), trees.blob(s[3][1]))
+            try:
+                data, ls, ex, _ = merge_bytes(repo, c, b, trees.blob(s[2][1]), trees.blob(s[3][1]))
+            except MarkedOurs:
+                notes['marked'].append(p); continue
             write_atomic(repo, p, data)
             for q, d in ex.items():
                 write_atomic(repo, q, d)
@@ -1575,7 +1599,10 @@ def cmd_resolve(argv):
             remove_paths(repo, [p])
             notes['leftover'].append(p)
     for (board, card) in cards:
-        process_card(repo, trees, revs, board, card, model, notes, um)
+        try:
+            process_card(repo, trees, revs, board, card, model, notes, um)
+        except MarkedOurs:   # raised by merge_bytes, before process_card writes anything: the card's paths stay unmerged
+            notes['marked'].append('%s/%s' % (board, card))
     # stage this operation's merge artifacts left untracked by an earlier run of the pass
     for board in sorted(boards):
         out = git(repo, 'status', '--porcelain=v1', '-z', '-uall', '--', board).decode()
@@ -1629,7 +1656,7 @@ def cmd_resolve(argv):
             s.append('Placed out of a deleted lane: %s.' % '; '.join(notes['lanegone']))
         if notes['comments']:
             s.append('Merge comments on %d card%s: %s.' % (len(notes['comments']), '' if len(notes['comments']) == 1 else 's', '; '.join(notes['comments'])))
-        elif not notes['restored'] and not (notes['unmerged'] and len(left) == notes['paths']):  # every card left is blocked: nothing resolved
+        elif not notes['restored'] and not ((notes['unmerged'] or notes['marked']) and len(left) == notes['paths']):  # every card left is blocked: nothing resolved
             s.append('Nothing was lost, so no merge comment.')
         if notes['leftover']:
             s.append('Kept ours for %s.' % ', '.join(notes['leftover']))
@@ -1645,6 +1672,9 @@ def cmd_resolve(argv):
         s.append('Not re-homed: %s.' % '; '.join(notes['skipped']))
     if notes['unmerged']:
         s.append('Left unmerged, untouched: %s; remove that file, then run merge-board.sh again.' % '; '.join(notes['unmerged']))
+    if notes['marked']:
+        s.append('Left unmerged, untouched: %s; our side starts with a UTF-8 byte-order mark, which the app and the validator refuse: '
+                 'save our copy as UTF-8 without the mark and commit it, then merge again.' % '; '.join(notes['marked']))
     if notes['unrestored']:
         s.append('Not restored against a delete: %s.' % '; '.join(notes['unrestored']))
     if notes['kept']:

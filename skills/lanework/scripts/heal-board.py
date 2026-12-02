@@ -64,7 +64,8 @@ card, signed as the running agent, quoting what was dropped; it posts before the
 A value a repair would drop where no card can hold the record (a board or lane, and the board's own
 settings: H03, H04, H05, H15, H16) is left as written, as a `skip` line. Also listed as `skip`, never
 rewritten: a file that can't be read or parsed, a title that reads as null, carries ` #` (YAML reads
-the rest as a comment) or isn't a scalar.
+the rest as a comment) or isn't a scalar, and a file that starts with a UTF-8 byte-order mark (read
+through, so the board's definitions still count; never healed).
 
 Every rewritten list or mapping comes back in the compact form, and a comment on its key's line
 stays on it. Known limitations: every string in it comes back double-quoted, untouched entries
@@ -121,6 +122,16 @@ EXPONENT = re.compile(r"[-+]?[0-9]+[eE][-+]?[0-9]+")
 # anchor, an alias or a tag, tested on each line with its quoted strings taken out.
 QUOTED = re.compile(r'"(?:[^"\\]|\\.)*"|\'(?:[^\']|\'\')*\'')
 UNREAD = re.compile(r"(?:^|[\s\[{,])[|>&*!]")
+
+
+BOM = "\ufeff"
+BOM_SKIP = "starts with a UTF-8 byte-order mark, which the app and the validator refuse: save it as UTF-8 without the mark, then heal again; left as written"
+
+
+def drop_bom(text):
+    """(text, had): a board document's text with a leading UTF-8 byte-order mark dropped. Every read goes through the mark; a file
+    that has one is never healed (BOM_SKIP)."""
+    return (text[len(BOM):], True) if text.startswith(BOM) else (text, False)
 
 
 class ParseError(Exception):
@@ -520,7 +531,7 @@ class Doc:
         with open(path, "rb") as f:
             raw = f.read()
         self.raw = raw
-        text = raw.decode("utf-8")
+        text, self.bom = drop_bom(raw.decode("utf-8"))   # read through; text() puts it back, and heal_file never writes such a file
         self.nl = "\r\n" if "\r\n" in text.split("\n", 1)[0] + "\n" else "\n"
         lines = text.split(self.nl)
         if not lines or lines[0].rstrip() != "---":      # column 0, as the app and the validator read it
@@ -589,7 +600,7 @@ class Doc:
 
     def text(self):
         fm = [l for _, ls in self.spans for l in ls]
-        return self.nl.join([self.head] + fm + self.rest)
+        return (BOM if self.bom else "") + self.nl.join([self.head] + fm + self.rest)
 
 
 # ---------------------------------------------------------------- labels: the model
@@ -1674,6 +1685,11 @@ class Heal:
             doc = Doc(path)
         except (ParseError, UnicodeDecodeError, OSError) as e:
             self.skips.append((self.rel(path), "unreadable: %s" % e))
+            if role == "lane":
+                self.lanes.append((path, None))
+            return
+        if doc.bom:
+            self.skips.append((self.rel(path), BOM_SKIP))
             if role == "lane":
                 self.lanes.append((path, None))
             return

@@ -208,14 +208,19 @@ def ask_lines(handles, options):
 
 # ---------------------------------------------------------------- one comment
 
+def drop_bom(text):
+    """A board document's text with a leading UTF-8 byte-order mark dropped: a read goes through the mark (a write never does: convert)."""
+    return text[1:] if text.startswith("\ufeff") else text
+
+
 def waiting_comment(card_path):
-    """The uuid of the card's `waiting.comment`, lower-cased, or None."""
+    """The uuid of the card's `waiting.comment`, lower-cased, or None. A marked card is read through."""
     try:
         with open(card_path, "rb") as fh:
             text = fh.read().decode("utf-8")
     except (OSError, UnicodeDecodeError):
         return None
-    lines = text.replace("\r", "").split("\n")
+    lines = drop_bom(text).replace("\r", "").split("\n")
     if not lines or lines[0].rstrip() != "---":
         return None
     seg, on = [], False
