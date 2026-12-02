@@ -854,6 +854,30 @@ done
 h0=$(shasum < "$BHSD"); python3 "$HEAL" "$BHS" --apply --model smoke >/dev/null && [ "$(shasum < "$BHSD")" = "$h0" ] && [ "$(python3 "$HEAL" "$BHS" | grep -c ': H20 ' || true)" = 0 ] \
   || { echo "heal-board.py --apply beside a marked lane: want the stack fitted, the marked lane untouched"; exit 1; }
 ok "heal-board.py reads a marked lane for H20's stacks: the other lanes get their repairs as unmarked, the marked lane is skipped by name and never written (C and UTF-8)"
+# heal-board.py H20 with a marked lane inside the stack, in both locales. Shaping 20, Proposed 20, Approved 3, Proposed marked: the fit would
+# change the marked lane's weight, so the whole stack is left as written (a skip naming the mark and the lane), every lane file byte-identical
+# after --apply, and a second pass the same. Approved 1 instead and Approved marked: its weight is unchanged by the fit, so its siblings are
+# fitted and a second pass finds nothing
+BHT="$T/bom-stack2.lanework"; bom_pipeline "$BHT"
+bhw() { local f; f=$(lane_of "$BHT" "$1"); awk -v w="$2" '/^stack:/ { next } { print } /^order:/ && !d { print "stack: {weight: " w "}"; d = 1 }' "$f" > "$f.new" && mv "$f.new" "$f"; }
+bhw Shaping 20; bhw Proposed 20; bhw Approved 3; BHTP=$(lane_of "$BHT" Proposed); bomify "$BHTP"; BHTN=$(basename "$(dirname "$BHTP")")
+lanes_sum() { cat "$BHT"/*/index.md | shasum; }
+for L in $BOM_LOCALES; do
+  dry=$(LC_ALL=$L python3 "$HEAL" "$BHT"); l0=$(lanes_sum)
+  { ! grep -q ': H20 ' <<<"$dry" && grep -q "stack weights above 12 with $BHTN starting with a UTF-8 byte-order mark" <<<"$dry"; } \
+    || { echo "heal-board.py H20, marked lane the fit would change ($L): want no repair, a skip naming the mark and the lane:"; echo "$dry"; exit 1; }
+  for pass in 1 2; do
+    out=$(LC_ALL=$L python3 "$HEAL" "$BHT" --apply --model smoke) && [ "$(lanes_sum)" = "$l0" ] && [ "$out" = "$dry" ] \
+      || { echo "heal-board.py --apply pass $pass, marked lane in the stack ($L): want the dry run's lines, every lane file byte-identical:"; echo "$out"; exit 1; }
+  done
+done
+tail -c +4 "$BHTP" > "$BHTP.new" && mv "$BHTP.new" "$BHTP"; bhw Approved 1; bomify "$(lane_of "$BHT" Approved)"
+for L in $BOM_LOCALES; do
+  BHU="$(mktemp -d "$T/bom-stack2-copy.XXXXXX")/B.lanework"; cp -R "$BHT" "$BHU"
+  LC_ALL=$L python3 "$HEAL" "$BHU" --apply --model smoke | grep -q ': H20 ' || { echo "heal-board.py, marked lane unchanged by the fit ($L): want its siblings fitted"; exit 1; }
+  [ "$(LC_ALL=$L python3 "$HEAL" "$BHU" | grep -c ': H20 ' || true)" = 0 ] || { echo "heal-board.py second pass, marked lane unchanged by the fit ($L): want 0 H20 repairs"; exit 1; }
+done
+ok "heal-board.py leaves a stack whole when its fit would change a marked lane (skip naming the mark, nothing written, a second pass the same), and fits it when the marked lane keeps its weight (C and UTF-8)"
 }
 
 sec_discovery() {
