@@ -2,12 +2,9 @@
 schema: 1
 kind: card
 title: "Move the skills to guide v130"
-order: 1024
+order: 142336
 created:  {at: 2026-12-02T21:04:40Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-02T22:22:29Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-02T22:52:27Z
+modified: {at: 2026-12-02T23:18:49Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 ## Problem
 
