@@ -5,8 +5,8 @@ title: "One strict format for a question with options, agreed with the app"
 order: 1024
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-02T00:33:34Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-waiting: {for: anyone, since: 2026-12-02T00:33:46Z, comment: 257fd2d4-635b-4ef6-8b69-7fbf1c373cb8}
-modified: {at: 2026-12-02T00:33:47Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-02T00:38:27Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+waiting: {for: anyone, since: 2026-12-02T00:38:27Z, comment: 257fd2d4-635b-4ef6-8b69-7fbf1c373cb8}
 ---
 Owner direction, 2026-12-02: the skills and the app agree one strict, documented format for a question with options, so that no malformed question lands on a board and the app never misses one. This card holds the format the two sessions agreed. It replaces the looser rule that [Asks no longer need a leading handle once the app draws buttons without one](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/675df1a2-580f-4171-a744-262eca11d380) put on `main`, and absorbs [Every ask leads with a handle again: revert the handle-free default](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/9809ff82-d5fb-4582-b517-3d0454b653a5).
 
