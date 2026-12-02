@@ -1,6 +1,11 @@
 #!/bin/bash
-# Lint a comment before it lands, or one already on a board.   Usage: lint-ask.sh <file>
-#   <file>  a comment index.md (frontmatter + body) or a bare body file (no frontmatter: no `ask` key)
+# Lint a comment before it lands, or the questions already on a board.   Usage: lint-ask.sh <file> | lint-ask.sh --board <board>
+#   <file>   a comment index.md (frontmatter + body) or a bare body file (no frontmatter: no `ask` key)
+#   --board  the sweep's check (work/references/sweep.md): every live comment (<lane>/<card>/comments/<uuid>/index.md, dot folders skipped),
+#            the key only, no prose rules. One line per finding, the path relative to the board:
+#              malformed <path>: <code> at <instance>: <why>     a key that breaks ASK.md (also `unreadable frontmatter` for a keyed file)
+#              look-alike <path>: <why>                         no key, the body reads like a question (migrate/ converts these)
+#            Exit 1 when any line printed, 0 when none, 2 when <board> is no folder.
 # A comment is a question if and only if its frontmatter carries `ask` (the app's Schema/1/ASK.md; references/writing.md § The ask).
 # A question: the key is checked by ask-key.py check, every rule of ASK.md, one line per fault, the line opening with its reason code:
 #   ask-<code> at <instance locator>: <why>            (the fixed list of 14 codes; a malformed key is never rescued by the body)
@@ -14,7 +19,23 @@
 # Exit 0: clean, warnings allowed. Exit 1: a fault or a violation. Exit 2 (message on stderr): no argument, <file> unreadable, or no python3.
 set -u
 HERE="$(dirname "$0")"
-[ $# -eq 1 ] || { echo "usage: lint-ask.sh <file>" >&2; exit 2; }; f=$1
+if [ "${1:-}" = --board ]; then
+  [ $# -eq 2 ] && [ -d "$2" ] || { echo "usage: lint-ask.sh <file> | lint-ask.sh --board <board>" >&2; exit 2; }
+  hit=0
+  for c in "$2"/*/*/comments/*/index.md; do
+    [ -f "$c" ] || continue
+    rel=${c#"$2"/}
+    o=$(bash "$0" "$c") || true
+    while IFS= read -r l; do
+      case "$l" in
+        ask-*|unreadable*) printf 'malformed %s: %s\n' "$rel" "$l"; hit=1 ;;
+        "warning: look-alike: "*) printf 'look-alike %s: %s\n' "$rel" "${l#warning: look-alike: }"; hit=1 ;;
+      esac
+    done <<<"$o"
+  done
+  exit $hit
+fi
+[ $# -eq 1 ] || { echo "usage: lint-ask.sh <file> | lint-ask.sh --board <board>" >&2; exit 2; }; f=$1
 [ -r "$f" ] && [ -f "$f" ] || { echo "lint-ask.sh: no such file: $f" >&2; exit 2; }
 body=$(LC_ALL=C perl -pe 's/^\xEF\xBB\xBF// if $. == 1' < "$f" | awk 'NR==1 && $0 ~ /^---[ \t\r]*$/ {fm=1; next} fm && $0 ~ /^---[ \t\r]*$/ {fm=0; next} !fm')
 first=$(printf '%s\n' "$body" | grep -v '^[[:space:]]*$' | head -1)

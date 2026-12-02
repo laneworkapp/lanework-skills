@@ -7,7 +7,7 @@ A [Lanework](https://laneworkapp.com) board is just a folder of plain directorie
 | skill | what it's for |
 |---|---|
 | `lanework` | the base the others build on: what a board is, reading one, picking the next card by priority, the write rules every board shares, the card lease that marks a card one session is working, healing a damaged board, the default lane sets, and founding a new board with a catalog of common label kinds (priority, component, type, size, platform, round, release, epic) to pick from |
-| `work` | working a board: writing cards and comments, sweeps and triage, starting a card and its lease in one step, farming work to model-tiered subagents, and a lead/fixer/reviewer build cycle |
+| `work` | working a board: writing cards and comments, questions to the owner posted with their answers as an `ask` key the app draws as buttons, and checked so a malformed one never lands, sweeps and triage, starting a card and its lease in one step, farming work to model-tiered subagents, and a lead/fixer/reviewer build cycle |
 | `watch` | a standing watch on one or more boards, responding to changes as they arrive. At start-up it catches up on what happened while no watch ran: comments left unanswered, cards waiting in agent lanes, cards another session holds and leases that have lapsed. It stakes a card before it works one. After its conversation is compacted it re-reads the boards instead of trusting its summary |
 | `discovery` | a guided examination of a project's problem and domain space, run in rounds on a discovery board: questions as cards, rulings in the owner's words, plus the glossary and the ADRs and PDRs the rulings produce, filed as cards in a Decisions lane beside the questions |
 | `plan` | planning an idea too big for one session on a plan board: name the destination, chart the open decisions as ticket cards, then resolve one ticket per session until nothing is left to decide. It produces decisions, not deliverables, and files work cards only when you say so |
@@ -33,16 +33,16 @@ Every script that writes to a board also leaves a small signature file in it, so
 | skill | files | `SKILL.md` words | words an agent reads |
 |---|---|---|---|
 | `lanework` | 10 | 382 | 5,981 |
-| `work` | 16 | 508 | 8,559 |
+| `work` | 16 | 524 | 8,711 |
 | `watch` | 4 | 182 | 2,346 |
-| `discovery` | 14 | 510 | 3,022 |
+| `discovery` | 14 | 510 | 3,044 |
 | `plan` | 9 | 467 | 2,926 |
 | `merge` | 2 | 379 | 2,496 |
 | `migrate` | 2 | 429 | 1,402 |
 | `heal` | 2 | 311 | 897 |
 | `import` | 2 | 406 | 871 |
 
-Measured with `wc -w` on 2026-10-10 (`discovery` on 2026-11-20, `plan` on 2026-11-23, `import` on 2026-11-26, `lanework`, `work` and `watch` on 2026-11-28, `merge` on 2026-11-29, `migrate` on 2026-12-02), over the Markdown an agent reads: `SKILL.md`, references, and the templates it fills in. Scripts, and the templates only a script reads (the lane sets and board bodies passed to `found-board.sh`), are left out: they never enter context.
+Measured with `wc -w` on 2026-10-10 (`plan` on 2026-11-23, `import` on 2026-11-26, `lanework` and `watch` on 2026-11-28, `merge` on 2026-11-29, `migrate`, `work` and `discovery` on 2026-12-02), over the Markdown an agent reads: `SKILL.md`, references, and the templates it fills in. Scripts, and the templates only a script reads (the lane sets and board bodies passed to `found-board.sh`), are left out: they never enter context.
 
 #### `lanework`
 
@@ -64,23 +64,23 @@ Measured with `wc -w` on 2026-10-10 (`discovery` on 2026-11-20, `plan` on 2026-1
 
 | file | words |
 |---|---|
-| `SKILL.md` | 508 |
+| `SKILL.md` | 524 |
 | `references/companions.md` | 265 |
 | `references/evidence.md` | 419 |
 | `references/fixer.md` | 432 |
 | `references/lead.md` | 1,140 |
 | `references/reviewer.md` | 415 |
-| `references/sweep.md` | 917 |
+| `references/sweep.md` | 1,001 |
 | `references/team.md` | 532 |
 | `references/tiers.md` | 97 |
 | `references/traps.md` | 445 |
-| `references/writing.md` | 2,097 |
-| `templates/ask.md` | 345 |
+| `references/writing.md` | 2,156 |
+| `templates/ask.md` | 338 |
 | `templates/farmed-prompt.md` | 247 |
 | `templates/fixer-phase1-report.md` | 236 |
 | `templates/fixer-phase2-report.md` | 136 |
 | `templates/review-verdict.md` | 328 |
-| **total** | **8,559** |
+| **total** | **8,711** |
 
 #### `watch`
 
@@ -98,10 +98,10 @@ Measured with `wc -w` on 2026-10-10 (`discovery` on 2026-11-20, `plan` on 2026-1
 |---|---|
 | `SKILL.md` | 510 |
 | `references/board.md` | 353 |
-| `references/conduct.md` | 157 |
+| `references/conduct.md` | 166 |
 | `references/corners.md` | 171 |
 | `references/records.md` | 573 |
-| `references/rounds.md` | 381 |
+| `references/rounds.md` | 394 |
 | `templates/fact-card.md` | 49 |
 | `templates/glossary.md` | 46 |
 | `templates/lanes.md` | 379 |
@@ -110,7 +110,7 @@ Measured with `wc -w` on 2026-10-10 (`discovery` on 2026-11-20, `plan` on 2026-1
 | `templates/record.md` | 91 |
 | `templates/ruling.md` | 84 |
 | `templates/topic-card.md` | 66 |
-| **total** | **3,022** |
+| **total** | **3,044** |
 
 #### `plan`
 
