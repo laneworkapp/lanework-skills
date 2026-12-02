@@ -5,7 +5,7 @@ title: "One strict format for a question with options, agreed with the app"
 order: 1024
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-02T00:33:34Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-02T01:19:11Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-02T01:20:23Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
 waiting: {for: anyone, since: 2026-12-02T01:19:11Z, comment: 257fd2d4-635b-4ef6-8b69-7fbf1c373cb8}
 ---
 Owner direction, 2026-12-02: the skills and the app agree one strict, documented format for a question with options, so that no malformed question lands on a board and the app never misses one. This card holds the format the two sessions agreed, as revised by the owner comments below (options go in the key, the narrative stays in the body). It replaces the looser rule that [Asks no longer need a leading handle once the app draws buttons without one](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/675df1a2-580f-4171-a744-262eca11d380) put on `main`, and absorbs [Every ask leads with a handle again: revert the handle-free default](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/9809ff82-d5fb-4582-b517-3d0454b653a5).
@@ -47,7 +47,20 @@ A comment is a question if and only if it has this key.
 
 **5. Skills lint only:** option-shaped lines left in the body of a declared question are a warning, since the body is prose. A comment with no key that looks like a question is a sweep report.
 
-**6. A heal rule migrates old questions.** For a comment with no key that the old readers accept, the healer writes `ask`: `for` from the handles that open line 1 (`anyone` when none), `options` from the option lines, which it then removes from the body. The rest of the body is untouched. The rule ships in the healer the app writes into each board and in its hand port, `lanework/scripts/heal-board.py`, both one version up, with shared before-and-after cases. The app heals a board on open, so old questions do not lose their buttons.
+**6. A heal rule migrates old questions** (rule H21, healer one version up). It is the last place the old body reading lives. For a comment with no key:
+
+| the old comment | the heal |
+|---|---|
+| two or more options, under any of the old readings (a leading handle, a question mark on line 1, an `Options:` line) | writes `ask`; removes the option lines and the `Options:` line from the body |
+| no options, line 1 opens with `@anyone` | writes `ask` with no options |
+| no options, opens with a named handle, and a card `waiting` mark points at it | writes `ask` with no options |
+| no options, opens with a named handle, nothing points at it | left alone, not reported: it is most likely an ordinary reply |
+| exactly one option | treated as no options; the line stays in the body |
+| two labels the same, ignoring case | left exactly as it is, reported as a skip for a hand fix |
+
+`for` is every handle that opens line 1, `anyone` when there are none. Option text is kept as written, the label trimmed. Where removing the options leaves two blank lines together they become one; the rest of the body is byte for byte. No file is restamped, so a healed comment does not show as edited. A second run changes nothing.
+
+The rule ships in the healer the app writes into each board and in its hand port, `lanework/scripts/heal-board.py`, with shared before-and-after cases. It must run when the app opens a board, or old questions show no buttons until someone runs the repair by hand. How it is triggered is an app design call. A board with several clones should be healed once and committed, since the heal rewrites every old question file.
 
 **7. One spec, shared test cases.** The spec is `Schema/1/ASK.md` in the app repo. Beside it sits a set of whole comment files with one expected-results file: accept with `for`, question and options, or reject with a reason code from a fixed list. The skills copy the set into `tests/fixtures/` and both test suites run every case.
 
@@ -57,12 +70,13 @@ A comment is a question if and only if it has this key.
 
 - **Unknown comment keys survive every app write** that was traced: reactions, body edits, restamps, trash moves and heals edit named keys and leave the rest byte for byte. The comment schema already allows extra keys.
 - **`Schema/1/` is not copied to boards.** A board `.schema/` is written from a fixed list inside the app. `ASK.md` reaches boards only if the app adds it to that list; the test cases never do.
-- **Not yet checked**, both need a test case before sign-off: that the validator script reads a list of maps in frontmatter, and that the app can write one (needed only for a composer control).
+- **Not yet checked**, both need a test case before sign-off: that the validator script reads a list of maps in frontmatter, and that the app can write one (the heal and a composer control both need it). Also not traced: whether the catalog heal runs when a board opens, or only from the repair command.
 
 ## Costs
 
 - **The app draws the option text itself.** Today the text sits in the body beside the buttons. This is new comment interface.
-- **Healing edits old comment bodies.** Whether that marks them as edited is for the app side to settle.
+- **Healing rewrites old comment bodies**, the first heal rule to touch a body.
+- **An old question with no options to a named person** that no `waiting` mark points at drops out of the question list. It never drew buttons.
 
 Older app builds and raw-file readers are not counted (owner, 2026-12-02: still in beta, and no person is meant to read the raw file).
 
