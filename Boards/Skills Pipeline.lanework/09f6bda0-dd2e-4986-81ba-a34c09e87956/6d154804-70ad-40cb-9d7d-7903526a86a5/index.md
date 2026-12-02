@@ -2,10 +2,13 @@
 schema: 1
 kind: card
 title: "A card or lane file that starts with a byte-order mark reads with no title and no order"
-order: 1024
+order: 4096
 labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-02T10:49:54Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-02T12:28:09Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-02T12:29:28Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+claimed:
+  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
+  until: 2026-12-02T12:59:26Z
 ---
 Found while building [The arm pass skips a comment file that starts with a byte-order mark](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/2893395d-b7eb-4fba-8a8e-d6d519b5eeb3), and left out of that card as outside its scope.
 
