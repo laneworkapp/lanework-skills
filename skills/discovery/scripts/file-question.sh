@@ -6,14 +6,14 @@
 # on any other board the title is `Q<n>: <title>` from the highest across all lanes, as before. Card frontmatter from templates/question-card.md,
 # body from --body, `## Depends on` appended from --depends; Asked's card-defaults labels are unioned in. Two comments, 1s apart: founding
 # record (--why, no handle), then the ask (`waiting.comment` points at it), for the board's ask handle (lib.sh ask_handle; `human` when it
-# has none), its options the `## Options` bullets of --body (`- <Label>: <text>`) then the standing Recap, checked by work's ask-key.py.
-# At lib.sh ASK_KEY_ONLY_GUIDE or later: a question by its `ask` key (ask-key.py emit), the body prose: --ask F, else built from --body
+# has none), its options the `## Options` bullets of --body (`- <Label>: <text>`) then the standing Recap.
+# At lib.sh ASK_KEY_ONLY_GUIDE or later: a question by its `ask` key (ask-key.py emit, which checks the options), the body prose: --ask F, else built from --body
 # (first paragraph, first sentence of Recommended, matching "If no answer"). Below it, no key: the built body opens `@<handle>` and carries
 # the options as an `Options:` line and bullets (--ask F is then used as written). Linted with work's lint-ask.sh (warns, never aborts).
 # At the gate an --ask body that opens with a handle or carries an options block (lint-ask.sh --writing) is refused: exit 1, nothing written.
-# Exit 1, nothing written: the key refused (ask-key.py's reason codes on stdout: one option, a bad or repeated label, an empty text).
+# Exit 1, nothing written, at the gate only: the key refused (ask-key.py's reason codes on stdout: one option, a bad or repeated label, an empty text).
 # Exit 2, nothing written: usage (a missing positional, flag or flag value, an unknown flag, no --round, an unreadable --body or --ask, no model (--model, else CLAUDE_MODEL)).
-# Exit 1, nothing written: not a board, no Asked lane, a brace in the stamp values, work's ask-key.py missing.
+# Exit 1, nothing written: not a board, no Asked lane, a brace in the stamp values, work's ask-key.py missing at the gate.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lib.sh"
 TEMPLATES="$(cd "$(dirname "${BASH_SOURCE[0]}")/../templates" && pwd)"
@@ -80,10 +80,13 @@ build_ask() {
   printf 'Recommended: %s\nIf no answer: %s\nContext: body.\n' "$rec" "$def"
 }
 
-[ -f "$ASK_KEY" ] || { echo "file-question.sh: no work/scripts/ask-key.py beside discovery; nothing written" >&2; exit 1; }
-KA=(--for "$HANDLE")
-while IFS= read -r o; do [ -z "$o" ] || KA+=(--option "$(printf '%s' "$o" | sed -E 's/^-[[:space:]]+//')"); done < <(section_of "$BODY_FILE" Options | tr -d '\r' | grep -E '^-[[:space:]]' || true)
-ASK_BLOCK=$(python3 -I -B "$ASK_KEY" emit "${KA[@]}" --recap) || { printf '%s\n' "$ASK_BLOCK"; echo "file-question.sh: the --body Options make a malformed ask key (reason codes above); nothing written" >&2; exit 1; }
+ASK_BLOCK=""
+if key_only_asks "$BOARD"; then   # the key is written only at the gate; below it the old form, linted as v0.12.0 linted it (warnings only)
+  [ -f "$ASK_KEY" ] || { echo "file-question.sh: no work/scripts/ask-key.py beside discovery; nothing written" >&2; exit 1; }
+  KA=(--for "$HANDLE")
+  while IFS= read -r o; do [ -z "$o" ] || KA+=(--option "$(printf '%s' "$o" | sed -E 's/^-[[:space:]]+//')"); done < <(section_of "$BODY_FILE" Options | tr -d '\r' | grep -E '^-[[:space:]]' || true)
+  ASK_BLOCK=$(python3 -I -B "$ASK_KEY" emit "${KA[@]}" --recap) || { printf '%s\n' "$ASK_BLOCK"; echo "file-question.sh: the --body Options make a malformed ask key (reason codes above); nothing written" >&2; exit 1; }
+fi
 
 NOW=$(now_utc); BY=$(by_of "$NAME" "$MODEL" "$SESSION")
 CARD_ID=$(uuid); FOUND_ID=$(uuid); ASK_ID=$(uuid)

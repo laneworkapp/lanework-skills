@@ -1,10 +1,11 @@
 #!/bin/bash
 # Lint a comment before it lands, or the questions already on a board.
-# Usage: lint-ask.sh [--writing] <file> [<board>] | lint-ask.sh --board <board>
+# Usage: lint-ask.sh [--writing] <file> [<board>] | lint-ask.sh --board <board> | lint-ask.sh --v012 <file> [<board>]
 #   <file>     a comment index.md (frontmatter + body) or a bare body file (no frontmatter: no `ask` key)
 #   <board>    the board it lands on (its guide line sets lanework/scripts/lib.sh ASK_KEY_ONLY_GUIDE's gate)
 #   --writing  a writer is about to post this question (post-ask.sh, post-comment.sh --ask, discovery's file-question.sh): the two body
 #              shapes below are refused (`body-shape:` lines, exit 1) instead of warned
+#   --v012     the v0.12.0 lint alone, whatever the key or the gate (post-ask.sh below the gate runs it on the body as v0.12.0 did)
 #   --board    the sweep's check (work/references/sweep.md): every live comment (<lane>/<card>/comments/<uuid>/index.md, dot folders skipped).
 #              One line per finding, the path relative to the board; prose rules are not applied:
 #                malformed <path>: <line>     a comment with a top-level `ask` key that breaks ASK.md, or whose frontmatter cannot be read
@@ -16,7 +17,9 @@
 #     a question. ask-key.py check, every rule of the app's Schema/1/ASK.md, one line per fault: `ask-<code> at <locator>: <why>` (the 14
 #     codes). Then the body's prose by the skills' rules: under 80 words, one `?`, no em-dash or semicolon, no hedging, a blank line after any
 #     list, every bare eight-hex card id linked. Body shapes (warnings; refused under --writing):
-#       an opening handle: the first non-blank body line starts `@` and a handle character      -> name people with --for
+#       an opening handle: the first non-blank body line starts `@<handle>` then a colon, a comma, whitespace or the end, unless the
+#       next word ends in a colon (`@Observable models:`, `@2x assets:` are prose)                -> name people with --for
+#       a byte-order mark (U+FEFF) opening the body                                              -> write the body without it
 #       an options block: a line that is `Options:` (spaces around allowed), then, after blank lines, a list line (`- `, `* `, `+ `, `1.`,
 #       `1)`); or a line that is exactly `- Recap: Explain this in plain terms first`           -> give options with --option
 #     An ordinary bullet list in the prose, `- Label: text` lines included, is neither. Warning only: options that do not end with the
@@ -32,7 +35,7 @@
 set -u
 HERE="$(dirname "$0")"
 . "$HERE/../../lanework/scripts/lib.sh"
-USAGE="usage: lint-ask.sh [--writing] <file> [<board>] | lint-ask.sh --board <board>"
+USAGE="usage: lint-ask.sh [--writing] <file> [<board>] | lint-ask.sh --board <board> | lint-ask.sh --v012 <file> [<board>]"
 # has_ask_line <file>: a top-level `ask` key line inside the frontmatter (line 1 `---` once trailing whitespace is dropped), any quoting
 has_ask_line() { LC_ALL=C awk 'NR == 1 { sub(/^\xEF\xBB\xBF/, ""); if ($0 !~ /^---[ \t\r]*$/) exit 1; fm = 1; next }
   fm && /^---[ \t\r]*$/ { exit !f } fm && /^["\x27]?ask["\x27]?[ \t]*:/ { f = 1 } END { exit !f }' "$1"; }
@@ -69,13 +72,11 @@ if [ "${1:-}" = --board ]; then
   done
   exit $hit
 fi
-writing=0; [ "${1:-}" != --writing ] || { writing=1; shift; }
+writing=0; v012=0
+case "${1:-}" in --writing) writing=1; shift ;; --v012) v012=1; shift ;; esac
 [ $# -eq 1 ] || [ $# -eq 2 ] || { echo "$USAGE" >&2; exit 2; }; f=$1; board=${2:-}
 [ -z "$board" ] || [ -d "$board" ] || { echo "lint-ask.sh: not a board folder: $board" >&2; exit 2; }
 [ -r "$f" ] && [ -f "$f" ] || { echo "lint-ask.sh: no such file: $f" >&2; exit 2; }
-if [ "$(head -c 3 "$f" | od -An -tx1 | tr -d ' \n')" = efbbbf ]; then
-  echo "byte-order mark: the file opens with a UTF-8 byte-order mark; the app refuses it (byte-order-mark): write it without one"; exit 1
-fi
 
 # old_lint: the v0.12.0 lint-ask.sh, unchanged from its `[ -r "$f" ]` line on (one key-less comment on a board below the gate)
 old_lint() {
@@ -182,6 +183,10 @@ done
 exit $v
 }
 
+if [ "$v012" = 1 ]; then ( old_lint ); exit $?; fi
+if [ "$(head -c 3 "$f" | od -An -tx1 | tr -d ' \n')" = efbbbf ]; then
+  echo "byte-order mark: the file opens with a UTF-8 byte-order mark; the app refuses it (byte-order-mark): write it without one"; exit 1
+fi
 krc=3; keyout=""
 if has_ask_line "$f"; then   # the reader decides; a line the awk test took for the key that the reader does not (a continuation line) is no key
   keyout=$(python3 -I -B "$HERE/ask-key.py" check "$f"); krc=$?
@@ -200,7 +205,10 @@ v=0; say() { echo "$1"; v=1; }
 [ -z "$keyout" ] || while IFS=$'\t' read -r code inst msg; do say "$code at $inst: $msg"; done <<<"$keyout"
 # body shapes: warned, refused under --writing
 shape() { if [ "$writing" = 1 ]; then say "body-shape: $1"; else echo "warning: $1"; fi; }
-if printf '%s\n' "$first" | grep -q -E '^[[:space:]]*@[[:alnum:]_-]'; then
+if printf '%s\n' "$first" | LC_ALL=C grep -q '^'$'\xef\xbb\xbf'; then
+  shape "the body opens with a byte-order mark (U+FEFF); write it without one"
+fi
+if printf '%s\n' "$first" | grep -q -E '^[[:space:]]*@[[:alnum:]_-]+([:,]|[[:space:]]|$)' && ! printf '%s\n' "$first" | grep -q -E '^[[:space:]]*@[[:alnum:]_-]+[[:space:]]+[^[:space:]:]+:'; then
   shape "the body opens with a handle; name who is asked with --for (ask.for), never in the body"
 fi
 if printf '%s\n' "$body" | awk '{ sub(/\r$/, "") }

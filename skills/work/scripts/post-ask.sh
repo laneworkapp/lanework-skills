@@ -7,9 +7,11 @@
 # never both), `options` from --option in order, split at the first colon, the label as given and the text with its leading spaces dropped.
 # With options, the standing `Recap: Explain this in plain terms first` is added last unless the last --option is already it. One
 # --option is refused (one option is not a choice), and so is any option the key's rules refuse (ask-key.py prints the reason codes).
-# Below the gate (the guide: older builds draw no buttons for the key) it writes the old form instead, no key: each --for handle `@`-named
-# at the start of line 1 (a line 1 that already opens with handles must name every --for one, else refused), the options as an `Options:`
-# line and `- <Label>: <text>` lines, Recap last, after line 1; the options are refused by the same key rules first.
+# Below the gate (the guide: older builds draw no buttons for the key) it writes the old form instead, no key, and checks it as v0.12.0
+# did: every --for handle on the body's first non-blank line, then lint-ask.sh --v012 on the body, against the board and alone. With no
+# --option (v0.12.0's call) the body is written byte for byte. With --option the options are refused by the key rules first, then follow
+# line 1 as `Options:` and `- <Label>: <text>` lines, Recap last, in the body's own line ends; each --for handle line 1 does not already
+# address is put at its start; a body opening with a byte-order mark is refused.
 # At the gate a body that opens with a handle or carries an options block is refused (lint-ask.sh --writing names --for and --option).
 # Every refusal comes before anything is written. Then the whole comment is linted (lint-ask.sh: the key, and the body's prose; its
 # warnings are printed and post anyway), the clock waits until it is at least one second past the card's newest comment (a record
@@ -65,35 +67,47 @@ KA=(); for h in "${FORS[@]}"; do KA+=(--for "$h"); done
 for o in ${OPTS[@]+"${OPTS[@]}"}; do KA+=(--option "$o"); done
 STAGE=$(mktemp -d "${TMPDIR:-/tmp}/work-ask.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
 python3 -I -B "$HERE/ask-key.py" emit "${KA[@]}" --recap > "$STAGE/ask.yml" || { cat "$STAGE/ask.yml"; echo "post-ask.sh: the ask key is refused (reason codes above); nothing written" >&2; exit 1; }
-if key_only_asks "$BOARD"; then KEYF="$STAGE/ask.yml"; cp "$BODY" "$STAGE/body.md"
-else   # below the gate: the old form, no key (older builds draw no buttons for it): the handles lead line 1, the options follow it as lines
+if key_only_asks "$BOARD"; then
+  KEYF="$STAGE/ask.yml"; cp "$BODY" "$STAGE/body.md"
+  # the whole comment as it will land, linted before the clock wait: a refusal writes nothing
+  comment_file "$STAGE/lint.md" "$(now_utc)" "$(by_of "$NAME" "$MODEL" "$SESSION")" "$REPLY" "$KEYF" < "$STAGE/body.md"
+  LO=$("$HERE/lint-ask.sh" --writing "$STAGE/lint.md" "$BOARD") || { printf '%s\n' "$LO"; echo "post-ask.sh: the question fails lint-ask.sh; nothing written" >&2; exit 1; }
+else   # below the gate: the old form, no key (older builds draw no buttons for it), checked as v0.12.0 checked it
   KEYF=""
-  python3 -I - "$BODY" "$STAGE/body.md" "${FORS[@]}" -- ${OPTS[@]+"${OPTS[@]}"} <<'PY' || { echo "post-ask.sh: the body's first line does not address every --for handle; nothing written" >&2; exit 1; }
+  if [ "${#OPTS[@]}" -eq 0 ]; then cp "$BODY" "$STAGE/body.md"   # v0.12.0's call: the body is written byte for byte
+  else   # --option given: the options follow line 1 as `- Label: text` lines, Recap last; each --for handle that line 1 does not
+         # already address (v0.12.0's test below) is put at its start. A body opening with a byte-order mark is refused.
+    python3 -I -B - "$BODY" "$STAGE/body.md" "${FORS[@]}" -- "${OPTS[@]}" <<'PY' || { echo "post-ask.sh: the body opens with a byte-order mark (U+FEFF) or has no text; nothing written" >&2; exit 1; }
 import re, sys
 src, dst = sys.argv[1], sys.argv[2]; rest = sys.argv[3:]; cut = rest.index("--"); fors, opts = rest[:cut], rest[cut + 1:]
-lines = open(src, encoding="utf-8", errors="surrogateescape").read().split("\n")
+raw = open(src, "rb").read()
+if raw.startswith(b"\xef\xbb\xbf"): sys.exit(1)
+lines = raw.decode("utf-8", "surrogateescape").split("\n")   # bytes kept: a CR stays where it was
 i = next((n for n, l in enumerate(lines) if l.strip()), None)
 if i is None: sys.exit(1)
-if re.match(r"\s*@[A-Za-z0-9_-]", lines[i]):
-    for h in fors:
-        if not re.search(r"(^|[^A-Za-z0-9_])@" + re.escape(h) + r"([^A-Za-z0-9_-]|$)", lines[i], re.I): sys.exit(1)
-else:
-    lines[i] = " ".join("@" + h for h in fors) + " " + lines[i]
-if opts:
-    block = ["", "Options:"]
-    for o in opts:
-        label, text = o.split(":", 1)
-        block.append("- %s: %s" % (label, text.lstrip(" \t")))
-    if (opts[-1].split(":", 1)[0], opts[-1].split(":", 1)[1].lstrip(" \t")) != ("Recap", "Explain this in plain terms first"):
-        block.append("- Recap: Explain this in plain terms first")
-    if i + 1 < len(lines) and lines[i + 1].strip(): block.append("")
-    lines[i + 1:i + 1] = block
-open(dst, "w", encoding="utf-8", errors="surrogateescape").write("\n".join(lines))
+missing = [h for h in fors if not re.search(r"(^|[^A-Za-z0-9_])@" + re.escape(h) + r"([^A-Za-z0-9_-]|$)", lines[i], re.I)]
+if missing: lines[i] = " ".join("@" + h for h in missing) + " " + lines[i]
+eol = "\r" if lines[i].endswith("\r") else ""
+block = ["", "Options:"]
+for o in opts:
+    label, text = o.split(":", 1)
+    block.append("- %s: %s" % (label, text.lstrip(" \t")))
+if (opts[-1].split(":", 1)[0], opts[-1].split(":", 1)[1].lstrip(" \t")) != ("Recap", "Explain this in plain terms first"):
+    block.append("- Recap: Explain this in plain terms first")
+if i + 1 < len(lines) and lines[i + 1].strip(): block.append("")
+lines[i + 1:i + 1] = [l + eol for l in block]
+open(dst, "wb").write("\n".join(lines).encode("utf-8", "surrogateescape"))
 PY
+  fi
+  # v0.12.0's checks, unchanged: every --for handle on the first non-blank line, then its lint on the body, against the board and alone
+  first=$(grep -v '^[[:space:]]*$' "$STAGE/body.md" | head -1 || true)
+  for h in "${FORS[@]}"; do
+    printf '%s\n' "$first" | grep -q -i -E "(^|[^[:alnum:]_])@$h([^[:alnum:]_-]|$)" || { echo "post-ask.sh: the body's first line does not address @$h; nothing written" >&2; exit 1; }
+  done
+  for b in "$BOARD" ""; do
+    "$HERE/lint-ask.sh" --v012 "$STAGE/body.md" ${b:+"$b"} || { echo "post-ask.sh: the body fails lint-ask.sh; nothing written" >&2; exit 1; }
+  done
 fi
-# the whole comment as it will land, linted before the clock wait: a refusal writes nothing
-comment_file "$STAGE/lint.md" "$(now_utc)" "$(by_of "$NAME" "$MODEL" "$SESSION")" "$REPLY" "$KEYF" < "$STAGE/body.md"
-LO=$("$HERE/lint-ask.sh" ${KEYF:+--writing} "$STAGE/lint.md" "$BOARD") || { printf '%s\n' "$LO"; echo "post-ask.sh: the question fails lint-ask.sh; nothing written" >&2; exit 1; }
 
 # newest: the latest created.at second among the card's comments (flow or block form), as epoch; 0 when none
 newest() {
