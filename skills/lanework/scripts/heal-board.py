@@ -65,7 +65,8 @@ A value a repair would drop where no card can hold the record (a board or lane, 
 settings: H03, H04, H05, H15, H16) is left as written, as a `skip` line. Also listed as `skip`, never
 rewritten: a file that can't be read or parsed, a title that reads as null, carries ` #` (YAML reads
 the rest as a comment) or isn't a scalar, and a file that starts with a UTF-8 byte-order mark (read
-through, so the board's label definitions and a lane's stack settings still count; never healed).
+through, so the board's label definitions and a lane's stack settings still count; never healed, and a stack
+whose fit would change a marked lane's weight is left as written whole).
 
 Every rewritten list or mapping comes back in the compact form, and a comment on its key's line
 stays on it. Known limitations: every string in it comes back double-quoted, untouched entries
@@ -1630,8 +1631,8 @@ class Heal:
                 spelled = stack.get("weight") if isinstance(stack, dict) else None
                 if (isinstance(spelled, int) and not isinstance(spelled, bool) and spelled == w) or (w == 1 and spelled is None):
                     continue
-                if doc.bom:
-                    continue   # a marked lane: never written (its own skip line); its siblings are fitted as on an unmarked board
+                if doc.bom:   # never written, and fitting its siblings alone would break the stack's proportions: the whole run stays
+                    why = "with %s starting with a UTF-8 byte-order mark (save it without the mark, then heal again)" % l["name"]; break
                 if doc.count("stack") > 1:
                     why = "with `stack` written twice in %s" % l["name"]; break
                 text = None
