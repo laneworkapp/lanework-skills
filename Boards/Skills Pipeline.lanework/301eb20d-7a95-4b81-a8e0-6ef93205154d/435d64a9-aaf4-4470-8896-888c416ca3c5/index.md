@@ -2,11 +2,10 @@
 schema: 1
 kind: card
 title: "One strict format for a question with options, agreed with the app"
-order: 1024
+order: 4096
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-02T00:33:34Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-02T01:37:52Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-waiting: {for: anyone, since: 2026-12-02T01:37:52Z, comment: 257fd2d4-635b-4ef6-8b69-7fbf1c373cb8}
+modified: {at: 2026-12-02T01:42:41Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
 ---
 Owner direction, 2026-12-02: the skills and the app agree one strict, documented format for a question with options, so that no malformed question lands on a board and the app never misses one. This card holds the format the two sessions agreed, as revised by the owner comments below (options go in the key, the narrative stays in the body). It replaces the looser rule that [Asks no longer need a leading handle once the app draws buttons without one](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/675df1a2-580f-4171-a744-262eca11d380) put on `main`, and absorbs [Every ask leads with a handle again: revert the handle-free default](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/9809ff82-d5fb-4582-b517-3d0454b653a5).
 
@@ -35,7 +34,7 @@ ask:
 
 A comment is a question if and only if it has this key.
 
-**2. The body is the question in plain prose. Nothing in it is parsed**, by the app or by the validator. The retired readings (`- Label: text` lines, the `Options:` line, the bare question mark) mean nothing in a declared question.
+**2. The body is the question in plain prose, with no handle. Nothing in it is parsed**, by the app or by the validator. The app shows who is asked from `ask.for`. The retired readings (`- Label: text` lines, the `Options:` line, the bare question mark) mean nothing in a declared question.
 
 **3. The key is the only reading.** The app drops both body readers (owner, 2026-12-02: no compatibility mode in the thread machinery). A malformed key draws a "malformed question" marker and no buttons.
 
@@ -43,16 +42,17 @@ A comment is a question if and only if it has this key.
 
 - The schema carries what it can: required fields, the label pattern, non-empty text.
 - A validator rule carries the rest: none or two-plus options, unique labels.
-- `post-ask.sh` writes the key itself, option text always as a double-quoted string, so a colon, a hash or a quote cannot break it. A scripted question cannot land malformed.
+- `lint-ask.sh` checks the key against every rule here before `post-ask.sh` writes anything, and `post-ask.sh` writes the key itself, option text always as a double-quoted string, so a colon, a hash or a quote cannot break it. A scripted question cannot land malformed.
+- The sweep runs the same check over questions already on a board, so one written by hand is reported.
 
-**5. Skills lint only:** option-shaped lines left in the body of a declared question are a warning, since the body is prose. A comment with no key that looks like a question is a sweep report.
+**5. Skills lint only:** option-shaped lines or an opening handle left in the body of a declared question are a warning, since the body is prose. A comment with no key that looks like a question is a sweep report.
 
 **6. A migration converts old questions** (owner, 2026-12-02: a script in a new `migrate` skill, nothing in the app, not a heal rule). It is built on [A migrate skill that converts old questions to the ask key](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/cd96925a-3b2b-4594-a2ee-ff1be648e6a5) and is the last place the old body reading lives. For a comment with no key:
 
 | the old comment | the migration |
 |---|---|
-| two or more options, under any of the old readings (a leading handle, a question mark on line 1, an `Options:` line) | writes `ask`; removes the option lines and the `Options:` line from the body |
-| no options, line 1 opens with `@anyone` | writes `ask` with no options |
+| two or more options, under any of the old readings (a leading handle, a question mark on line 1, an `Options:` line) | writes `ask`; removes the option lines, the `Options:` line and the opening handles from the body |
+| no options, line 1 opens with `@anyone` | writes `ask` with no options; removes the opening handle |
 | no options, opens with a named handle, and a card `waiting` mark points at it | writes `ask` with no options |
 | no options, opens with a named handle, nothing points at it | left alone, not reported: it is most likely an ordinary reply |
 | exactly one option | treated as no options; the line stays in the body |
@@ -112,13 +112,14 @@ Also `tests/fixtures/` (the shared cases), `tests/smoke.sh`, `README.md`, `CHANG
 
 The app side: its own card for the spec, the schema and validator rule, dropping the body readers, the option and marker interface, and the guide text. Nothing there is started.
 
-## Open, for the owner
+## Rulings (owner, 2026-12-02)
 
-- **Questions typed by a person in the app composer.** See the ask on this card. With the body readers gone, a typed question gets buttons only if the composer writes the key.
-- **The handle in the body.** `ask.for` now says who is asked. Either that alone satisfies "a handle is a required part of a question", or the body must still open with the same `@handle`. Recommended: `ask.for` is the authority, and skill scripts still open the body with the handle as a plain mention, so the mention notifies. The app and validator do not compare the two; the skills lint does.
-- **New app interface:** drawing option text, and the "malformed question" marker.
-- **Release order.** 0.13.0 either waits for a guide version that carries the format, or ships first with the handle rule restored and the key in the release after.
+- **No composer control.** A question typed in the app is a plain comment.
+- **The key alone is the handle.** No handle in the body; the app shows `ask.for`.
+- **The app handles a malformed question; the skills get a check** that stops one being written and reports one already on a board.
+- **0.13.0 waits for this format.** The revert card is not needed.
+- Older app builds and raw-file readers are not a concern. No compatibility mode in the app. The conversion is a skills script, nothing in the app.
 
 ## Recommendation
 
-Sign the format off, then let the app card lead: spec, schema and cases first, skills build against them. Ship 0.13.0 first.
+Approve. The build starts once the app card has written the spec and the shared cases, and a guide version carries the format. 0.13.0 is cut when this card and the migrate skill card are both merged.
