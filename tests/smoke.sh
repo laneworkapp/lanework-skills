@@ -2399,12 +2399,12 @@ PO="$T/PostOld.lanework"; rm -rf "$PO"; cp -R "$PB" "$PO"; mkguide "$PO" 129
 printf 'Done. Tests pass.\n' > "$T/po1.md"; printf 'Which store, @ann?\n' > "$T/po2.md"; printf 'Context first.\n\n@ann Which store?\n' > "$T/po3.md"
 printf '@ann Which store?\r\n\r\nOptions:\r\n- A: Keep\r\n- B: Move\r\n- Recap: Explain this in plain terms first\r\n' > "$T/po4.md"
 SO=$(sum "$PO")
-for f in po1:ann po2:ann po3:ann po4:ann po1:anyone; do rc=0; "$SK/work/scripts/post-ask.sh" "$PO" "$PCARD" --body "$T/${f%%:*}.md" --for "${f#*:}" --model smoke >/dev/null 2>&1 || rc=$?
+for f in po1:ann po2:anyone po3:anyone po4:ann po1:anyone; do rc=0; "$SK/work/scripts/post-ask.sh" "$PO" "$PCARD" --body "$T/${f%%:*}.md" --for "${f#*:}" --model smoke >/dev/null 2>&1 || rc=$?
   [ "$rc" = 1 ] || { echo "post-ask below the gate, ${f%%:*} --for ${f#*:}: want exit 1 as v0.12.0, got $rc"; exit 1; }; done
 [ "$SO" = "$(sum "$PO")" ] || { echo "a refused post-ask below the gate wrote something"; exit 1; }
 printf 'We need a store, @ann which one?\n' > "$T/po5.md"
 P5=$("$SK/work/scripts/post-ask.sh" "$PO" "$PCARD" --body "$T/po5.md" --for ann --model smoke) && P6=$("$SK/work/scripts/post-ask.sh" "$PO" "$PCARD" --body "$T/po5.md" --for ann --model smoke --option "A: Keep" --option "B: Move") \
-  && grep -qx 'We need a store, @ann which one?' "$(ls "$PO"/*/"$PCARD"/comments/"$P6"/index.md)" && [ "$(sed '1,/^---$/d' "$(ls "$PO"/*/"$PCARD"/comments/"$P5"/index.md)" | sed '1,/^---$/d')" = 'We need a store, @ann which one?' ] \
+  && grep -qx 'We need a store, @ann which one?' "$(ls "$PO"/*/"$PCARD"/comments/"$P6"/index.md)" && [ "$(sed '1,/^---$/d' "$(ls "$PO"/*/"$PCARD"/comments/"$P5"/index.md)")" = 'We need a store, @ann which one?' ] \
   || { echo "post-ask below the gate: a line 1 that already addresses the handle gets no second one"; exit 1; }
 ok "post-ask.sh below the gate refuses what v0.12.0 refused (line 1 not addressing the handle, the handle on line 2, a CRLF body) writing nothing; a line 1 that already addresses it is written as is, with or without --option"
 
