@@ -1,11 +1,15 @@
 #!/bin/bash
 # post-ask.sh: post one question and set the card's `waiting` to it, in one step.
 # usage: post-ask.sh <board> <card-uuid> --body F --model m --for <handle|anyone> [--for <handle>]... [--option "<Label>: <text>"]... [--name n] [--session s] [--in-reply-to u]
-# F = the question's body, prose (work/templates/ask.md): no handle, no option lines. The script writes the `ask` key itself
+# F = the question's body, prose (work/templates/ask.md): no handle, no option lines. On a board at lib.sh ASK_KEY_ONLY_GUIDE or later the
+# script writes the `ask` key itself
 # (ask-key.py emit, the writer form of the app's ASK.md): `for` from --for (required, no default: `anyone`, or one or more people's handles,
 # never both), `options` from --option in order, split at the first colon, the label as given and the text with its leading spaces dropped.
 # With options, the standing `Recap: Explain this in plain terms first` is added last unless the last --option is already it. One
 # --option is refused (one option is not a choice), and so is any option the key's rules refuse (ask-key.py prints the reason codes).
+# Below the gate (the guide: older builds draw no buttons for the key) it writes the old form instead, no key: each --for handle `@`-named
+# at the start of line 1 (a line 1 that already opens with handles must name every --for one, else refused), the options as an `Options:`
+# line and `- <Label>: <text>` lines, Recap last, after line 1; the options are refused by the same key rules first.
 # Every refusal comes before anything is written. Then the whole comment is linted (lint-ask.sh: the key, and the body's prose; its
 # warnings are printed and post anyway), the clock waits until it is at least one second past the card's newest comment (a record
 # posted just before), the comment is posted through post-comment.sh --ask (clock stamp, same-second refusal), and the card's
@@ -60,9 +64,35 @@ KA=(); for h in "${FORS[@]}"; do KA+=(--for "$h"); done
 for o in ${OPTS[@]+"${OPTS[@]}"}; do KA+=(--option "$o"); done
 STAGE=$(mktemp -d "${TMPDIR:-/tmp}/work-ask.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
 python3 -I "$HERE/ask-key.py" emit "${KA[@]}" --recap > "$STAGE/ask.yml" || { cat "$STAGE/ask.yml"; echo "post-ask.sh: the ask key is refused (reason codes above); nothing written" >&2; exit 1; }
+if key_only_asks "$BOARD"; then KEYF="$STAGE/ask.yml"; cp "$BODY" "$STAGE/body.md"
+else   # below the gate: the old form, no key (older builds draw no buttons for it): the handles lead line 1, the options follow it as lines
+  KEYF=""
+  python3 -I - "$BODY" "$STAGE/body.md" "${FORS[@]}" -- ${OPTS[@]+"${OPTS[@]}"} <<'PY' || { echo "post-ask.sh: the body's first line does not address every --for handle; nothing written" >&2; exit 1; }
+import re, sys
+src, dst = sys.argv[1], sys.argv[2]; rest = sys.argv[3:]; cut = rest.index("--"); fors, opts = rest[:cut], rest[cut + 1:]
+lines = open(src, encoding="utf-8", errors="surrogateescape").read().split("\n")
+i = next((n for n, l in enumerate(lines) if l.strip()), None)
+if i is None: sys.exit(1)
+if re.match(r"\s*@[A-Za-z0-9_-]", lines[i]):
+    for h in fors:
+        if not re.search(r"(^|[^A-Za-z0-9_])@" + re.escape(h) + r"([^A-Za-z0-9_-]|$)", lines[i], re.I): sys.exit(1)
+else:
+    lines[i] = " ".join("@" + h for h in fors) + " " + lines[i]
+if opts:
+    block = ["", "Options:"]
+    for o in opts:
+        label, text = o.split(":", 1)
+        block.append("- %s: %s" % (label, text.lstrip(" \t")))
+    if (opts[-1].split(":", 1)[0], opts[-1].split(":", 1)[1].lstrip(" \t")) != ("Recap", "Explain this in plain terms first"):
+        block.append("- Recap: Explain this in plain terms first")
+    if i + 1 < len(lines) and lines[i + 1].strip(): block.append("")
+    lines[i + 1:i + 1] = block
+open(dst, "w", encoding="utf-8", errors="surrogateescape").write("\n".join(lines))
+PY
+fi
 # the whole comment as it will land, linted before the clock wait: a refusal writes nothing
-comment_file "$STAGE/lint.md" "$(now_utc)" "$(by_of "$NAME" "$MODEL" "$SESSION")" "$REPLY" "$STAGE/ask.yml" < "$BODY"
-LO=$("$HERE/lint-ask.sh" "$STAGE/lint.md") || { printf '%s\n' "$LO"; echo "post-ask.sh: the question fails lint-ask.sh; nothing written" >&2; exit 1; }
+comment_file "$STAGE/lint.md" "$(now_utc)" "$(by_of "$NAME" "$MODEL" "$SESSION")" "$REPLY" "$KEYF" < "$STAGE/body.md"
+LO=$("$HERE/lint-ask.sh" "$STAGE/lint.md" "$BOARD") || { printf '%s\n' "$LO"; echo "post-ask.sh: the question fails lint-ask.sh; nothing written" >&2; exit 1; }
 
 # newest: the latest created.at second among the card's comments (flow or block form), as epoch; 0 when none
 newest() {
@@ -82,7 +112,7 @@ N=$(newest)
 [ $((N - $(date -u +%s))) -le 30 ] || { echo "post-ask.sh: the card's newest comment is over 30 s ahead of the clock; restamp it first" >&2; exit 1; }
 while [ "$(date -u +%s)" -le "$N" ]; do sleep 0.1; done
 
-COID=$("$HERE/post-comment.sh" "$BOARD" "$CID" --body "$BODY" --ask "$STAGE/ask.yml" --model "$MODEL" --name "$NAME" ${SESSION:+--session "$SESSION"} ${REPLY:+--in-reply-to "$REPLY"}) \
+COID=$("$HERE/post-comment.sh" "$BOARD" "$CID" --body "$STAGE/body.md" ${KEYF:+--ask "$KEYF"} --model "$MODEL" --name "$NAME" ${SESSION:+--session "$SESSION"} ${REPLY:+--in-reply-to "$REPLY"}) \
   || { rc=$?; if [ "$rc" -eq 3 ]; then echo "post-ask.sh: the lease on ${CID:0:8} is lost; nothing written, waiting untouched" >&2; exit 3; fi
        echo "post-ask.sh: post-comment.sh refused the ask; nothing written" >&2; exit 1; }
 

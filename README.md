@@ -33,7 +33,7 @@ Every script that writes to a board also leaves a small signature file in it, so
 | skill | files | `SKILL.md` words | words an agent reads |
 |---|---|---|---|
 | `lanework` | 10 | 382 | 5,981 |
-| `work` | 16 | 524 | 8,711 |
+| `work` | 16 | 524 | 8,768 |
 | `watch` | 4 | 182 | 2,346 |
 | `discovery` | 14 | 510 | 3,044 |
 | `plan` | 9 | 467 | 2,926 |
@@ -74,13 +74,13 @@ Measured with `wc -w` on 2026-10-10 (`plan` on 2026-11-23, `import` on 2026-11-2
 | `references/team.md` | 532 |
 | `references/tiers.md` | 97 |
 | `references/traps.md` | 445 |
-| `references/writing.md` | 2,156 |
+| `references/writing.md` | 2,213 |
 | `templates/ask.md` | 338 |
 | `templates/farmed-prompt.md` | 247 |
 | `templates/fixer-phase1-report.md` | 236 |
 | `templates/fixer-phase2-report.md` | 136 |
 | `templates/review-verdict.md` | 328 |
-| **total** | **8,711** |
+| **total** | **8,768** |
 
 #### `watch`
 

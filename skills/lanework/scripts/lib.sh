@@ -115,11 +115,12 @@ ask_handle() {
 # mint a citation and write a bare title; below it, or with no readable stamp (a board no app has opened), it files as before. ask_handle's gate.
 cite_enabled() { local v; v=$(guide_version "$1" || true); [ -n "$v" ] && [ "$v" -ge 117 ]; }
 
-# ASK_KEY_ONLY_GUIDE: the guide version from which a comment is a question only when its frontmatter carries `ask`. PLACEHOLDER: set it to the
-# guide version the app ships the `ask` key text in, once that is known. It sits above every guide shipped so far, so today's boards read as before.
-# The one place the number lives. Readers (lint-waiting-clears, arm-pass, settle-question): a comment with the key is a question on every board,
-# malformed or not, because post-ask.sh always writes the key; a comment with no key is a question by its leading `@` only below this version.
-ASK_KEY_ONLY_GUIDE=999
+# ASK_KEY_ONLY_GUIDE: the guide version that teaches the `ask` key (a comment is a question if and only if its frontmatter carries `ask`).
+# The one place the number lives. Writers (post-ask.sh, discovery/scripts/file-question.sh): at or above it the key, the body prose; below it
+# the guide says older builds draw no buttons for the key, so the old form (handles leading line 1, `- Label: text` lines). Readers
+# (lint-waiting-clears, arm-pass, settle-question): a comment with the key is a question on every board, malformed or not; a comment with no
+# key is a question by its leading `@` only below this version.
+ASK_KEY_ONLY_GUIDE=130
 # key_only_asks <board>: true when the board's guide line is at or above ASK_KEY_ONLY_GUIDE. No readable stamp: false (the `@` test applies).
 key_only_asks() { local v; v=$(guide_version "$1" || true); [ -n "$v" ] && [ "$v" -ge "$ASK_KEY_ONLY_GUIDE" ]; }
 
