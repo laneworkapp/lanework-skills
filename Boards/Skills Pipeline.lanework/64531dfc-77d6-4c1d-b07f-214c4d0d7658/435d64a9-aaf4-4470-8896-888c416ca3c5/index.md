@@ -5,8 +5,8 @@ title: "One strict format for a question with options, agreed with the app"
 order: 1024
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-02T00:33:34Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-02T00:41:55Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-waiting: {for: anyone, since: 2026-12-02T00:40:36Z, comment: 257fd2d4-635b-4ef6-8b69-7fbf1c373cb8}
+modified: {at: 2026-12-02T01:19:11Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+waiting: {for: anyone, since: 2026-12-02T01:19:11Z, comment: 257fd2d4-635b-4ef6-8b69-7fbf1c373cb8}
 ---
 Owner direction, 2026-12-02: the skills and the app agree one strict, documented format for a question with options, so that no malformed question lands on a board and the app never misses one. This card holds the format the two sessions agreed, as revised by the owner comments below (options go in the key, the narrative stays in the body). It replaces the looser rule that [Asks no longer need a leading handle once the app draws buttons without one](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/675df1a2-580f-4171-a744-262eca11d380) put on `main`, and absorbs [Every ask leads with a handle again: revert the handle-free default](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/9809ff82-d5fb-4582-b517-3d0454b653a5).
 
@@ -37,7 +37,7 @@ A comment is a question if and only if it has this key.
 
 **2. The body is the question in plain prose. Nothing in it is parsed**, by the app or by the validator. The retired readings (`- Label: text` lines, the `Options:` line, the bare question mark) mean nothing in a declared question.
 
-**3. The key wins, always.** When `ask` is present the old body readers are never consulted, even when the key is malformed. A malformed key draws a "malformed question" marker and no buttons. It never falls back to the body.
+**3. The key is the only reading.** The app drops both body readers (owner, 2026-12-02: no compatibility mode in the thread machinery). A malformed key draws a "malformed question" marker and no buttons.
 
 **4. A malformed key is a visible fault.**
 
@@ -47,7 +47,7 @@ A comment is a question if and only if it has this key.
 
 **5. Skills lint only:** option-shaped lines left in the body of a declared question are a warning, since the body is prose. A comment with no key that looks like a question is a sweep report.
 
-**6. Comments already on boards keep working.** The app keeps its two existing readers, frozen, for comments with no key.
+**6. A heal rule migrates old questions.** For a comment with no key that the old readers accept, the healer writes `ask`: `for` from the handles that open line 1 (`anyone` when none), `options` from the option lines, which it then removes from the body. The rest of the body is untouched. The rule ships in the healer the app writes into each board and in its hand port, `lanework/scripts/heal-board.py`, both one version up, with shared before-and-after cases. The app heals a board on open, so old questions do not lose their buttons.
 
 **7. One spec, shared test cases.** The spec is `Schema/1/ASK.md` in the app repo. Beside it sits a set of whole comment files with one expected-results file: accept with `for`, question and options, or reject with a reason code from a fixed list. The skills copy the set into `tests/fixtures/` and both test suites run every case.
 
@@ -61,17 +61,19 @@ A comment is a question if and only if it has this key.
 
 ## Costs
 
-- **Older app builds draw no buttons** for a question written this way. If the body opens with `@anyone`, they still list it as a question with no options. With no handle in the body they see an ordinary comment.
 - **The app draws the option text itself.** Today the text sits in the body beside the buttons. This is new comment interface.
-- **A raw-file reader** sees the options in the frontmatter, not under the question.
+- **Healing edits old comment bodies.** Whether that marks them as edited is for the app side to settle.
+
+Older app builds and raw-file readers are not counted (owner, 2026-12-02: still in beta, and no person is meant to read the raw file).
 
 ## Files under `skills/`
 
 - `work/references/writing.md` (§ The ask) and `work/templates/ask.md`
 - `work/scripts/post-ask.sh` (takes the options as input, writes `ask`)
 - `work/scripts/lint-ask.sh` (checks the key; the body rules for options go; `--shape` goes)
-- `work/scripts/lint-waiting-clears.sh`, `watch/scripts/arm-pass.sh`, `discovery/scripts/settle-question.sh` (a question is the key; the handle test stays for older comments)
+- `work/scripts/lint-waiting-clears.sh`, `watch/scripts/arm-pass.sh`, `discovery/scripts/settle-question.sh` (a question is the key; on a board not yet healed the handle test still applies)
 - `work/references/sweep.md` (malformed and look-alike rows)
+- `lanework/scripts/heal-board.py` (the migration rule, healer version up by one)
 - `lanework/scripts/lib.sh` (the version gate moves to the guide version that carries this format)
 - `discovery/` and `plan/` ask wording and the scripts that post questions
 
@@ -87,6 +89,7 @@ Also `tests/fixtures/` (the shared cases), `tests/smoke.sh`, `README.md`, `CHANG
 - Every question a skill script posts carries `ask` and passes the validator.
 - No reject case can be posted by a skill script.
 - Both test suites run the same cases.
+- The healer and its port turn every old-style question in the shared cases into a valid key, and leave a healed board unchanged on a second run.
 
 ## Waits on
 
@@ -94,8 +97,8 @@ The app side: its own card for the spec, the schema and validator rule, the opti
 
 ## Open, for the owner
 
-- **Questions typed by a person in the app composer.** See the ask on this card. Under this design a typed question gets buttons only if the composer writes the key.
-- **The handle in the body.** `ask.for` now says who is asked. Either that alone satisfies "a handle is a required part of a question", or the body must still open with the same `@handle`. Recommended: `ask.for` is the authority, and skill scripts still open the body with the handle as a plain mention, so the mention notifies and older builds list the question. The app and validator do not compare the two; the skills lint does.
+- **Questions typed by a person in the app composer.** See the ask on this card. With the body readers gone, a typed question gets buttons only if the composer writes the key.
+- **The handle in the body.** `ask.for` now says who is asked. Either that alone satisfies "a handle is a required part of a question", or the body must still open with the same `@handle`. Recommended: `ask.for` is the authority, and skill scripts still open the body with the handle as a plain mention, so the mention notifies. The app and validator do not compare the two; the skills lint does.
 - **New app interface:** drawing option text, and the "malformed question" marker.
 - **Release order.** 0.13.0 either waits for a guide version that carries the format, or ships first with the handle rule restored and the key in the release after.
 
