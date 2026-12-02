@@ -34,10 +34,23 @@ need_value() {
   [ $# -ge 2 ] && [ -n "$2" ] || { printf '%s: %s needs a value\nusage: %s\n' "$(basename "$0")" "$1" "${USAGE:-}" >&2; exit 2; }
 }
 
-# fm_value <file> <key>: raw scalar of a top-level frontmatter key.
+# A board file that starts with a UTF-8 byte-order mark (EF BB BF): every reader reads through the mark; no script writes to the file.
+# BOM_AWK: an awk rule spliced first into a reading program (awk "$BOM_AWK"'...'), ahead of any line-1 match: drops the mark from each
+# file's line 1, alike under LC_ALL=C and a UTF-8 locale (index and length agree on the mark in both). A writer calls bom_free first instead.
+BOM_AWK='FNR == 1 && index($0, "\357\273\277") == 1 { $0 = substr($0, length("\357\273\277") + 1) }
+'
+# nobom <file>: the file with a leading mark dropped, on stdout. Read it through <(nobom f), not a pipe: an awk's early exit would fail a pipefail pipeline with SIGPIPE.
+nobom() { perl -pe 's/^\xEF\xBB\xBF// if $. == 1' "$1"; }
+# has_bom <file>: 0 when the file starts with the mark.
+has_bom() { [ "$(head -c 3 "$1" 2>/dev/null)" = $'\xef\xbb\xbf' ]; }
+# bom_note <file>: the one refusal message, on stderr. bom_free <file>...: the guard ahead of a script's first write: bom_note and 1 for
+# the first file that has the mark, else 0. Writing a new file beside a marked one (a comment under a marked card) is no write to it.
+bom_note() { printf '%s: %s starts with a UTF-8 byte-order mark, which the app and the validator refuse: save it as UTF-8 without the mark, then run again; nothing written\n' "$(basename "$0")" "$1" >&2; }
+bom_free() { local f; for f in "$@"; do if has_bom "$f"; then bom_note "$f"; return 1; fi; done; }
+
+# fm_value <file> <key>: raw scalar of a top-level frontmatter key. Byte-wise (LC_ALL=C); a leading mark read through.
 fm_value() {
-  LC_ALL=C awk -v key="$2" '
-    NR==1 { sub(/^\357\273\277/, "") }   # a leading UTF-8 byte-order mark; LC_ALL=C makes the strip byte-wise (a UTF-8 awk would not strip it)
+  LC_ALL=C awk -v key="$2" "$BOM_AWK"'
     NR==1 && $0=="---" { fm=1; next }
     fm && $0=="---" { exit }
     fm { n = index($0, ":"); if (n && substr($0, 1, n-1) == key) { v = substr($0, n+1); sub(/^[ \t]+/, "", v); print v; exit } }
@@ -258,7 +271,7 @@ render() {
 }
 
 # frontmatter_of <file>: the frontmatter block, both --- lines included.
-frontmatter_of() { LC_ALL=C awk 'NR==1 { sub(/^\357\273\277/, "") } NR==1 && $0=="---" {print; fm=1; next} fm {print} fm && $0=="---" {exit}' "$1"; }
+frontmatter_of() { LC_ALL=C awk "$BOM_AWK"'NR==1 && $0=="---" {print; fm=1; next} fm {print} fm && $0=="---" {exit}' "$1"; }
 
 # compact_fm <file>: rewrite a staged file's frontmatter collections in the writer's compact form (guide § Frontmatter):
 # one flow line while it fits 120 characters, else a block whose entries stay on one line where theirs fit.
