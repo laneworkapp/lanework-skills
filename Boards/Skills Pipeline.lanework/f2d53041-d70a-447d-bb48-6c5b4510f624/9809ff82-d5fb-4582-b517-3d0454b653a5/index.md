@@ -5,7 +5,8 @@ title: "Every ask leads with a handle again: revert the handle-free default"
 order: 1024
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-02T00:24:51Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-02T01:45:45Z}
+waiting: {for: anyone, since: 2026-12-02T01:46:47Z, comment: f552b1c3-cb65-433e-98a9-201cc70fd829}
+modified: {at: 2026-12-02T01:46:48Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
 ---
 Owner ruling, 2026-12-02: a handle is a required part of every question. `@anyone` for most, a named person when the matter is theirs. A question with no handle is no longer a valid ask. This reverts the default that [Asks no longer need a leading handle once the app draws buttons without one](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/675df1a2-580f-4171-a744-262eca11d380) put on `main`. Nothing of it was released.
 
