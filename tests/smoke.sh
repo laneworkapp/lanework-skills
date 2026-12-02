@@ -3298,13 +3298,14 @@ ln -s ../cccccccc-0000-4000-8000-000000000001/index.md "$CA/comments/cccccccc-00
 ln -s "$OUT/card" "$LL/aaaaaaaa-0000-4000-8000-00000000000b"                                 # a card folder out of the board
 ln -s "$OUT/lane" "$LB/aaaaaaaa-0000-4000-8000-0000000000ff"                                 # a lane folder out of the board
 ln -s "$OUT/cmts" "$CC/comments"                                                             # a comments folder out of the board
+ln -s "$T/mg/no-such-folder" "$LB/aaaaaaaa-0000-4000-8000-0000000000fe"; ln -s "$T/mg/no-such-folder" "$LL/aaaaaaaa-0000-4000-8000-00000000000e"; ln -s "$T/mg/no-such-folder" "$CA/comments/cccccccc-0000-4000-8000-000000000006"   # broken links to a lane, a card, a comment folder
 CD="$LL/aaaaaaaa-0000-4000-8000-00000000000d"; mkdir -p "$CD"; cardmd D > "$CD/index.md"; ln -s "$CA/comments" "$CD/comments"   # a comments folder to another card's, in the board
 O0=$(mg_digest "$OUT"); rc=0; "$MA" "$LB" >"$T/mg/links.out" 2>"$T/mg/links.err" || rc=$?
-[ "$rc" = 0 ] && [ "$O0" = "$(mg_digest "$OUT")" ] && [ "$(grep -c '^skip .*symlink' "$T/mg/links.out")" = 8 ] && [ "$(grep -c '^convert ' "$T/mg/links.out")" = 1 ] \
-  && grep -q '^convert .*cccccccc-0000-4000-8000-000000000001/index.md' "$T/mg/links.out" && grep -qx 'converted 1, skipped 8' "$T/mg/links.out" \
+[ "$rc" = 0 ] && [ "$O0" = "$(mg_digest "$OUT")" ] && [ "$(grep -c '^skip .*symlink' "$T/mg/links.out")" = 11 ] && [ "$(grep -c '^convert ' "$T/mg/links.out")" = 1 ] \
+  && grep -q '^convert .*cccccccc-0000-4000-8000-000000000001/index.md' "$T/mg/links.out" && grep -qx 'converted 1, skipped 11' "$T/mg/links.out" \
   && cmp -s "$FX/named_opts/after.md" "$CA/comments/cccccccc-0000-4000-8000-000000000001/index.md" \
-  || { echo "migrate on a board with symlinks (rc $rc): want 8 skip lines, 1 convert, the outside files unchanged"; cat "$T/mg/links.out" "$T/mg/links.err"; exit 1; }
-ok "migrate-asks.py: a symlinked lane, card, comments or comment folder, or a symlinked index.md, pointing outside the board or inside it, is never followed: a skip line each, the files outside the board byte for byte as they were"
+  || { echo "migrate on a board with symlinks (rc $rc): want 11 skip lines, 1 convert, the outside files unchanged"; cat "$T/mg/links.out" "$T/mg/links.err"; exit 1; }
+ok "migrate-asks.py: a symlinked lane, card, comments or comment folder, or a symlinked index.md, pointing outside the board or inside it, is never followed: a skip line each (a broken link to a lane, card or comment folder too), the files outside the board byte for byte as they were"
 mkdir -p "$T/mg/repo"; git init -q "$T/mg/repo"; mg_build "$T/mg/repo/Migrate.lanework" "$T/mg/repo/Odd.lanework"
 GC() { git -C "$T/mg/repo" -c user.name=smoke -c user.email=smoke@example.invalid "$@"; }
 GC add -A >/dev/null; GC commit -q -m seed

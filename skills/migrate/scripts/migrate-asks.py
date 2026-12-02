@@ -10,7 +10,7 @@ lane, card, comments or comment folder, or a symlinked index.md, is never follow
 with no `ask` key, reads its body as the app read it before the key existed (a port of AskShape.read(_:), read(_:addressedTo:),
 parseOption, isOptionLabel, labelSplit, tailPrefixes, and MentionGrammar.tokens/codeExclusionRanges). When it was a question,
 adds `ask` as new lines at the end of the frontmatter and removes the option lines, the `Options:` line and the opening handles
-from the body. Nothing else changes, byte for byte: no stamp, no other line, CRLF and a BOM kept as they are. Cards are read for
+from the body. Nothing else changes, byte for byte: no stamp, no other line, CRLF kept as it is; a BOM file is a skip. Cards are read for
 `waiting` only. Each file is written whole to a temp file in its own folder, then renamed over it.
 
 Output: the board as given (`board <path>`), then one line per comment converted (`convert <path>: <what>`) or skipped (`skip <path>: <why>`), paths relative to the board,
@@ -268,6 +268,8 @@ def convert(raw, comment_uuid, waiting):
         if len(set(labels)) != len(labels):
             raise Skip("two options share a label (ignoring case): fix by hand")
         kept = [(o[1].strip(), o[2][:-1] if o[2].endswith("\r") else o[2]) for o in options]
+        if any("\r" in x for pair in kept for x in pair):
+            raise Skip("a CR inside an option line: fix by hand")
         if any(t == "" for _, t in kept):
             raise Skip("an option's text is empty once its line ending is removed: fix by hand")
         drop = {o[0] for o in options} | set(old["markers"])
@@ -329,7 +331,12 @@ def live_comments(board):
             return
         for d in names:
             full = os.path.join(p, d)
-            if d.startswith(".") or not os.path.isdir(full):
+            if d.startswith("."):
+                continue
+            if os.path.islink(full) and not os.path.exists(full):
+                yield d, full, True   # a broken link: reported, never followed
+                continue
+            if not os.path.isdir(full):
                 continue
             yield d, full, os.path.islink(full) or not inside(full)
 
