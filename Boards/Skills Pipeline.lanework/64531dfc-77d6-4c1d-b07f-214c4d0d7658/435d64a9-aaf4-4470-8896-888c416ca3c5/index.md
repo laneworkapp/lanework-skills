@@ -5,8 +5,8 @@ title: "One strict format for a question with options, agreed with the app"
 order: 1024
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-02T00:33:34Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-02T01:22:56Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-waiting: {for: anyone, since: 2026-12-02T01:22:56Z, comment: 257fd2d4-635b-4ef6-8b69-7fbf1c373cb8}
+modified: {at: 2026-12-02T01:30:57Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+waiting: {for: anyone, since: 2026-12-02T01:30:57Z, comment: 257fd2d4-635b-4ef6-8b69-7fbf1c373cb8}
 ---
 Owner direction, 2026-12-02: the skills and the app agree one strict, documented format for a question with options, so that no malformed question lands on a board and the app never misses one. This card holds the format the two sessions agreed, as revised by the owner comments below (options go in the key, the narrative stays in the body). It replaces the looser rule that [Asks no longer need a leading handle once the app draws buttons without one](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/675df1a2-580f-4171-a744-262eca11d380) put on `main`, and absorbs [Every ask leads with a handle again: revert the handle-free default](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/9809ff82-d5fb-4582-b517-3d0454b653a5).
 
@@ -47,7 +47,7 @@ A comment is a question if and only if it has this key.
 
 **5. Skills lint only:** option-shaped lines left in the body of a declared question are a warning, since the body is prose. A comment with no key that looks like a question is a sweep report.
 
-**6. A migration converts old questions** (owner, 2026-12-02: a migration, not a heal). The app runs it by itself when it opens a board. It is not a heal catalog rule, so the healer and its skills port do not change. It is the last place the old body reading lives. For a comment with no key:
+**6. A migration converts old questions** (owner, 2026-12-02: a script in a new `migrate` skill, nothing in the app, not a heal rule). It is built on [A migrate skill that converts old questions to the ask key](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/cd96925a-3b2b-4594-a2ee-ff1be648e6a5) and is the last place the old body reading lives. For a comment with no key:
 
 | the old comment | the migration |
 |---|---|
@@ -64,7 +64,7 @@ The `waiting` test reads the comment own card only, and `waiting` is cleared on 
 
 Before-and-after cases to write with the app card: two or more options with a tail; the `Options:` form; the question-mark form with no handle; no options to `@anyone`; no options to a named handle, with and without a `waiting` mark pointing at it; one option; duplicate labels; a CRLF body; an already migrated comment.
 
-A board with several clones should be migrated once and committed, since it rewrites every old question file. A board no app has opened since stays unmigrated: the skills sweep keeps the handle test for comments with no key, and writes only the new form.
+A board with several clones should be migrated once and committed, since it rewrites every old question file. A board nobody has migrated shows no buttons on its old questions in the new app build; the skills sweep keeps the handle test for comments with no key, and writes only the new form.
 
 **7. One spec, shared test cases.** The spec is `Schema/1/ASK.md` in the app repo. Beside it sits a set of whole comment files with one expected-results file: accept with `for`, question and options, or reject with a reason code from a fixed list. The skills copy the set into `tests/fixtures/` and both test suites run every case.
 
@@ -74,7 +74,7 @@ A board with several clones should be migrated once and committed, since it rewr
 
 - **Unknown comment keys survive every app write** that was traced: reactions, body edits, restamps, trash moves and heals edit named keys and leave the rest byte for byte. The comment schema already allows extra keys.
 - **`Schema/1/` is not copied to boards.** A board `.schema/` is written from a fixed list inside the app. `ASK.md` reaches boards only if the app adds it to that list; the test cases never do.
-- **Not yet checked**, both need a test case before sign-off: that the validator script reads a list of maps in frontmatter, and that the app can write one (the migration and a composer control both need it).
+- **Not yet checked**, both need a test case before sign-off: that the validator script reads a list of maps in frontmatter, and that the app can write one (only a composer control needs the second).
 
 ## Costs
 
@@ -106,11 +106,11 @@ Also `tests/fixtures/` (the shared cases), `tests/smoke.sh`, `README.md`, `CHANG
 - Every question a skill script posts carries `ask` and passes the validator.
 - No reject case can be posted by a skill script.
 - Both test suites run the same cases.
-- The app migration turns every old-style question in the shared cases into a valid key, and leaves a migrated board unchanged on a second run. That part is the app card to verify.
+- The migrate skill card is built and its script converts every old-style case.
 
 ## Waits on
 
-The app side: its own card for the spec, the schema and validator rule, the option and marker interface, and the guide text. Nothing there is started.
+The app side: its own card for the spec, the schema and validator rule, dropping the body readers, the option and marker interface, and the guide text. Nothing there is started.
 
 ## Open, for the owner
 
