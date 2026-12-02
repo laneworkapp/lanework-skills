@@ -2,13 +2,10 @@
 schema: 1
 kind: card
 title: "Checks for an ask with no waiting mark miss asks that have no leading handle"
-order: 1024
+order: 134144
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-01T17:12:20Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-01T23:30:00Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-02T00:00:00Z
+modified: {at: 2026-12-02T00:37:25Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 The checks that look for an ask with no `waiting` mark find an ask by an `@` at the start of its first line. Once asks with options drop the handle, on boards whose guide allows it, those checks stop seeing them.
 
