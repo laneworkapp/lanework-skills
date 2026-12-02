@@ -168,6 +168,19 @@ nothing_to_heal() { validate "$1" >/dev/null && [ "$(python3 "$SK/lanework/scrip
 TXT='kind: {type: text, text: Text, icon: {glyph: tag}}'
 # moved <card> <dest lane dir>: the card's body and every frontmatter line but order, modified and waiting are unchanged from <saved copy>
 moved() { diff <(grep -v -E '^(order|modified|waiting):' "$3") <(grep -v -E '^(order|modified|waiting):' "$2/$1/index.md") >/dev/null; }
+# byte-order mark cases (lanework/scripts/lib.sh BOM_AWK, bom_free): bomify <file> puts a UTF-8 byte-order mark in front of the file.
+# Every mark case runs under both BOM_LOCALES: BSD awk's == reads through a mark under UTF-8 but not under C; a regex or Python in neither
+bomify() { { printf '\357\273\277'; cat "$1"; } > "$1.tmp" && mv "$1.tmp" "$1"; }
+BOM_LOCALES='C en_US.UTF-8'
+# bom_pipeline <board>: a fresh pipeline board (no .schema: the writers skip the validator) and its card "Marked" in Ideas, BC its folder
+bom_pipeline() {
+  "$SK/lanework/scripts/found-board.sh" "$1" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" \
+    --var project=Acme --var verified=x --model smoke >/dev/null
+  printf 'Body.\n' > "$T/bom-body.md"; BC=$("$SK/work/scripts/file-card.sh" "$1" Ideas Marked --body "$T/bom-body.md" --model smoke 2>/dev/null); }
+# bom_refused <what> <rc> <stderr file> <text> <tree> <sum before>: a non-zero exit, stderr naming the mark and holding <text> (the file's
+# card id or name) with no traceback, and the tree byte-identical
+bom_refused() { { [ "$2" != 0 ] && grep -q 'byte-order mark' "$3" && grep -qF -- "$4" "$3" && ! grep -q Traceback "$3" && [ "$(sum "$5")" = "$6" ]; } \
+  || { echo "$1: want a refusal naming the byte-order mark and $4, nothing written (rc $2):"; cat "$3"; exit 1; }; }
 
 # fixtures. A section that reads a board (or a body file) another section builds says so at its head: `needs fixture_<name>`. Each
 # section runs in a subshell of its own, so nothing it assigns reaches the next: a fixture sets the board's variables in the needing
@@ -814,6 +827,19 @@ ok "which copy: a board heal one version older or stating none heals with heal-b
 AN="$T/anyone-heal"; cp -R "$T/icons-seed" "$AN"; S0=$(sum "$AN"); rc=0; "$HEAL" "$AN" --apply --name anyone --model test >/dev/null 2>"$T/an.err" || rc=$?
 [ "$rc" = 64 ] && grep -q 'anyone is reserved for the app' "$T/an.err" && [ "$S0" = "$(sum "$AN")" ] || hfail "--name anyone: rc $rc"
 ok "heal-board.py --apply --name anyone exits 64 and writes nothing"
+# heal-board.py and a UTF-8 byte-order mark, in both locales: a marked card with a bare stamp (H02) is a skip line naming the mark, never
+# healed, nothing written by --apply; unmarked, the same card is the H02 repair
+BH="$T/bom-heal.lanework"; bom_pipeline "$BH"; BHF="$BC/index.md"; BHR="${BHF#"$BH/"}"
+sed -i '' -E 's/^modified: \{.*$/modified: 2026-10-01T00:00:00Z/' "$BHF"
+python3 "$HEAL" "$BH" | grep -q "^$BHR: H02" || { echo "heal-board.py on the unmarked bare stamp: want an H02 repair"; exit 1; }
+bomify "$BHF"
+for L in $BOM_LOCALES; do
+  out=$(LC_ALL=$L python3 "$HEAL" "$BH") || { echo "heal-board.py dry run on a marked card ($L) failed"; exit 1; }
+  { grep -q "^skip $BHR: starts with a UTF-8 byte-order mark" <<<"$out" && ! grep -q "^$BHR: " <<<"$out"; } || { echo "heal-board.py on a marked card ($L): want one skip line naming the mark, no repair:"; echo "$out"; exit 1; }
+  s0=$(sum "$BH"); LC_ALL=$L python3 "$HEAL" "$BH" --apply --model smoke >/dev/null || { echo "heal-board.py --apply ($L) failed"; exit 1; }
+  [ "$(sum "$BH")" = "$s0" ] || { echo "heal-board.py --apply wrote to a board whose only damage is on a marked card ($L)"; exit 1; }
+done
+ok "heal-board.py skips a card that starts with a byte-order mark with a line naming the mark, and --apply writes nothing (C and UTF-8)"
 }
 
 sec_discovery() {
@@ -1138,6 +1164,28 @@ for blank in $'\n' $' \r\n ' '   '; do
   [ "$rc" -eq 2 ] && [ ! -e "$T/Blank.lanework" ] || { echo "blank title: rc=$rc"; exit 1; }
 done
 ok "a title with a line break and a '## ' cannot open a body section (heading and the discovery topic line stay on one line); a title blank once flattened exits 2 and writes nothing"
+# settle-question.sh and a UTF-8 byte-order mark, in both locales. A marked question card: refused by name, nothing written (the owner-answer
+# gate is never skipped). A marked ask comment on an unmarked card, no owner answer: the gate reads it through the mark, NO-QUOTE, nothing written
+BD="$T/bom-settle Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$BD" --model smoke >/dev/null
+printf 'Is sync free?\n\n## Options\n\n- A: free\n- B: paid\n\n## Recommended\n\nA. Simple.\n' > "$T/bom-q.md"; printf '**2026-09-27**: A, as recommended.\n' > "$T/bom-r.md"
+BQ1=$(bfirst "$SK/discovery/scripts/file-question.sh" "$BD" "Marked card" --round 1 --body "$T/bom-q.md" --model smoke)
+BQ2=$(bfirst "$SK/discovery/scripts/file-question.sh" "$BD" "Marked ask" --round 1 --body "$T/bom-q.md" --model smoke)
+bomify "$(ls "$BD"/*/"$BQ1"/index.md)"
+BQ2D=$(dirname "$(ls "$BD"/*/"$BQ2"/index.md)"); BQ2A=$(sed -n 's/^.*comment: *"\{0,1\}\([0-9a-f-]\{36\}\).*$/\1/p' "$BQ2D/index.md" | head -1)
+[ -f "$BQ2D/comments/$BQ2A/index.md" ] || { echo "settle mark case: no ask comment $BQ2A on the card"; exit 1; }
+BDP="$(mktemp -d "$T/bom-settle-plain.XXXXXX")/D Discovery.lanework"; cp -R "$BD" "$BDP"
+rc=0; "$SK/discovery/scripts/settle-question.sh" "$BDP" "$BQ2" --ruling "$T/bom-r.md" --model smoke >/dev/null 2>"$T/bom-err" || rc=$?
+[ "$rc" = 1 ] && grep -q 'no owner answer' "$T/bom-err" || { echo "settle-question.sh with no owner answer (unmarked): want exit 1, no owner answer (rc $rc)"; cat "$T/bom-err"; exit 1; }
+bomify "$BQ2D/comments/$BQ2A/index.md"
+for L in $BOM_LOCALES; do
+  s0=$(sum "$BD")
+  rc=0; LC_ALL=$L "$SK/discovery/scripts/settle-question.sh" "$BD" "$BQ1" --ruling "$T/bom-r.md" --model smoke >/dev/null 2>"$T/bom-err" || rc=$?
+  bom_refused "settle-question.sh on a marked card ($L)" "$rc" "$T/bom-err" "$BQ1" "$BD" "$s0"
+  rc=0; LC_ALL=$L "$SK/discovery/scripts/settle-question.sh" "$BD" "$BQ2" --ruling "$T/bom-r.md" --model smoke >/dev/null 2>"$T/bom-err" || rc=$?
+  { [ "$rc" = 1 ] && grep -q 'no owner answer' "$T/bom-err" && [ "$(sum "$BD")" = "$s0" ]; } \
+    || { echo "settle-question.sh with a marked ask and no owner answer ($L): want exit 1, no owner answer, nothing written (rc $rc)"; cat "$T/bom-err"; exit 1; }
+done
+ok "settle-question.sh refuses a card that starts with a byte-order mark by name, and reads a marked ask through the mark (no owner answer: nothing written), C and UTF-8"
 }
 
 sec_plan() {
@@ -1379,6 +1427,36 @@ FRC=0; "$PS/frontier.sh" "$T/not-a-board" >/dev/null 2>&1 || FRC=$?
 [ "$FRC" -eq 1 ] || { echo "frontier.sh: not a board exits $FRC, want 1"; exit 1; }
 [ "$S5" = "$(sum "$D")" ] && [ "$S6" = "$(sum "$PL")" ] && [ ! -e "$T/XU Discovery.lanework" ] && [ ! -e "$T/XU Plan.lanework" ] || { echo "a usage-error call wrote something"; exit 1; }
 ok "file-question, file-record, settle-question, file-ticket, claim-ticket, resolve-ticket, found-discovery-board, found-plan-board and frontier exit 2 on a bad flag, a flag with no value or a missing positional, and write nothing; frontier's not-a-board stays 1"
+# the plan writers and a UTF-8 byte-order mark, in both locales, nothing written on any refusal. claim-ticket.sh refuses a marked Frontier
+# ticket. resolve-ticket.sh refuses a marked claimed ticket (this session's live lease), and a marked Blocked ticket it would unblock, before
+# anything moves; unmarked, the same resolve lands and unblocks
+BP="$T/bom-plan.lanework"; "$PS/found-plan-board.sh" "$BP" --model smoke >/dev/null; mkguide "$BP" 116; printf 'Do it.\n' > "$T/bom-t.md"; printf '**2026-10-10**: Done.\n' > "$T/bom-res.md"
+BT1=$(bfirst "$PS/file-ticket.sh" "$BP" "First" --type task --body "$T/bom-t.md" --model smoke)
+BT2=$(bfirst "$PS/file-ticket.sh" "$BP" "Second" --type task --body "$T/bom-t.md" --depends "lanework://$(sed -n 's/^id: //p' "$BP/index.md")/$BT1" --model smoke)
+BPT=$(mktemp -d "$T/bom-plan-tmp.XXXXXX"); BT1F=$(ls "$BP"/*/"$BT1"/index.md); BT2F=$(ls "$BP"/*/"$BT2"/index.md)
+[ "$(dirname "$(dirname "$BT2F")")/index.md" = "$(lane_of "$BP" Blocked)" ] || { echo "plan mark case: the second ticket is not in Blocked"; exit 1; }
+bomify "$BT1F"
+for L in $BOM_LOCALES; do
+  s0=$(sum "$BP")
+  rc=0; LC_ALL=$L CLAUDE_CODE_SESSION_ID=S-bom CLAUDE_PID=999999 TMPDIR="$BPT" "$PS/claim-ticket.sh" "$BP" "$BT1" --model smoke >/dev/null 2>"$T/bom-err" || rc=$?
+  bom_refused "claim-ticket.sh on a marked ticket ($L)" "$rc" "$T/bom-err" "$BT1" "$BP" "$s0"
+done
+WK=$(dirname "$(lane_of "$BP" Working)"); mv "$(dirname "$BT1F")" "$WK/$BT1"; BT1F="$WK/$BT1/index.md"
+tail -c +4 "$BT1F" | awk -v u="$(date -u -v+1200S +%FT%TZ)" '{ print } /^modified:/ && !d { print "claimed:"; print "  by: {name: claude, kind: agent, model: smoke, session: \"S-bom\"}"; print "  until: " u; d = 1 }' > "$BT1F.new" && mv "$BT1F.new" "$BT1F"
+BRS() { LC_ALL=$1 CLAUDE_CODE_SESSION_ID=S-bom TMPDIR="$BPT" "$PS/resolve-ticket.sh" "$2" "$BT1" --resolution "$T/bom-res.md" --model smoke; }
+BPP="$(mktemp -d "$T/bom-plan-plain.XXXXXX")/P.lanework"; cp -R "$BP" "$BPP"; bomify "$BT1F"
+for L in $BOM_LOCALES; do
+  s0=$(sum "$BP"); rc=0; BRS $L "$BP" >/dev/null 2>"$T/bom-err" || rc=$?
+  bom_refused "resolve-ticket.sh on a marked claimed ticket ($L)" "$rc" "$T/bom-err" "$BT1" "$BP" "$s0"
+done
+tail -c +4 "$BT1F" > "$BT1F.new" && mv "$BT1F.new" "$BT1F"; bomify "$BT2F"
+for L in $BOM_LOCALES; do
+  s0=$(sum "$BP"); rc=0; BRS $L "$BP" >/dev/null 2>"$T/bom-err" || rc=$?
+  bom_refused "resolve-ticket.sh unblocking a marked ticket ($L)" "$rc" "$T/bom-err" "$BT2" "$BP" "$s0"
+done
+out=$(BRS C "$BPP" 2>/dev/null) && grep -q '^unblocked ' <<<"$out" && ! grep -q '^claimed:' "$(ls "$BPP"/*/"$BT1"/index.md)" \
+  || { echo "resolve-ticket.sh unmarked: want it resolved and the second ticket unblocked: $out"; exit 1; }
+ok "claim-ticket.sh and resolve-ticket.sh refuse a ticket that starts with a byte-order mark (the one resolved, or one it would unblock) by name, nothing written (C and UTF-8); unmarked, the resolve lands"
 }
 
 sec_braces() {
@@ -1889,6 +1967,20 @@ rc=0; perl -e 'alarm 5; exec @ARGV' "$LS" "$SB2" --slack >/dev/null 2>&1 || rc=$
 rc=0; "$LS" >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 2 ] || { echo "no arguments: want exit 2, got $rc"; exit 1; }
 [ -z "$("$LS" "$T/no-such-board" 2>/dev/null)" ] || { echo "'no such path' went to stdout"; exit 1; }
 ok "lint-stamps: --slack with no value and no arguments exit 2, and the error goes to stderr"
+# a card that starts with a UTF-8 byte-order mark: lint-stamps.sh reads its stamps through the mark (the same finding as unmarked) and adds
+# one line for the mark, in both locales
+BS="$T/bom-stamps.lanework"; bom_pipeline "$BS"; BSF="$BC/index.md"
+sed -i '' -E "s/^modified: \{at: [^,}]*/modified: {at: $(date -u -v+120S +%FT%TZ)/" "$BSF"
+plain=$({ "$LS" "$BS" || true; } | sed -E 's/is [0-9]+s ahead/is Ns ahead/'); grep -q 'modified.at' <<<"$plain" || { echo "lint-stamps on the unmarked card: want its modified.at finding"; exit 1; }
+bomify "$BSF"
+for L in $BOM_LOCALES; do
+  rc=0; out=$(LC_ALL=$L "$LS" "$BS") || rc=$?
+  [ "$rc" = 1 ] && [ "$(sed -E 's/is [0-9]+s ahead/is Ns ahead/' <<<"$out" | sort)" = "$(printf '%s\n%s\n' "$plain" "$BSF: starts with a UTF-8 byte-order mark" | sort)" ] \
+    || { echo "lint-stamps on a marked card ($L): want the unmarked finding plus the mark line, exit 1 (rc $rc):"; echo "$out"; exit 1; }
+done
+tail -c +4 "$BSF" > "$BSF.new" && mv "$BSF.new" "$BSF"; bomify "$(ls "$BS"/*/index.md | head -1)"
+rc=0; out=$("$LS" "$BS") || rc=$?; [ "$rc" = 1 ] && grep -q 'starts with a UTF-8 byte-order mark' <<<"$out" || { echo "lint-stamps on a marked lane: want the mark line"; exit 1; }
+ok "lint-stamps reads stamps through a byte-order mark and reports the mark itself, on a card or a lane (C and UTF-8)"
 }
 
 sec_lint_leases() {
@@ -2075,6 +2167,19 @@ lint "$LLB"; [ "$LR" = 1 ] && [ "$LO" = "$LUW" ] && [ "$LE" = "leased cards: 0, 
 llfresh; llworked "claimed: {by: {name: claude, kind: agent, model: smoke, session: \"S-lead\"}, until: $(llahead 1500)}"
 lint "$LLB"; [ "$LR" = 0 ] && [ -z "$LO" ] && [ "$LE" = "leased cards: 0, lease lost: 0, two STARTs: 0, lapsed: 0, no lease: 0" ] || llfail "case 10: the same board staked must be silent"
 ok "lint-leases, the incident's shape: each Active card with agent comments stamped with a session (\"Building.\", none opening START) and no claimed prints one line naming its latest such comment (3 of 9 cards); silent on a staked card, a card at a gate, one with an ask out, a human's, a sessionless agent's or the app's comments only, and the same board staked"
+# a card and its comment that start with a UTF-8 byte-order mark: lint-leases.sh reads both through the mark, the same findings and tally
+# as unmarked, in both locales (a card in Active with a session's START and no lease: one leased card, worked without a lease)
+BLL="$T/bom-leases.lanework"; bom_pipeline "$BLL"; BLLD=$("$SK/work/scripts/move-card.sh" "$BLL" "$(basename "$BC")" Active --model smoke 2>/dev/null)
+mkdir -p "$BLLD/comments/f9000000-0000-4000-8000-000000000001"
+printf -- '---\nschema: 1\nkind: comment\ncreated: {at: 2026-11-17T10:00:05Z, by: {name: claude, kind: agent, model: smoke, session: "S-bom"}}\n---\nSTART: marked\n' > "$BLLD/comments/f9000000-0000-4000-8000-000000000001/index.md"
+rc=0; plain=$("$LL" "$BLL" 2>"$T/bom-tally") || rc=$?; ptally=$(cat "$T/bom-tally")
+[ "$rc" = 1 ] && grep -q 'worked without a lease' <<<"$plain" && grep -q 'leased cards: 1' <<<"$ptally" || { echo "lint-leases on the unmarked card: want worked without a lease, one leased card (rc $rc): $plain $ptally"; exit 1; }
+bomify "$BLLD/index.md"; bomify "$BLLD/comments/f9000000-0000-4000-8000-000000000001/index.md"
+for L in $BOM_LOCALES; do
+  rc=0; out=$(LC_ALL=$L "$LL" "$BLL" 2>"$T/bom-tally") || rc=$?
+  [ "$rc" = 1 ] && [ "$out" = "$plain" ] && [ "$(cat "$T/bom-tally")" = "$ptally" ] || { echo "lint-leases on a marked card and comment ($L): want the unmarked findings (rc $rc): $out / $(cat "$T/bom-tally")"; exit 1; }
+done
+ok "lint-leases reads a card and a comment through a byte-order mark: the unmarked findings and tally (C and UTF-8)"
 }
 
 sec_lint_waiting() {
@@ -2188,6 +2293,21 @@ for g in none 128 129 130; do
 done
 ok "lint-waiting-clears: an agent comment with the ask key (block, malformed, or a quoted key in flow form) is an ask on every board (none, 128, 129, 130) and closes as any other; a human's keyed comment, a handle-free body and a marked ask are silent; a key-less handle-led ask is listed below 130 and not at it"
 wl_reset
+# lint-waiting-clears.sh through a UTF-8 byte-order mark, in both locales: an ask in a marked comment (no `waiting`) is still listed, and a
+# marked card that holds `waiting` is still not; the same output as unmarked
+BW2="$T/bom-waiting.lanework"; bom_pipeline "$BW2"; BWA="$BC"
+BWB=$("$SK/work/scripts/file-card.sh" "$BW2" Ideas "Waiting" --body "$T/bom-body.md" --model smoke 2>/dev/null)
+for c in "$BWA" "$BWB"; do mkdir -p "$c/comments/f9000000-0000-4000-8000-00000000000a"
+  printf -- '---\nschema: 1\nkind: comment\ncreated: {at: 2026-11-17T10:00:00Z, by: {name: claude, kind: agent, model: smoke}}\n---\n@anyone Which route?\n' > "$c/comments/f9000000-0000-4000-8000-00000000000a/index.md"; done
+awk '{ print } /^modified:/ && !d { print "waiting: {for: anyone, since: 2026-11-17T10:00:00Z, comment: f9000000-0000-4000-8000-00000000000a}"; d = 1 }' "$BWB/index.md" > "$BWB/index.md.new" && mv "$BWB/index.md.new" "$BWB/index.md"
+rc=0; plain=$("$SK/work/scripts/lint-waiting-clears.sh" "$BW2") || rc=$?
+[ "$rc" = 1 ] && [ "$plain" = "NO-QUOTE $(basename "$BWA") f9000000-0000-4000-8000-00000000000a"$'\n'"QUOTED 0, NO-QUOTE 1" ] || { echo "lint-waiting-clears unmarked: want one NO-QUOTE (rc $rc): $plain"; exit 1; }
+bomify "$BWA/comments/f9000000-0000-4000-8000-00000000000a/index.md"; bomify "$BWB/index.md"
+for L in $BOM_LOCALES; do
+  rc=0; out=$(LC_ALL=$L "$SK/work/scripts/lint-waiting-clears.sh" "$BW2") || rc=$?
+  [ "$rc" = 1 ] && [ "$out" = "$plain" ] || { echo "lint-waiting-clears through marks ($L): want the unmarked output (rc $rc): $out"; exit 1; }
+done
+ok "lint-waiting-clears reads a marked ask comment and a marked card's waiting through the mark: the unmarked output (C and UTF-8)"
 }
 
 sec_lint_symlinks() {
@@ -2438,6 +2558,17 @@ rm -rf "$DUP" "$GH"
 ok "post-comment.sh caps --ahead at 30 s (exit 2 above it, negative or not a number), finds the card by its index.md past an index-less folder, and refuses two cards with one uuid"
 refuse_same_second flow 21; refuse_same_second block 22
 ok "post-comment.sh's same-second check reads a created line with one space and no by, and in block form"
+# post-comment.sh and a card that starts with a UTF-8 byte-order mark: a comment lands under it as ever (a new file); --release, which would
+# write the card, is refused by name before the comment lands (C and UTF-8)
+BPC="$T/bom-post.lanework"; bom_pipeline "$BPC"; BPID=$(basename "$BC"); bomify "$BC/index.md"; printf 'A note.\n' > "$T/bom-note.md"
+for L in $BOM_LOCALES; do
+  s0=$(sum "$BPC"); rc=0
+  LC_ALL=$L "$SK/work/scripts/post-comment.sh" "$BPC" "$BPID" --body "$T/bom-note.md" --release --model smoke >/dev/null 2>"$T/bom-err" || rc=$?
+  bom_refused "post-comment.sh --release on a marked card ($L)" "$rc" "$T/bom-err" "$BPID" "$BPC" "$s0"
+  co=$(LC_ALL=$L "$SK/work/scripts/post-comment.sh" "$BPC" "$BPID" --body "$T/bom-note.md" --ahead $([ "$L" = C ] && echo 0 || echo 2) --model smoke 2>/dev/null) && [ -f "$BC/comments/$co/index.md" ] \
+    || { echo "post-comment.sh under a marked card ($L): want the comment to land"; exit 1; }
+done
+ok "post-comment.sh lands a comment under a card that starts with a byte-order mark, and refuses --release (a write to the card) by name first, nothing written (C and UTF-8)"
 }
 
 sec_watch() {
@@ -2882,7 +3013,6 @@ for u in "$BM1" "$BM2" "$BM3" "$BM4"; do acard Ideas "$u" "Ideas: byte-order mar
 for u in "$BM1" "$BM2" "$BM3"; do acom Ideas "$u" "f5000000-0000-4000-8000-0000000000${u: -2}" "$OLD2H" "$AGENT" "" "@anyone Which one?"; done
 acom Ideas "$BM4" f5000000-0000-4000-8000-000000000004 "$OLD2H" "" "" "Why?"
 # BM1: plain ask; BM2: the ask comment has the mark; BM3: the ask comment and the card's index.md carry the mark, and the card waits; BM4: an owner comment with the mark
-bomify() { { printf '\357\273\277'; cat "$1"; } > "$1.tmp" && mv "$1.tmp" "$1"; }
 bomify "$(alane Ideas)/$BM2/comments/f5000000-0000-4000-8000-000000000002/index.md"
 bomify "$(alane Ideas)/$BM3/comments/f5000000-0000-4000-8000-000000000003/index.md"
 bomify "$(alane Ideas)/$BM4/comments/f5000000-0000-4000-8000-000000000004/index.md"
@@ -3142,6 +3272,15 @@ rc=0; scbg "$SB" "$G3"; wait "$SCBG" || rc=$?; chmod u+w "$SAPP"
   || scfail "16: a failed move back (rc $rc): want the card in Active, this session's lease kept, no START, said so"
 AS S-st "$SMC" "$SB" "$G3" Approved --model smoke >/dev/null && AS S-st "$SLS" release "$SB" "$G3" --model smoke >/dev/null
 ok "start-card.sh: a move back that fails leaves the card in Active under this call's lease (the session that tidies it holds it), no START, and says so on stderr"
+# start-card.sh on an Approved card that starts with a UTF-8 byte-order mark: refused by name before the stake, nothing written (C and UTF-8)
+BSC="$T/bom-start.lanework"; bom_pipeline "$BSC"; BSID=$(basename "$BC"); "$SK/work/scripts/move-card.sh" "$BSC" "$BSID" Approved --model smoke >/dev/null 2>&1
+bomify "$(ls "$BSC"/*/"$BSID"/index.md)"; printf 'START: build it\n' > "$T/bom-start.md"; BST=$(mktemp -d "$T/bom-start-tmp.XXXXXX")
+for L in $BOM_LOCALES; do
+  s0=$(sum "$BSC"); rc=0
+  LC_ALL=$L CLAUDE_CODE_SESSION_ID=S-bom CLAUDE_PID=999999 TMPDIR="$BST" "$SK/work/scripts/start-card.sh" "$BSC" "$BSID" --comment "$T/bom-start.md" --model smoke >/dev/null 2>"$T/bom-err" || rc=$?
+  bom_refused "start-card.sh on a marked card ($L)" "$rc" "$T/bom-err" "$BSID" "$BSC" "$s0"
+done
+ok "start-card.sh refuses a card that starts with a byte-order mark by name, before the stake, nothing written (C and UTF-8)"
 }
 
 sec_merge() {
@@ -3180,6 +3319,35 @@ env PATH=/usr/bin:/bin perl -e 'alarm 10; exec @ARGV' /bin/zsh "$SK/watch/script
 { [ "$rc" = 2 ] && grep -q 'needs fswatch' "$T/mhw/err"; } || { echo "watch-boards.sh without fswatch on PATH: rc=$rc"; cat "$T/mhw/err"; exit 1; }
 [ ! -e "$T/mhw/snap" ] || { echo "watch-boards.sh took a snapshot before checking for fswatch"; exit 1; }
 ok "watch-boards.sh: with no fswatch on PATH it prints 'needs fswatch' and exits 2 before the first snapshot"
+# lanework-merge.py and a UTF-8 byte-order mark, in both locales. The driver reads a marked base or theirs through the mark (the unmarked
+# merge, no mark written); a marked ours is never merged over: exit 1, ours byte for byte, stderr naming the mark. The pass leaves a card
+# whose ours is marked unmerged and untouched, and says why
+BMR=$(mktemp -d "$T/bom-merge.XXXXXX"); BMP="B.lanework/aaaa0000-0000-4000-8000-0000000000b1/c0000000-0000-4000-8000-0000000000b1/index.md"
+bmdoc() { printf -- '---\nschema: 1\nkind: card\ntitle: "X"\norder: %s\ncreated:  {at: 2026-01-01T00:00:00Z, by: {name: owner, kind: human}}\nmodified: {at: %s, by: {name: %s, kind: human}}\n---\n%s\n' "$@"; }
+bmdoc 1024 2026-01-01T00:00:00Z owner Base. > "$BMR/b"; bmdoc 2048 2026-01-02T00:00:00Z alice Base. > "$BMR/o"; bmdoc 1024 2026-01-03T00:00:00Z bob Theirs. > "$BMR/t"
+bmdrive() { cp "$BMR/$2" "$BMR/ours"; (cd "$BMR" && LC_ALL=$1 python3 -B "$MP" driver "$BMR/$3" "$BMR/ours" "$BMR/$4" "$BMP" 2>"$T/bom-err"); }
+rc=0; bmdrive C o b t || rc=$?; [ "$rc" = 0 ] || { echo "lanework-merge.py driver, unmarked: want a lossless merge (rc $rc)"; cat "$T/bom-err"; exit 1; }
+cp "$BMR/ours" "$BMR/want"
+for f in b t o; do cp "$BMR/$f" "$BMR/$f.m"; bomify "$BMR/$f.m"; done
+for L in $BOM_LOCALES; do
+  rc=0; bmdrive $L o b.m t.m || rc=$?
+  { [ "$rc" = 0 ] && cmp -s "$BMR/ours" "$BMR/want"; } || { echo "lanework-merge.py driver, marked base and theirs ($L): want the unmarked merge (rc $rc)"; cat "$T/bom-err"; exit 1; }
+  rc=0; bmdrive $L o.m b t || rc=$?
+  { [ "$rc" = 1 ] && cmp -s "$BMR/ours" "$BMR/o.m" && grep -q 'byte-order mark' "$T/bom-err" && grep -qF "$BMP" "$T/bom-err" && ! grep -q Traceback "$T/bom-err"; } \
+    || { echo "lanework-merge.py driver, marked ours ($L): want exit 1, ours byte for byte, the mark and the path named (rc $rc)"; cat "$T/bom-err"; exit 1; }
+done
+# the pass: ours (HEAD) marked, both sides changed the modified line, git left the conflict (no driver installed)
+BMG="$BMR/repo"; git init -q -b main "$BMG"; git -C "$BMG" config user.email t@t; git -C "$BMG" config user.name t
+mkdir -p "$BMG/$(dirname "$BMP")"; printf -- '---\nschema: 1\nkind: board\ntitle: "B"\nid: aaaa0000-0000-4000-8000-0000000000b0\n---\n' > "$BMG/B.lanework/index.md"
+printf -- '---\nschema: 1\nkind: lane\ntitle: "Ideas"\norder: 1024\n---\n' > "$BMG/B.lanework/aaaa0000-0000-4000-8000-0000000000b1/index.md"
+cp "$BMR/b" "$BMG/$BMP"; git -C "$BMG" add -A; git -C "$BMG" commit -qm base
+git -C "$BMG" checkout -qb side; cp "$BMR/t" "$BMG/$BMP"; git -C "$BMG" commit -qam theirs
+git -C "$BMG" checkout -q main; cp "$BMR/o.m" "$BMG/$BMP"; git -C "$BMG" commit -qam ours
+! git -C "$BMG" merge -q side >/dev/null 2>&1 || { echo "bom merge pass case: git merged without a conflict"; exit 1; }
+h0=$(shasum < "$BMG/$BMP"); rc=0; out=$(python3 -B "$MP" resolve "$BMG" 2>&1) || rc=$?
+{ [ "$rc" = 1 ] && grep -q 'byte-order mark' <<<"$out" && [ "$(shasum < "$BMG/$BMP")" = "$h0" ] && [ -n "$(git -C "$BMG" ls-files -u -- "$BMP")" ]; } \
+  || { echo "lanework-merge.py resolve, marked ours: want exit 1 naming the mark, the card unmerged and untouched (rc $rc): $out"; exit 1; }
+ok "lanework-merge.py reads a marked base or theirs through the mark, never merges over a marked ours (driver: exit 1, ours kept; pass: left unmerged, the mark named), C and UTF-8"
 }
 
 sec_migrate() {
@@ -3287,6 +3455,17 @@ git -C "$T/mg/repo2" -c user.name=smoke -c user.email=smoke@example.invalid add 
 rc=0; "$MA" "$T/mg/repo2/Migrate.lanework" >/dev/null 2>"$T/mg/e" || rc=$?; [ "$rc" = 0 ]
 [ "$rc" = 0 ] && cmp -s "$FX/named_opts/after.md" "$(mg_path "$T/mg/repo2/Migrate.lanework" named_opts)" || { echo "migrate on a clean committed board: rc $rc"; cat "$T/mg/e"; exit 1; }
 ok "migrate-asks.py: a clean committed board in a git repo is migrated; the files left behind are one clean diff"
+# migrate-asks.py reads a card's `waiting` through a UTF-8 byte-order mark: every case whose card holds the mark (`waiting` cases) still
+# becomes its after.md, in both locales; the marked card itself is never written
+for L in $BOM_LOCALES; do
+  MB="$T/mg/bom-$L"; mkdir -p "$MB"; mg_build "$MB/Migrate.lanework" "$MB/Odd.lanework"
+  for c in "$FX"/*/; do [ -e "$c/waiting" ] || continue; cf="$(dirname "$(dirname "$(dirname "$(mg_path "$MB/Migrate.lanework" "$(basename "$c")")")")")/index.md"
+    bomify "$cf"; cp "$cf" "$cf.saved"; done
+  LC_ALL=$L "$MA" "$MB/Migrate.lanework" >/dev/null 2>&1 && LC_ALL=$L "$MA" "$MB/Odd.lanework" >/dev/null 2>&1 || { echo "migrate-asks.py with marked cards ($L) failed"; exit 1; }
+  mg_check "$MB/Migrate.lanework" "$MB/Odd.lanework" || { echo "migrate-asks.py with marked cards ($L): a case is not its after.md"; exit 1; }
+  for s in "$MB"/Migrate.lanework/*/*/index.md.saved; do cmp -s "$s" "${s%.saved}" || { echo "migrate-asks.py wrote a marked card ($L): ${s%.saved}"; exit 1; }; done
+done
+ok "migrate-asks.py reads a card's waiting through a byte-order mark: every waiting case still becomes its after.md, the marked card untouched (C and UTF-8)"
 }
 
 sec_lane_actors() {
@@ -3467,6 +3646,19 @@ done
 "$HD" "$D5" --apply --name fixer --model test >/dev/null; validate "$D5" >/dev/null
 { [ "$(grep -cF "$STALE" "$D5/index.md")" = 2 ] && grep -q '^- Kept\.$' "$D5/index.md" && grep -q '^0 changes' <<<"$("$HD" "$D5")"; } || { echo "mixed fixture: the fence and quote hits must stay, the bullet hit must go"; tail -12 "$D5/index.md"; exit 1; }
 ok "heal-descriptors drop-stale: removes an own bullet whole and an inline hit alone, never edits a fence or a quote, and a later real hit still goes"
+# heal-descriptors.py and a UTF-8 byte-order mark, in both locales: a marked lane with an empty body is still read for the lane set, and is a
+# skip line naming the mark, never written by --apply; unmarked, the same lane is a fill-body
+BHD="$T/bom-desc.lanework"; bom_pipeline "$BHD"; BHL=$(lane_of "$BHD" Ideas); awk '{ print } /^---$/ && ++n == 2 { exit }' "$BHL" > "$BHL.new" && mv "$BHL.new" "$BHL"
+python3 "$SK/heal/scripts/heal-descriptors.py" "$BHD" | grep -q '^lane Ideas: fill-body' || { echo "heal-descriptors.py on the unmarked empty lane: want a fill-body"; exit 1; }
+bomify "$BHL"
+for L in $BOM_LOCALES; do
+  out=$(LC_ALL=$L python3 "$SK/heal/scripts/heal-descriptors.py" "$BHD") || { echo "heal-descriptors.py dry run on a marked lane ($L) failed"; exit 1; }
+  { grep -q 'lane set: pipeline' <<<"$out" && grep -q '^skip lane Ideas: starts with a UTF-8 byte-order mark' <<<"$out" && ! grep -q '^lane Ideas: ' <<<"$out"; } \
+    || { echo "heal-descriptors.py on a marked lane ($L): want the pipeline set, one skip naming the mark, no change:"; echo "$out"; exit 1; }
+  s0=$(sum "$BHD"); LC_ALL=$L python3 "$SK/heal/scripts/heal-descriptors.py" "$BHD" --apply --model smoke >/dev/null || { echo "heal-descriptors.py --apply ($L) failed"; exit 1; }
+  [ "$(sum "$BHD")" = "$s0" ] || { echo "heal-descriptors.py --apply wrote a marked lane ($L)"; exit 1; }
+done
+ok "heal-descriptors.py reads a lane through a byte-order mark for the lane set, skips it with a line naming the mark, and --apply writes nothing (C and UTF-8)"
 }
 
 sec_label_kinds() {
@@ -4111,6 +4303,22 @@ HOF="$(dirname "$FCF")/comments/$HO/index.md"
   && grep -q "^waiting: {for: anyone, .*comment: $HO}" "$FCF" || { echo "post-ask below the gate: want the old form"; cat "$HOF"; exit 1; }
 rc=0; "$PA" "$WF" "$C2F" --body "$T/kq.md" --for anyone --model smoke --option "A: Ship it" >/dev/null 2>&1 || rc=$?; [ "$rc" = 1 ] || { echo "post-ask below the gate, one option: want exit 1, got $rc"; exit 1; }
 ok "post-ask.sh below the gate writes the old form from the same flags: @anyone leading line 1, an Options: line, the options and Recap after it, no key; one option is still refused"
+# a card that starts with a UTF-8 byte-order mark (lanework/scripts/lib.sh bom_free): move-card.sh and label-card.sh refuse it by name in
+# both locales, nothing written; the same card without the mark moves and takes the label
+BW="$T/bom-writes.lanework"; bom_pipeline "$BW"; BID=$(basename "$BC"); bomify "$BC/index.md"
+for L in $BOM_LOCALES; do
+  s0=$(sum "$BW")
+  rc=0; LC_ALL=$L "$SK/work/scripts/move-card.sh" "$BW" "$BID" Shaping --model smoke >/dev/null 2>"$T/bom-err" || rc=$?
+  bom_refused "move-card.sh on a marked card ($L)" "$rc" "$T/bom-err" "$BID" "$BW" "$s0"
+  rc=0; LC_ALL=$L "$SK/work/scripts/label-card.sh" "$BW" "$BC" Extra --model smoke >/dev/null 2>"$T/bom-err" || rc=$?
+  bom_refused "label-card.sh on a marked card ($L)" "$rc" "$T/bom-err" "$BID" "$BW" "$s0"
+  BWP="$(mktemp -d "$T/bom-writes-plain.XXXXXX")/B.lanework"; cp -R "$BW" "$BWP"; PF=$(ls "$BWP"/*/"$BID"/index.md)
+  tail -c +4 "$PF" > "$PF.new" && mv "$PF.new" "$PF"
+  LC_ALL=$L "$SK/work/scripts/label-card.sh" "$BWP" "$(dirname "$PF")" Extra --model smoke >/dev/null 2>&1 \
+    && LC_ALL=$L "$SK/work/scripts/move-card.sh" "$BWP" "$BID" Shaping --model smoke >/dev/null 2>&1 \
+    || { echo "label-card.sh then move-card.sh on the unmarked card ($L): want both to land"; exit 1; }
+done
+ok "move-card.sh and label-card.sh refuse a card that starts with a byte-order mark, naming the mark, nothing written (C and UTF-8; no traceback); unmarked, both land"
 }
 
 sec_commit_board() {
@@ -5616,6 +5824,26 @@ for c in $(awk -F'\t' '$4=="live"{print $1}' <<<"$("$LS" list "$LB")"); do
 for p in ${LSP[@]+"${LSP[@]}"}; do stop_standin "$p"; done; LSP=()
 waitfor '[ -z "$(timers_left)" ]' || { echo "timers left:"; timers_show $(timers_left); exit 1; }
 validate "$LB" >/dev/null; ok "lease: no timer process is left after the run"
+# lease.sh on a card that starts with a UTF-8 byte-order mark, its claim this session's and live, the session's memory of it in place (a
+# misread claim is then a loss; CLAUDE_PID empty, or a dead pid for stake: no timer): check prints held and list shows the lease, as unmarked, in both locales; stake, renew and release refuse
+# by name, nothing written (no Lease lost record either)
+BL="$T/bom-lease.lanework"; bom_pipeline "$BL"; BLID=$(basename "$BC"); BLF="$BC/index.md"; BLT=$(mktemp -d "$T/bom-lease-tmp.XXXXXX")
+awk -v u="$(date -u -v+1200S +%FT%TZ)" '{ print } /^modified:/ && !d { print "claimed:"; print "  by: {name: claude, kind: agent, model: smoke, session: \"S-bom\"}"; print "  until: " u; d = 1 }' "$BLF" > "$BLF.new" && mv "$BLF.new" "$BLF"
+BLE() { local l=$1; shift; env CLAUDE_PID="${BLPID:-}" CLAUDE_CODE_SESSION_ID=S-bom TMPDIR="$BLT" LC_ALL="$l" "$SK/lanework/scripts/lease.sh" "$@"; }
+[ "$(BLE C check "$BL" "$BLID" --model smoke 2>/dev/null)" = held ] || { echo "lease.sh check on the unmarked card: want held"; exit 1; }
+want_list=$(BLE C list "$BL" | cut -f1,2,4); [ -n "$want_list" ] || { echo "lease.sh list on the unmarked card: want its lease"; exit 1; }
+bomify "$BLF"
+for L in $BOM_LOCALES; do
+  s0=$(sum "$BL")
+  rc=0; out=$(BLE $L check "$BL" "$BLID" --model smoke 2>"$T/bom-err") || rc=$?
+  { [ "$rc" = 0 ] && [ "$out" = held ] && [ "$(sum "$BL")" = "$s0" ]; } || { echo "lease.sh check on a marked card ($L): want held, exit 0, nothing written (rc $rc): $out"; cat "$T/bom-err"; exit 1; }
+  [ "$(BLE $L list "$BL" | cut -f1,2,4)" = "$want_list" ] || { echo "lease.sh list on a marked card ($L): want the unmarked card's line"; exit 1; }
+  for sub in stake renew release; do
+    rc=0; BLPID=999999 BLE $L $sub "$BL" "$BLID" --model smoke >/dev/null 2>"$T/bom-err" || rc=$?
+    bom_refused "lease.sh $sub on a marked card ($L)" "$rc" "$T/bom-err" "$BLID" "$BL" "$s0"
+  done
+done
+ok "lease.sh reads a claim through a byte-order mark (check held, list) and refuses stake, renew and release by name, nothing written (C and UTF-8)"
 }
 
 sec_usage_guard() {
