@@ -1,12 +1,13 @@
 #!/bin/bash
 # post-comment.sh: post one comment with a stamp taken from the clock.
-# usage: post-comment.sh <board> <card-uuid> --body F --model m [--name n] [--session s] [--in-reply-to u] [--ahead 0-30] [--release]
-# F = a bare body, no frontmatter. Writes the comment (created, modified, by from `now_utc <ahead>`),
+# usage: post-comment.sh <board> <card-uuid> --body F --model m [--name n] [--session s] [--in-reply-to u] [--ahead 0-30] [--release] [--ask K]
+# F = a bare body, no frontmatter. K = an `ask` block, the lines `ask-key.py emit` printed (post-ask.sh passes it; a question is posted with post-ask.sh). Writes the comment (created, modified, by from `now_utc <ahead>`),
 # staged outside the board, card found by its `<uuid>/index.md` (exactly one) just before the `mv`.
 # Prints the new comment uuid (an ask's `waiting.comment` needs it). An ask goes one second after
 # its record: post-ask.sh waits for the clock; by hand, --ahead 1. --ahead is capped at 30 s (under lint-stamps.sh's 60 s slack).
 # Refuses (exit 1, nothing written) when a comment already on the card carries the same second (a
-# check, not a lock: posters started together can still collide) or the body fails lint-ask.sh.
+# check, not a lock: posters started together can still collide), the comment fails lint-ask.sh (a malformed key or a question's
+# prose), or, with no --ask, the body is a look-alike (lint-ask.sh: a leading handle, or option lines that read as a question).
 # Exit 2, nothing written: no model (--model, else CLAUDE_MODEL), bad flag or --ahead, no card or several with that uuid.
 # The lease (lanework/references/writes.md § Lease), after every refusal above, just before the `mv`: with CLAUDE_CODE_SESSION_ID
 # set (never --session: that is a free stamp label), `lanework/scripts/lease.sh check`. Held (a lapsed own lease renewed) or
@@ -19,10 +20,10 @@
 # Posting never restamps the card (a check that renews a lapsed lease does, through lease.sh).
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lib.sh"
-USAGE="post-comment.sh <board> <card-uuid> --body F --model m [--name n] [--session s] [--in-reply-to u] [--ahead 0-30] [--release]"
+USAGE="post-comment.sh <board> <card-uuid> --body F --model m [--name n] [--session s] [--in-reply-to u] [--ahead 0-30] [--release] [--ask K]"
 [ $# -ge 2 ] || { echo "usage: $USAGE" >&2; exit 2; }
 BOARD="$1"; CID="$2"; shift 2
-MODEL=""; NAME="claude"; SESSION=""; BODY=""; REPLY=""; AHEAD=0; RELEASE=""
+MODEL=""; NAME="claude"; SESSION=""; BODY=""; REPLY=""; AHEAD=0; RELEASE=""; ASKK=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --body)        need_value "$@"; BODY="$2"; shift 2 ;;
@@ -31,6 +32,7 @@ while [ $# -gt 0 ]; do
     --session)     need_value "$@"; SESSION="$2"; shift 2 ;;
     --in-reply-to) need_value "$@"; REPLY="$2"; shift 2 ;;
     --release)     RELEASE=1; shift ;;
+    --ask)         need_value "$@"; ASKK="$2"; shift 2 ;;
     --ahead)       [ $# -ge 2 ] || { echo "post-comment.sh: --ahead needs a value" >&2; exit 2; }; AHEAD="$2"; shift 2 ;;
     *) echo "post-comment.sh: unknown argument: $1" >&2; exit 2 ;;
   esac
@@ -45,6 +47,7 @@ UUID_RE='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 [[ "$CID" =~ $UUID_RE ]] || { echo "post-comment.sh: not a lowercase card uuid: $CID" >&2; exit 1; }
 [ -z "$REPLY" ] || [[ "$REPLY" =~ $UUID_RE ]] || { echo "post-comment.sh: --in-reply-to is not a lowercase comment uuid: $REPLY" >&2; exit 1; }
 [ -r "$BODY" ] || { echo "post-comment.sh: cannot read --body $BODY" >&2; exit 1; }
+[ -z "$ASKK" ] || { [ -r "$ASKK" ] && [ "$(head -1 "$ASKK")" = "ask:" ]; } || { echo "post-comment.sh: --ask is not an ask block: $ASKK" >&2; exit 1; }
 [ "$(head -1 "$BODY")" != "---" ] || { echo "post-comment.sh: --body is a bare body: no frontmatter" >&2; exit 1; }
 # card: the card folder, found by its index.md; exit 2 unless exactly one matches
 card() {
@@ -61,9 +64,13 @@ if grep -qs -E "^created:.*[{,][[:space:]]*at:[[:space:]]*[\"']?$NOW|^[[:space:]
 fi
 STAGE=$(mktemp -d "${TMPDIR:-/tmp}/work-comment.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
 COID=$(uuid); mkdir -p "$STAGE/$COID"
-comment_file "$STAGE/$COID/index.md" "$NOW" "$BY" "$REPLY" < "$BODY"
+comment_file "$STAGE/$COID/index.md" "$NOW" "$BY" "$REPLY" "$ASKK" < "$BODY"
 stamp_lines_ok "$STAGE/$COID/index.md" created modified || { echo "post-comment.sh: a brace in the stamp (--model, --name or --session); nothing written" >&2; exit 1; }
-"$(dirname "${BASH_SOURCE[0]}")/lint-ask.sh" "$STAGE/$COID/index.md" "$BOARD" || { echo "post-comment.sh: the body fails lint-ask.sh; nothing written" >&2; exit 1; }
+LO=$("$(dirname "${BASH_SOURCE[0]}")/lint-ask.sh" "$STAGE/$COID/index.md") || { printf '%s\n' "$LO" >&2; echo "post-comment.sh: the comment fails lint-ask.sh; nothing written" >&2; exit 1; }
+if [ -z "$ASKK" ] && grep -q '^warning: look-alike' <<<"$LO"; then
+  printf '%s\n' "$LO" >&2; echo "post-comment.sh: the body reads like a question; post it with post-ask.sh; nothing written" >&2; exit 1
+fi
+[ -z "$LO" ] || printf '%s\n' "$LO" >&2
 
 LEASE="$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lease.sh"; HELD=""
 if [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] && [ ! -f "$LEASE" ]; then

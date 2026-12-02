@@ -5,15 +5,18 @@
 # On a board whose app draws `cite-as` (lib.sh `cite_enabled`) mints `cite-as: Q<n>` (lanework/references/writes.md) and files a bare title, printing `cite Q<n>`;
 # on any other board the title is `Q<n>: <title>` from the highest across all lanes, as before. Card frontmatter from templates/question-card.md,
 # body from --body, `## Depends on` appended from --depends; Asked's card-defaults labels are unioned in. Two comments, 1s apart: founding
-# record (--why, no handle), then the ask (`waiting.comment` points at it).
-# No --ask: built from --body (first paragraph, Options bullets, first sentence of Recommended,
-# matching "If no answer"), then linted with work's lint-ask.sh (warns, never aborts).
+# record (--why, no handle), then the ask (`waiting.comment` points at it): a question, its `ask` key written by work's ask-key.py emit,
+# `for` the board's ask handle (lib.sh ask_handle; `human` when it has none), `options` the `## Options` bullets of --body (`- <Label>: <text>`)
+# then the standing Recap. The ask's body (prose, no handle, no options): --ask F, else built from --body (first paragraph, first sentence of
+# Recommended, matching "If no answer"). Linted with work's lint-ask.sh (warns, never aborts).
+# Exit 1, nothing written: the key refused (ask-key.py's reason codes on stdout: one option, a bad or repeated label, an empty text).
 # Exit 2, nothing written: usage (a missing positional, flag or flag value, an unknown flag, no --round, an unreadable --body or --ask, no model (--model, else CLAUDE_MODEL)).
-# Exit 1, nothing written: not a board, no Asked lane, a brace in the stamp values.
+# Exit 1, nothing written: not a board, no Asked lane, a brace in the stamp values, work's ask-key.py missing.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lib.sh"
 TEMPLATES="$(cd "$(dirname "${BASH_SOURCE[0]}")/../templates" && pwd)"
 LINT_SCRIPT="$LIB_DIR/../../work/scripts/lint-ask.sh"
+ASK_KEY="$LIB_DIR/../../work/scripts/ask-key.py"
 
 USAGE='file-question.sh <board> "<title, no Q-number>" --round N --body F --model m [--ask F] [--depends <link>]... [--why T] [--name n] [--session s]'
 [ $# -ge 2 ] || { echo "usage: $USAGE" >&2; exit 2; }
@@ -60,17 +63,20 @@ section_of() {  # section_of <file> <heading>: lines under "## <heading>"
 joined() { awk 'NF' | tr '\n' ' ' | sed -E 's/[[:space:]]+/ /g; s/^ +//; s/ +$//'; }
 
 build_ask() {
-  local para opts rec def
+  local para rec def
   para=$(awk '/^## / { exit } 1' "$BODY_FILE" | joined)
-  opts=$(section_of "$BODY_FILE" Options | grep -E '^-[[:space:]]' || true)
   rec=$(section_of "$BODY_FILE" Recommended | joined)
   [[ "$rec" == *.* ]] && rec="${rec%%.*}."
   if [[ "$rec" =~ ^([A-Z])[.,] ]]; then def="${BASH_REMATCH[1]} stands when the round closes."
   else def="the recommendation stands when the round closes."; fi
-  printf '@%s %s\n\n' "$HANDLE" "$para"
-  [ -n "$opts" ] && printf 'Options:\n%s\n- Recap: Explain this in plain terms first\n\n' "$opts"
+  printf '%s\n\n' "$para"
   printf 'Recommended: %s\nIf no answer: %s\nContext: body.\n' "$rec" "$def"
 }
+
+[ -f "$ASK_KEY" ] || { echo "file-question.sh: no work/scripts/ask-key.py beside discovery; nothing written" >&2; exit 1; }
+KA=(--for "$HANDLE")
+while IFS= read -r o; do [ -z "$o" ] || KA+=(--option "$(printf '%s' "$o" | sed -E 's/^-[[:space:]]+//')"); done < <(section_of "$BODY_FILE" Options | tr -d '\r' | grep -E '^-[[:space:]]' || true)
+ASK_BLOCK=$(python3 -I "$ASK_KEY" emit "${KA[@]}" --recap) || { printf '%s\n' "$ASK_BLOCK"; echo "file-question.sh: the --body Options make a malformed ask key (reason codes above); nothing written" >&2; exit 1; }
 
 NOW=$(now_utc); BY=$(by_of "$NAME" "$MODEL" "$SESSION")
 CARD_ID=$(uuid); FOUND_ID=$(uuid); ASK_ID=$(uuid)
@@ -83,12 +89,13 @@ else
   CITE="Q$((10#$MAXQ + 1))"; CARD_TITLE="$CITE: $(title_str "$TITLE")"; frontmatter_of "$TEMPLATES/question-card.md" | grep -v '^cite-as:' > "$STAGE/fm.md"
 fi
 printf '%s\n' "$WHY" | comment_file "$C/comments/$FOUND_ID/index.md" "$(now_utc 1)" "$BY"
+printf '%s\n' "$ASK_BLOCK" > "$STAGE/ask.yml"
 { if [ -n "$ASK_FILE" ]; then cat "$ASK_FILE"; else build_ask; fi; } |
-  comment_file "$C/comments/$ASK_ID/index.md" "$(now_utc 2)" "$BY"
+  comment_file "$C/comments/$ASK_ID/index.md" "$(now_utc 2)" "$BY" "" "$STAGE/ask.yml"
 
 stamp_lines_ok "$C/comments/$ASK_ID/index.md" created modified || { echo "file-question.sh: a brace in the stamp (--model, --name or --session); nothing written" >&2; exit 1; }
 if [ -x "$LINT_SCRIPT" ]; then
-  LINT_OUT=$("$LINT_SCRIPT" "$C/comments/$ASK_ID/index.md" "$BOARD" 2>&1) || true
+  LINT_OUT=$("$LINT_SCRIPT" "$C/comments/$ASK_ID/index.md" 2>&1) || true
   [ -z "$LINT_OUT" ] || printf 'file-question.sh: lint-ask warning:\n%s\n' "$LINT_OUT" >&2
 else
   echo "file-question.sh: warning: no lint-ask.sh at $LINT_SCRIPT" >&2

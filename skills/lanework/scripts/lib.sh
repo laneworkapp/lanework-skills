@@ -115,31 +115,13 @@ ask_handle() {
 # mint a citation and write a bare title; below it, or with no readable stamp (a board no app has opened), it files as before. ask_handle's gate.
 cite_enabled() { local v; v=$(guide_version "$1" || true); [ -n "$v" ] && [ "$v" -ge 117 ]; }
 
-# handle_free_enabled <board>: true when the board's guide line is new enough for the builds that draw answer buttons on an ask with no leading handle
-# (two or more option lines and a `?` on line 1, or an `Options:` line). The one place the number lives. Below it, or with no readable stamp,
-# an ask leads with its handle as before. cite_enabled's shape.
-handle_free_enabled() { local v; v=$(guide_version "$1" || true); [ -n "$v" ] && [ "$v" -ge 128 ]; }
-
-# shape_ready: exit 0 when shape_ask can run (lint-ask.sh beside lanework, python3 working). Otherwise one stderr warning per run (LW_SHAPE_WARNED
-# carries it to child scripts) and exit 1: the caller reads no handle-free ask, never a false one, and the sweep goes on.
-shape_ready() {
-  [ -z "${LW_SHAPE_WARNED:-}" ] || return 1
-  if [ -f "$LIB_DIR/../../work/scripts/lint-ask.sh" ] && python3 -I -c 'import re, sys, unicodedata' >/dev/null 2>&1; then return 0; fi
-  echo "lanework: this board's guide has handle-free asks but work/scripts/lint-ask.sh or python3 is unavailable: asks with no leading handle are not read" >&2
-  export LW_SHAPE_WARNED=1; return 1
-}
-
-# shape_ask <comment index.md> <board>: exit 0 when the comment's body is a handle-free ask on a gated board (work/scripts/lint-ask.sh --shape), else 1.
-# The checks that find an ask by a leading `@` (lint-waiting-clears, arm-pass, settle-question) call it only for a comment that passed their own cheap
-# prefilter (no leading `@`, two `- Label: ` lines, and a `?` or an `Options:` anywhere: a superset, --shape decides) and only where handle_free_enabled and shape_ready.
-shape_ask() {
-  local lint="$LIB_DIR/../../work/scripts/lint-ask.sh" t rc
-  [ -f "$lint" ] || return 1
-  t=$(mktemp "${TMPDIR:-/tmp}/lw-shape.XXXXXX") || return 1
-  perl -pe 's/\r//g; s/^\xEF\xBB\xBF//' < "$1" 2>/dev/null | awk 'NR==1 && $0=="---" {fm=1; next} fm && $0=="---" {fm=0; next} !fm' > "$t"
-  rc=0; bash "$lint" --shape "$t" "$2" >/dev/null 2>&1 || rc=$?
-  rm -f "$t"; return "$rc"
-}
+# ASK_KEY_ONLY_GUIDE: the guide version from which a comment is a question only when its frontmatter carries `ask`. PLACEHOLDER: set it to the
+# guide version the app ships the `ask` key text in, once that is known. It sits above every guide shipped so far, so today's boards read as before.
+# The one place the number lives. Readers (lint-waiting-clears, arm-pass, settle-question): a comment with the key is a question on every board,
+# malformed or not, because post-ask.sh always writes the key; a comment with no key is a question by its leading `@` only below this version.
+ASK_KEY_ONLY_GUIDE=999
+# key_only_asks <board>: true when the board's guide line is at or above ASK_KEY_ONLY_GUIDE. No readable stamp: false (the `@` test applies).
+key_only_asks() { local v; v=$(guide_version "$1" || true); [ -n "$v" ] && [ "$v" -ge "$ASK_KEY_ONLY_GUIDE" ]; }
 
 # relations_enabled <board>: true when the board's guide line is new enough to have relations (guide § Relations) and its .schema a relation.json.
 # Below it, or with no readable stamp, a relation fails the board's own validator: a script writes none there. cite_enabled's shape.
@@ -456,13 +438,15 @@ stamp_lines_ok() {
     END { exit (bad || o != c) }' "$f"
 }
 
-# comment_file <path> <created-at> <by> [in-reply-to] < body: write a comment index.md.
+# comment_file <path> <created-at> <by> [in-reply-to] [ask block file] < body: write a comment index.md. The ask block (work/scripts/ask-key.py
+# emit's lines) goes in whole after `modified`.
 comment_file() {
   {
     printf '%s\n' '---' 'schema: 1' 'kind: comment'
     [ -n "${4:-}" ] && printf 'in-reply-to: %s\n' "$4"
     printf 'created:  {at: %s, by: %s}\n' "$2" "$3"
     printf 'modified: {at: %s, by: %s}\n' "$2" "$3"
+    [ -z "${5:-}" ] || cat "$5"
     printf '%s\n' '---'
     cat
   } > "$1"

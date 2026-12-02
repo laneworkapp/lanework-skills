@@ -70,25 +70,21 @@ waiting_comment() {
 }
 WAITING=0; WCOMMENT=$(waiting_comment "$CARD/index.md") && WAITING=1 || true
 [ -n "$REPLY" ] || REPLY="$WCOMMENT"
-# newest_ask: uuid of the card's newest agent comment whose first body line starts `@` (the lint's ask), for a card whose `waiting` is gone;
-# on a board whose guide has handle-free asks also one that lint-ask.sh --shape reads as an ask (lib.sh shape_ask), after a cheap prefilter
-SHAPE_OK=; ! handle_free_enabled "$BOARD" || ! shape_ready || SHAPE_OK=1   # a failing shape check warns once on stderr here, never in the lint's merged output
+# newest_ask: uuid of the card's newest agent comment that is a question (the lint's ask), for a card whose `waiting` is gone: its frontmatter
+# carries `ask` (every board), or, with no key and below lib.sh ASK_KEY_ONLY_GUIDE, its first body line starts `@`
+KEYONLY=0; ! key_only_asks "$BOARD" || KEYONLY=1
 newest_ask() {
-  local r
   for ci in "$CARD"/comments/*/index.md; do
     [ -f "$ci" ] || continue
-    r=$(perl -pe 's/\r//g; s/^\xEF\xBB\xBF//' < "$ci" | awk -v id="$(basename "$(dirname "$ci")")" '
+    perl -pe 's/\r//g; s/^\xEF\xBB\xBF//' < "$ci" | awk -v id="$(basename "$(dirname "$ci")")" -v keyonly="$KEYONLY" '
       NR == 1 && /^---[ \t]*$/ { fm = 1; next }
       fm && /^---[ \t]*$/ { fm = 0; body = 1; next }
+      fm && /^["\x27]?ask["\x27]?[ \t]*:/ { haskey = 1 }
       fm && /^[^ \t]/ { inc = ($0 ~ /^created:/) }
       fm && inc && /kind:[ \t]*["\x27]?agent/ { agent = 1 }
       fm && inc && match($0, /at:[ \t]*["\x27]?[0-9T:Z.-]+/) { at = substr($0, RSTART, RLENGTH); sub(/^at:[ \t]*["\x27]?/, "", at) }
       body && !done && /[^ \t]/ { done = 1; ask = ($0 ~ /^@/) }
-      body && /\?/ { qm = 1 }
-      body && /^[ \t]*- [A-Za-z][^:]*: / { nb++ }
-      body && /Options:/ { opt = 1 }
-      END { if (agent && ask) print at, id; else if (agent && done && nb >= 2 && (qm || opt)) print at, id, "shape" }')
-    case "$r" in *" shape") [ -n "$SHAPE_OK" ] && shape_ask "$ci" "$BOARD" && printf '%s\n' "${r% shape}" ;; ?*) printf '%s\n' "$r" ;; esac
+      END { if (agent && (haskey || (!keyonly && ask))) print at, id }'
   done | sort | tail -1 | cut -d' ' -f2
 }
 if [ -z "$REPLY" ] && [ "$WAITING" = 0 ]; then REPLY=$(newest_ask || true); fi   # waiting cleared (by the app after a click): --record answers the newest ask

@@ -21,8 +21,9 @@
 #            agent comment carrying a session (`created.by.kind` agent, non-empty `created.by.session`, a name other than the
 #            app's board, healer, shortcuts), whatever its first line: worked, never staked. Author `-`, paths = the latest such
 #            comment's path. Report-only; the card's `arm` line still prints before it, as a comment is no claim.
-#   unmarked a card in any lane but Done and the `none` lanes whose newest ask (a comment by an agent, `created.by.kind` agent, whose first non-blank line
-#            starts with `@`; newest by `created.at`, then uuid) has no owner comment after it (later `created.at`) or `in-reply-to` it,
+#   unmarked a card in any lane but Done and the `none` lanes whose newest ask (a comment by an agent, `created.by.kind` agent, that is a question:
+#            its frontmatter carries `ask`, malformed or not, on every board; or, with no key and only on a board below lib.sh ASK_KEY_ONLY_GUIDE,
+#            its first non-blank line starts with `@`; newest by `created.at`, then uuid) has no owner comment after it (later `created.at`) or `in-reply-to` it,
 #            no agent comment `in-reply-to` it that quotes (the trial's ruling record: a `>` line with text and a `**Given**:` line,
 #            outside a code fence), and whose front matter has no `waiting:` key: an ask posted without its mark. Author `-`, paths = the ask's path. Printed
 #            after `comment`, before `held`/`stale`/`unstaked`, and in place of `arm`: the card waits on the owner, marked or not.
@@ -32,7 +33,6 @@
 # written. `lease.sh list` needs no session id. If it fails or is missing, no lease is known, so nothing is armed or reported
 # as held: `comment` lines still print (they read no lease), the failure goes to stderr and the exit is 1. An `arm` printed
 # without leases could double-dispatch a card another session holds.
-# On a board whose guide has handle-free asks (lib.sh handle_free_enabled) an agent comment is also an ask when `lint-ask.sh --shape` says so (lib.sh shape_ask), `@` or not.
 # A comment signed `board` (the app's move receipt, a `moved:` key) counts for nothing: not a reply.
 # Exit 0 = swept. Exit 1 = `lease.sh list` failed or is missing (above). Exit 2 = usage or setup, nothing printed:
 # no argument, not a board, no board-kinds.md (when no lane titles are given).
@@ -51,7 +51,7 @@ LEASE="$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lease.sh"
 LEASES=; LEASE_OK=1
 if [ -f "$LEASE" ] && LEASES=$(bash "$LEASE" list "$BOARD"); then :
 else LEASES=; LEASE_OK=; echo "arm-pass.sh: lease.sh list failed or is missing: no arm, held or stale lines; comment lines only" >&2; fi
-GATED=; ! handle_free_enabled "$BOARD" || ! shape_ready || GATED=1
+KEYONLY=0; ! key_only_asks "$BOARD" || KEYONLY=1
 AGENT_LANES=$'\n'
 if [ $# -gt 0 ]; then for t in "$@"; do AGENT_LANES+="$t"$'\n'; done
 else
@@ -67,9 +67,9 @@ nobom() { perl -pe 's/^\xEF\xBB\xBF// if $. == 1' "$1"; }   # read through <(nob
 has_waiting() { awk '{ sub(/\r$/, "") } NR == 1 && $0 == "---" { fm = 1; next } fm && $0 == "---" { exit } fm && /^waiting:/ { f = 1; exit } END { exit !f }' < <(nobom "$1"); }
 title_of() { local t; t=$(strip_quotes "$(fm_value "$1" title)"); printf '%s' "${t:--}"; }
 
-# row <comment index.md>: "<at>|<at if a UTC stamp, else empty>|<author>|<in-reply-to>|<created.by.session of an agent other than the app, else empty>|<1 if created.by.kind is agent>|<1 if the body has a > quote and a **Given**: line outside a code fence>|<1 if it could be a handle-free ask: no leading @, two `- Label: ` lines, a ? or an Options: line anywhere (lint-ask.sh --shape decides)>|<first body line>"
+# row <comment index.md>: "<at>|<at if a UTC stamp, else empty>|<author>|<in-reply-to>|<created.by.session of an agent other than the app, else empty>|<1 if created.by.kind is agent>|<1 if the body has a > quote and a **Given**: line outside a code fence>|<1 if it is a question: an `ask` key, or (below the gate) a first body line starting `@`>|<first body line>"
 row() {
-  awk '
+  LW_KEYONLY="$KEYONLY" awk '
     function flush() { if (key == "created") { at = ""; if (match(blk, /at: *["\x27]?[^,}"\x27 ]+/)) { at = substr(blk, RSTART, RLENGTH); sub(/at: *["\x27]?/, "", at); sub(/\.[0-9]+Z$/, "Z", at) }
       uat = ""; if (match(blk, /at: *["\x27]?[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9](\.[0-9]+)?Z/)) { uat = substr(blk, RSTART, RLENGTH); sub(/at: *["\x27]?/, "", uat); sub(/\.[0-9]+Z$/, "Z", uat) }
       who = (blk !~ /by:/ || blk ~ /kind: *["\x27]?human/) ? "owner" : (blk ~ /name: *["\x27]?board["\x27]?[ ,}]/ ? "board" : "agent")
@@ -78,21 +78,19 @@ row() {
       if (match(b2, /name: *("[^"]*"|\x27[^\x27]*\x27|[^,}]*)/)) { nm = substr(b2, RSTART, RLENGTH); sub(/^name: */, "", nm); gsub(/^["\x27]|["\x27]$/, "", nm); sub(/[ \t]+$/, "", nm) }
       isag = (b2 ~ /kind: *["\x27]?agent["\x27]?([ ,}]|$)/) ? 1 : 0
       if (!isag || tolower(nm) ~ /^(board|healer|shortcuts)$/) ses = "" } key = ""; blk = "" }
-    BEGIN { n = 0 }
+    BEGIN { n = 0; keyonly = ENVIRON["LW_KEYONLY"] + 0 }
     { sub(/\r$/, "") }
     /^---[ \t]*$/ { n++; if (n == 2) { flush(); infm = 0 } next }
+    n == 1 && /^["\x27]?ask["\x27]?[ \t]*:/ { haskey = 1 }   # the ask key (lib.sh ASK_KEY_ONLY_GUIDE): a question on every board
     n == 1 { if ($0 ~ /^[A-Za-z-]+:/) { flush(); key = $0; sub(/:.*/, "", key); blk = $0
                if (key == "in-reply-to") { rep = $0; sub(/^in-reply-to: */, "", rep); gsub(/["\r]/, "", rep) } }
              else blk = blk " " $0
              next }
     n >= 2 && !got && $0 !~ /^[ \t\r]*$/ { first = $0; sub(/\r$/, "", first); got = 1 }
-    n >= 2 && /^[ \t]*- [A-Za-z][^:]*: / { nb++ }
-    n >= 2 && /Options:/ { opt = 1 }
-    n >= 2 && /\?/ { qm = 1 }
     n >= 2 && /^[ \t]*(```|~~~)/ { fence = !fence; next }
     n >= 2 && !fence && /^>[ \t]*[^ \t]/ { q = 1 }
     n >= 2 && !fence && /^\*\*Given\*\*:/ { g = 1 }
-    END { printf "%s|%s|%s|%s|%s|%d|%d|%d|%s\n", at, uat, who, rep, ses, isag, (q && g) + 0, (got && first !~ /^@/ && nb >= 2 && (qm || opt)) + 0, first }
+    END { printf "%s|%s|%s|%s|%s|%d|%d|%d|%s\n", at, uat, who, rep, ses, isag, (q && g) + 0, (haskey || (!keyonly && first ~ /^@/)) + 0, first }
   ' < <(nobom "$1")
 }
 
@@ -130,18 +128,9 @@ done | sort -n | while IFS=$'\t' read -r _ lane; do
     done | awk -F'|' '{ print $3 "|" $0 }' | sort | cut -d'|' -f2-)
     own_uuid=; own_path=; st_sess=; st_path=; ask_uuid=; ask_at=; ask_path=
     declare -a replies=() own_ats=() own_reps=() trial_reps=()
-    shape_uuid=   # the newest handle-free ask, found newest first (only an ask newer than the newest `@` one matters): one --shape call per candidate until one reads as an ask
-    if [ -n "$GATED" ]; then
-      while IFS='|' read -r uuid path at uat who rep ses isag qt cand first; do
-        [ "$isag" = 1 ] && [ -n "$uat" ] || continue
-        case "$first" in @*) break ;; esac
-        if [ "$cand" = 1 ] && shape_ask "$path/index.md" "$BOARD"; then shape_uuid=$uuid; break; fi
-      done < <(printf '%s\n' "$rows" | sed '1!G;h;$!d')
-    fi
-    while IFS='|' read -r uuid path at uat who rep ses isag qt cand first; do
+    while IFS='|' read -r uuid path at uat who rep ses isag qt isq first; do
       [ -n "$uuid" ] || continue
-      if [ "$isag" = 1 ] && [ -n "$uat" ]; then ask=; case "$first" in @*) ask=1 ;; *) [ -z "$shape_uuid" ] || [ "$uuid" != "$shape_uuid" ] || ask=1 ;; esac
-        [ -z "$ask" ] || { ask_uuid=$uuid; ask_at=$uat; ask_path="${path#"$BOARD"/}/index.md"; }; fi   # rows are in (at, uuid) order: the last ask is the newest
+      if [ "$isag" = 1 ] && [ -n "$uat" ] && [ "$isq" = 1 ]; then ask_uuid=$uuid; ask_at=$uat; ask_path="${path#"$BOARD"/}/index.md"; fi   # rows are in (at, uuid) order: the last ask is the newest
       if [ "$who" = owner ] && [ -n "$uat" ]; then own_ats+=("$uat"); own_reps+=("$rep"); fi
       [ -z "$ses" ] || { st_sess=$ses; st_path="${path#"$BOARD"/}/index.md"; }   # the latest agent comment with a session, rows in time order
       [ "$isag" = 1 ] && [ "$qt" = 1 ] && [ -n "$uat" ] && [ -n "$rep" ] && trial_reps+=("$rep")   # the trial's ruling record, in reply to an ask
