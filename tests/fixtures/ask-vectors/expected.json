@@ -1,0 +1,408 @@
+{
+  "version": 1,
+  "codes": [
+    "ask-for-empty",
+    "ask-for-invalid",
+    "ask-for-missing",
+    "ask-label-duplicate",
+    "ask-label-invalid",
+    "ask-label-missing",
+    "ask-label-not-a-string",
+    "ask-not-a-mapping",
+    "ask-option-not-a-mapping",
+    "ask-options-not-a-list",
+    "ask-options-one",
+    "ask-text-invalid",
+    "ask-text-missing",
+    "ask-text-not-a-string"
+  ],
+  "vectors": [
+    {
+      "file": "accept/minimal-two-options.md",
+      "verdict": "accept",
+      "note": "the canonical writer form"
+    },
+    {
+      "file": "accept/one-handle-three-options.md",
+      "verdict": "accept",
+      "note": "for is one handle"
+    },
+    {
+      "file": "accept/for-a-list.md",
+      "verdict": "accept",
+      "note": "for is a list of handles, flow form"
+    },
+    {
+      "file": "accept/for-a-block-list.md",
+      "verdict": "accept",
+      "note": "for is a list of handles, block form"
+    },
+    {
+      "file": "accept/fully-flow-form.md",
+      "verdict": "accept",
+      "note": "the whole key in flow form; a reader accepts any YAML with the same value"
+    },
+    {
+      "file": "accept/full-block-form.md",
+      "verdict": "accept",
+      "note": "options as block mappings"
+    },
+    {
+      "file": "accept/no-options.md",
+      "verdict": "accept",
+      "note": "a question with no options: `options` absent"
+    },
+    {
+      "file": "accept/empty-options.md",
+      "verdict": "accept",
+      "note": "a question with no options: `options` empty"
+    },
+    {
+      "file": "accept/awkward-text.md",
+      "verdict": "accept",
+      "note": "text that needs the double quotes"
+    },
+    {
+      "file": "accept/quoted-bool-looking-labels.md",
+      "verdict": "accept",
+      "note": "labels YAML would read as another type, written quoted, are plain string labels"
+    },
+    {
+      "file": "accept/label-edges.md",
+      "verdict": "accept",
+      "note": "one letter, exactly 24 characters, interior space, digit after the first character"
+    },
+    {
+      "file": "accept/unknown-keys-preserved.md",
+      "verdict": "accept",
+      "note": "unknown keys inside ask and inside an option are legal"
+    },
+    {
+      "file": "accept/no-ask-body-looks-like-a-question.md",
+      "verdict": "accept",
+      "note": "no ask key: an ordinary comment, whatever the body looks like"
+    },
+    {
+      "file": "accept/ask-with-prose-body-and-reply-key.md",
+      "verdict": "accept",
+      "note": "ask beside the other comment keys"
+    },
+    {
+      "file": "reject/scalar-ask.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-not-a-mapping"
+      ],
+      "schema-fails": true,
+      "note": "ask is a scalar"
+    },
+    {
+      "file": "reject/null-ask.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-not-a-mapping"
+      ],
+      "schema-fails": true,
+      "note": "ask is present and empty"
+    },
+    {
+      "file": "reject/list-ask.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-not-a-mapping"
+      ],
+      "schema-fails": true,
+      "note": "ask is a list"
+    },
+    {
+      "file": "reject/for-missing.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-for-missing"
+      ],
+      "schema-fails": true,
+      "note": "nobody is asked"
+    },
+    {
+      "file": "reject/for-a-number.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-for-invalid"
+      ],
+      "schema-fails": true,
+      "note": "for is not a string"
+    },
+    {
+      "file": "reject/for-blank.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-for-invalid"
+      ],
+      "schema-fails": true,
+      "note": "for is blank"
+    },
+    {
+      "file": "reject/for-list-with-a-number.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-for-invalid"
+      ],
+      "schema-fails": true,
+      "note": "a handle in the list is not a string"
+    },
+    {
+      "file": "reject/for-empty-list.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-for-empty"
+      ],
+      "schema-fails": false,
+      "note": "for lists nobody"
+    },
+    {
+      "file": "reject/options-a-string.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-options-not-a-list"
+      ],
+      "schema-fails": true,
+      "note": "options is a string"
+    },
+    {
+      "file": "reject/options-a-mapping.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-options-not-a-list"
+      ],
+      "schema-fails": true,
+      "note": "options is one mapping, not a list of them"
+    },
+    {
+      "file": "reject/one-option.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-options-one"
+      ],
+      "schema-fails": false,
+      "note": "one option is not a choice"
+    },
+    {
+      "file": "reject/option-a-string.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-option-not-a-mapping"
+      ],
+      "schema-fails": true,
+      "note": "options are bare strings"
+    },
+    {
+      "file": "reject/label-missing.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-label-missing"
+      ],
+      "schema-fails": true,
+      "note": "an option has no label"
+    },
+    {
+      "file": "reject/label-bare-yes.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-label-not-a-string"
+      ],
+      "schema-fails": true,
+      "note": "a bare Yes resolves to a boolean; it must be written quoted"
+    },
+    {
+      "file": "reject/label-bare-no.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-label-not-a-string"
+      ],
+      "schema-fails": true,
+      "note": "a bare No resolves to a boolean"
+    },
+    {
+      "file": "reject/label-bare-null.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-label-not-a-string"
+      ],
+      "schema-fails": true,
+      "note": "a bare null resolves to null"
+    },
+    {
+      "file": "reject/label-bare-number.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-label-not-a-string"
+      ],
+      "schema-fails": true,
+      "note": "a bare number resolves to a number"
+    },
+    {
+      "file": "reject/label-leading-digit.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-label-invalid"
+      ],
+      "schema-fails": true,
+      "note": "a label starts with an ASCII letter"
+    },
+    {
+      "file": "reject/label-colon.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-label-invalid"
+      ],
+      "schema-fails": true,
+      "note": "a label holds no colon"
+    },
+    {
+      "file": "reject/label-padded.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-label-invalid"
+      ],
+      "schema-fails": true,
+      "note": "a label has no leading padding"
+    },
+    {
+      "file": "reject/label-trailing-space.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-label-invalid"
+      ],
+      "schema-fails": true,
+      "note": "a label has no trailing padding"
+    },
+    {
+      "file": "reject/label-too-long.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-label-invalid"
+      ],
+      "schema-fails": true,
+      "note": "25 characters is one too many"
+    },
+    {
+      "file": "reject/label-empty.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-label-invalid"
+      ],
+      "schema-fails": true,
+      "note": "an empty label"
+    },
+    {
+      "file": "reject/label-non-ascii-first.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-label-invalid"
+      ],
+      "schema-fails": true,
+      "note": "the first character is an ASCII letter, not any letter"
+    },
+    {
+      "file": "reject/labels-differ-only-in-case.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-label-duplicate"
+      ],
+      "schema-fails": false,
+      "note": "unique after case folding"
+    },
+    {
+      "file": "reject/labels-identical.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-label-duplicate"
+      ],
+      "schema-fails": false,
+      "note": "the same label twice"
+    },
+    {
+      "file": "reject/text-missing.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-text-missing"
+      ],
+      "schema-fails": true,
+      "note": "an option has no text"
+    },
+    {
+      "file": "reject/text-bare-number.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-text-not-a-string"
+      ],
+      "schema-fails": true,
+      "note": "a bare number is not text"
+    },
+    {
+      "file": "reject/text-bare-yes.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-text-not-a-string"
+      ],
+      "schema-fails": true,
+      "note": "a bare yes resolves to a boolean"
+    },
+    {
+      "file": "reject/text-null.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-text-not-a-string"
+      ],
+      "schema-fails": true,
+      "note": "a null text"
+    },
+    {
+      "file": "reject/text-empty.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-text-invalid"
+      ],
+      "schema-fails": true,
+      "note": "empty text"
+    },
+    {
+      "file": "reject/text-blank.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-text-invalid"
+      ],
+      "schema-fails": true,
+      "note": "blank text"
+    },
+    {
+      "file": "reject/text-two-lines.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-text-invalid"
+      ],
+      "schema-fails": true,
+      "note": "text is one line"
+    },
+    {
+      "file": "reject/several-faults.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-for-missing",
+        "ask-label-duplicate",
+        "ask-text-invalid"
+      ],
+      "schema-fails": true,
+      "note": "every distinct fault is reported"
+    },
+    {
+      "file": "reject/body-never-rescues.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-options-one"
+      ],
+      "schema-fails": false,
+      "note": "a body that spells two good options does not rescue a malformed key"
+    }
+  ]
+}

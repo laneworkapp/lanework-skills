@@ -1625,176 +1625,119 @@ ok "no script outside lib.sh greps a whole file for a triple brace"
 }
 
 sec_lint_ask() {
-# work: lint-ask
+# work: lint-ask. A comment is a question if and only if its frontmatter carries `ask` (the app's Schema/1/ASK.md)
 needs fixture_discovery
-printf '@owner Should we ship it?\n\nIf no answer: blocked.\nContext: the comment above.\n' > "$T/good.md"
-printf '@owner maybe ship it; worth a try? and also this?\n' > "$T/bad.md"
-"$SK/work/scripts/lint-ask.sh" "$T/good.md"; ok "lint-ask passes a clean ask"
-if "$SK/work/scripts/lint-ask.sh" "$T/bad.md" >/dev/null; then exit 1; fi; ok "lint-ask fails a hedged, chained ask"
-printf '@owner Which engine?\n\nOptions:\n- A: app\n- B: service\n\nIf no answer: blocked.\nContext: body.\n' > "$T/opt-bare.md"
-printf '@owner Which engine?\n\nOptions:\n- A: app\n- B: service\n%s\n\nIf no answer: blocked.\nContext: body.\n' "$RECAP" > "$T/opt-recap.md"
-W=$(grep -v -x -F -e "$RECAP" "$T/opt-recap.md" | wc -w | tr -d ' ')
-pad=$(for _ in $(seq 1 $((79 - W))); do printf 'word '; done)
-printf '@owner Which engine?\n\nOptions:\n- A: app\n- B: service\n%s\n\nIf no answer: blocked.\nContext: body. %s\n' "$RECAP" "$pad" > "$T/opt-79.md"
-printf '@owner Which engine?\n\nOptions:\n- A: app\n%s\n- B: service\n\nIf no answer: blocked.\nContext: body.\n' "$RECAP" > "$T/opt-mid.md"
-if "$SK/work/scripts/lint-ask.sh" "$T/opt-bare.md" >/dev/null; then echo "lint-ask passed options without the Recap line"; exit 1; fi
-if "$SK/work/scripts/lint-ask.sh" "$T/opt-mid.md" >/dev/null; then echo "lint-ask passed a Recap line that is not last"; exit 1; fi
-"$SK/work/scripts/lint-ask.sh" "$T/opt-recap.md"; ok "lint-ask fails an ask with options but no Recap line, passes one with it"
-"$SK/work/scripts/lint-ask.sh" "$T/good.md"; ok "lint-ask passes an ask with no options and no Recap line"
-rc=0; "$SK/work/scripts/lint-ask.sh" >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 2 ] || { echo "lint-ask with no arguments: want exit 2, got $rc"; exit 1; }; ok "lint-ask with no arguments exits 2 (usage), not 1 (violations)"
-[ "$(grep -v -x -F -e "$RECAP" "$T/opt-79.md" | wc -w | tr -d ' ')" -eq 79 ] && [ "$(wc -w < "$T/opt-79.md" | tr -d ' ')" -gt 80 ] || { echo "fixture is not 79 own words plus the line"; exit 1; }
-"$SK/work/scripts/lint-ask.sh" "$T/opt-79.md"; ok "lint-ask leaves the Recap line out of the 80-word count"
+LA="$SK/work/scripts/lint-ask.sh"
+# the shared conformance vectors (tests/fixtures/ask-vectors, copied from the app): every one, accept = no code, reject = exactly its codes
+VX="$ROOT/tests/fixtures/ask-vectors"
+python3 - "$VX" "$LA" > "$T/vectors.out" <<'PY' || { cat "$T/vectors.out"; exit 1; }
+import json, subprocess, sys
+d, la = sys.argv[1], sys.argv[2]
+e = json.load(open(d + "/expected.json"))
+assert len(e["codes"]) == 14, "the fixed list is 14 codes"
+na = nr = 0; bad = []
+for v in e["vectors"]:
+    r = subprocess.run(["bash", la, d + "/" + v["file"]], capture_output=True, text=True)
+    got = sorted({l.split(" ", 1)[0] for l in r.stdout.splitlines() if l.startswith("ask-")})
+    assert all(c in e["codes"] for c in got), (v["file"], got)
+    if v["verdict"] == "accept":
+        if got or r.returncode != 0: bad.append("%s: accept, got %s rc %d" % (v["file"], got, r.returncode))
+        else: na += 1
+    else:
+        if got != sorted(v["codes"]) or r.returncode != 1: bad.append("%s: want %s, got %s rc %d" % (v["file"], sorted(v["codes"]), got, r.returncode))
+        else: nr += 1
+print("accept %d, reject %d" % (na, nr))
+for b in bad: print(b)
+sys.exit(1 if bad or na != 14 or nr != 35 else 0)
+PY
+grep -q '"file": "reject/label-bare-yes.md"' "$VX/expected.json" && grep -q '{label: Yes, text: "Go"}' "$VX/reject/label-bare-yes.md" || { echo "the vectors lost the bare-Yes reject"; exit 1; }
+ok "lint-ask.sh on the shared ask vectors: $(head -1 "$T/vectors.out") pass, each reject with exactly its reason codes; a bare label: Yes is ask-label-not-a-string"
 
-# the options the app draws as buttons (AskShape): every bullet below line 1, up to the tail lines, is `- Label: text`, two or more
-ask_pass() { local o; o=$("$SK/work/scripts/lint-ask.sh" "$T/$1.md") || { echo "lint-ask failed $1: $2" >&2; echo "$o" >&2; exit 1; }; }
-ask_fail() { local o; o=$("$SK/work/scripts/lint-ask.sh" "$T/$1.md") && { echo "lint-ask passed $1: $2" >&2; exit 1; }; printf '%s\n' "$o"; }
-askf() { { printf '@anyone Should the drag fix go in now?\n\nOptions:\n'; printf '%s\n' "$2"; printf '\nIf no answer: blocked.\nContext: body.\n'; } > "$T/$1.md"; }
-askf ob-bare "- Build it now
-- Wait while I try the drag check
-- Leave it out and close the card
-$RECAP"
-o=$(ask_fail ob-bare "bare phrases"); [ "$(grep -c 'not an option line' <<<"$o")" -eq 3 ] && grep -q 'Build it now' <<<"$o" && grep -q 'Wait while I try' <<<"$o" && grep -q 'Leave it out' <<<"$o" || { echo "want one line per unlabelled bullet, got:"; echo "$o"; exit 1; }
-askf ob-one "- Yes: Build it now"
-askf ob-one-recap "- Yes: Build it now
-$RECAP"
-ask_fail ob-one "one option alone" >/dev/null
-ask_pass ob-one-recap "one option plus Recap"
-askf ob-comma "- Yes, fix it: Build it now
-$RECAP"
-askf ob-comma-mid "- Yes, fix it: Build it now
-$RECAP
-- No: Leave it"
-ask_pass ob-comma "comma label with Recap last"; ask_fail ob-comma-mid "Recap not last after a comma label" | grep -q 'standing line' || { echo "want the standing-line violation"; exit 1; }
-L24=aaaaaaaaaaaaaaaaaaaaaaaa; L25=${L24}a; NA=$(printf 'Na\303\257ve'); NA24=$NA$(printf 'a%.0s' $(seq 1 19))
-askf ob-24 "- $L24: text
-$RECAP"; askf ob-25 "- $L25: text
-$RECAP"; askf ob-uni "- $NA24: text
-$RECAP"
-ask_pass ob-24 "24-character label"; ask_fail ob-25 "25-character label" >/dev/null; ask_pass ob-uni "24 characters holding a non-ASCII letter (more than 24 bytes)"
-askf ob-digit "- 1st: text
-$RECAP"; askf ob-colon "- A:B: text
-$RECAP"; askf ob-notext "- Yes: 
-$RECAP"; askf ob-nocolon "- Yes:text
-$RECAP"
-for f in ob-digit ob-colon ob-notext ob-nocolon; do ask_fail $f "bad option line" >/dev/null; done
-askf ob-indent "  - Yes: Build it now
-	- No: Leave it
-$RECAP"
-ask_pass ob-indent "indented option lines"
-askf ob-indent-bare "  - Build it now
-$RECAP"; ask_fail ob-indent-bare "an indented bare bullet" >/dev/null
-printf '@anyone Should the drag fix go in now?\n\nOptions:\n- Yes: Build it now\n- No: Leave it out\n%s\n\nIf no answer: blocked.\nContext: body.\n- not an option at all\n- Another one\n' "$RECAP" > "$T/ob-after.md"
-ask_pass ob-after "a bullet after Context:"
-printf '@anyone Should the drag fix go in now?\n\nIf no answer: blocked.\nContext: body.\n' > "$T/ob-none.md"; ask_pass ob-none "an ask with no bullets"
-printf '**Fixed the drag.**\n\n- Moved the card\n- Closed the lane\n\nNothing is owed in reply.\n' > "$T/ob-record.md"; ask_pass ob-record "a record that mentions nobody"
-# a failed option check never reads as clean: an invalid byte under a UTF-8 locale, an interpreter that is missing
-BARE3=$(printf '%s\n' "- Build it now" "- Wait while I try the drag check" "- Leave it out and close the card" "$RECAP")
-askf ob-bad-byte "$BARE3"; printf '\377' >> "$T/ob-bad-byte.md"
-o=$(LC_ALL=en_US.UTF-8 "$SK/work/scripts/lint-ask.sh" "$T/ob-bad-byte.md" 2>/dev/null) && { echo "lint-ask passed a bare-phrase ask holding an invalid byte"; exit 1; }
-[ "$(grep -c 'not an option line' <<<"$o")" -eq 3 ] || { echo "invalid byte: want the three bullet lines, got:"; echo "$o"; exit 1; }
-NP="$T/nopy/skills"; mkdir -p "$NP/work/scripts" "$NP/lanework"; cp "$SK/lanework/scripts/lib.sh" "$NP/lanework/" 2>/dev/null; mkdir -p "$NP/lanework/scripts"; cp "$SK/lanework/scripts/"* "$NP/lanework/scripts/" 2>/dev/null
-sed 's/python3 -I -c/no-such-python-here -I -c/' "$SK/work/scripts/lint-ask.sh" > "$NP/work/scripts/lint-ask.sh"; chmod +x "$NP/work/scripts/lint-ask.sh"
-askf ob-bare3 "$BARE3"
-o=$("$NP/work/scripts/lint-ask.sh" "$T/ob-bare3.md" 2>/dev/null) && { echo "lint-ask passed a bare-phrase ask with no interpreter"; exit 1; }
-grep -q 'option check could not run' <<<"$o" || { echo "missing interpreter: want the could-not-run line, got:"; echo "$o"; exit 1; }
-STUB="$T/stubpy"; mkdir -p "$STUB"; printf '#!/bin/sh\nexit 0\n' > "$STUB/python3"; chmod +x "$STUB/python3"
-o=$(PATH="$STUB:$PATH" "$SK/work/scripts/lint-ask.sh" "$T/ob-bare3.md" 2>/dev/null) && { echo "lint-ask passed a bare-phrase ask with a stub python3 that prints nothing"; exit 1; }
-grep -q 'option check could not run' <<<"$o" || { echo "stub python3: want the could-not-run line, got:"; echo "$o"; exit 1; }
-askf ob-fake "- option-check-done
-- Wait while I try the drag check
-$RECAP"; ask_fail ob-fake "a body line equal to the sentinel" | grep -q 'not an option line' || { echo "a body line equal to the sentinel faked a clean run"; exit 1; }
-# the two-or-more rule on its own: the Recap line is the only bullet
-askf ob-only-recap "$RECAP"
-o=$(ask_fail ob-only-recap "Recap as the only option"); [ "$o" = "1 option line(s); options come two or more, each \`- Label: text\`" ] || { echo "want exactly the count line, got:"; echo "$o"; exit 1; }
-# Unicode spaces end the span as in the app, a decomposed first letter is not an ASCII letter
-NB=$(printf '\302\240'); E1=$(printf 'E\314\201')
-printf '@anyone Should the drag fix go in now?\n\n- Yes: Build it now\n%sWhy now: later.\n- No: Leave it out\n%s\n' "$NB" "$RECAP" > "$T/ob-nbsp.md"; ask_fail ob-nbsp "a no-break space before Why now:" >/dev/null
-ZW=$(printf '\342\200\213')
-printf '@anyone Should the drag fix go in now?\n\n- Yes: Build it now\n%sWhy now: later.\n- No: Leave it out\n%s\n' "$ZW" "$RECAP" > "$T/ob-zwsp.md"; ask_fail ob-zwsp "U+200B before Why now:" >/dev/null
-askf ob-comb "- ${E1}tude: Build it now
-- No: Leave it out
-$RECAP"; ask_fail ob-comb "E plus a combining accent" >/dev/null
-ok "lint-ask reads options as the app does: one violation per bare bullet, two or more options, comma labels, the 24-character limit counted in characters, indented lines, nothing after the tail lines, records untouched"
-# other list markers, the question reading, hidden second characters and CRLF (each case differs from a clean ask in one thing)
-one_line() { local o; o=$(ask_fail "$1" "$2") || exit 1; [ "$(printf '%s\n' "$o" | wc -l | tr -d ' ')" -eq 1 ] && grep -q -F -e "$3" <<<"$o" || { echo "$1: want exactly one violation holding '$3', got:"; echo "$o"; exit 1; }; }
-for m in '* ' '+ ' '1. ' '1) ' '  12. ' '2) ' '10) ' '10. ' $'*\t' $'+\t' $'1.\t' $'1)\t'; do
-  askf ob-mk "${m}No: Leave it out
-- Yes: Build it now
-- Later: Wait
-$RECAP"
-  one_line ob-mk "marker '$m' among options" "${m}No: Leave it out"
-done
-askf ob-mk-all "* Yes: Build it now
-1. No: Leave it out
-- Later: Wait
-$RECAP"
-o=$(ask_fail ob-mk-all "starred and numbered options"); [ "$(grep -c 'options use' <<<"$o")" -eq 2 ] && grep -q 'Yes: Build it now' <<<"$o" && grep -q 'No: Leave it out' <<<"$o" || { echo "want one line per other-marker bullet, got:"; echo "$o"; exit 1; }
-printf '@anyone Should the drag fix go in now?\n\nOptions:\n- Yes: Build it now\n- No: Leave it out\n%s\n\nIf no answer: blocked.\nContext: body.\n* a starred note\n1. a numbered note\n' "$RECAP" > "$T/ob-mk-after.md"; ask_pass ob-mk-after "other markers after Context:"
-# the question reading: two options, no ? on line 1, handle not leading, no Options: line
-rd() { printf '%s\n\n%s- Yes: Build it now\n- No: Leave it out\n%s\n\nIf no answer: blocked.\nContext: body.\n' "$2" "$3" "$RECAP" > "$T/$1.md"; }
-rd rd-none 'Pick one for the drag fix, @anyone' ''
-one_line rd-none "no ?, handle mid-line, no Options: line" 'options draw no buttons'
-rd rd-opts 'Pick one for the drag fix, @anyone' $'Options:\n'; ask_pass rd-opts "an Options: line above the options"
-rd rd-q 'Should the drag fix go in, @anyone?' ''; ask_pass rd-q "a ? on line 1"
-rd rd-lead '@anyone pick one for the drag fix' ''; ask_pass rd-lead "a leading handle, no ?"
-rd rd-lead-sp '  @anyone pick one for the drag fix' ''; ask_pass rd-lead-sp "a leading handle after spaces"
-rd rd-late 'Pick one for the drag fix, @anyone' $'Intro line\nOptions:\n'; ask_pass rd-late "Options: above the first option with a line between"
-printf 'Pick one for the drag fix, @anyone\n\n- Yes: Build it now\n\nOptions:\n- No: Leave it out\n%s\n\nIf no answer: blocked.\nContext: body.\n' "$RECAP" > "$T/rd-below.md"
-one_line rd-below "Options: below the first option" 'options draw no buttons'
-rd rd-hnd 'Pick one for the drag fix, x@anyone and @anyone' ''; ask_fail rd-hnd "a handle that does not start the line" >/dev/null
-printf '@anyone Run the drag check and reply here when done.\n\nIf no answer: blocked.\nContext: body.\n' > "$T/rd-imp.md"; ask_pass rd-imp "an imperative ask with no options and no ?"
-printf 'Pick one, @anyone\n\n- Yes: Build it now\n%s\n\nIf no answer: blocked.\nContext: body.\n' "$RECAP" > "$T/rd-two.md"; one_line rd-two "exactly two options (one plus the Recap), no reading" 'options draw no buttons'
-printf 'Pick one, @anyone\n\n%s\n\nIf no answer: blocked.\nContext: body.\n' "$RECAP" > "$T/rd-recap.md"; one_line rd-recap "the Recap alone, no reading: the count line only" '1 option line(s)'
-rd rd-bare-at '@ pick one for the drag fix, @anyone' ''; one_line rd-bare-at "a bare @ is not a leading handle" 'options draw no buttons'
-askf ob-dash-tab "$(printf -- '-\tNo: Leave it out')
-- Yes: Build it now
-- Later: Wait
-$RECAP"
-one_line ob-dash-tab "a dash then a tab is not an option line" 'not an option line'
-# a wrong marker after the first good option is still reported (a blank line keeps the list check quiet)
-printf '@anyone Should the drag fix go in now?\n\nOptions:\n- Yes: Build it now\n\n* No: Leave it out\n\n- Later: Wait\n%s\n\nIf no answer: blocked.\nContext: body.\n' "$RECAP" > "$T/ob-mk-late.md"
-one_line ob-mk-late "a marker after the first option" '* No: Leave it out'
-# Options: must be the whole line (spaces and tabs around it are trimmed)
-rd rd-opt-text 'Pick one for the drag fix, @anyone' $'Options: pick\n'; one_line rd-opt-text "Options: with text after the colon is not an Options: line" 'options draw no buttons'
-rd rd-opt-sp 'Pick one for the drag fix, @anyone' $'Options:  \t \n'; ask_pass rd-opt-sp "Options: with trailing spaces and a tab"
-rd rd-opt-lead 'Pick one for the drag fix, @anyone' $'\t Options:\n'; ask_pass rd-opt-lead "Options: after leading space and tab"
-# the reading is taken from the first NON-blank line; a ? anywhere on it counts
-printf '\n\n@anyone pick one for the drag fix\n\n- Yes: Build it now\n- No: Leave it out\n%s\n\nIf no answer: blocked.\nContext: body.\n' "$RECAP" > "$T/rd-blank.md"; ask_pass rd-blank "blank lines before the first line"
-rd rd-qmid 'Which one? Pick for the drag fix, @anyone' ''; ask_pass rd-qmid "a ? in the middle of line 1"
-for hh in '@_x' '@-x' '@a1' '@9'; do rd rd-h "$hh pick one for the drag fix" ''; ask_pass rd-h "the leading handle $hh"; done
-# CRLF on one middle line only (the last line is LF)
-printf '@anyone Should the drag fix go in now?\n\nOptions:\r\n- Yes: Build it now\n- No: Leave it out\n%s\n\nIf no answer: blocked.\nContext: body.\n' "$RECAP" > "$T/ob-crlf-mid.md"; one_line ob-crlf-mid "CRLF on a middle line only" 'CRLF'
-# a CRLF ask of 79 own words: counting its Recap line as 6 more would add a word-count line
-W=$(grep -v -x -F -e "$RECAP" "$T/ob-crlf-mid.md" | tr -d '\r' | wc -w | tr -d ' ')
-{ printf '@anyone Should the drag fix go in now?\r\n\r\nOptions:\r\n- Yes: Build it now\r\n- No: Leave it out\r\n%s\r\n\r\nIf no answer: blocked.\r\nContext: body.' "$RECAP"; for _ in $(seq 1 $((79 - W))); do printf ' word'; done; printf '\r\n'; } > "$T/ob-crlf-79.md"
-[ "$(tr -d '\r' < "$T/ob-crlf-79.md" | grep -v -x -F -e "$RECAP" | wc -w | tr -d ' ')" -eq 79 ] || { echo "ob-crlf-79 is not 79 own words"; exit 1; }
-one_line ob-crlf-79 "a CRLF ask under 80 words: the CRLF line only" 'CRLF'
-# an invalid byte must not cut the word count short under a UTF-8 locale
-{ printf '@anyone Should it go in? \377 '; for _ in $(seq 1 80); do printf 'word '; done; printf '\n'; } > "$T/ob-bad-words.md"
-o=$(LC_ALL=en_US.UTF-8 "$SK/work/scripts/lint-ask.sh" "$T/ob-bad-words.md" 2>/dev/null) && { echo "lint-ask passed an 86-word ask holding an invalid byte"; exit 1; }
-grep -q 'words; an ask stays under 80' <<<"$o" || { echo "invalid byte: want the word-count line, got:"; echo "$o"; exit 1; }
-# a hidden character after the first letter of a label: a format character, an emoji modifier or a tag character
-for cp in 200d 200c e0041 1f3fb 1f3ff; do
-  c=$(python3 -I -c "import sys; sys.stdout.buffer.write(chr(0x$cp).encode())")
-  askf ob-hid "- Yes: Build it now
-- A${c}: Leave it out
-- Later: Wait
-$RECAP"
-  one_line ob-hid "U+$cp after the first letter" 'not an option line'
-done
-askf ob-hid-ok "- Yes: Build it now
-- Ab: Leave it out
-$RECAP"; ask_pass ob-hid-ok "a plain second letter"
-# CRLF: one violation naming it, none of the option output
-printf '@anyone Should the drag fix go in now?\r\n\r\nOptions:\r\n- Yes: Build it now\r\n- No: Leave it out\r\n%s\r\n\r\nIf no answer: blocked.\r\nContext: body.\r\n' "$RECAP" > "$T/ob-crlf.md"
-one_line ob-crlf "CRLF line ends" 'CRLF'
-printf '@anyone Should the drag fix go in now?\n\nOptions:\n- Build it now\n- Leave it out\r\n' > "$T/ob-crlf1.md"; one_line ob-crlf1 "one CRLF line among bare options" 'CRLF'
-# the two asks shipped in templates/ask.md read as asks
-awk -v d="$T" '/^```markdown/{n++; f=1; next} /^```/{f=0} f{print > (d "/tpl" n ".md")}' "$SK/work/templates/ask.md"
-for n in 1 2; do ask_pass "tpl$n" "the fenced ask $n of templates/ask.md"; done
-ok "lint-ask also rejects * + 1. 1) options (one line each), two options with no ? / leading handle / Options: line, a hidden format character, emoji modifier or tag character after a label's first letter, and CRLF (one line, no Recap message), and passes the shipped template asks"
+# kc <name> <ask block or -> < body: a comment file with that key (- = none)
+kc() { { printf -- '---\nschema: 1\nkind: comment\ncreated:  %s\nmodified: %s\n' "$STAMP" "$STAMP"; [ "$2" = - ] || printf '%s\n' "$2"; printf -- '---\n'; cat; } > "$T/$1.md"; }
+K2='ask:
+  for: anyone
+  options:
+    - {label: A, text: "Ship it"}
+    - {label: B, text: "Hold it"}
+    - {label: Recap, text: "Explain this in plain terms first"}'
+K0='ask:
+  for: anyone'
+printf 'Should the drag fix go in now?\n\nWhy now: it blocks the build.\nIf no answer: blocked.\nContext: body.\n' | kc q-good "$K2"
+printf 'Maybe ship it; worth a try? and also this?\n' | kc q-bad "$K2"
+printf 'Run the drag check and reply here when done.\n\nIf no answer: blocked.\nContext: the comment above.\n' | kc q-noopt "$K0"
+o=$("$LA" "$T/q-good.md") && [ -z "$o" ] || { echo "lint-ask: a clean question: $o"; exit 1; }
+"$LA" "$T/q-noopt.md" >/dev/null || { echo "lint-ask failed a clean question with no options"; exit 1; }
+o=$("$LA" "$T/q-bad.md") && { echo "lint-ask passed a hedged, chained question"; exit 1; }
+grep -q 'question marks' <<<"$o" && grep -q 'semicolon' <<<"$o" && grep -q 'hedged' <<<"$o" && ! grep -q '^ask-' <<<"$o" || { echo "lint-ask: want the prose violations only: $o"; exit 1; }
+W=$(printf 'Should the drag fix go in now?\n' | wc -w | tr -d ' ')
+{ printf 'Should the drag fix go in now?'; for _ in $(seq 1 $((79 - W))); do printf ' word'; done; printf '\n'; } | kc q-79 "$K2"
+{ printf 'Should the drag fix go in now?'; for _ in $(seq 1 $((80 - W))); do printf ' word'; done; printf '\n'; } | kc q-80 "$K2"
+"$LA" "$T/q-79.md" >/dev/null || { echo "lint-ask failed a 79-word question"; exit 1; }
+o=$("$LA" "$T/q-80.md") && { echo "lint-ask passed an 80-word question"; exit 1; }; grep -q '^80 words' <<<"$o" || { echo "want the word count: $o"; exit 1; }
+printf 'Should [572e3b41](lanework://0b1e2a3c-4d5e-4f60-8a7b-9c0d1e2f3a4b/572e3b41-5762-44dc-993c-66875f954f6b) ship before 7259cd45?\n' | kc q-link "$K2"
+o=$("$LA" "$T/q-link.md") && { echo "lint-ask passed a bare card id"; exit 1; }; grep -q 'card 7259cd45 named without' <<<"$o" && ! grep -q 572e3b41 <<<"$o" || { echo "want the bare id only: $o"; exit 1; }
+ok "lint-ask on a question: a clean body passes (options or none), and the prose rules fail it: 80 words (79 pass), two question marks, a semicolon, hedging, a bare card id"
+# skills-only warnings: never fail
+printf '@anyone Should the drag fix go in now?\n\nOptions:\n- A: Ship it\n- B: Hold it\n\nIf no answer: blocked.\n' | kc q-oldbody "$K2"
+o=$("$LA" "$T/q-oldbody.md") || { echo "lint-ask failed a question whose body keeps the old lines: $o"; exit 1; }
+grep -q '^warning: the body opens with a handle' <<<"$o" && grep -q '^warning: option-shaped lines' <<<"$o" || { echo "want both body warnings: $o"; exit 1; }
+printf 'Should the drag fix go in now?\n' | kc q-norecap 'ask:
+  for: anyone
+  options:
+    - {label: A, text: "Ship it"}
+    - {label: B, text: "Hold it"}'
+o=$("$LA" "$T/q-norecap.md") || { echo "lint-ask failed a question without Recap: $o"; exit 1; }; grep -q '^warning: the options do not end with the standing' <<<"$o" || { echo "want the Recap warning: $o"; exit 1; }
+"$LA" "$T/q-noopt.md" | grep -q Recap && { echo "a question with no options got the Recap warning"; exit 1; }
+ok "lint-ask warns, never fails, on an opening handle or option lines left in a question's body, and on options that do not end with Recap"
+# no key: an ordinary comment. A look-alike prints one warning; post-comment.sh refuses it
+printf '@kim Should we ship it?\n' | kc n-handle -
+printf 'Should we ship it?\n\n- A: Ship\n- B: Hold\n' | kc n-qopts -
+printf 'Pick one.\n\nOptions:\n- A: Ship\n- B: Hold\n' | kc n-optsline -
+printf '**Shipped.**\n\nPer @kim we shipped it. Quoting `@anyone` in a span.\n\n- A: done\n- B: done\n' | kc n-record -
+printf '@kim Should we ship it?\n' > "$T/n-bare.md"
+for f in n-handle n-qopts n-optsline n-bare; do o=$("$LA" "$T/$f.md") && [ "$(grep -c '^warning: look-alike' <<<"$o")" = 1 ] || { echo "lint-ask, $f: want one look-alike warning and exit 0: $o"; exit 1; }; done
+o=$("$LA" "$T/n-record.md") && [ -z "$o" ] || { echo "lint-ask, a record with a mid-sentence mention and a list: want silence: $o"; exit 1; }
+ok "lint-ask on a comment with no key checks nothing: a leading handle, or option lines with a ? or Options:, prints one look-alike warning, exit 0; a record is silent"
+rc=0; "$LA" >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 2 ] || { echo "lint-ask with no arguments: want exit 2, got $rc"; exit 1; }
+rc=0; "$LA" "$T/q-good.md" "$T/no-such-board" >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 2 ] || { echo "lint-ask with a board that is no folder: want exit 2, got $rc"; exit 1; }
+rc=0; "$LA" "$T/q-good.md" "$D" x >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 2 ] || { echo "lint-ask with three arguments: want exit 2, got $rc"; exit 1; }
+printf -- '---\nschema: 1\nkind: comment\nask: {for: [kim\n---\nBody.\n' > "$T/q-broken.md"
+o=$("$LA" "$T/q-broken.md") && { echo "lint-ask passed a frontmatter that does not parse"; exit 1; }; grep -q '^unreadable frontmatter (unparseable-yaml)' <<<"$o" || { echo "want the unreadable line: $o"; exit 1; }
+ok "lint-ask exits 2 on no argument, three, or a board that is no folder, and fails a frontmatter that does not parse"
+# --board: the sweep's check, malformed keys and look-alikes on a board
+LB="$T/LintAsk.lanework"; rm -rf "$LB"; mkdir -p "$LB/aaaa0000-0000-4000-8000-0000000000b1/aaaa0000-0000-4000-8000-0000000000c1/comments"
+LC="$LB/aaaa0000-0000-4000-8000-0000000000b1/aaaa0000-0000-4000-8000-0000000000c1/comments"; printf -- '---\nschema: 1\nkind: board\ntitle: "L"\n---\n' > "$LB/index.md"
+for n in 1 2 3 4; do mkdir -p "$LC/dddd0000-0000-4000-8000-00000000000$n"; done
+cp "$T/q-good.md" "$LC/dddd0000-0000-4000-8000-000000000001/index.md"
+cp "$VX/reject/one-option.md" "$LC/dddd0000-0000-4000-8000-000000000002/index.md"
+cp "$T/n-handle.md" "$LC/dddd0000-0000-4000-8000-000000000003/index.md"
+cp "$T/n-record.md" "$LC/dddd0000-0000-4000-8000-000000000004/index.md"
+mkdir -p "$LB/.trash/x/comments/y"; cp "$VX/reject/one-option.md" "$LB/.trash/x/comments/y/index.md"
+o=$("$LA" --board "$LB") && { echo "lint-ask --board: want exit 1"; exit 1; }
+! grep -q '^look-alike' <<<"$o" || { echo "lint-ask --board below the gate took an old-form question for a look-alike: $o"; exit 1; }
+mkguide "$LB" 130
+o=$("$LA" --board "$LB") && { echo "lint-ask --board: want exit 1"; exit 1; }
+[ "$(grep -c . <<<"$o")" = 2 ] && grep -qx "malformed aaaa0000-0000-4000-8000-0000000000b1/aaaa0000-0000-4000-8000-0000000000c1/comments/dddd0000-0000-4000-8000-000000000002/index.md: ask-options-one at #/ask/options: one option is not a choice: write none, or two or more" <<<"$o" \
+  && grep -q '^look-alike .*/dddd0000-0000-4000-8000-000000000003/index.md: the body opens with a handle' <<<"$o" || { echo "lint-ask --board: $o"; exit 1; }
+rm -r "$LC/dddd0000-0000-4000-8000-000000000002" "$LC/dddd0000-0000-4000-8000-000000000003"
+o=$("$LA" --board "$LB") && [ -z "$o" ] || { echo "lint-ask --board on a clean board: $o"; exit 1; }
+ok "lint-ask --board reports a malformed key and (at the gate; below it an old-form question) a look-alike, one line each with the path and the reason code, skips .trash, and is silent on a clean board"
 
-# guide v117+: asks address @anyone; the board's own stamp gates it (ask_handle), older boards keep the handle
+# the gate: ASK_KEY_ONLY_GUIDE is the guide that teaches the key (130); below it a key-less `@` ask still counts and writers write the old form
+AKG=$(sed -n 's/^ASK_KEY_ONLY_GUIDE=\([0-9][0-9]*\)$/\1/p' "$SK/lanework/scripts/lib.sh")
+[ "$AKG" = 130 ] && [ "$(grep -c '^ASK_KEY_ONLY_GUIDE=' "$SK/lanework/scripts/lib.sh")" = 1 ] || { echo "ASK_KEY_ONLY_GUIDE must be one bare 130 (the guide that teaches the key), got '$AKG'"; exit 1; }
+KO="$T/KeyOnly.lanework"; KB="$T/KeyBelow.lanework"; mkguide "$KO" "$AKG"; mkguide "$KB" $((AKG - 1))
+ko() { ( . "$SK/lanework/scripts/lib.sh"; key_only_asks "$1" ); }
+ko "$KO" && ! ko "$KB" && ! ko "$T/no-such-board" || { echo "key_only_asks: at $AKG true, below and with no guide false"; exit 1; }
+# below the gate, with the board: a key-less body opening with a handle is an old-form question, linted as prose, not a look-alike
+o=$("$LA" "$T/n-handle.md" "$KB") && [ -z "$o" ] || { echo "lint-ask below the gate: an old-form question: $o"; exit 1; }
+o=$("$LA" "$T/n-handle.md" "$KO") && grep -q '^warning: look-alike' <<<"$o" || { echo "lint-ask at the gate: want the look-alike: $o"; exit 1; }
+printf '@kim maybe ship it; worth a try?\n' | kc n-oldbad -
+o=$("$LA" "$T/n-oldbad.md" "$KB") && { echo "lint-ask below the gate passed a hedged old-form question"; exit 1; }; grep -q hedged <<<"$o" || { echo "want hedged: $o"; exit 1; }
+ok "ASK_KEY_ONLY_GUIDE is one bare 130; key_only_asks is true at it, false below it and with no guide; below it a key-less handle-led comment lints as an old-form question, at it as a look-alike"
+
+# guide v117+: asks address anyone; the board's own stamp gates it (ask_handle), older boards keep the handle
 G118="$T/G118.lanework"; G117="$T/G117.lanework"; G116="$T/G116.lanework"; G114="$T/G114.lanework"; GNONE="$T/GNone.lanework"
 mkguide "$G118" 118; mkguide "$G117" 117; mkguide "$G116" 116; mkguide "$G114" 114; mkdir -p "$GNONE"
 ah() { ( . "$SK/lanework/scripts/lib.sh"; ask_handle "$1" ) || true; }
@@ -1804,128 +1747,34 @@ ah() { ( . "$SK/lanework/scripts/lib.sh"; ask_handle "$1" ) || true; }
 GAG="$T/GAgents.lanework"; mkguide "$GAG" 118; mv "$GAG/CLAUDE.md" "$GAG/AGENTS.md"
 { [ "$(gv "$GAG")" = 118 ] && [ "$(ah "$GAG")" = anyone ]; } || { echo "guide_version/ask_handle ignore AGENTS.md when CLAUDE.md is absent"; exit 1; }
 rc=0; ( . "$SK/lanework/scripts/lib.sh"; ask_handle "$GNONE" ) >/dev/null || rc=$?; [ "$rc" -ne 0 ] || { echo "ask_handle on a board with no guide and no handle exited 0"; exit 1; }
-ok "guide_version reads the stamp; ask_handle is anyone from v117 on, the guide's handle below it, and empty with exit 1 when neither exists"
-printf '@anyone Should we ship it?\n\nIf no answer: blocked.\nContext: the comment above.\n' > "$T/any-good.md"
-printf 'Context first.\n\n@anyone Should we ship it?\n' > "$T/any-late.md"
-{ printf '@anyone Should we ship it?'; for i in $(seq 1 90); do printf ' word'; done; printf '\n'; } > "$T/any-long.md"
-printf '@anyone Which engine?\n\nOptions:\n- A: app\n- B: service\n\nIf no answer: blocked.\nContext: body.\n' > "$T/any-norecap.md"
-printf '**We chose the app engine.**\n\nNothing is owed in reply.\n' > "$T/any-record.md"
-"$SK/work/scripts/lint-ask.sh" "$T/any-good.md" "$G118"
-"$SK/work/scripts/lint-ask.sh" "$T/any-record.md" "$G118"
-for f in any-late any-long any-norecap; do
-  if "$SK/work/scripts/lint-ask.sh" "$T/$f.md" "$G118" >/dev/null; then echo "lint-ask passed $f on a v118 board"; exit 1; fi
-done
-ok "lint-ask on a v118 board checks an @anyone ask: passes a clean one, fails a late handle, over 80 words and options without Recap, and passes a record that names nobody"
-for f in any-late any-long any-norecap any-record; do "$SK/work/scripts/lint-ask.sh" "$T/$f.md" "$G114" || { echo "lint-ask checked @anyone on a v114 board ($f)"; exit 1; }; done
-printf '@kim maybe ship it; worth a try?\n' > "$T/kim-bad.md"
-if "$SK/work/scripts/lint-ask.sh" "$T/kim-bad.md" "$G114" >/dev/null; then echo "lint-ask passed a bad @kim ask on a v114 board"; exit 1; fi
-ok "lint-ask on a v114 board ignores @anyone and still checks the board's own handle"
-printf '**Asks changed.**\n\nThey now start `@anyone` on v118 boards. See [the guide](https://example.com/@anyone) for the reserved handle.\n' > "$T/any-quoted.md"
-"$SK/work/scripts/lint-ask.sh" "$T/any-quoted.md" "$G118" || { echo "lint-ask treated a record quoting @anyone in backticks or a URL as an ask"; exit 1; }
-printf 'Context first.\n\nWe said @anyone should answer.\n' > "$T/any-mid.md"
-if "$SK/work/scripts/lint-ask.sh" "$T/any-mid.md" "$G118" >/dev/null; then echo "lint-ask passed a bare mid-thread @anyone"; exit 1; fi
-ok "lint-ask on a v118 board passes a record quoting @anyone in a code span or a URL, and still fails a bare @anyone that is not on line 1"
-printf '@bob Should we ship it?\n\nIf no answer: blocked.\nContext: the comment above.\n' > "$T/bob-good.md"
-printf '@bob maybe ship it; worth a try? or not?\n' > "$T/bob-bad.md"
-printf 'Per @bob we shipped it.\n\nNothing is owed in reply.\n' > "$T/bob-mid.md"
-for B in "$G118" "$G114"; do
-  "$SK/work/scripts/lint-ask.sh" "$T/bob-good.md" "$B" || { echo "lint-ask failed a clean @bob ask on $B"; exit 1; }
-  "$SK/work/scripts/lint-ask.sh" "$T/bob-mid.md" "$B" || { echo "lint-ask treated a mid-sentence @bob as an ask on $B"; exit 1; }
-  OB=$("$SK/work/scripts/lint-ask.sh" "$T/bob-bad.md" "$B") && { echo "lint-ask passed a bad @bob ask on $B"; exit 1; }
-  [ -n "$OB" ] || { echo "lint-ask failed a bad @bob ask silently on $B"; exit 1; }
-done
-ok "lint-ask treats a handle starting line 1 as an ask for that person (clean passes, bad fails) on v118 and v114 boards, and passes a mid-sentence @bob record"
-GAQ="$T/GAgentsOnly.lanework"; mkdir -p "$GAQ"; printf '<!-- lanework-agent-guide v118 - app guide -->\n' > "$GAQ/AGENTS.md"
-"$SK/work/scripts/lint-ask.sh" "$T/any-quoted.md" "$GAQ" || { echo "lint-ask treated a quoted @anyone as an ask on a board with no handle line"; exit 1; }
-"$SK/work/scripts/lint-ask.sh" "$T/any-quoted.md" || { echo "lint-ask treated a quoted @anyone as an ask with no board"; exit 1; }
-GAH="$T/GAgentsHandle.lanework"; mkguide "$GAH" 118; mv "$GAH/CLAUDE.md" "$GAH/AGENTS.md"
-[ "$( . "$SK/lanework/scripts/lib.sh"; owner_handle "$GAH" )" = kim ] || { echo "owner_handle ignores AGENTS.md when CLAUDE.md is absent"; exit 1; }
-ok "lint-ask passes a record quoting @anyone in backticks on an AGENTS.md-only board and with no board; owner_handle reads AGENTS.md"
+[ "$( . "$SK/lanework/scripts/lib.sh"; owner_handle "$GAG" )" = kim ] || { echo "owner_handle ignores AGENTS.md when CLAUDE.md is absent"; exit 1; }
+ok "guide_version reads the stamp; ask_handle is anyone from v117 on, the guide's handle below it, and empty with exit 1 when neither exists; both read AGENTS.md"
 printf 'Is sync free?\n\n## Options\n\n- A: free\n- B: paid\n\n## Recommended\n\nA. Simple.\n' > "$T/fq-any.md"
-for g in 118 114; do
+for g in 130 118 114; do
   FQ="$T/FQ$g Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$FQ" --model smoke >/dev/null; mkguide "$FQ" "$g"
   O=$("$SK/discovery/scripts/file-question.sh" "$FQ" "Pricing" --round 1 --body "$T/fq-any.md" --model smoke 2>&1)
   ! grep -q 'lint-ask warning' <<<"$O" || { echo "$O"; exit 1; }
   FC="$(ls "$FQ"/*/"$(head -1 <<<"$O" | sed 's#.*/##')"/index.md)"; FA="$(dirname "$FC")/comments/$(sed -n 's/^ask comment //p' <<<"$O")/index.md"
-  if [ "$g" = 118 ]; then want=anyone; else want=kim; fi
-  grep -q "^waiting: {for: $want, " "$FC" && grep -q "^@$want Is sync free" "$FA" || { echo "file-question on v$g: want $want"; head -12 "$FC"; cat "$FA"; exit 1; }
+  if [ "$g" = 114 ]; then want=kim; else want=anyone; fi
+  if [ "$g" != 130 ]; then   # below the gate: the old form, no key
+    grep -q "^waiting: {for: $want, " "$FC" && grep -q "^@$want Is sync free" "$FA" && grep -qx -- '- A: free' "$FA" && grep -qxF -- "$RECAP" "$FA" && ! grep -q '^ask:' "$FA" \
+      || { echo "file-question on v$g: want the old form for $want"; head -12 "$FC"; cat "$FA"; exit 1; }
+    continue
+  fi
+  grep -q "^waiting: {for: $want, " "$FC" && grep -qx "  for: $want" "$FA" && grep -qx '    - {label: A, text: "free"}' "$FA" && grep -qx '    - {label: Recap, text: "Explain this in plain terms first"}' "$FA" \
+    && grep -qx 'Is sync free?' "$FA" && ! grep -q '^@\|^- \|^Options:' "$FA" && "$LA" "$FA" "$FQ" >/dev/null || { echo "file-question on v$g: want $want"; head -12 "$FC"; cat "$FA"; exit 1; }
 done
-ok "file-question.sh writes @anyone and waiting.for: anyone on a v118 board, the handle on a v114 board"
+printf 'Is sync free?\n\n## Options\n\n- A: free\n\n## Recommended\n\nA. Simple.\n' > "$T/fq-one.md"
+FQ="$T/FQone Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$FQ" --model smoke >/dev/null; mkguide "$FQ" 130; S0=$(sum "$FQ")
+rc=0; O=$("$SK/discovery/scripts/file-question.sh" "$FQ" "One" --round 1 --body "$T/fq-one.md" --model smoke 2>&1) || rc=$?
+[ "$rc" = 1 ] && grep -q '^ask-options-one' <<<"$O" && [ "$S0" = "$(sum "$FQ")" ] || { echo "file-question with one option: rc $rc, $O"; exit 1; }
+ok "file-question.sh writes the ask key on a v130 board (for anyone, the body's options, Recap last) and a prose body; the old form, no key, on v118 (@anyone) and v114 (the handle); refuses one option, writing nothing"
 for s in "$SK/lanework/scripts/heal-board.py" "$SK/heal/scripts/heal-descriptors.py"; do
   AB="$T/AnyHeal.lanework"; rm -rf "$AB"; cp -R "$D" "$AB"
   S0=$(sum "$AB"); rc=0; "$s" "$AB" --apply --name anyone --model test >/dev/null 2>"$T/anyone.err" || rc=$?
   [ "$rc" -eq 64 ] && grep -q 'anyone is reserved for the app' "$T/anyone.err" && [ "$S0" = "$(sum "$AB")" ] || { echo "$s --name anyone: rc=$rc"; cat "$T/anyone.err"; exit 1; }
 done
 ok "heal-board and heal-descriptors refuse --name anyone, writing nothing"
-
-# handle-free asks (lib.sh handle_free_enabled): on a gated board the app's rule makes a body an ask; below it, today's rules
-HFN=$(grep -E '^handle_free_enabled\(\)' "$SK/lanework/scripts/lib.sh" | grep -o -E -e '-ge [0-9]+' | grep -o -E '[0-9]+')
-[ "$HFN" = 128 ] || { echo "the handle-free gate must be the guide's 128 (lib.sh handle_free_enabled), got '$HFN'"; exit 1; }   # pinned: the guide says a handle may be left off from 128 on
-HG="$T/HFGated.lanework"; HU="$T/HFUngated.lanework"; mkguide "$HG" 128; mkguide "$HU" 127
-hf_pass() { local o; o=$("$SK/work/scripts/lint-ask.sh" "$T/$1.md" "$HG") || { echo "gated lint failed $1: $2" >&2; echo "$o" >&2; exit 1; }; }
-hf_fail() { local o; o=$("$SK/work/scripts/lint-ask.sh" "$T/$1.md" "$HG") && { echo "gated lint passed $1: $2" >&2; exit 1; }; printf '%s\n' "$o"; }
-hf_same_below() { local a b; a=$("$SK/work/scripts/lint-ask.sh" "$T/$1.md" "$HU"; echo "rc=$?"); b=$("$SK/work/scripts/lint-ask.sh" "$T/$1.md"; echo "rc=$?"); [ "$a" = "$b" ] || { echo "$1: the ungated board lints differently from no board:"; echo "$a"; echo "$b"; exit 1; }; }
-hff() { { printf '%s\n\n%s' "$2" "$3"; printf '\nWhy now: it blocks the build.\nIf no answer: blocked.\nContext: body.\n'; } > "$T/$1.md"; }
-OPT2="Options:
-- A: Ship it
-- B: Hold it
-$RECAP
-"
-hff hf-ok "Should the drag fix go in now?" "$OPT2"
-hff hf-nolabel "Should the drag fix go in now?" "Options:
-- A: Ship it
-- B: Hold it
-- Hold the drag fix for the next build
-$RECAP
-"
-hff hf-optsline "Pick one for the drag fix" "$OPT2"
-hff hf-recapmid "Should the drag fix go in now?" "Options:
-- A: Ship it
-$RECAP
-- B: Hold it
-"
-hff hf-words "Should the drag fix go in now?" "$OPT2$(for _ in $(seq 1 80); do printf 'word '; done)
-"
-hff hf-qq "Should the drag fix go in now? Or later?" "$OPT2"
-hff hf-named "@kim Should the drag fix go in now?" "$OPT2"
-hff hf-named-late "Should the drag fix go in now?" "$OPT2"; sed -i.bak 's/^Why now: it blocks the build\./Why now: @kim is waiting./' "$T/hf-named-late.md"
-hff hf-noq "Pick one for the drag fix" "- A: Ship it
-- B: Hold it
-$RECAP
-"
-hff hf-noopt "Run the drag check and reply here when done." ""
-hff hf-noopt-q "Is the drag fix done?" ""
-hff hf-anyone-noopt "@anyone Run the drag check and reply here when done." ""
-printf '**Fixed the drag.**\n\nNothing is owed in reply.\n' > "$T/hf-record.md"
-printf '**Fixed the drag.**\n\n- Moved the card\n- Closed the lane\n\nNothing is owed in reply.\n' > "$T/hf-record-list.md"
-hf_pass hf-ok "a handle-free ask with options and a ?"
-hf_pass hf-optsline "an Options: line, no ?"
-o=$(hf_fail hf-nolabel "a broken option line is linted, not skipped as a record"); grep -q 'not an option line' <<<"$o" || { echo "hf-nolabel: want the option-shape violation"; exit 1; }
-o=$(hf_fail hf-recapmid "Recap not last"); grep -q 'standing line' <<<"$o" || { echo "hf-recapmid: want the standing-line violation"; exit 1; }
-o=$(hf_fail hf-words "over the word limit"); grep -q 'words' <<<"$o" || { echo "hf-words: want the word violation"; exit 1; }
-o=$(hf_fail hf-qq "two question marks"); grep -q 'question marks' <<<"$o" || { echo "hf-qq: want the question-mark violation"; exit 1; }
-hf_pass hf-named "a named person leading line 1"
-o=$(hf_fail hf-named-late "a named person not on line 1"); grep -q 'handle @kim is not on the first line' <<<"$o" || { echo "hf-named-late: want the handle violation"; exit 1; }
-hf_pass hf-noq "no ? and no Options: line is no ask: a record"
-hf_pass hf-noopt "an ask with no options and no handle is a record to the lint"
-hf_pass hf-noopt-q "a question with no options and no handle is a record to the lint"
-hf_pass hf-anyone-noopt "an ask with no options keeps @anyone"
-hf_pass hf-record "a plain record"; hf_pass hf-record-list "a record holding a list"
-printf '%s\n\n%s' 'Should the drag fix go in now?' "$OPT2" | sed 's/$/\r/' > "$T/hf-crlf.md"
-o=$(hf_fail hf-crlf "a CRLF handle-free ask"); grep -q CRLF <<<"$o" || { echo "hf-crlf: want the CRLF violation"; exit 1; }
-for f in hf-ok hf-optsline hf-nolabel hf-recapmid hf-words hf-qq hf-noq hf-noopt hf-noopt-q hf-record hf-record-list hf-crlf; do hf_same_below $f; done
-for f in hf-ok hf-optsline hf-nolabel hf-recapmid hf-words hf-qq hf-noq hf-record hf-crlf; do
-  "$SK/work/scripts/lint-ask.sh" "$T/$f.md" "$HU" >/dev/null || { echo "ungated lint rejected $f, a body with no mention"; exit 1; }
-done
-"$SK/work/scripts/lint-ask.sh" "$T/hf-named.md" "$HU" >/dev/null || { echo "ungated: a leading @kim ask must pass as before"; exit 1; }
-"$SK/work/scripts/lint-ask.sh" --shape "$T/hf-ok.md" "$HG" || { echo "--shape: a handle-free ask on a gated board"; exit 1; }
-if "$SK/work/scripts/lint-ask.sh" --shape "$T/hf-ok.md" "$HU"; then echo "--shape true below the gate"; exit 1; fi
-if "$SK/work/scripts/lint-ask.sh" --shape "$T/hf-noopt.md" "$HG"; then echo "--shape true for an ask with no options"; exit 1; fi
-o=$("$SK/work/scripts/lint-ask.sh" "$T/hf-recapmid.md" "$HG" || true); [ "$(head -1 <<<"$o")" = "read as an ask: a ? on line 1 or an Options: line, with two option lines, draws buttons" ] || { echo "hf-recapmid: want the leading read-as-an-ask line, got:"; echo "$o"; exit 1; }
-o=$("$SK/work/scripts/lint-ask.sh" "$T/hf-recapmid.md" "$HU" || true); ! grep -q 'read as an ask' <<<"$o" || { echo "the read-as-an-ask line appears below the gate"; exit 1; }
-printf '**Is it done?** Yes.\n\n- Fixed: the drag\n- Moved: the card\n' > "$T/hf-rec-q.md"
-o=$("$SK/work/scripts/lint-ask.sh" "$T/hf-rec-q.md" "$HG") && { echo "a record with a ? and two option lines passed on a gated board"; exit 1; }; grep -q '^read as an ask' <<<"$o" || { echo "want the read-as-an-ask line for a record read as an ask"; exit 1; }
-ok "lint-ask on a gated board lints a handle-free ask with options (option shape, Recap last, words, question marks), still needs a named person on line 1, leaves no-option bodies and records alone; below the gate every one lints as before"
 }
 
 sec_lint_stamps() {
