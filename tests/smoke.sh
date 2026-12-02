@@ -395,6 +395,26 @@ for s in plan/scripts/file-ticket plan/scripts/claim-ticket plan/scripts/resolve
   [ "$RC" = 2 ] && grep -q 'unknown argument' "$T/uf.err" && grep -q '^usage: ' "$T/uf.err" || { echo "${s##*/} --bogus: want exit 2, the unknown argument and a usage: line on stderr; got rc $RC"; cat "$T/uf.err"; exit 1; }
 done
 ok "seven scripts print the usage line after an unknown flag, exit 2"
+# a leading UTF-8 byte-order mark: fm_value and lane_by_title read a marked card and lane as they read the unmarked files, in the C locale
+# (awk compares bytes) and in a UTF-8 locale (awk ignores the mark)
+BB="$T/Bom Pipeline.lanework"; cp -R "$P" "$BB"; BL=$(dirname "$(lane_of "$BB" Ideas)"); BU=e6000000-0000-4000-8000-000000000001
+mkdir -p "$BL/$BU"; printf -- '---\nschema: 1\nkind: card\ntitle: "Marked"\norder: 7\n---\nBody.\n' > "$BL/$BU/index.md"
+bomlib() { bash -c 'source "$1"; shift; "$@"' _ "$SK/lanework/scripts/lib.sh" "$@"; }   # bomlib <fn> <args>: one lib.sh function in a fresh shell
+WANT=$(for k in title order; do bomlib fm_value "$BL/$BU/index.md" $k; done | paste -sd, -)
+WANTL=$(bomlib lane_by_title "$BB" Ideas)
+[ "$WANT" = '"Marked",7' ] && [ -n "$WANTL" ] || { echo "unmarked baseline: want \"Marked\",7 and a lane, got [$WANT] [$WANTL]"; exit 1; }
+for f in "$BL/$BU/index.md" "$WANTL/index.md"; do bomlib frontmatter_of "$f" > "$f.fm"; done   # the unmarked frontmatter, kept for cmp
+for f in "$BL/$BU/index.md" "$WANTL/index.md"; do { printf '\357\273\277'; cat "$f"; } > "$f.tmp" && mv "$f.tmp" "$f"; done
+head -c 3 "$WANTL/index.md" | cmp -s - <(printf '\357\273\277') || { echo "no mark written to the lane"; exit 1; }
+for loc in C en_US.UTF-8; do
+  GOT=$(for k in title order; do LC_ALL=$loc bomlib fm_value "$BL/$BU/index.md" $k; done | paste -sd, -)
+  GOTL=$(LC_ALL=$loc bomlib lane_by_title "$BB" Ideas) || GOTL="(status $?)"
+  [ "$GOT" = "$WANT" ] && [ "$GOTL" = "$WANTL" ] || { echo "marked files under $loc: card [$GOT] want [$WANT], lane [$GOTL] want [$WANTL]"; exit 1; }
+  for f in "$BL/$BU/index.md" "$WANTL/index.md"; do
+    LC_ALL=$loc bomlib frontmatter_of "$f" | cmp -s - "$f.fm" || { echo "frontmatter_of under $loc: the marked ${f##*/} differs from the unmarked one"; exit 1; }
+  done
+done
+ok "lib.sh: fm_value, lane_by_title and frontmatter_of read a card and a lane with a leading byte-order mark as the unmarked files (frontmatter_of byte for byte), under LC_ALL=C and a UTF-8 locale"
 }
 
 sec_heal_board() {

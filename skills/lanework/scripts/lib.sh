@@ -36,7 +36,8 @@ need_value() {
 
 # fm_value <file> <key>: raw scalar of a top-level frontmatter key.
 fm_value() {
-  awk -v key="$2" '
+  LC_ALL=C awk -v key="$2" '
+    NR==1 { sub(/^\357\273\277/, "") }   # a leading UTF-8 byte-order mark; LC_ALL=C makes the strip byte-wise (a UTF-8 awk would not strip it)
     NR==1 && $0=="---" { fm=1; next }
     fm && $0=="---" { exit }
     fm { n = index($0, ":"); if (n && substr($0, 1, n-1) == key) { v = substr($0, n+1); sub(/^[ \t]+/, "", v); print v; exit } }
@@ -274,7 +275,7 @@ render() {
 }
 
 # frontmatter_of <file>: the frontmatter block, both --- lines included.
-frontmatter_of() { awk 'NR==1 && $0=="---" {print; fm=1; next} fm {print} fm && $0=="---" {exit}' "$1"; }
+frontmatter_of() { LC_ALL=C awk 'NR==1 { sub(/^\357\273\277/, "") } NR==1 && $0=="---" {print; fm=1; next} fm {print} fm && $0=="---" {exit}' "$1"; }
 
 # compact_fm <file>: rewrite a staged file's frontmatter collections in the writer's compact form (guide § Frontmatter):
 # one flow line while it fits 120 characters, else a block whose entries stay on one line where theirs fit.
