@@ -80,7 +80,7 @@ Buttons alert nobody; `waiting` is what marks, counts and chimes, so a blocking 
 - Not a ruling, the mark stays: a lean ("inclined"), a `Recap:` click, an answer to another question, your own summary with no owner words.
 - Nothing else lets you clear it, `move-card.sh --clear-waiting` included. Cleared before the reply you needed → set it again.
 
-Options become buttons. A click posts `<label>: <option text>` as the human's comment.
+Options become buttons. A click posts `<label>: <option text>` as the human's comment, `in-reply-to` the question.
 
 **The standing option.** An ask with options ends them with `{label: Recap, text: "Explain this in plain terms first"}`; `post-ask.sh` adds it, `lint-ask.sh` warns where it is missing. An ask with no options gets none. A click on it (`Recap: Explain this in plain terms first`) is a request, not a ruling. Same pass:
 

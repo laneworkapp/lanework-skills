@@ -1,5 +1,7 @@
 **December 2026**
 
+Skills now follow guide v130.
+
 Version 0.13.0: Skills now follow guide v127: they never write a `background` key, and an icon colour also draws the edge of a card or lane.
 
 On boards with the newest guide, questions carry their options in a checked `ask` key the app draws as buttons, so a malformed question cannot be posted.
