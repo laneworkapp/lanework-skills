@@ -16,6 +16,7 @@
     "./skills/discovery",
     "./skills/plan",
     "./skills/merge",
+    "./skills/migrate",
     "./skills/heal",
     "./skills/import"
   ]

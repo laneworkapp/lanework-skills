@@ -3217,6 +3217,81 @@ env PATH=/usr/bin:/bin perl -e 'alarm 10; exec @ARGV' /bin/zsh "$SK/watch/script
 ok "watch-boards.sh: with no fswatch on PATH it prints 'needs fswatch' and exits 2 before the first snapshot"
 }
 
+sec_migrate() {
+# migrate: migrate-asks.py over scratch boards built from tests/fixtures/migrate/<case>/{before.md,after.md}. A case dir may also hold
+# `waiting` (its card's waiting mark points at the comment), `skip` (the script prints a skip line holding that text and leaves the file
+# as it is) and `odd` (kept off the validated board: a BOM or no frontmatter fails the validator by design)
+MA="$SK/migrate/scripts/migrate-asks.py"; FX="$ROOT/tests/fixtures/migrate"; mkdir -p "$T/mg"
+# mg_build <board> <odd board>: the founding templates' board, one card per case, its comment the case's before.md
+mg_build() { local b="$1" ob="$2" c n=0 dest lane card com cdir
+  for dest in "$b" "$ob"; do "$SK/lanework/scripts/found-board.sh" "$dest" --index "$SK/lanework/templates/pipeline-index.md" \
+    --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Acme --var verified='`make check`' --model smoke >/dev/null; done
+  for c in "$FX"/*/; do c="${c%/}"; n=$((n + 1)); dest="$b"; [ ! -e "$c/odd" ] || dest="$ob"
+    lane=$(dirname "$(lane_of "$dest" Ideas)"); card=$(printf 'bbbbbbbb-0000-4000-8000-%012d' "$n"); com=$(printf 'cccccccc-0000-4000-8000-%012d' "$n")
+    cdir="$lane/$card"; mkdir -p "$cdir/comments/$com"
+    { printf -- '---\nschema: 1\nkind: card\ntitle: "Case %s"\norder: 1024\ncreated:  %s\nmodified: %s\n' "$(basename "$c")" "$STAMP" "$STAMP"
+      [ ! -e "$c/waiting" ] || printf 'waiting: {for: kim, since: 2026-10-01T00:00:00Z, comment: %s}\n' "$com"
+      printf -- '---\nBody.\n'; } > "$cdir/index.md"
+    cp "$c/before.md" "$cdir/comments/$com/index.md"
+  done; }
+# mg_path <board> <case>: the case's comment file on a board built by mg_build (the n-th case in glob order)
+mg_path() { local c n=0; for c in "$FX"/*/; do n=$((n + 1)); [ "$(basename "$c")" != "$2" ] || { ls "$1"/*/bbbbbbbb-0000-4000-8000-"$(printf '%012d' "$n")"/comments/cccccccc-0000-4000-8000-"$(printf '%012d' "$n")"/index.md; return; }; done; }
+# mg_digest <dir>: one checksum line per file, .git left out (git status refreshes its index)
+mg_digest() { (cd "$1" && find . -name .git -prune -o -type f -print0 | sort -z | xargs -0 cksum); }
+# mg_check <board> <odd board>: every case holds exactly its after.md (or its before.md where it has none), every modified line unchanged
+mg_check() { local c k dest
+  for c in "$FX"/*/; do c="${c%/}"; k=$(basename "$c"); dest="$1"; [ ! -e "$c/odd" ] || dest="$2"
+    cmp -s "$c/after.md" "$(mg_path "$dest" "$k")" || { echo "migrate case $k: not its after.md"; diff <(cat -A "$c/after.md") <(cat -A "$(mg_path "$dest" "$k")") | head -20; return 1; }
+    [ "$(grep -a '^modified:' "$c/before.md")" = "$(grep -a '^modified:' "$(mg_path "$dest" "$k")")" ] || { echo "migrate case $k: modified restamped"; return 1; }
+  done; }
+mg_build "$T/mg/Migrate.lanework" "$T/mg/Odd.lanework"
+# dry run first: the same lines as the real run, nothing written
+D0=$(mg_digest "$T/mg/Migrate.lanework"); DO0=$(mg_digest "$T/mg/Odd.lanework")
+rc=0; "$MA" "$T/mg/Migrate.lanework" --dry-run >"$T/mg/dry.out" 2>"$T/mg/dry.err" || rc=$?
+[ "$rc" = 0 ] && [ "$D0" = "$(mg_digest "$T/mg/Migrate.lanework")" ] && grep -q '^would convert [1-9]' "$T/mg/dry.out" || { echo "migrate --dry-run: rc $rc, or a file changed, or no count"; cat "$T/mg/dry.out" "$T/mg/dry.err"; exit 1; }
+ok "migrate-asks.py --dry-run prints its lines and a would-convert count, exits 0 and writes nothing"
+rc=0; "$MA" "$T/mg/Migrate.lanework" >"$T/mg/run.out" 2>"$T/mg/run.err" || rc=$?; [ "$rc" = 0 ] || { echo "migrate run: rc $rc"; cat "$T/mg/run.out" "$T/mg/run.err"; exit 1; }
+rc=0; "$MA" "$T/mg/Odd.lanework" >"$T/mg/odd.out" 2>"$T/mg/odd.err" || rc=$?; [ "$rc" = 0 ] || { echo "migrate run (odd board): rc $rc"; cat "$T/mg/odd.out" "$T/mg/odd.err"; exit 1; }
+diff <(grep -v '^would convert' "$T/mg/dry.out" | sed 's/^/x /') <(grep -v '^converted' "$T/mg/run.out" | sed 's/^/x /') >/dev/null || { echo "migrate: dry-run lines differ from the real run's"; diff "$T/mg/dry.out" "$T/mg/run.out"; exit 1; }
+mg_check "$T/mg/Migrate.lanework" "$T/mg/Odd.lanework" || exit 1
+ok "migrate-asks.py: every case under tests/fixtures/migrate becomes its after.md byte for byte (CRLF, BOM, leading blanks, escaping, no-option rows, tails kept, a code span or email is no handle), no modified stamp changes, and the dry run printed the same lines"
+for c in "$FX"/*/; do c="${c%/}"; [ -f "$c/skip" ] || continue; k=$(basename "$c"); dest="$T/mg/run.out"; [ ! -e "$c/odd" ] || dest="$T/mg/odd.out"
+  grep -q "^skip .*: .*$(head -1 "$c/skip")" "$dest" || { echo "migrate case $k: no skip line holding '$(head -1 "$c/skip")'"; cat "$dest"; exit 1; }; done
+[ "$(grep -c '^convert ' "$T/mg/run.out")" = "$(grep -c '^convert ' "$T/mg/dry.out")" ] && grep -q '^converted [1-9][0-9]*, skipped 1$' "$T/mg/run.out" || { echo "migrate: count line"; cat "$T/mg/run.out"; exit 1; }
+! grep -q 'already_migrated\|not_a_question\|none_named_nowait' "$T/mg/run.out" || { echo "migrate printed a line for a comment it leaves alone"; cat "$T/mg/run.out"; exit 1; }
+ok "migrate-asks.py: a skip case prints a skip line with its reason, a comment it leaves alone prints nothing, and the count line names both"
+validate "$T/mg/Migrate.lanework" >/dev/null || { echo "migrated board fails the validator"; exit 1; }
+ok "migrate-asks.py: the migrated board passes the board validator (block-form ask: for, options as flow maps with quoted text)"
+D1=$(mg_digest "$T/mg/Migrate.lanework"); DO1=$(mg_digest "$T/mg/Odd.lanework")
+"$MA" "$T/mg/Migrate.lanework" >"$T/mg/again.out"; "$MA" "$T/mg/Odd.lanework" >"$T/mg/again2.out"
+[ "$D1" = "$(mg_digest "$T/mg/Migrate.lanework")" ] && [ "$DO1" = "$(mg_digest "$T/mg/Odd.lanework")" ] && ! grep -q '^convert ' "$T/mg/again.out" "$T/mg/again2.out" \
+  && [ -z "$(cat "$T/mg/again.out" "$T/mg/again2.out" | grep -v '^skip \|^converted 0, skipped ' || true)" ] || { echo "migrate second run changed something or printed a convert line"; cat "$T/mg/again.out" "$T/mg/again2.out"; exit 1; }
+ok "migrate-asks.py: a second run changes nothing and prints only the skip lines and the count"
+# refusals
+mkdir -p "$T/mg/plain"; rc=0; "$MA" "$T/mg/plain" >"$T/mg/o" 2>"$T/mg/e" || rc=$?
+[ "$rc" = 1 ] && grep -q 'not a board' "$T/mg/e" || { echo "migrate on a non-board: rc $rc"; cat "$T/mg/e"; exit 1; }
+rc=0; "$MA" "$T/mg/nope" >/dev/null 2>&1 || rc=$?; [ "$rc" = 1 ] || { echo "migrate on a missing folder: rc $rc"; exit 1; }
+rc=0; "$MA" "$T/mg/plain" --bogus >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || { echo "migrate unknown flag: rc $rc"; exit 1; }
+rc=0; "$MA" a b >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || { echo "migrate two boards: rc $rc"; exit 1; }
+ok "migrate-asks.py: a folder with no index.md and a missing folder exit 1 (not a board); a bad flag or a second board exits 2"
+mkdir -p "$T/mg/repo"; git init -q "$T/mg/repo"; mg_build "$T/mg/repo/Migrate.lanework" "$T/mg/repo/Odd.lanework"
+GC() { git -C "$T/mg/repo" -c user.name=smoke -c user.email=smoke@example.invalid "$@"; }
+GC add -A >/dev/null; GC commit -q -m seed
+NP=$(mg_path "$T/mg/repo/Migrate.lanework" named_opts); printf 'edited\n' >> "$NP"
+R0=$(mg_digest "$T/mg/repo"); rc=0; "$MA" "$T/mg/repo/Migrate.lanework" >"$T/mg/o" 2>"$T/mg/e" || rc=$?
+[ "$rc" = 1 ] && [ "$R0" = "$(mg_digest "$T/mg/repo")" ] && grep -q 'uncommitted' "$T/mg/e" && grep -q 'named_opts\|bbbbbbbb' "$T/mg/e" && [ ! -s "$T/mg/o" ] || { echo "migrate on a dirty board: want exit 1, nothing written, the file named (rc $rc)"; cat "$T/mg/o" "$T/mg/e"; exit 1; }
+rc=0; "$MA" "$T/mg/repo/Migrate.lanework" --dry-run >"$T/mg/o" 2>"$T/mg/e" || rc=$?
+[ "$rc" = 0 ] && [ "$R0" = "$(mg_digest "$T/mg/repo")" ] && grep -q 'uncommitted' "$T/mg/e" || { echo "migrate --dry-run on a dirty board: want exit 0, a note, nothing written (rc $rc)"; cat "$T/mg/e"; exit 1; }
+rc=0; "$MA" "$T/mg/repo/Migrate.lanework" --force >"$T/mg/o" 2>"$T/mg/e" || rc=$?
+[ "$rc" = 0 ] && ! cmp -s "$NP" "$FX/named_opts/before.md" && grep -q '^ask:' "$NP" || { echo "migrate --force on a dirty board: rc $rc"; cat "$T/mg/e"; exit 1; }
+ok "migrate-asks.py: a board in a git repo with uncommitted changes to a file it would rewrite is refused (exit 1, nothing written, the file named); --dry-run only notes it; --force applies"
+mkdir -p "$T/mg/repo2"; git init -q "$T/mg/repo2"; mg_build "$T/mg/repo2/Migrate.lanework" "$T/mg/repo2/Odd.lanework"
+git -C "$T/mg/repo2" -c user.name=smoke -c user.email=smoke@example.invalid add -A >/dev/null; git -C "$T/mg/repo2" -c user.name=smoke -c user.email=smoke@example.invalid commit -q -m seed
+rc=0; "$MA" "$T/mg/repo2/Migrate.lanework" >/dev/null 2>"$T/mg/e" || rc=$?; [ "$rc" = 0 ]
+[ "$rc" = 0 ] && cmp -s "$FX/named_opts/after.md" "$(mg_path "$T/mg/repo2/Migrate.lanework" named_opts)" || { echo "migrate on a clean committed board: rc $rc"; cat "$T/mg/e"; exit 1; }
+ok "migrate-asks.py: a clean committed board in a git repo is migrated; the files left behind are one clean diff"
+}
+
 sec_lane_actors() {
 # lane actors: every lane body names its actor and trigger; the lane -> actor table lives once; heal-descriptors brings old boards to currency
 needs fixture_pipeline
@@ -5830,6 +5905,7 @@ watch
 arm_pass
 start_card
 merge
+migrate
 lane_actors
 label_kinds
 versions
