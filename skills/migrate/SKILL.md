@@ -20,7 +20,7 @@ A migrated question shows **no answer buttons in an app build that still reads t
 3. **Apply**: `scripts/migrate-asks.py <board>`. A board with several clones is migrated once, in one clone, and committed there; the others pull it.
 4. **Refused** (uncommitted changes to a comment it would rewrite): tell the user to commit or stash them. `--force` only on their word.
 5. **Write blocked** by the harness → stop. Give the user the exact command line, `python3 <this skill's folder>/scripts/migrate-asks.py "<board>"`, to run themselves.
-6. **Validate** each migrated board with its own validator: `<board>/.schema/bin/lanework-validate.py --schema <board>/.schema <board>`. Failures → report them, change nothing more.
+6. **Validate** each migrated board: `lanework/references/writes.md` (validate), and `lanework/references/founding.md` § Validate when it has no `.schema/`. Failures → report them, change nothing more.
 7. **Report**: per board, converted and skipped counts; every `skip` line with its path (a hand fix). **Never commit**: the commit is the user's. Name the changed paths for `git add`.
 
 ## By hand, every board under a folder

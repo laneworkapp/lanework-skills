@@ -3228,14 +3228,16 @@ mg_build() { local b="$1" ob="$2" c n=0 dest lane card com cdir
     --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Acme --var verified='`make check`' --model smoke >/dev/null; done
   for c in "$FX"/*/; do c="${c%/}"; n=$((n + 1)); dest="$b"; [ ! -e "$c/odd" ] || dest="$ob"
     lane=$(dirname "$(lane_of "$dest" Ideas)"); card=$(printf 'bbbbbbbb-0000-4000-8000-%012d' "$n"); com=$(printf 'cccccccc-0000-4000-8000-%012d' "$n")
+    [ ! -e "$c/trash" ] || lane="$dest/.trash"   # a trashed card: flat under the board's .trash/
     cdir="$lane/$card"; mkdir -p "$cdir/comments/$com"
     { printf -- '---\nschema: 1\nkind: card\ntitle: "Case %s"\norder: 1024\ncreated:  %s\nmodified: %s\n' "$(basename "$c")" "$STAMP" "$STAMP"
       [ ! -e "$c/waiting" ] || printf 'waiting: {for: kim, since: 2026-10-01T00:00:00Z, comment: %s}\n' "$com"
+      [ ! -e "$c/waiting-other" ] || printf 'waiting: {for: kim, since: 2026-10-01T00:00:00Z, comment: dddddddd-0000-4000-8000-000000000001}\n'   # another comment's uuid
       printf -- '---\nBody.\n'; } > "$cdir/index.md"
     cp "$c/before.md" "$cdir/comments/$com/index.md"
   done; }
 # mg_path <board> <case>: the case's comment file on a board built by mg_build (the n-th case in glob order)
-mg_path() { local c n=0; for c in "$FX"/*/; do n=$((n + 1)); [ "$(basename "$c")" != "$2" ] || { ls "$1"/*/bbbbbbbb-0000-4000-8000-"$(printf '%012d' "$n")"/comments/cccccccc-0000-4000-8000-"$(printf '%012d' "$n")"/index.md; return; }; done; }
+mg_path() { local c n=0; for c in "$FX"/*/; do n=$((n + 1)); [ "$(basename "$c")" != "$2" ] || { find "$1" -path "*/bbbbbbbb-0000-4000-8000-$(printf '%012d' "$n")/comments/cccccccc-0000-4000-8000-$(printf '%012d' "$n")/index.md" | head -1; return; }; done; }
 # mg_digest <dir>: one checksum line per file, .git left out (git status refreshes its index)
 mg_digest() { (cd "$1" && find . -name .git -prune -o -type f -print0 | sort -z | xargs -0 cksum); }
 # mg_check <board> <odd board>: every case holds exactly its after.md (or its before.md where it has none), every modified line unchanged
@@ -3254,18 +3256,25 @@ rc=0; "$MA" "$T/mg/Migrate.lanework" >"$T/mg/run.out" 2>"$T/mg/run.err" || rc=$?
 rc=0; "$MA" "$T/mg/Odd.lanework" >"$T/mg/odd.out" 2>"$T/mg/odd.err" || rc=$?; [ "$rc" = 0 ] || { echo "migrate run (odd board): rc $rc"; cat "$T/mg/odd.out" "$T/mg/odd.err"; exit 1; }
 diff <(grep -v '^would convert' "$T/mg/dry.out" | sed 's/^/x /') <(grep -v '^converted' "$T/mg/run.out" | sed 's/^/x /') >/dev/null || { echo "migrate: dry-run lines differ from the real run's"; diff "$T/mg/dry.out" "$T/mg/run.out"; exit 1; }
 mg_check "$T/mg/Migrate.lanework" "$T/mg/Odd.lanework" || exit 1
-ok "migrate-asks.py: every case under tests/fixtures/migrate becomes its after.md byte for byte (CRLF, BOM, leading blanks, escaping, no-option rows, tails kept, a code span or email is no handle), no modified stamp changes, and the dry run printed the same lines"
-for c in "$FX"/*/; do c="${c%/}"; [ -f "$c/skip" ] || continue; k=$(basename "$c"); dest="$T/mg/run.out"; [ ! -e "$c/odd" ] || dest="$T/mg/odd.out"
-  grep -q "^skip .*: .*$(head -1 "$c/skip")" "$dest" || { echo "migrate case $k: no skip line holding '$(head -1 "$c/skip")'"; cat "$dest"; exit 1; }; done
-[ "$(grep -c '^convert ' "$T/mg/run.out")" = "$(grep -c '^convert ' "$T/mg/dry.out")" ] && grep -q '^converted [1-9][0-9]*, skipped 1$' "$T/mg/run.out" || { echo "migrate: count line"; cat "$T/mg/run.out"; exit 1; }
-! grep -q 'already_migrated\|not_a_question\|none_named_nowait' "$T/mg/run.out" || { echo "migrate printed a line for a comment it leaves alone"; cat "$T/mg/run.out"; exit 1; }
-ok "migrate-asks.py: a skip case prints a skip line with its reason, a comment it leaves alone prints nothing, and the count line names both"
+ok "migrate-asks.py: every case under tests/fixtures/migrate becomes its after.md byte for byte (CRLF read as the app did, leading blanks, escaping, no-option rows, tails kept, a code span or email is no handle), no modified stamp changes, and the dry run printed the same lines"
+n=0; SK1=0; SK2=0
+for c in "$FX"/*/; do c="${c%/}"; n=$((n + 1)); k=$(basename "$c"); dest="$T/mg/run.out"; [ ! -e "$c/odd" ] || dest="$T/mg/odd.out"; u=$(printf 'cccccccc-0000-4000-8000-%012d' "$n")
+  if [ -f "$c/skip" ]; then
+    grep -q "^skip .*/$u/index.md: .*$(head -1 "$c/skip")" "$dest" || { echo "migrate case $k: no skip line holding '$(head -1 "$c/skip")'"; cat "$dest"; exit 1; }
+    if [ -e "$c/odd" ]; then SK2=$((SK2 + 1)); else SK1=$((SK1 + 1)); fi
+  elif cmp -s "$c/before.md" "$c/after.md"; then
+    ! grep -q "$u" "$dest" || { echo "migrate case $k: printed a line for a comment it leaves alone"; cat "$dest"; exit 1; }
+  fi
+done
+[ "$(grep -c '^convert ' "$T/mg/run.out")" = "$(grep -c '^convert ' "$T/mg/dry.out")" ] && grep -qx "converted [1-9][0-9]*, skipped $SK1" "$T/mg/run.out" && grep -qx "converted 0, skipped $SK2" "$T/mg/odd.out" \
+  && [ "$(head -1 "$T/mg/run.out")" = "board $T/mg/Migrate.lanework" ] || { echo "migrate: count or board line (want $SK1 and $SK2 skips)"; cat "$T/mg/run.out" "$T/mg/odd.out"; exit 1; }
+ok "migrate-asks.py: every skip case prints a skip line naming its comment and the reason, a comment it leaves alone prints nothing, the board is named once first, and the count line counts the skips"
 validate "$T/mg/Migrate.lanework" >/dev/null || { echo "migrated board fails the validator"; exit 1; }
 ok "migrate-asks.py: the migrated board passes the board validator (block-form ask: for, options as flow maps with quoted text)"
 D1=$(mg_digest "$T/mg/Migrate.lanework"); DO1=$(mg_digest "$T/mg/Odd.lanework")
 "$MA" "$T/mg/Migrate.lanework" >"$T/mg/again.out"; "$MA" "$T/mg/Odd.lanework" >"$T/mg/again2.out"
 [ "$D1" = "$(mg_digest "$T/mg/Migrate.lanework")" ] && [ "$DO1" = "$(mg_digest "$T/mg/Odd.lanework")" ] && ! grep -q '^convert ' "$T/mg/again.out" "$T/mg/again2.out" \
-  && [ -z "$(cat "$T/mg/again.out" "$T/mg/again2.out" | grep -v '^skip \|^converted 0, skipped ' || true)" ] || { echo "migrate second run changed something or printed a convert line"; cat "$T/mg/again.out" "$T/mg/again2.out"; exit 1; }
+  && [ -z "$(cat "$T/mg/again.out" "$T/mg/again2.out" | grep -v '^board \|^skip \|^converted 0, skipped ' || true)" ] || { echo "migrate second run changed something or printed a convert line"; cat "$T/mg/again.out" "$T/mg/again2.out"; exit 1; }
 ok "migrate-asks.py: a second run changes nothing and prints only the skip lines and the count"
 # refusals
 mkdir -p "$T/mg/plain"; rc=0; "$MA" "$T/mg/plain" >"$T/mg/o" 2>"$T/mg/e" || rc=$?
@@ -3274,6 +3283,28 @@ rc=0; "$MA" "$T/mg/nope" >/dev/null 2>&1 || rc=$?; [ "$rc" = 1 ] || { echo "migr
 rc=0; "$MA" "$T/mg/plain" --bogus >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || { echo "migrate unknown flag: rc $rc"; exit 1; }
 rc=0; "$MA" a b >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || { echo "migrate two boards: rc $rc"; exit 1; }
 ok "migrate-asks.py: a folder with no index.md and a missing folder exit 1 (not a board); a bad flag or a second board exits 2"
+# symlinks: a link to a folder or an index.md is never followed, whether it points outside the board or inside it; the outside files stay as they were
+LB="$T/mg/Links.lanework"; OUT="$T/mg/outside"; mkdir -p "$OUT/c1" "$OUT/card/comments/x" "$OUT/lane/cardz/comments/c" "$OUT/cmts/y"
+"$SK/lanework/scripts/found-board.sh" "$LB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Acme --var verified='`make check`' --model smoke >/dev/null
+LL=$(dirname "$(lane_of "$LB" Ideas)"); CA="$LL/aaaaaaaa-0000-4000-8000-00000000000a"; CC="$LL/aaaaaaaa-0000-4000-8000-00000000000c"
+cardmd() { printf -- '---\nschema: 1\nkind: card\ntitle: "%s"\norder: 1024\ncreated:  %s\nmodified: %s\n---\nBody.\n' "$1" "$STAMP" "$STAMP"; }
+mkdir -p "$CA/comments/cccccccc-0000-4000-8000-000000000001" "$CA/comments/cccccccc-0000-4000-8000-000000000004" "$CA/comments/cccccccc-0000-4000-8000-000000000005" "$CC"
+cardmd A > "$CA/index.md"; cardmd C > "$CC/index.md"; cardmd Out > "$OUT/card/index.md"; cardmd Z > "$OUT/lane/cardz/index.md"
+for f in "$OUT/c1/index.md" "$OUT/card/comments/x/index.md" "$OUT/lane/cardz/comments/c/index.md" "$OUT/cmts/y/index.md" "$OUT/idx.md" "$CA/comments/cccccccc-0000-4000-8000-000000000001/index.md"; do cp "$FX/named_opts/before.md" "$f"; done
+ln -s "$OUT/c1" "$CA/comments/cccccccc-0000-4000-8000-000000000002"                        # a comment folder out of the board
+ln -s cccccccc-0000-4000-8000-000000000001 "$CA/comments/cccccccc-0000-4000-8000-000000000003"   # a comment folder to another one in the board
+ln -s "$OUT/idx.md" "$CA/comments/cccccccc-0000-4000-8000-000000000004/index.md"            # an index.md out of the board
+ln -s ../cccccccc-0000-4000-8000-000000000001/index.md "$CA/comments/cccccccc-0000-4000-8000-000000000005/index.md"   # an index.md to another one in the board
+ln -s "$OUT/card" "$LL/aaaaaaaa-0000-4000-8000-00000000000b"                                 # a card folder out of the board
+ln -s "$OUT/lane" "$LB/aaaaaaaa-0000-4000-8000-0000000000ff"                                 # a lane folder out of the board
+ln -s "$OUT/cmts" "$CC/comments"                                                             # a comments folder out of the board
+CD="$LL/aaaaaaaa-0000-4000-8000-00000000000d"; mkdir -p "$CD"; cardmd D > "$CD/index.md"; ln -s "$CA/comments" "$CD/comments"   # a comments folder to another card's, in the board
+O0=$(mg_digest "$OUT"); rc=0; "$MA" "$LB" >"$T/mg/links.out" 2>"$T/mg/links.err" || rc=$?
+[ "$rc" = 0 ] && [ "$O0" = "$(mg_digest "$OUT")" ] && [ "$(grep -c '^skip .*symlink' "$T/mg/links.out")" = 8 ] && [ "$(grep -c '^convert ' "$T/mg/links.out")" = 1 ] \
+  && grep -q '^convert .*cccccccc-0000-4000-8000-000000000001/index.md' "$T/mg/links.out" && grep -qx 'converted 1, skipped 8' "$T/mg/links.out" \
+  && cmp -s "$FX/named_opts/after.md" "$CA/comments/cccccccc-0000-4000-8000-000000000001/index.md" \
+  || { echo "migrate on a board with symlinks (rc $rc): want 8 skip lines, 1 convert, the outside files unchanged"; cat "$T/mg/links.out" "$T/mg/links.err"; exit 1; }
+ok "migrate-asks.py: a symlinked lane, card, comments or comment folder, or a symlinked index.md, pointing outside the board or inside it, is never followed: a skip line each, the files outside the board byte for byte as they were"
 mkdir -p "$T/mg/repo"; git init -q "$T/mg/repo"; mg_build "$T/mg/repo/Migrate.lanework" "$T/mg/repo/Odd.lanework"
 GC() { git -C "$T/mg/repo" -c user.name=smoke -c user.email=smoke@example.invalid "$@"; }
 GC add -A >/dev/null; GC commit -q -m seed

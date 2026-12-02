@@ -4,9 +4,13 @@ The single source for what `scripts/migrate-asks.py` does. Python 3, standard li
 
 ## What it reads
 
-- Live comments only: `<lane>/<card>/comments/<uuid>/index.md`. Any folder starting with `.` (`.trash/`) is skipped. A symlinked comment is skipped with a `skip` line. Cards are read for `waiting` only.
+- Live comments only: `<lane>/<card>/comments/<uuid>/index.md`. Any folder starting with `.` (`.trash/`) is skipped. A symlinked lane, card, `comments` or comment folder, or a symlinked `index.md`, is never followed, whether it points outside the board or inside it, and so is anything whose real path leaves the board: one `skip` line, nothing written. Cards are read for `waiting` only.
 - The old body reading, ported from the app: the first non-blank line; mention tokens (`@handle`; not in a code span or fence, not against a handle character, so an email is none); option lines `<spaces>- <label>: <text>` (label = an ASCII letter first, no colon, 24 characters or fewer; text not empty); the scan stops at a line starting `Why now:`, `If no answer:` or `Context:`.
 - A body reads as a question when it has two or more options and any of: line 1 opens with a mention; `?` on line 1; a line exactly `Options:` above the first option; `@anyone` anywhere on line 1.
+- **The question mark alone is not converted** (ruling): two or more options, a `?` on line 1, and no opening handle, no `@anyone` on line 1 and no `Options:` line. It is most often a record with a bullet list. `skip` line, "reads as a question by its question mark alone: check by hand", file untouched. With an `Options:` line the same body converts.
+- Lines are split on `\n` alone, as the app did, so on a CRLF body the CR stays on its line while it is read: `Options:\r` is not an `Options:` line, a `\r`-only line is not blank, `- A: \r` has non-empty text. A CR never reaches the key: a trailing CR is cut from label and text when writing, and an option whose text is then empty makes the comment a `skip` ("empty once its line ending is removed"). For the blank-line collapse a `\r`-only line counts as blank.
+- A file with a byte-order mark is a `skip`: the app refuses it at load.
+- Known differences from the app's reader, accepted and not seen on real boards: label length is counted in code points that are not marks, not graphemes; handle characters use Python's letter and digit classes, not Swift's.
 - A named handle in the middle of line 1 is not read: the app read it only for the one viewer it named.
 
 ## Conversion
@@ -35,10 +39,10 @@ ask:
 
 ## Bytes
 
-- The `ask` lines go last in the frontmatter. Every other line is kept; no stamp changes.
-- Body: only the removals. Line 1 loses its opening handles and then its leading spaces and tabs; a line left empty goes. A removal that leaves two blank lines together keeps one.
-- CRLF: lines are read with the CR off, so a CR never rides into option text; every kept line keeps its own CR, and added lines use the frontmatter's line ending.
-- A BOM is kept in front of the file. A file that is not UTF-8, or has no frontmatter block, is a `skip`.
+- The `ask` lines go last in the frontmatter. Every other line is kept; no stamp changes. A key already there, bare or quoted (`ask:`, `"ask":`, `'ask':`), means migrated: untouched.
+- Body: only the removals. Line 1 loses its opening handles, then one `:` or `,` right after the last of them, then its leading spaces and tabs; a line left empty goes. So `@kim: which?` leaves `which?`, and `@kim, @sam which?` leaves `@sam which?` (only `kim` is read as opening). A removal that leaves two blank lines together keeps one.
+- CRLF: every kept line keeps its own CR, and added lines use the frontmatter's line ending.
+- A file that is not UTF-8, has a BOM, or has no frontmatter block is a `skip`.
 - Each file: temp file in its folder, then rename; mode kept.
 
 ## Refusals
@@ -49,4 +53,4 @@ ask:
 
 ## Output
 
-One line per comment: `convert <path>: <what>` or `skip <path>: <why>`, paths relative to the board, in path order. Last line `converted N, skipped M`; under `--dry-run` `would convert N, skipped M`.
+First `board <path as given>`, so output over several boards is traceable. Then one line per comment: `convert <path>: <what>` or `skip <path>: <why>`, paths relative to the board, in path order. Last line `converted N, skipped M`; under `--dry-run` `would convert N, skipped M`.

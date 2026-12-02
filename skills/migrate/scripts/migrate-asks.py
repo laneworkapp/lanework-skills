@@ -5,14 +5,15 @@ usage: migrate-asks.py <board> [--dry-run] [--force]
 
 Python 3, standard library only. See ../references/rules.md for the rules; the header here is the short form.
 
-Reads every live comment (<lane>/<card>/comments/<uuid>/index.md; any dot folder, `.trash/` included, is skipped) and, for one
+Reads every live comment (<lane>/<card>/comments/<uuid>/index.md; any dot folder, `.trash/` included, is skipped; a symlinked
+lane, card, comments or comment folder, or a symlinked index.md, is never followed: a `skip` line) and, for one
 with no `ask` key, reads its body as the app read it before the key existed (a port of AskShape.read(_:), read(_:addressedTo:),
 parseOption, isOptionLabel, labelSplit, tailPrefixes, and MentionGrammar.tokens/codeExclusionRanges). When it was a question,
 adds `ask` as new lines at the end of the frontmatter and removes the option lines, the `Options:` line and the opening handles
 from the body. Nothing else changes, byte for byte: no stamp, no other line, CRLF and a BOM kept as they are. Cards are read for
 `waiting` only. Each file is written whole to a temp file in its own folder, then renamed over it.
 
-Output: one line per comment converted (`convert <path>: <what>`) or skipped (`skip <path>: <why>`), paths relative to the board,
+Output: the board as given (`board <path>`), then one line per comment converted (`convert <path>: <what>`) or skipped (`skip <path>: <why>`), paths relative to the board,
 then `converted N, skipped M` (`would convert N, skipped M` under --dry-run). A comment that is no question, one already
 carrying `ask`, and an old question to a named handle that nothing points at are left alone and not printed.
 Exit 0: the run completed (nothing to do included). Exit 1: refused or an error, nothing written on a refusal. Usage errors exit 2.
@@ -139,9 +140,10 @@ def parse_option(line):
 
 
 def read_old(lines):
-    """Port of the old readers over CR-stripped body lines. Returns None when there is no non-blank line, else a dict:
-    first (index), opening (the contiguous opening mention tokens), anywhere_anyone, options [(index, label, text)],
-    options_markers (indexes of `Options:` lines above the first option), question (old question reading for 2+ options)."""
+    """Port of the old readers over the body split on "\\n" alone, so a CR stays on its line as in the app. Returns None when
+    there is no non-blank line, else a dict: first (index), opening (the contiguous opening mention tokens), options
+    [(index, label, text)], markers (indexes of `Options:` lines above the first option), question (any old reading),
+    strong (a reading other than the bare question mark)."""
     i = 0
     while i < len(lines) and is_blank(lines[i]):
         i += 1
@@ -156,7 +158,8 @@ def read_old(lines):
         opening.append(t)
         cur = t[1]
     anyone_anywhere = any(fold(t[2]) == ANYONE for t in toks)
-    reads_as_question = bool(opening) or "?" in first or anyone_anywhere
+    strong = bool(opening) or anyone_anywhere
+    reads_as_question = strong or "?" in first
     options, markers = [], []
     j = i + 1
     while j < len(lines):
@@ -169,9 +172,9 @@ def read_old(lines):
             options.append((j, opt[0], opt[1]))
         elif not options and t == "Options:":
             markers.append(j)
-            reads_as_question = True
+            reads_as_question = strong = True
         j += 1
-    return {"first": i, "opening": opening, "options": options, "markers": markers, "question": reads_as_question}
+    return {"first": i, "opening": opening, "options": options, "markers": markers, "question": reads_as_question, "strong": strong}
 
 
 # ---------------------------------------------------------------- the new form
@@ -236,9 +239,10 @@ class Skip(Exception):
 
 def convert(raw, comment_uuid, waiting):
     """(new bytes, what) for a comment to convert, None to leave it alone, or raises Skip(reason)."""
-    bom = b"\xef\xbb\xbf" if raw.startswith(b"\xef\xbb\xbf") else b""
+    if raw.startswith(b"\xef\xbb\xbf"):
+        raise Skip("has a byte-order mark: the app refuses the file, fix by hand")
     try:
-        text = raw[len(bom):].decode("utf-8")
+        text = raw.decode("utf-8")
     except UnicodeDecodeError:
         raise Skip("not UTF-8")
     parts = text.split("\n")
@@ -247,11 +251,10 @@ def convert(raw, comment_uuid, waiting):
     close = next((n for n in range(1, len(parts)) if parts[n].rstrip() == "---"), None)
     if close is None:
         raise Skip("frontmatter never closes")
-    if any(re.match(r"ask\s*:", p) for p in parts[1:close]):
+    if any(re.match(r"""["']?ask["']?\s*:""", p) for p in parts[1:close]):
         return None
     body_raw = parts[close + 1:]
-    crs = [p.endswith("\r") for p in body_raw]
-    lines = [p[:-1] if c else p for p, c in zip(body_raw, crs)]
+    lines = body_raw   # a CR stays on its line: what is blank, `Options:` or option text is decided with it, as the app did
     old = read_old(lines)
     if old is None:
         return None
@@ -259,10 +262,14 @@ def convert(raw, comment_uuid, waiting):
     handles = list(dict.fromkeys(fold(t[2]) for t in opening))
     anyone = ANYONE in handles
     if len(options) >= 2 and old["question"]:
+        if not old["strong"]:
+            raise Skip("reads as a question by its question mark alone: check by hand")
         labels = [o[1].strip().lower() for o in options]
         if len(set(labels)) != len(labels):
             raise Skip("two options share a label (ignoring case): fix by hand")
-        kept = [(o[1].strip(), o[2]) for o in options]
+        kept = [(o[1].strip(), o[2][:-1] if o[2].endswith("\r") else o[2]) for o in options]
+        if any(t == "" for _, t in kept):
+            raise Skip("an option's text is empty once its line ending is removed: fix by hand")
         drop = {o[0] for o in options} | set(old["markers"])
         what = "ask with %d options for %s" % (len(kept), ", ".join(handles) or ANYONE)
     else:
@@ -279,20 +286,20 @@ def convert(raw, comment_uuid, waiting):
     out, cleaned = [], False
     for n, p in enumerate(body_raw):
         if n == old["first"] and opening:
-            s, cur = lines[n], 0
-            res = ""
-            for a, b, _ in opening:
-                res += s[cur:a]
-                cur = b
-            res = (res + s[cur:]).lstrip(" \t")
+            s = lines[n]
+            cr = s.endswith("\r")
+            rest = (s[:-1] if cr else s)[opening[-1][1]:]
+            if rest[:1] in (":", ","):
+                rest = rest[1:]
+            res = rest.lstrip(" \t")
             if res == "":
                 cleaned = True
                 continue
-            p = res + ("\r" if crs[n] else "")
+            p = res + ("\r" if cr else "")
         elif n in drop:
             cleaned = True
             continue
-        elif cleaned and is_blank(lines[n]) and out and is_blank(out[-1].rstrip("\r")):
+        elif cleaned and is_blank(lines[n].rstrip("\r")) and out and is_blank(out[-1].rstrip("\r")):
             cleaned = False
             continue
         cleaned = False
@@ -300,25 +307,53 @@ def convert(raw, comment_uuid, waiting):
     eol = "\r\n" if parts[close - 1].endswith("\r") and close > 1 else "\n"
     fm = parts[:close] + [l + ("\r" if eol == "\r\n" else "") for l in new_lines]
     new = "\n".join(fm + [parts[close]] + out)
-    return bom + new.encode("utf-8"), what
+    return new.encode("utf-8"), what
 
 
 # ---------------------------------------------------------------- the board
 
 def live_comments(board):
-    """(path of comment index.md, uuid, path of its card's index.md), in a fixed order; dot folders are never entered."""
+    """Yields ("comment", index.md path, uuid, its card's index.md path) and ("link", path) for a symlinked folder or index.md met on
+    the way, in a fixed order. Dot folders are never entered; a link is never followed, nor anything whose real path leaves the board."""
+    real = os.path.realpath(board)
+
+    def inside(p):
+        r = os.path.realpath(p)
+        return r == real or r.startswith(real + os.sep)
+
     def dirs(p):
+        """(path, is_link) of each folder under p, a dir-pointing link included; the caller does not descend a link."""
         try:
-            return sorted(d for d in os.listdir(p) if not d.startswith(".") and os.path.isdir(os.path.join(p, d)))
+            names = sorted(os.listdir(p))
         except OSError:
-            return []
-    for lane in dirs(board):
-        for card in dirs(os.path.join(board, lane)):
-            cdir = os.path.join(board, lane, card)
-            for c in dirs(os.path.join(cdir, "comments")):
-                f = os.path.join(cdir, "comments", c, "index.md")
-                if os.path.isfile(f) or os.path.islink(f):
-                    yield f, c.lower(), os.path.join(cdir, "index.md")
+            return
+        for d in names:
+            full = os.path.join(p, d)
+            if d.startswith(".") or not os.path.isdir(full):
+                continue
+            yield d, full, os.path.islink(full) or not inside(full)
+
+    for lane, lp, bad in dirs(board):
+        if bad:
+            yield ("link", lp)
+            continue
+        for card, cp, bad in dirs(lp):
+            if bad:
+                yield ("link", cp)
+                continue
+            comments = os.path.join(cp, "comments")
+            if os.path.islink(comments) or (os.path.isdir(comments) and not inside(comments)):
+                yield ("link", comments)
+                continue
+            for c, dp, bad in dirs(comments):
+                if bad:
+                    yield ("link", dp)
+                    continue
+                f = os.path.join(dp, "index.md")
+                if os.path.islink(f) or (os.path.isfile(f) and not inside(f)):
+                    yield ("link", f)
+                elif os.path.isfile(f):
+                    yield ("comment", f, c.lower(), os.path.join(cp, "index.md"))
 
 
 def dirty_files(board, paths):
@@ -375,6 +410,7 @@ def main(argv):
     if board is None:
         print("usage: " + USAGE, file=sys.stderr)
         return 2
+    shown = board
     board = os.path.abspath(board)
     if not os.path.isfile(os.path.join(board, "index.md")):
         print("migrate-asks.py: not a board: %s" % board, file=sys.stderr)
@@ -382,11 +418,12 @@ def main(argv):
 
     plan, skips, errors = [], [], 0
     waits = {}
-    for f, uuid, card in live_comments(board):
-        rel = os.path.relpath(f, board)
-        if os.path.islink(f):
-            skips.append((rel, "symlink: left alone"))
+    for ent in live_comments(board):
+        if ent[0] == "link":
+            skips.append((os.path.relpath(ent[1], board), "symlink: not followed, left alone"))
             continue
+        _, f, uuid, card = ent
+        rel = os.path.relpath(f, board)
         try:
             with open(f, "rb") as fh:
                 raw = fh.read()
@@ -418,6 +455,7 @@ def main(argv):
             return 1
 
     done = 0
+    print("board %s" % shown)
     rows = [("convert", rel, what, f, data) for f, rel, data, what in plan] + [("skip", rel, why, None, None) for rel, why in skips]
     for kind, rel, what, f, data in sorted(rows, key=lambda r: r[1]):
         if kind == "convert" and not dry:

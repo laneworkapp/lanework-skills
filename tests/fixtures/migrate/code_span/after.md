@@ -9,4 +9,4 @@ ask:
     - {label: A, text: "x"}
     - {label: B, text: "y"}
 ---
-`@kim` Which?
+`@kim` Which one
