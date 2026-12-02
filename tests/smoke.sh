@@ -870,43 +870,46 @@ RC=0; "$SK/discovery/scripts/settle-question.sh" "$D" "$C2" --ruling "$T/r1.md" 
 RC=0; "$SK/discovery/scripts/settle-question.sh" "$D" "$C2" --ruling "$T/r1.md" --to parked --record "$T/rec.md" --reply "$A1" --model smoke >/dev/null 2>"$T/err.txt" || RC=$?
 [ "$RC" = 1 ] && grep -q "$A2" "$T/err.txt" && ! grep -q "$A1" "$T/err.txt" || { echo "stale --reply: the message must name the newest ask $A2, not $A1"; cat "$T/err.txt"; exit 1; }
 ok "settle-question refusal names the newest ask's id and the fence cause, not the passed --reply"
-# handle-free ask: with `waiting` gone, the newest ask is found by shape on a gated board; below the gate only a leading handle counts
-hf_settle() { local g="$1" B="$T/HF$1 Discovery.lanework" cid ask f o rc=0   # a question whose ask lost its handle and whose waiting was cleared, settled with a record
+# the ask key: with `waiting` gone, the newest ask is a comment with the key on every board; a key-less `@` one only below the gate (130)
+hf_settle() { local g="$1" B="$T/HF$1$2 Discovery.lanework" cid ask f o rc=0   # a question whose waiting was cleared, settled with a record
   "$SK/discovery/scripts/found-discovery-board.sh" "$B" --model smoke >/dev/null; mkguide "$B" "$g"
   o=$("$SK/discovery/scripts/file-question.sh" "$B" "Pricing" --round 1 --body "$T/q1.md" --model smoke 2>&1); cid=$(head -1 <<<"$o" | sed 's#.*/##'); ask=$(sed -n 's/^ask comment //p' <<<"$o")
-  f=$(ls "$B"/*/"$cid"/comments/"$ask"/index.md); perl -0pi -e 's/\n---\n.*\z/\n---\nWhich price?\n\n- A: free\n- B: paid\n- Recap: Explain this in plain terms first\n/s' "$f"
+  f=$(ls "$B"/*/"$cid"/comments/"$ask"/index.md)
+  case "$2" in
+    keyless) perl -0pi -e 's/\nask:\n(  .*\n)*/\n/; s/\n---\n(?!.*\n---\n)/\n---\n\@anyone /s' "$f" ;;   # the key dropped, the body led by a handle
+    key) grep -q '^ask:' "$f" || { echo "hf_settle: file-question on v$g wrote no key"; exit 1; } ;;
+  esac
   perl -0pi -e 's/^waiting: [^\n]*\n//m' "$B"/*/"$cid"/index.md
   "$SK/discovery/scripts/settle-question.sh" "$B" "$cid" --ruling "$T/r1.md" --record "$T/rec.md" --model smoke >/dev/null 2>"$T/err.txt" || rc=$?
   HFRC=$rc; HFASK=$ask; HFREC=$(cat "$B"/*/"$cid"/comments/*/index.md 2>/dev/null | grep -c "^in-reply-to: $ask\$" || true); }
-hf_settle 128; [ "$HFRC" = 0 ] && [ "$HFREC" = 1 ] || { echo "settle-question on a gated board: want the record in reply to the handle-free ask (rc $HFRC, replies $HFREC)"; cat "$T/err.txt"; exit 1; }
-ok "settle-question finds a handle-free ask as the newest ask on a gated board: the record is in reply to it and the waiting-clear lint reads it"
-hf_settle 127; [ "$HFRC" = 0 ] && [ "$HFREC" = 0 ] || { echo "settle-question below the gate: want a record in reply to nothing (rc $HFRC, replies $HFREC)"; cat "$T/err.txt"; exit 1; }
-ok "settle-question below the gate does not read a handle-free comment as the newest ask, as before"
-# a newer handle-free ask after an `@` ask, waiting cleared: the staged lint reads the gate from the same guide file as newest_ask (CLAUDE.md with no stamp, AGENTS.md at the gate)
+hf_settle 130 key; [ "$HFRC" = 0 ] && [ "$HFREC" = 1 ] || { echo "settle-question on v130: want the record in reply to the keyed ask (rc $HFRC, replies $HFREC)"; cat "$T/err.txt"; exit 1; }
+hf_settle 129 old; [ "$HFRC" = 0 ] && [ "$HFREC" = 1 ] || { echo "settle-question on v129: want the record in reply to the old-form @ ask (rc $HFRC, replies $HFREC)"; cat "$T/err.txt"; exit 1; }
+hf_settle 130 keyless; [ "$HFRC" = 0 ] && [ "$HFREC" = 0 ] || { echo "settle-question on v130: a key-less @ comment is no ask (rc $HFRC, replies $HFREC)"; cat "$T/err.txt"; exit 1; }
+ok "settle-question finds the newest ask by its key on a v130 board and by its leading handle on v129; at v130 a key-less @ comment is no ask"
+# a newer key-less `@` comment after a keyed ask, waiting cleared: newest_ask and the staged lint read the gate from the same guide file (CLAUDE.md with no stamp, AGENTS.md at 130)
 hf_settle2() { local mode="$1" B="$T/HF2$1 Discovery.lanework" cid ask f o rc=0 nd at
-  "$SK/discovery/scripts/found-discovery-board.sh" "$B" --model smoke >/dev/null; mkguide "$B" 128
+  "$SK/discovery/scripts/found-discovery-board.sh" "$B" --model smoke >/dev/null; mkguide "$B" 130
   if [ "$mode" = split ]; then mv "$B/CLAUDE.md" "$B/AGENTS.md"; printf 'No stamp here.\n' > "$B/CLAUDE.md"; fi
   o=$("$SK/discovery/scripts/file-question.sh" "$B" "Pricing" --round 1 --body "$T/q1.md" --model smoke 2>&1); cid=$(head -1 <<<"$o" | sed 's#.*/##'); ask=$(sed -n 's/^ask comment //p' <<<"$o")
   perl -0pi -e 's/^waiting: [^\n]*\n//m' "$B"/*/"$cid"/index.md
   nd="$(dirname "$(ls "$B"/*/"$cid"/index.md)")/comments/$(uuidgen | tr A-Z a-z)"; mkdir -p "$nd"; at=$(date -u -v+1M +%FT%TZ)
-  printf -- '---\nschema: 1\nkind: comment\ncreated: {at: %s, by: {name: claude, kind: agent, model: x}}\n---\nWhich price?\n\n- A: free\n- B: paid\n- Recap: Explain this in plain terms first\n' "$at" > "$nd/index.md"
+  printf -- '---\nschema: 1\nkind: comment\ncreated: {at: %s, by: {name: claude, kind: agent, model: x}}\n---\n@anyone Which price?\n\n- A: free\n- B: paid\n- Recap: Explain this in plain terms first\n' "$at" > "$nd/index.md"
   rd="$(dirname "$nd")/$(uuidgen | tr A-Z a-z)"; mkdir -p "$rd"; printf -- '---\nschema: 1\nkind: comment\ncreated: {at: %s}\n---\nRecap: Explain this in plain terms first\n' "$(date -u -v+2M +%FT%TZ)" > "$rd/index.md"   # the click that lets the lint run
   "$SK/discovery/scripts/settle-question.sh" "$B" "$cid" --ruling "$T/r1.md" --record "$T/rec.md" --model smoke >/dev/null 2>"$T/err.txt" || rc=$?
-  HFRC=$rc; HFREC=$(cat "$B"/*/"$cid"/comments/*/index.md 2>/dev/null | grep -c "^in-reply-to: $(basename "$nd")\$" || true); }
-hf_settle2 plain; [ "$HFRC" = 0 ] && [ "$HFREC" = 1 ] || { echo "settle-question, CLAUDE.md at the gate: want the record in reply to the newer handle-free ask (rc $HFRC, replies $HFREC)"; cat "$T/err.txt"; exit 1; }
-hf_settle2 split; [ "$HFRC" = 0 ] && [ "$HFREC" = 1 ] || { echo "settle-question, CLAUDE.md without a stamp and AGENTS.md at the gate: want the record in reply to the newer handle-free ask (rc $HFRC, replies $HFREC)"; cat "$T/err.txt"; exit 1; }
-ok "settle-question reads the gate for newest_ask and the staged lint from the same guide file: CLAUDE.md with no stamp and AGENTS.md at the gate settles in reply to a newer handle-free ask"
-# a handle-free candidate with no created.at beside a live ask: the settle succeeds with nothing on stderr
-B="$T/HF3 Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$B" --model smoke >/dev/null; mkguide "$B" 128
+  HFRC=$rc; HFREC=$(cat "$B"/*/"$cid"/comments/*/index.md 2>/dev/null | grep -c "^in-reply-to: $ask\$" || true); }
+hf_settle2 plain; [ "$HFRC" = 0 ] && [ "$HFREC" = 1 ] || { echo "settle-question, CLAUDE.md at 130: want the record in reply to the keyed ask (rc $HFRC, replies $HFREC)"; cat "$T/err.txt"; exit 1; }
+hf_settle2 split; [ "$HFRC" = 0 ] && [ "$HFREC" = 1 ] || { echo "settle-question, CLAUDE.md without a stamp and AGENTS.md at 130: want the record in reply to the keyed ask (rc $HFRC, replies $HFREC)"; cat "$T/err.txt"; exit 1; }
+ok "settle-question reads the gate for newest_ask and the staged lint from the same guide file: at 130 (CLAUDE.md, or AGENTS.md behind an unstamped CLAUDE.md) a newer key-less @ comment is no ask, and the record answers the keyed one"
+# keyed candidates with no UTC stamp beside a live ask: the settle succeeds with nothing on stderr
+B="$T/HF3 Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$B" --model smoke >/dev/null; mkguide "$B" 130
 o=$("$SK/discovery/scripts/file-question.sh" "$B" "Pricing" --round 1 --body "$T/q1.md" --model smoke 2>&1); cid=$(head -1 <<<"$o" | sed 's#.*/##'); ask=$(sed -n 's/^ask comment //p' <<<"$o")
-perl -0pi -e 's/\n---\n.*\z/\n---\nIs sync free?\n\nWhy now: soon.\n/s' "$(ls "$B"/*/"$cid"/comments/"$ask"/index.md)"   # no `@` ask: the lint has no cutoff stamp, so a stampless candidate reaches the shape check
 for st in '{by: {name: claude, kind: agent, model: x}}' '{at: 2026-12-01T10:00:00+01:00, by: {name: claude, kind: agent, model: x}}'; do
   nd="$(dirname "$(ls "$B"/*/"$cid"/index.md)")/comments/$(uuidgen | tr A-Z a-z)"; mkdir -p "$nd"
-  printf -- '---\nschema: 1\nkind: comment\ncreated: %s\n---\nWhich price?\n\n- A: free\n- B: paid\n- Recap: Explain this in plain terms first\n' "$st" > "$nd/index.md"
+  printf -- '---\nschema: 1\nkind: comment\ncreated: %s\nask:\n  for: anyone\n---\nWhich price?\n' "$st" > "$nd/index.md"
 done
 RC=0; "$SK/discovery/scripts/settle-question.sh" "$B" "$cid" --ruling "$T/r1.md" --record "$T/rec.md" --reply "$ask" --model smoke >/dev/null 2>"$T/err.txt" || RC=$?
-[ "$RC" = 0 ] && [ ! -s "$T/err.txt" ] || { echo "settle-question with unstamped handle-free candidates: want rc 0 and no stderr (rc $RC)"; cat "$T/err.txt"; exit 1; }
-ok "settle-question on a gated board settles with a handle-free comment that has an offset stamp or no created.at beside the ask: exit 0, nothing on stderr"
+[ "$RC" = 0 ] && [ ! -s "$T/err.txt" ] || { echo "settle-question with unstamped keyed candidates: want rc 0 and no stderr (rc $RC)"; cat "$T/err.txt"; exit 1; }
+ok "settle-question on a v130 board settles with keyed comments that have an offset stamp or no created.at beside the ask: exit 0, nothing on stderr"
 # only each comment's index.md is staged for the lint (the stub refuses with NO-QUOTE, so nothing is written)
 SKL="$T/sklist"; rm -rf "$SKL"; cp -R "$SK" "$SKL"; LS="$SKL/work/scripts/lint-waiting-clears.sh"
 printf '#!/bin/bash\nfind "$1" > "%s/listing.txt"\necho "NO-QUOTE x y"; exit 1\n' "$T" > "$LS"; chmod +x "$LS"
@@ -2114,49 +2117,28 @@ ok "lint-waiting-clears: one quoted line carrying **Given**: is not both a quote
 wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WASK"; printf 'waiting: {for: anyone, since: 2026-11-17T10:00:00Z, comment: x}\n' >> "$WLANE/${WC}1/index.md"
 wl_expect 1 "NO-QUOTE ${WC}1 ${WA}1\nQUOTED 0, NO-QUOTE 1"
 ok "lint-waiting-clears: a waiting: line in the card body is not the frontmatter key, the card is still listed"
-# handle-free asks: on a board whose guide line is at the gate (128) an agent comment that reads as a question with two options is an ask too
-WHF='Which route?\n\n- A: x\n- B: y\n- Recap: Explain this in plain terms first\n'; WHO='Pick one.\n\nOptions:\n- A: x\n- B: y\n- Recap: Explain this in plain terms first\n'
-WRECOPT='**Findings.**\n\n- A: x\n- B: y\n\nNo question here.\n'; WONE='Which route?\n\n- A: x\n'
-mkguide "$WB" 128; wl_reset
-wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WHF"; wl_card 2; wl_com 2 ${WA}1 10:00:00 agent - "$WHO"
-wl_expect 1 "NO-QUOTE ${WC}1 ${WA}1\nNO-QUOTE ${WC}2 ${WA}1\nQUOTED 0, NO-QUOTE 2"
-ok "lint-waiting-clears: on a gated board a handle-free ask (a ? on line 1, or an Options: line, with two option lines) and no waiting is NO-QUOTE"
-wl_com 1 ${WA}2 10:00:05 agent ${WA}1 "$WREC"; wl_com 2 ${WH}1 10:30:00 human - 'Looks fine.\n'
-wl_expect 0 "QUOTED ${WC}1 ${WA}1\nQUOTED 1, NO-QUOTE 0"
-ok "lint-waiting-clears: a handle-free ask is closed like any other, by a quoting record or by a later human comment"
-wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WRECOPT"; wl_card 2; wl_com 2 ${WA}1 10:00:00 agent - "$WONE"
-wl_card 3; wl_com 3 ${WA}1 10:00:00 human - "$WHF"; wl_card 4; wl_com 4 ${WA}1 10:00:00 shortcut - "$WHF"
-wl_card 5 'waiting: {for: anyone, since: 2026-11-17T10:00:00Z, comment: '${WA}1'}\n'; wl_com 5 ${WA}1 10:00:00 agent - "$WHF"
-wl_silent
-ok "lint-waiting-clears: option-shaped bullets with no question, a one-option question, a human's or shortcut's comment of the same shape, and a marked ask are silent"
-wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WASK"; wl_expect 1 "NO-QUOTE ${WC}1 ${WA}1\nQUOTED 0, NO-QUOTE 1"
-ok "lint-waiting-clears: a handle-led ask is listed on a gated board as before"
-# a candidate with no UTC stamp (an offset stamp, or no created.at) is no ask, as for an `@` one: no stderr, no shell error, the verdict as without it
-wl_raw() { local d="$WLANE/$WC$1/comments/$2"; mkdir -p "$d"; { printf -- '---\nschema: 1\nkind: comment\ncreated: %s\n---\n' "$3"; printf "$4"; } > "$d/index.md"; }
-wl_reset; wl_card 1; wl_raw 1 ${WA}1 '{at: 2026-11-17T10:00:00+01:00, by: {name: claude, kind: agent, model: x}}' "$WHF"
-wl_card 2; wl_raw 2 ${WA}1 '{by: {name: claude, kind: agent, model: x}}' "$WHF"
-wl_card 3; wl_com 3 ${WA}1 10:00:00 agent - "$WASK"; wl_raw 3 ${WA}2 '{by: {name: claude, kind: agent, model: x}}' "$WHF"; wl_raw 3 ${WA}3 '{at: 2026-11-17T10:00:00+01:00, by: {name: claude, kind: agent, model: x}}' "$WHF"
-wl_expect 1 "NO-QUOTE ${WC}3 ${WA}1\nQUOTED 0, NO-QUOTE 1"
-ok "lint-waiting-clears: on a gated board a handle-free candidate with an offset stamp or no created.at is no ask and prints nothing on stderr; beside an @ ask the verdict is the ask's"
-# the shape check trims Unicode spaces, so the prefilter reads a ? or an Options: anywhere (a line of only U+00A0 or U+200B above the question; U+00A0 after Options:)
-wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - '\xc2\xa0\nWhich route?\n\n- A: x\n- B: y\n- Recap: Explain this in plain terms first\n'
-wl_card 2; wl_com 2 ${WA}1 10:00:00 agent - '\xe2\x80\x8b\nWhich route?\n\n- A: x\n- B: y\n- Recap: Explain this in plain terms first\n'
-wl_card 3; wl_com 3 ${WA}1 10:00:00 agent - 'Pick one.\n\nOptions:\xc2\xa0\n- A: x\n- B: y\n- Recap: Explain this in plain terms first\n'
-wl_expect 1 "NO-QUOTE ${WC}1 ${WA}1\nNO-QUOTE ${WC}2 ${WA}1\nNO-QUOTE ${WC}3 ${WA}1\nQUOTED 0, NO-QUOTE 3"
-ok "lint-waiting-clears: a handle-free ask whose first line is only U+00A0 or U+200B, or whose Options: line ends in U+00A0, is read as the shape check reads it"
-# the shape check cannot run (no python3 on PATH): one stderr warning, no false ask, no abort
-wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WHF"; wl_card 2; wl_com 2 ${WA}1 10:00:00 agent - "$WASK"
-NOPY="$T/nopy-bin"; mkdir -p "$NOPY"; for t_ in awk sed grep sort perl head tail tr cat mktemp rm date basename dirname uuidgen find xargs wc cut ls mkdir env; do ln -sf "$(command -v $t_)" "$NOPY/$t_"; done
-rc=0; out=$(PATH="$NOPY" /bin/bash "$WL" "$WB" 2>&1) || rc=$?
-[ "$rc" = 1 ] && [ "$(grep -c '^lanework: ' <<<"$out")" = 1 ] && grep -q "^NO-QUOTE ${WC}2 " <<<"$out" && ! grep -q "^NO-QUOTE ${WC}1 " <<<"$out" || { echo "lint-waiting-clears without python3: want one warning, the @ ask listed, no false ask (rc $rc): $out"; exit 1; }
-ok "lint-waiting-clears: with python3 unavailable it warns once on stderr, lists the handle-led ask only and does not abort"
-for g in 127 none; do
+# the ask key: a comment whose frontmatter carries `ask` is a question on every board, malformed or not; a key-less handle-led one only below the gate (lib.sh ASK_KEY_ONLY_GUIDE)
+# wl_comk <n> <id> <time> <agent|human> <ask lines, printf format> <body>: a comment with the key
+wl_comk() { local d="$WLANE/$WC$1/comments/$2" by='{name: kim, kind: human}'; mkdir -p "$d"; [ "$4" != agent ] || by='{name: claude, kind: agent, model: claude-sonnet-5-5}'
+  { printf -- '---\nschema: 1\nkind: comment\ncreated: {at: 2026-11-17T%sZ, by: %s}\n' "$3" "$by"; printf "$5"; printf -- '---\n'; printf "$6"; } > "$d/index.md"; }
+WK='ask:\n  for: anyone\n  options:\n    - {label: A, text: "x"}\n    - {label: B, text: "y"}\n'; WKBAD='ask:\n  for: anyone\n  options:\n    - {label: A, text: "x"}\n'
+WKQ='"ask": {for: kim}\n'
+wl_silentk() { wl_card 9; wl_comk 9 ${WA}9 12:00:00 agent "$WK" 'Which route?\n'; wl_expect 1 "NO-QUOTE ${WC}9 ${WA}9\nQUOTED 0, NO-QUOTE 1"; rm -rf "$WLANE/${WC}9"; }   # wl_silent with a keyed sentinel: an ask on every board
+WHF='Which route?\n\n- A: x\n- B: y\n- Recap: Explain this in plain terms first\n'
+for g in none 128 129 130; do
   if [ "$g" = none ]; then rm -f "$WB/CLAUDE.md" "$WB/AGENTS.md"; else mkguide "$WB" "$g"; fi
-  wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WHF"; wl_card 2; wl_com 2 ${WA}1 10:00:00 agent - "$WHO"
-  wl_silent
-  wl_card 3; wl_com 3 ${WA}1 10:00:00 agent - "$WASK"; wl_expect 1 "NO-QUOTE ${WC}3 ${WA}1\nQUOTED 0, NO-QUOTE 1"
+  wl_reset; wl_card 1; wl_comk 1 ${WA}1 10:00:00 agent "$WK" 'Which route?\n'; wl_card 2; wl_comk 2 ${WA}1 10:00:00 agent "$WKBAD" 'Which route?\n'
+  wl_card 3; wl_comk 3 ${WA}1 10:00:00 agent "$WKQ" 'Done yet?\n'
+  wl_expect 1 "NO-QUOTE ${WC}1 ${WA}1\nNO-QUOTE ${WC}2 ${WA}1\nNO-QUOTE ${WC}3 ${WA}1\nQUOTED 0, NO-QUOTE 3"
+  wl_com 1 ${WA}2 10:00:05 agent ${WA}1 "$WREC"; wl_com 2 ${WH}1 10:30:00 human - 'Looks fine.\n'; rm -rf "$WLANE/${WC}3"
+  wl_expect 0 "QUOTED ${WC}1 ${WA}1\nQUOTED 1, NO-QUOTE 0"
+  wl_reset; wl_card 1; wl_comk 1 ${WA}1 10:00:00 human "$WK" 'Which route?\n'; wl_card 2; wl_com 2 ${WA}1 10:00:00 agent - "$WHF"
+  wl_card 3 'waiting: {for: anyone, since: 2026-11-17T10:00:00Z, comment: '${WA}1'}\n'; wl_comk 3 ${WA}1 10:00:00 agent "$WK" 'Which route?\n'
+  wl_silentk
+  wl_card 4; wl_com 4 ${WA}1 10:00:00 agent - "$WASK"
+  if [ "$g" = 130 ]; then wl_silentk; else wl_expect 1 "NO-QUOTE ${WC}4 ${WA}1\nQUOTED 0, NO-QUOTE 1"; fi
 done
-ok "lint-waiting-clears: below the gate, and on a board with no guide stamp, a handle-free ask is not listed and a handle-led one is, as before"
+ok "lint-waiting-clears: an agent comment with the ask key (block, malformed, or a quoted key in flow form) is an ask on every board (none, 128, 129, 130) and closes as any other; a human's keyed comment, a handle-free body and a marked ask are silent; a key-less handle-led ask is listed below 130 and not at it"
 wl_reset
 }
 
@@ -2346,6 +2328,12 @@ rc=0; "$PC" "$PB" 00000000-0000-4000-8000-000000000000 --body "$T/pc.md" --model
 refused post-comment "$PC" "$PB" "$PCARD" --body "$T/pc.md" --ahead 12
 [ "$S5" = "$(sum "$PB")" ] || { echo "a refused post wrote something"; exit 1; }
 ok "post-comment.sh refuses an ask that fails lint-ask, a body with frontmatter, an unknown card, and no model (exit 2), writing nothing"
+PK="$T/PostKey.lanework"; rm -rf "$PK"; cp -R "$PB" "$PK"; mkguide "$PK" 130; SK0=$(sum "$PK")
+printf '@kim Should we ship it?\n' > "$T/lookalike1.md"; printf 'Should we ship it?\n\n- A: Ship\n- B: Hold\n' > "$T/lookalike2.md"
+for f in lookalike1 lookalike2; do rc=0; "$PC" "$PK" "$PCARD" --body "$T/$f.md" --model smoke --ahead 14 >/dev/null 2>"$T/err.txt" || rc=$?
+  [ "$rc" = 1 ] && grep -q 'post it with post-ask.sh' "$T/err.txt" || { echo "post-comment at the gate, $f: want exit 1, a look-alike"; cat "$T/err.txt"; exit 1; }; done
+[ "$SK0" = "$(sum "$PK")" ] || { echo "a refused look-alike wrote something"; exit 1; }
+ok "post-comment.sh on a board at the ask-key gate refuses a look-alike (a leading handle, or options under a ?), writing nothing: a question goes through post-ask.sh"
 
 # post-comment: the stamp stays near the clock, the card is found by its index.md, the same-second check is a check
 S6=$(sum "$PB")
@@ -2774,35 +2762,30 @@ LWC=$(awk '$1 == "NO-QUOTE" { print $2 }' <<<"$LWO" | sort); AKC2=$(awk -F'\t' '
 for u in $AKE $AKF $AKI $AKJ $AKT; do ! grep -q "^unmarked	$AN	$u	" <<<"$AKO" || { echo "arm-pass.sh prints unmarked for $u:"; echo "$AKO"; exit 1; }; done
 ok "lint-waiting-clears.sh and arm-pass.sh name the same cards on one fixture (the lint also lists Done and Rejected; the trial record is QUOTED there and no unmarked line here)"
 validate "$AB" >/dev/null; ok "the unmarked fixture board validates"
-# handle-free asks: at the gating guide version an agent comment that reads as a question with two options is an ask, `unmarked` when no mark and no answer
-HFA=$'Which route?\n\n- A: x\n- B: y\n- Recap: Explain this in plain terms first'; HFO=$'Pick one.\n\nOptions:\n- A: x\n- B: y\n- Recap: Explain this in plain terms first'
-HFR=$'**Findings.**\n\n- A: x\n- B: y\n\nNo question here.'
+# the ask key: an agent comment with `ask` in its frontmatter is an ask on every board, `unmarked` when no mark and no answer; a key-less `@` one only below 130
+# akom <lane> <card> <id> <at> <by> <ask lines> <body>: a comment carrying the key
+akom() { local d; d="$(alane "$1")/$2/comments/$3"; mkdir -p "$d"; printf -- '---\nschema: 1\nkind: comment\ncreated:  {at: %s, by: %s}\nmodified: {at: %s, by: %s}\n%s\n---\n%s\n' "$4" "$5" "$4" "$5" "$6" "$7" > "$d/index.md"; }
+HK=$'ask:\n  for: anyone\n  options:\n    - {label: A, text: "x"}\n    - {label: B, text: "y"}'; HKB=$'ask:\n  for: anyone\n  options:\n    - {label: A, text: "x"}'
+HFA=$'Which route?\n\n- A: x\n- B: y\n- Recap: Explain this in plain terms first'
 H1=e4000000-0000-4000-8000-000000000001; H2=e4000000-0000-4000-8000-000000000002; H3=e4000000-0000-4000-8000-000000000003; H4=e4000000-0000-4000-8000-000000000004; H5=e4000000-0000-4000-8000-000000000005
-acard Ideas $H1 "Ideas: handle-free ask, no mark" 31744; acom Ideas $H1 f4000000-0000-4000-8000-000000000001 "$OLD2H" "$AGENT" "" "$HFA"
-acard Shaping $H2 "Shaping: Options ask, no mark" 32768; acom Shaping $H2 f4000000-0000-4000-8000-000000000002 "$OLD2H" "$AGENT" "" "$HFO"
-acard Ideas $H3 "Ideas: option bullets, no question" 33792; acom Ideas $H3 f4000000-0000-4000-8000-000000000003 "$OLD2H" "$AGENT" "" "$HFR"
-acard Ideas $H4 "Ideas: handle-led ask, no mark" 34816; acom Ideas $H4 f4000000-0000-4000-8000-000000000004 "$OLD2H" "$AGENT" "" "@anyone Which one?"
-acard Ideas $H5 "Ideas: handle-free ask, answered" 35840; acom Ideas $H5 f4000000-0000-4000-8000-000000000005 "$OLD3H" "$AGENT" "" "$HFA"; acom Ideas $H5 f4000000-0000-4000-8000-000000000015 "$OLD2H" "$HUMAN" "" "A."
+H6=e4000000-0000-4000-8000-000000000006
+acard Ideas $H1 "Ideas: keyed ask, no mark" 31744; akom Ideas $H1 f4000000-0000-4000-8000-000000000001 "$OLD2H" "$AGENT" "$HK" "Which route?"
+acard Shaping $H2 "Shaping: malformed keyed ask, no mark" 32768; akom Shaping $H2 f4000000-0000-4000-8000-000000000002 "$OLD2H" "$AGENT" "$HKB" "Which route?"
+acard Shaping $H3 "Shaping: handle-free body, no key" 33792; acom Shaping $H3 f4000000-0000-4000-8000-000000000003 "$OLD2H" "$AGENT" "" "$HFA"
+acard Ideas $H4 "Ideas: handle-led ask, no key, no mark" 34816; acom Ideas $H4 f4000000-0000-4000-8000-000000000004 "$OLD2H" "$AGENT" "" "@anyone Which one?"
+acard Ideas $H5 "Ideas: keyed ask, answered" 35840; akom Ideas $H5 f4000000-0000-4000-8000-000000000005 "$OLD3H" "$AGENT" "$HK" "Which route?"; acom Ideas $H5 f4000000-0000-4000-8000-000000000015 "$OLD2H" "$HUMAN" "" "A."
+acard Ideas $H6 "Ideas: keyed ask, offset stamp" 36864; akom Ideas $H6 f4000000-0000-4000-8000-000000000006 "2026-11-28T10:00:00+01:00" "$AGENT" "$HK" "Which route?"
 hf_unm() { "$AP" "$AB" | awk -F'\t' '$1 == "unmarked" && $3 ~ /^e4000000/ { print $3 }' | sort | paste -sd, -; }
-mkguide "$AB" 128
-[ "$(hf_unm)" = "$H1,$H2,$H4" ] || { echo "arm-pass.sh at the gate: want unmarked for $H1,$H2,$H4 only, got $(hf_unm)"; exit 1; }
-AHO=$("$AP" "$AB"); ! grep -q "^arm	$AN	$H2	" <<<"$AHO" || { echo "arm-pass.sh: the unmarked handle-free ask on $H2 still prints arm"; exit 1; }
-LWO=$("$SK/work/scripts/lint-waiting-clears.sh" "$AB" 2>&1 || true); [ "$(awk '$1 == "NO-QUOTE" && $2 ~ /^e4000000/ { print $2 }' <<<"$LWO" | sort | paste -sd, -)" = "$H1,$H2,$H4" ] || { echo "the clear lint names other cards than arm-pass.sh for the handle-free asks:"; echo "$LWO"; exit 1; }
-ok "arm-pass.sh at the gating guide version: a handle-free ask (a ? on line 1, or an Options: line) with no waiting and no answer is unmarked, as the clear lint lists it; option bullets with no question and an answered ask are not"
-H6=e4000000-0000-4000-8000-000000000006; H7=e4000000-0000-4000-8000-000000000007; H8=e4000000-0000-4000-8000-000000000008; H9=e4000000-0000-4000-8000-000000000009
-acard Ideas $H6 "Ideas: handle-free ask, offset stamp" 36864; acom Ideas $H6 f4000000-0000-4000-8000-000000000006 "2026-11-28T10:00:00+01:00" "$AGENT" "" "$HFA"
-acard Ideas $H7 "Ideas: ask after a line of U+00A0" 37888; acom Ideas $H7 f4000000-0000-4000-8000-000000000007 "$OLD2H" "$AGENT" "" $'\xc2\xa0\n'"$HFA"
-acard Ideas $H8 "Ideas: ask after a line of U+200B" 38912; acom Ideas $H8 f4000000-0000-4000-8000-000000000008 "$OLD2H" "$AGENT" "" $'\xe2\x80\x8b\n'"$HFA"
-acard Ideas $H9 "Ideas: Options line ending in U+00A0" 39936; acom Ideas $H9 f4000000-0000-4000-8000-000000000009 "$OLD2H" "$AGENT" "" "${HFO/Options:/Options:$'\xc2\xa0'}"
-mkguide "$AB" 128; AHE=$("$AP" "$AB" 2>&1 >/dev/null || true); AHO=$("$AP" "$AB" 2>/dev/null)
-[ -z "$AHE" ] && [ "$(awk -F'\t' '$1 == "unmarked" && $3 ~ /^e4000000/ { print $3 }' <<<"$AHO" | sort | paste -sd, -)" = "$H1,$H2,$H4,$H7,$H8,$H9" ] || { echo "arm-pass.sh at the gate: want unmarked for $H1,$H2,$H4,$H7,$H8,$H9 (not the offset-stamped $H6), nothing on stderr; stderr [$AHE]"; echo "$AHO"; exit 1; }
-ok "arm-pass.sh at the gate: a handle-free ask with an offset stamp is no ask and prints nothing on stderr; one after a line of only U+00A0 or U+200B, or with an Options: line ending in U+00A0, is unmarked"
-for g in 127 none; do
+for g in none 128 129 130; do
   if [ "$g" = none ]; then rm -f "$AB/CLAUDE.md" "$AB/AGENTS.md"; else mkguide "$AB" "$g"; fi
-  [ "$(hf_unm)" = "$H4" ] || { echo "arm-pass.sh with guide $g: want unmarked for $H4 only, got $(hf_unm)"; exit 1; }
-  AHO=$("$AP" "$AB"); grep -q "^arm	$AN	$H2	" <<<"$AHO" || { echo "arm-pass.sh with guide $g: want arm for $H2"; exit 1; }
+  if [ "$g" = 130 ]; then want="$H1,$H2"; else want="$H1,$H2,$H4"; fi
+  AHE=$("$AP" "$AB" 2>&1 >/dev/null || true)
+  [ "$(hf_unm)" = "$want" ] && [ -z "$AHE" ] || { echo "arm-pass.sh with guide $g: want unmarked for $want, got $(hf_unm), stderr [$AHE]"; exit 1; }
+  AHO=$("$AP" "$AB"); ! grep -q "^arm	$AN	$H2	" <<<"$AHO" && grep -q "^arm	$AN	$H3	" <<<"$AHO" || { echo "arm-pass.sh with guide $g: want no arm for the unmarked $H2, an arm for $H3"; exit 1; }
+  LWO=$("$SK/work/scripts/lint-waiting-clears.sh" "$AB" 2>&1 || true); [ "$(awk '$1 == "NO-QUOTE" && $2 ~ /^e4000000/ { print $2 }' <<<"$LWO" | sort | paste -sd, -)" = "$want" ] || { echo "with guide $g the clear lint names other cards than arm-pass.sh:"; echo "$LWO"; exit 1; }
 done
-ok "arm-pass.sh below the gating guide version, or with no guide stamp, leaves a handle-free ask unseen: no unmarked line, the card arms as before; a handle-led ask is still unmarked"
+rm -f "$AB/CLAUDE.md" "$AB/AGENTS.md"   # the cases below read a board with no guide stamp, as before
+ok "arm-pass.sh: an agent comment with the ask key, malformed or not, with no waiting and no answer is unmarked on every board (none, 128, 129, 130), as the clear lint lists it; a key-less handle-led ask is unmarked below 130 only; a handle-free body, an answered ask and an offset stamp are not; nothing on stderr"
 # a leading UTF-8 byte-order mark is dropped from a comment and from a card's index.md: the file reads as it does without the mark (as the waiting-clear lint reads it)
 BM1=e5000000-0000-4000-8000-000000000001; BM2=e5000000-0000-4000-8000-000000000002; BM3=e5000000-0000-4000-8000-000000000003; BM4=e5000000-0000-4000-8000-000000000004
 for u in "$BM1" "$BM2" "$BM3" "$BM4"; do acard Ideas "$u" "Ideas: byte-order mark $u" 30000; done
@@ -3544,14 +3527,11 @@ validate "$LD/Solo.lanework" >/dev/null
 ok "heal-board.py run from a copy outside the skill tree (no catalog beside it) uses the embedded copy and heals a missing priority definition"
 
 # guide v114: several people on one ask, a root component: left alone, relations walked, the board name reserved
-printf '@owner @bob Should we ship it?\n\nIf no answer: blocked.\nContext: the comment above.\n' > "$T/two-handles.md"
-printf '@owner Should we ship it?\n\nIf no answer: blocked.\nContext: the comment above. Ask @bob too.\n' > "$T/late-handle.md"
-"$SK/work/scripts/lint-ask.sh" "$T/two-handles.md"
-O=$("$SK/work/scripts/lint-ask.sh" "$T/late-handle.md") && { echo "lint-ask passed an ask whose second handle is not on line 1"; exit 1; }
-grep -qx 'handle @bob is not on the first line' <<<"$O" || { echo "$O"; exit 1; }
-printf '@owner Which pin?\n\nOptions:\n- A: Pin `@types/node` to 20\n- B: Leave it\n%s\n\nIf no answer: B.\nContext: [the post](https://mastodon.social/@someone/123), https://mastodon.social/@other/9.\n' "$RECAP" > "$T/at-code.md"
-"$SK/work/scripts/lint-ask.sh" "$T/at-code.md" || { echo "lint-ask failed an @ inside a code span or a link target"; exit 1; }
-ok "lint-ask passes an ask naming two handles on line 1, fails one whose second handle is only on a later line, and ignores an @ in a code span or a URL"
+printf -- '---\nschema: 1\nkind: comment\nask:\n  for: [owner, bob]\n---\nShould we ship it?\n\nIf no answer: blocked.\nContext: the comment above.\n' > "$T/two-handles.md"
+O=$("$SK/work/scripts/lint-ask.sh" "$T/two-handles.md") && [ -z "$O" ] || { echo "lint-ask, a question for two people: $O"; exit 1; }
+printf -- '---\nschema: 1\nkind: comment\nask:\n  for: anyone\n  options:\n    - {label: A, text: "Pin `@types/node` to 20"}\n    - {label: B, text: "Leave it"}\n    - {label: Recap, text: "Explain this in plain terms first"}\n---\nWhich pin for `@types/node`?\n\nIf no answer: B.\nContext: [the post](https://mastodon.social/@someone/123), https://mastodon.social/@other/9.\n' > "$T/at-code.md"
+O=$("$SK/work/scripts/lint-ask.sh" "$T/at-code.md") && [ -z "$O" ] || { echo "lint-ask, an @ inside a code span, a link target or option text: $O"; exit 1; }
+ok "lint-ask passes a question for two people (for: [owner, bob]) and one with an @ inside a code span, a link target or option text"
 HV="$T/V114.lanework"; HVL="$HV/aaaa0000-0000-4000-8000-0000000000b1"; HVC="$HVL/c0000000-0000-4000-8000-0000000000b1"
 HVR="aaaa0000-0000-4000-8000-0000000000b2"; HVT="aaaa0000-0000-4000-8000-0000000000b3"; mkdir -p "$HVC/relations/$HVR" "$HVC/relations/.trash/$HVT"
 printf -- '---\nschema: 1\nkind: board\ntitle: "V114"\nid: aaaa0000-0000-4000-8000-0000000000b0\ncreated:  %s\nmodified: %s\n---\nBody.\n' "$STAMP" "$STAMP" > "$HV/index.md"
@@ -3996,22 +3976,51 @@ refused post-ask "$PA" "$WB" "$C2F" --body "$T/ask1.md" --for anyone
 [ "$S12" = "$(sum "$WB")" ] && ! grep -q '^waiting:' "$ACT/$C2F/index.md" || { echo "a refused post-ask wrote something"; exit 1; }
 ok "post-ask.sh: a body failing lint-ask (for a person, and for anyone), --for not on line 1, a prefix uuid exit 1; no --for and no model exit 2; nothing written, waiting unset"
 
-# post-ask on a gated copy of the board: a handle-free ask with options lands and sets waiting for anyone; below the gate it is refused as today
-HFN=$(grep -E '^handle_free_enabled\(\)' "$SK/lanework/scripts/lib.sh" | grep -o -E -e '-ge [0-9]+' | grep -o -E '[0-9]+')
-WG="$T/HelpersGated.lanework"; cp -R "$WB" "$WG"; mkguide "$WG" 128
-HFA=$(printf 'Ship the thing today?\n\nOptions:\n- A: Ship it.\n- B: Hold it.\n%s\n\nWhy now: it is ready.\nIf no answer: blocked.\nContext: the comment above.\n' "$RECAP"); printf '%s\n' "$HFA" > "$T/hfa.md"
-printf 'Run the trial and reply here when done.\n\nIf no answer: blocked.\nContext: the comment above.\n' > "$T/hfa-noopt.md"
-rc=0; "$PA" "$WB" "$C2F" --body "$T/hfa.md" --for anyone --model smoke >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 1 ] || { echo "post-ask below the gate, a handle-free ask: want exit 1, got $rc"; exit 1; }
-WF="$T/HelpersG127.lanework"; cp -R "$WB" "$WF"; mkguide "$WF" 127; rc=0; "$PA" "$WF" "$C2F" --body "$T/hfa.md" --for anyone --model smoke >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 1 ] || { echo "post-ask on a 127 board, a handle-free ask: want exit 1, got $rc"; exit 1; }
-printf '@bob Ship the thing today?\n\nOptions:\n- A: Ship it.\n- B: Hold it.\n%s\n\nWhy now: it is ready.\nIf no answer: blocked.\nContext: the comment above.\n' "$RECAP" > "$T/hfa-bob.md"
-SG=$(sum "$WG"); GCF=$(ls "$WG"/*/"$C2F"/index.md)
-for spec in "hfa-noopt anyone" "hfa kim" "hfa-bob anyone"; do set -- $spec; rc=0; "$PA" "$WG" "$C2F" --body "$T/$1.md" --for "$2" --model smoke >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 1 ] || { echo "post-ask on a gated board, $1 --for $2: want exit 1, got $rc"; exit 1; }; done
-[ "$SG" = "$(sum "$WG")" ] || { echo "a refused gated post-ask wrote something"; exit 1; }
-HA=$("$PA" "$WG" "$C2F" --body "$T/hfa.md" --for anyone --model smoke --name fixer --session smoke) || { echo "post-ask on a gated board refused a handle-free ask"; exit 1; }
+# post-ask writes the ask key on a board at the gate (lib.sh ASK_KEY_ONLY_GUIDE, 130); below it the old form from the same flags
+WG="$T/HelpersKey.lanework"; cp -R "$WB" "$WG"; mkguide "$WG" 130; GCF=$(ls "$WG"/*/"$C2F"/index.md)
+printf 'Ship the thing today?\n\nWhy now: it is ready.\nIf no answer: blocked.\nContext: the comment above.\n' > "$T/kq.md"
+SG=$(sum "$WG")
+pa_refuses() { local want="$1" rc=0 o; shift; o=$("$PA" "$WG" "$C2F" --body "$T/kq.md" --model smoke "$@" 2>/dev/null) || rc=$?
+  [ "$rc" = 1 ] && [ "$(grep -o '^ask-[a-z-]*' <<<"$o" | sort -u | paste -sd, -)" = "$want" ] || { echo "post-ask $*: want exit 1 and $want, got $rc: $o"; exit 1; }; }
+pa_refuses ask-options-one --for anyone --option "A: Ship it"
+pa_refuses ask-label-invalid --for anyone --option "1st: Ship it" --option "B: Hold"
+pa_refuses ask-label-invalid --for anyone --option " A: Ship it" --option "B: Hold"
+pa_refuses ask-label-invalid --for anyone --option "Abcdefghijklmnopqrstuvwxy: Ship it" --option "B: Hold"
+pa_refuses ask-label-invalid --for anyone --option "Éa: Ship it" --option "B: Hold"
+pa_refuses ask-label-invalid --for anyone --option ": Ship it" --option "B: Hold"
+pa_refuses ask-label-duplicate --for anyone --option "Keep: Ship it" --option "KEEP: Hold"
+pa_refuses ask-label-duplicate --for anyone --option "Recap: Ship it" --option "B: Hold"
+pa_refuses ask-text-missing --for anyone --option "A" --option "B: Hold"
+pa_refuses ask-text-invalid --for anyone --option "A:" --option "B: Hold"
+pa_refuses ask-text-invalid --for anyone --option "A:    " --option "B: Hold"
+pa_refuses ask-text-invalid --for anyone --option $'A: One\nTwo' --option "B: Hold"
+for fl in "--for anyone --for kim" "--for @kim" "--for a,b"; do rc=0; "$PA" "$WG" "$C2F" --body "$T/kq.md" --model smoke $fl --option "A: x" --option "B: y" >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || { echo "post-ask $fl: want exit 2, got $rc"; exit 1; }; done
+[ "$SG" = "$(sum "$WG")" ] && ! grep -q '^waiting:' "$GCF" || { echo "a refused post-ask wrote something"; exit 1; }
+ok "post-ask.sh at the gate refuses, before writing anything, every reject case it can be fed, with the spec's reason code: one option, a label with a digit first, padding, 25 characters, a non-ASCII first letter, empty, a duplicate ignoring case (Recap included), no text, an empty, blank or two-line text; and anyone beside a handle, an @ or a comma in --for (exit 2)"
+HA=$("$PA" "$WG" "$C2F" --body "$T/kq.md" --for anyone --model smoke --name fixer --session smoke \
+  --option 'A: Colon: here, hash # here, "quotes", back\slash' --option 'Yes: @kim leads, café' 2>"$T/pa.err") || { echo "post-ask with awkward option text refused"; cat "$T/pa.err"; exit 1; }
 HAF="$(dirname "$GCF")/comments/$HA/index.md"
-grep -qxF "waiting: {for: anyone, since: $(atof "$HAF" created), comment: $HA}" "$GCF" && "$SK/work/scripts/lint-ask.sh" "$HAF" "$WG" && validate "$WG" >/dev/null || { echo "gated handle-free post-ask: waiting wrong or the board fails"; cat "$GCF"; exit 1; }
-HB=$("$PA" "$WG" "$C1F" --body "$T/ask1.md" --for anyone --model smoke) && grep -q "^waiting: {for: anyone, .*comment: $HB}" "$(ls "$WG"/*/"$C1F"/index.md)" || { echo "gated post-ask with @anyone on line 1 must still work"; exit 1; }
-ok "post-ask.sh: on a gated board a handle-free ask with options lands and writes waiting for anyone; --for a person and an ask with no options still need their handle; @anyone on line 1 still works; below the gate a handle-free ask is refused"
+grep -qxF "waiting: {for: anyone, since: $(atof "$HAF" created), comment: $HA}" "$GCF" \
+  && grep -qxF '    - {label: A, text: "Colon: here, hash # here, \"quotes\", back\\slash"}' "$HAF" && grep -qxF '    - {label: "Yes", text: "@kim leads, café"}' "$HAF" \
+  && grep -qxF '    - {label: Recap, text: "Explain this in plain terms first"}' "$HAF" && grep -qxF 'Ship the thing today?' "$HAF" \
+  && o=$("$SK/work/scripts/lint-ask.sh" "$HAF" "$WG") && [ -z "$o" ] && python3 -I "$SK/work/scripts/ask-key.py" check "$HAF" && validate "$WG" >/dev/null \
+  || { echo "post-ask at the gate: the key, waiting or the board is wrong"; cat "$HAF"; cat "$GCF"; exit 1; }
+APPV="$(dirname "$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)")/../lanework-app/Schema/1"   # the app's own validator, when its checkout sits beside this repo
+if [ -f "$APPV/bin/lanework-validate.py" ] && sed -n 2p "$APPV/bin/lanework-validate.py" | grep -q 'v[6-9]'; then
+  o=$(python3 "$APPV/bin/lanework-validate.py" --schema "$APPV" "$HAF") || { echo "the app validator fails the written key: $o"; exit 1; }
+  ok "post-ask.sh at the gate: option text with a colon, a hash, quotes, a backslash and a leading @, and a quoted Yes label, written as the key: the app's validator (v6+) passes the comment"
+fi
+HM=$("$PA" "$WG" "$C1F" --body "$T/kq.md" --for kim --for bob --model smoke) && grep -q "^waiting: {for: \[kim, bob\], .*comment: $HM}" "$(ls "$WG"/*/"$C1F"/index.md)" \
+  && grep -qxF '  for: [kim, bob]' "$(dirname "$(ls "$WG"/*/"$C1F"/index.md)")/comments/$HM/index.md" || { echo "post-ask --for kim --for bob"; exit 1; }
+ok "post-ask.sh at the gate writes the ask key (awkward text double-quoted, a Yes label quoted, Recap last), a prose body, and waiting for anyone; several --for give a list in both; the comment lints clean and the board validates"
+# below the gate: the same flags write the old form, no key
+WF="$T/HelpersOld.lanework"; cp -R "$WB" "$WF"; mkguide "$WF" 129; FCF=$(ls "$WF"/*/"$C2F"/index.md)
+HO=$("$PA" "$WF" "$C2F" --body "$T/kq.md" --for anyone --model smoke --option "A: Ship it" --option "B: Hold it") || { echo "post-ask below the gate refused"; exit 1; }
+HOF="$(dirname "$FCF")/comments/$HO/index.md"
+[ "$(sed -n '/^---$/,$p' "$HOF" | sed '1,/^---$/d')" = "$(printf '@anyone Ship the thing today?\n\nOptions:\n- A: Ship it\n- B: Hold it\n%s\n\nWhy now: it is ready.\nIf no answer: blocked.\nContext: the comment above.' "$RECAP")" ] && ! grep -q '^ask:' "$HOF" \
+  && grep -q "^waiting: {for: anyone, .*comment: $HO}" "$FCF" || { echo "post-ask below the gate: want the old form"; cat "$HOF"; exit 1; }
+rc=0; "$PA" "$WF" "$C2F" --body "$T/kq.md" --for anyone --model smoke --option "A: Ship it" >/dev/null 2>&1 || rc=$?; [ "$rc" = 1 ] || { echo "post-ask below the gate, one option: want exit 1, got $rc"; exit 1; }
+ok "post-ask.sh below the gate writes the old form from the same flags: @anyone leading line 1, an Options: line, the options and Recap after it, no key; one option is still refused"
 }
 
 sec_commit_board() {
@@ -4385,9 +4394,10 @@ rc=0; O=$("$SK/work/scripts/lint-ask.sh" "$T/no-such-ask.md" 2>&1 >/dev/null) ||
 { printf '@owner Which engine?'; for _ in $(seq 1 77); do printf ' word'; done; printf '\n'; } > "$T/ask-80.md"
 { printf '@owner Which engine?'; for _ in $(seq 1 76); do printf ' word'; done; printf '\n'; } > "$T/ask-79.md"
 [ "$(wc -w < "$T/ask-80.md" | tr -d ' ')" -eq 80 ] || { echo "ask-80 fixture is not 80 words"; exit 1; }
-rc=0; O=$("$SK/work/scripts/lint-ask.sh" "$T/ask-80.md") || rc=$?
-[ "$rc" -eq 1 ] && grep -q '^80 words; an ask stays under 80' <<<"$O" || { echo "lint-ask, an 80-word ask: want exit 1 (rc $rc): $O"; exit 1; }
-"$SK/work/scripts/lint-ask.sh" "$T/ask-79.md" || { echo "lint-ask, a 79-word ask failed"; exit 1; }
+HG129="$T/Hdr129.lanework"; mkguide "$HG129" 129   # below the ask-key gate: a key-less @ body is an old-form question
+rc=0; O=$("$SK/work/scripts/lint-ask.sh" "$T/ask-80.md" "$HG129") || rc=$?
+[ "$rc" -eq 1 ] && grep -q '^80 words; a question.s body stays under 80' <<<"$O" || { echo "lint-ask, an 80-word ask: want exit 1 (rc $rc): $O"; exit 1; }
+O=$("$SK/work/scripts/lint-ask.sh" "$T/ask-79.md" "$HG129") && [ -z "$O" ] || { echo "lint-ask, a 79-word ask failed: $O"; exit 1; }
 ok "lint-ask.sh: an unreadable file prints 'lint-ask.sh: no such file: <f>' on stderr only, exit 2; an ask of exactly 80 words fails, 79 passes (before the fix: stdout message, 80 passed)"
 }
 
