@@ -2,7 +2,15 @@
 
 Version 0.13.0: Skills now follow guide v127: they never write a `background` key, and an icon colour also draws the edge of a card or lane.
 
-Asks with answer buttons no longer need a leading handle on boards with the newer guide; asks for a named person keep theirs.
+On boards with the newest guide, questions carry their options in a checked `ask` key the app draws as buttons, so a malformed question cannot be posted.
+
+A new migrate skill converts a board's old-style questions to the new question format in one step, with a dry run first and the board checked afterwards.
+
+Board files saved with a byte-order mark now read correctly, so titles, order and questions are no longer missed.
+
+Scripts now refuse to write a board file saved with a byte-order mark, and the stamp lint names each one.
+
+If you installed the board merge driver before this version, install it again so merges also handle files saved with a byte-order mark.
 
 Boards are now kept in a Boards folder by default; Lanework and older Pitlane folders are still found.
 
