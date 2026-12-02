@@ -2,13 +2,10 @@
 schema: 1
 kind: card
 title: "Move the skills to guide v128"
-order: 2048
+order: 138240
 labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-02T00:25:15Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-02T10:48:30Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-02T11:18:29Z
+modified: {at: 2026-12-02T12:56:24Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 The skills are stamped for guide v127. This board now carries guide v128, written by the current app build, so smoke prints its "guide is newer" note and the release script warns.
 
