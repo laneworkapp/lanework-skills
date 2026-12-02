@@ -10,6 +10,7 @@
 # Below the gate (the guide: older builds draw no buttons for the key) it writes the old form instead, no key: each --for handle `@`-named
 # at the start of line 1 (a line 1 that already opens with handles must name every --for one, else refused), the options as an `Options:`
 # line and `- <Label>: <text>` lines, Recap last, after line 1; the options are refused by the same key rules first.
+# At the gate a body that opens with a handle or carries an options block is refused (lint-ask.sh --writing names --for and --option).
 # Every refusal comes before anything is written. Then the whole comment is linted (lint-ask.sh: the key, and the body's prose; its
 # warnings are printed and post anyway), the clock waits until it is at least one second past the card's newest comment (a record
 # posted just before), the comment is posted through post-comment.sh --ask (clock stamp, same-second refusal), and the card's
@@ -63,7 +64,7 @@ CARD=$(card)
 KA=(); for h in "${FORS[@]}"; do KA+=(--for "$h"); done
 for o in ${OPTS[@]+"${OPTS[@]}"}; do KA+=(--option "$o"); done
 STAGE=$(mktemp -d "${TMPDIR:-/tmp}/work-ask.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
-python3 -I "$HERE/ask-key.py" emit "${KA[@]}" --recap > "$STAGE/ask.yml" || { cat "$STAGE/ask.yml"; echo "post-ask.sh: the ask key is refused (reason codes above); nothing written" >&2; exit 1; }
+python3 -I -B "$HERE/ask-key.py" emit "${KA[@]}" --recap > "$STAGE/ask.yml" || { cat "$STAGE/ask.yml"; echo "post-ask.sh: the ask key is refused (reason codes above); nothing written" >&2; exit 1; }
 if key_only_asks "$BOARD"; then KEYF="$STAGE/ask.yml"; cp "$BODY" "$STAGE/body.md"
 else   # below the gate: the old form, no key (older builds draw no buttons for it): the handles lead line 1, the options follow it as lines
   KEYF=""
@@ -92,7 +93,7 @@ PY
 fi
 # the whole comment as it will land, linted before the clock wait: a refusal writes nothing
 comment_file "$STAGE/lint.md" "$(now_utc)" "$(by_of "$NAME" "$MODEL" "$SESSION")" "$REPLY" "$KEYF" < "$STAGE/body.md"
-LO=$("$HERE/lint-ask.sh" "$STAGE/lint.md" "$BOARD") || { printf '%s\n' "$LO"; echo "post-ask.sh: the question fails lint-ask.sh; nothing written" >&2; exit 1; }
+LO=$("$HERE/lint-ask.sh" ${KEYF:+--writing} "$STAGE/lint.md" "$BOARD") || { printf '%s\n' "$LO"; echo "post-ask.sh: the question fails lint-ask.sh; nothing written" >&2; exit 1; }
 
 # newest: the latest created.at second among the card's comments (flow or block form), as epoch; 0 when none
 newest() {

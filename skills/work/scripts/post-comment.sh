@@ -67,7 +67,7 @@ STAGE=$(mktemp -d "${TMPDIR:-/tmp}/work-comment.XXXXXX"); trap 'rm -rf "$STAGE"'
 COID=$(uuid); mkdir -p "$STAGE/$COID"
 comment_file "$STAGE/$COID/index.md" "$NOW" "$BY" "$REPLY" "$ASKK" < "$BODY"
 stamp_lines_ok "$STAGE/$COID/index.md" created modified || { echo "post-comment.sh: a brace in the stamp (--model, --name or --session); nothing written" >&2; exit 1; }
-LO=$("$(dirname "${BASH_SOURCE[0]}")/lint-ask.sh" "$STAGE/$COID/index.md" "$BOARD") || { printf '%s\n' "$LO" >&2; echo "post-comment.sh: the comment fails lint-ask.sh; nothing written" >&2; exit 1; }
+LO=$("$(dirname "${BASH_SOURCE[0]}")/lint-ask.sh" ${ASKK:+--writing} "$STAGE/$COID/index.md" "$BOARD") || { printf '%s\n' "$LO" >&2; echo "post-comment.sh: the comment fails lint-ask.sh; nothing written" >&2; exit 1; }
 if [ -z "$ASKK" ] && grep -q '^warning: look-alike' <<<"$LO"; then
   printf '%s\n' "$LO" >&2; echo "post-comment.sh: the body reads like a question; post it with post-ask.sh; nothing written" >&2; exit 1
 fi

@@ -8,7 +8,7 @@ usage: ask-key.py check <comment file>
 The spec is the app's Schema/1/ASK.md. Standard library only. Everything between the two TRANSCRIBED markers below is copied
 unchanged from the app's stock validator, Schema/1/bin/lanework-validate.py (`# lanework-validate v6`, app commit 7ffdab57d):
 its frontmatter splitter, its Yams scalar resolution, its YAML-subset reader and `ask_problems`. So this script reads a comment
-exactly as that validator does, and the conformance vectors in tests/fixtures/ask-vectors/ pin the two together.
+exactly as that validator does; the app's conformance vectors (Schema/1/ask-vectors/) pin the two together.
 
 check: one line per fault, `<reason code>\t<instance locator>\t<message>`, the codes the fixed list of ASK.md § Reason codes.
   Exit 0: the comment carries a well-formed `ask`. Exit 1: it carries a malformed one (faults printed). Exit 3: no `ask` key, an

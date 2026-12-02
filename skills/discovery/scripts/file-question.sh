@@ -10,6 +10,7 @@
 # At lib.sh ASK_KEY_ONLY_GUIDE or later: a question by its `ask` key (ask-key.py emit), the body prose: --ask F, else built from --body
 # (first paragraph, first sentence of Recommended, matching "If no answer"). Below it, no key: the built body opens `@<handle>` and carries
 # the options as an `Options:` line and bullets (--ask F is then used as written). Linted with work's lint-ask.sh (warns, never aborts).
+# At the gate an --ask body that opens with a handle or carries an options block (lint-ask.sh --writing) is refused: exit 1, nothing written.
 # Exit 1, nothing written: the key refused (ask-key.py's reason codes on stdout: one option, a bad or repeated label, an empty text).
 # Exit 2, nothing written: usage (a missing positional, flag or flag value, an unknown flag, no --round, an unreadable --body or --ask, no model (--model, else CLAUDE_MODEL)).
 # Exit 1, nothing written: not a board, no Asked lane, a brace in the stamp values, work's ask-key.py missing.
@@ -82,7 +83,7 @@ build_ask() {
 [ -f "$ASK_KEY" ] || { echo "file-question.sh: no work/scripts/ask-key.py beside discovery; nothing written" >&2; exit 1; }
 KA=(--for "$HANDLE")
 while IFS= read -r o; do [ -z "$o" ] || KA+=(--option "$(printf '%s' "$o" | sed -E 's/^-[[:space:]]+//')"); done < <(section_of "$BODY_FILE" Options | tr -d '\r' | grep -E '^-[[:space:]]' || true)
-ASK_BLOCK=$(python3 -I "$ASK_KEY" emit "${KA[@]}" --recap) || { printf '%s\n' "$ASK_BLOCK"; echo "file-question.sh: the --body Options make a malformed ask key (reason codes above); nothing written" >&2; exit 1; }
+ASK_BLOCK=$(python3 -I -B "$ASK_KEY" emit "${KA[@]}" --recap) || { printf '%s\n' "$ASK_BLOCK"; echo "file-question.sh: the --body Options make a malformed ask key (reason codes above); nothing written" >&2; exit 1; }
 
 NOW=$(now_utc); BY=$(by_of "$NAME" "$MODEL" "$SESSION")
 CARD_ID=$(uuid); FOUND_ID=$(uuid); ASK_ID=$(uuid)
@@ -101,7 +102,10 @@ KEYF=""; if key_only_asks "$BOARD"; then KEYF="$STAGE/ask.yml"; printf '%s\n' "$
 
 stamp_lines_ok "$C/comments/$ASK_ID/index.md" created modified || { echo "file-question.sh: a brace in the stamp (--model, --name or --session); nothing written" >&2; exit 1; }
 if [ -x "$LINT_SCRIPT" ]; then
-  LINT_OUT=$("$LINT_SCRIPT" "$C/comments/$ASK_ID/index.md" "$BOARD" 2>&1) || true
+  LINT_OUT=$("$LINT_SCRIPT" ${KEYF:+--writing} "$C/comments/$ASK_ID/index.md" "$BOARD" 2>&1) || true
+  if grep -q '^body-shape: ' <<<"$LINT_OUT"; then   # a keyed question whose --ask body still carries a handle or an options block
+    grep '^body-shape: ' <<<"$LINT_OUT" >&2; echo "file-question.sh: the --ask body is the old form; nothing written" >&2; exit 1
+  fi
   [ -z "$LINT_OUT" ] || printf 'file-question.sh: lint-ask warning:\n%s\n' "$LINT_OUT" >&2
 else
   echo "file-question.sh: warning: no lint-ask.sh at $LINT_SCRIPT" >&2
