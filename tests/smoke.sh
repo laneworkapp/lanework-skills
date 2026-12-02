@@ -1684,7 +1684,7 @@ ok "lint-ask on a question: a clean body passes (options or none), and the prose
 # skills-only warnings: never fail
 printf '@anyone Should the drag fix go in now?\n\nOptions:\n- A: Ship it\n- B: Hold it\n\nIf no answer: blocked.\n' | kc q-oldbody "$K2"
 o=$("$LA" "$T/q-oldbody.md") || { echo "lint-ask failed a question whose body keeps the old lines: $o"; exit 1; }
-grep -q '^warning: the body opens with a handle' <<<"$o" && grep -q '^warning: option-shaped lines' <<<"$o" || { echo "want both body warnings: $o"; exit 1; }
+grep -q '^warning: the body opens with a handle' <<<"$o" && grep -q '^warning: an options block in the body' <<<"$o" || { echo "want both body warnings: $o"; exit 1; }
 printf 'Should the drag fix go in now?\n' | kc q-norecap 'ask:
   for: anyone
   options:
@@ -1727,6 +1727,41 @@ rm -r "$LC/dddd0000-0000-4000-8000-000000000002" "$LC/dddd0000-0000-4000-8000-00
 o=$("$LA" --board "$LB") && [ -z "$o" ] || { echo "lint-ask --board on a clean board: $o"; exit 1; }
 ok "lint-ask --board reports a malformed key and (at the gate; below it an old-form question) a look-alike, one line each with the path and the reason code, skips .trash, and is silent on a clean board"
 
+# --writing: a writer is about to post the key; a body that opens with a handle or carries an options block is refused, a prose list is not
+o=$("$LA" --writing "$T/q-oldbody.md") && { echo "lint-ask --writing passed an old-form body under a key"; exit 1; }
+[ "$(grep -c '^body-shape: ' <<<"$o")" = 2 ] && grep -q 'with --for' <<<"$o" && grep -q 'with --option' <<<"$o" || { echo "lint-ask --writing: want both body-shape lines naming the flags: $o"; exit 1; }
+printf 'Should the drag fix go in now?\n\n- Fixed: the drag\n- Moved: the card\n\nWhy now: it blocks the build.\n' | kc q-prose "$K2"
+printf 'Should the drag fix go in now?\n\nOptions:\n\n1. Ship\n2. Hold\n' | kc q-numbered "$K2"
+o=$("$LA" --writing "$T/q-prose.md") && [ -z "$o" ] || { echo "lint-ask --writing refused a prose bullet list: $o"; exit 1; }
+o=$("$LA" --writing "$T/q-numbered.md") && { echo "lint-ask --writing passed an Options: line over a numbered list"; exit 1; }
+ok "lint-ask --writing refuses a keyed body that opens with a handle or carries an options block (an Options: line over any list, or the Recap line), naming --for and --option; a prose bullet list of Label: text lines passes"
+# the delimiter as the app reads it, a byte-order mark, and the sweep on a key-less comment outside the reader's dialect
+printf -- '--- \nschema: 1\nkind: comment\nask: anyone\n---\t\nWhich?\n' > "$T/q-spaced.md"
+o=$("$LA" "$T/q-spaced.md") && { echo "lint-ask passed a malformed key under a --- line with trailing whitespace"; exit 1; }; grep -q '^ask-not-a-mapping' <<<"$o" || { echo "want ask-not-a-mapping: $o"; exit 1; }
+{ printf '\xef\xbb\xbf'; cat "$T/q-good.md"; } > "$T/q-bom.md"
+o=$("$LA" "$T/q-bom.md") && { echo "lint-ask passed a file with a byte-order mark"; exit 1; }; grep -q '^byte-order mark' <<<"$o" || { echo "want the byte-order mark line: $o"; exit 1; }
+LD="$T/LintDialect.lanework"; rm -rf "$LD"; mkdir -p "$LD/l/c/comments/x" "$LD/l/c/comments/y"; printf -- '---\nschema: 1\nkind: board\n---\n' > "$LD/index.md"
+printf -- '---\nschema: 1\nkind: comment\nnotes: |\n  a block scalar\n---\nA record.\n' > "$LD/l/c/comments/x/index.md"; cp "$T/q-spaced.md" "$LD/l/c/comments/y/index.md"
+o=$("$LA" --board "$LD") && { echo "lint-ask --board: want exit 1"; exit 1; }
+[ "$o" = "malformed l/c/comments/y/index.md: ask-not-a-mapping at #/ask: \`ask\` is string, not a mapping" ] || { echo "lint-ask --board: want the spaced-delimiter key only, never the key-less block scalar: $o"; exit 1; }
+ok "lint-ask reads --- with trailing whitespace as the app does (a malformed key there is reported, by --board too), reports a byte-order mark, and --board is silent on a key-less comment outside the reader's dialect"
+# below the gate a key-less comment is linted by the v0.12.0 rules, unchanged (each case exits 1 there too)
+R1='- Recap: Explain this in plain terms first'
+printf '@anyone Which lane do we build?\n\nOptions:\n- 1A: Keep\n- B: Move\n%s\n' "$R1" > "$T/old-a.md"
+printf '@anyone Which lane do we build?\n\nOptions:\n- A: Keep\n- B: Move\n' > "$T/old-b.md"
+printf '@anyone Which lane do we build?\n\nOptions:\n* A: Keep\n* B: Move\n%s\n' "$R1" > "$T/old-c.md"
+printf '@anyone Which lane do we build?\r\n\r\nOptions:\r\n- A: Keep\r\n- B: Move\r\n%s\r\n' "$R1" > "$T/old-d.md"
+printf '@anyone Which lane do we build?\n\nOptions:\n- A: ask @lee first\n- B: Move\n%s\n' "$R1" > "$T/old-e.md"
+printf '@anyone Which lane do we build?\n\nOptions:\n- A: Keep\n- B: Move\n%s\n\nWhy now: it blocks.\n' "$R1" > "$T/old-ok.md"
+for g in 120 128 none; do OB="$T/Old$g.lanework"; rm -rf "$OB"; mkdir -p "$OB"; [ "$g" = none ] || mkguide "$OB" "$g"
+  for c in "a:not an option line (\`- Label: text\`, label 24 characters or fewer, a letter first, no colon): - 1A: Keep" "b:options must end with the standing line: $R1" \
+           "c:options use \`- \`, not this marker: * A: Keep" "d:CRLF line ends; write the comment with LF line ends" "e:handle @lee is not on the first line"; do
+    o=$("$LA" "$T/old-${c%%:*}.md" "$OB") && { echo "lint-ask on a v$g board passed old-${c%%:*}"; exit 1; }
+    grep -qxF -- "${c#*:}" <<<"$o" || { echo "lint-ask on a v$g board, old-${c%%:*}: want [${c#*:}], got: $o"; exit 1; }
+  done
+  o=$("$LA" "$T/old-ok.md" "$OB") && [ -z "$o" ] || { echo "lint-ask on a v$g board failed a good old-form ask: $o"; exit 1; }
+done
+ok "lint-ask below the gate (v120, v128, no guide stamp) lints a key-less ask by the v0.12.0 rules: a label with a digit first, no Recap line, * bullets, CRLF, a handle not on line 1 each fail with v0.12.0's message; a good old-form ask passes"
 # the gate: ASK_KEY_ONLY_GUIDE is the guide that teaches the key (130); below it a key-less `@` ask still counts and writers write the old form
 AKG=$(sed -n 's/^ASK_KEY_ONLY_GUIDE=\([0-9][0-9]*\)$/\1/p' "$SK/lanework/scripts/lib.sh")
 [ "$AKG" = 130 ] && [ "$(grep -c '^ASK_KEY_ONLY_GUIDE=' "$SK/lanework/scripts/lib.sh")" = 1 ] || { echo "ASK_KEY_ONLY_GUIDE must be one bare 130 (the guide that teaches the key), got '$AKG'"; exit 1; }
@@ -1771,7 +1806,10 @@ printf 'Is sync free?\n\n## Options\n\n- A: free\n\n## Recommended\n\nA. Simple.
 FQ="$T/FQone Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$FQ" --model smoke >/dev/null; mkguide "$FQ" 130; S0=$(sum "$FQ")
 rc=0; O=$("$SK/discovery/scripts/file-question.sh" "$FQ" "One" --round 1 --body "$T/fq-one.md" --model smoke 2>&1) || rc=$?
 [ "$rc" = 1 ] && grep -q '^ask-options-one' <<<"$O" && [ "$S0" = "$(sum "$FQ")" ] || { echo "file-question with one option: rc $rc, $O"; exit 1; }
-ok "file-question.sh writes the ask key on a v130 board (for anyone, the body's options, Recap last) and a prose body; the old form, no key, on v118 (@anyone) and v114 (the handle); refuses one option, writing nothing"
+printf '@anyone Is sync free?\n\nOptions:\n- A: free\n- B: paid\n- Recap: Explain this in plain terms first\n' > "$T/fq-oldask.md"
+rc=0; O=$("$SK/discovery/scripts/file-question.sh" "$FQ" "Old" --round 1 --body "$T/fq-any.md" --ask "$T/fq-oldask.md" --model smoke 2>&1) || rc=$?
+[ "$rc" = 1 ] && grep -q '^body-shape: ' <<<"$O" && [ "$S0" = "$(sum "$FQ")" ] || { echo "file-question --ask with an old-form body at the gate: rc $rc, $O"; exit 1; }
+ok "file-question.sh writes the ask key on a v130 board (for anyone, the body's options, Recap last) and a prose body; the old form, no key, on v118 (@anyone) and v114 (the handle); refuses one option, and at the gate an --ask body in the old form, writing nothing"
 for s in "$SK/lanework/scripts/heal-board.py" "$SK/heal/scripts/heal-descriptors.py"; do
   AB="$T/AnyHeal.lanework"; rm -rf "$AB"; cp -R "$D" "$AB"
   S0=$(sum "$AB"); rc=0; "$s" "$AB" --apply --name anyone --model test >/dev/null 2>"$T/anyone.err" || rc=$?
@@ -2334,6 +2372,16 @@ for f in lookalike1 lookalike2; do rc=0; "$PC" "$PK" "$PCARD" --body "$T/$f.md" 
   [ "$rc" = 1 ] && grep -q 'post it with post-ask.sh' "$T/err.txt" || { echo "post-comment at the gate, $f: want exit 1, a look-alike"; cat "$T/err.txt"; exit 1; }; done
 [ "$SK0" = "$(sum "$PK")" ] || { echo "a refused look-alike wrote something"; exit 1; }
 ok "post-comment.sh on a board at the ask-key gate refuses a look-alike (a leading handle, or options under a ?), writing nothing: a question goes through post-ask.sh"
+# post-ask at the gate refuses the v0.12.0 calling style (handles and options in the body, no --option): nothing written, the card byte-identical
+printf '@kim Which lane do we build?\n\nOptions:\n- A: Keep\n- B: Move\n- Recap: Explain this in plain terms first\n' > "$T/oldstyle.md"
+printf 'Which lane do we build?\n\nOptions:\n- A: Keep\n- B: Move\n' > "$T/oldopts.md"
+for f in oldstyle oldopts; do rc=0; "$SK/work/scripts/post-ask.sh" "$PK" "$PCARD" --body "$T/$f.md" --model smoke --for anyone >"$T/out.txt" 2>"$T/err.txt" || rc=$?
+  [ "$rc" = 1 ] && grep -q '^body-shape: ' "$T/out.txt" && [ "$SK0" = "$(sum "$PK")" ] || { echo "post-ask at the gate, $f: want exit 1 and body-shape, nothing written (rc $rc)"; cat "$T/out.txt" "$T/err.txt"; exit 1; }; done
+rc=0; "$SK/work/scripts/post-ask.sh" "$PK" "$PCARD" --body "$T/oldstyle.md" --model smoke --for anyone >"$T/out.txt" 2>&1 || rc=$?; grep -q 'with --for' "$T/out.txt" && grep -q 'with --option' "$T/out.txt" || { echo "post-ask: the refusal must name --for and --option"; cat "$T/out.txt"; exit 1; }
+printf 'Which lane do we build?\n\nWhat each does:\n\n- Keep: the bar stays\n- Move: the bar goes to the seam\n\nWhy now: it blocks.\n' > "$T/prosebullets.md"
+PQ=$("$SK/work/scripts/post-ask.sh" "$PK" "$PCARD" --body "$T/prosebullets.md" --model smoke --for anyone --option "A: Keep" --option "B: Move") \
+  && grep -qxF -- '- Keep: the bar stays' "$(ls "$PK"/*/"$PCARD"/comments/"$PQ"/index.md)" || { echo "post-ask at the gate refused a prose body with an ordinary bullet list"; exit 1; }
+ok "post-ask.sh at the gate refuses a body that opens with a handle or carries an Options: block (exit 1, body-shape lines naming --for and --option, the board byte-identical), and posts a prose body with an ordinary bullet list"
 
 # post-comment: the stamp stays near the clock, the card is found by its index.md, the same-second check is a check
 S6=$(sum "$PB")
@@ -4003,7 +4051,7 @@ HAF="$(dirname "$GCF")/comments/$HA/index.md"
 grep -qxF "waiting: {for: anyone, since: $(atof "$HAF" created), comment: $HA}" "$GCF" \
   && grep -qxF '    - {label: A, text: "Colon: here, hash # here, \"quotes\", back\\slash"}' "$HAF" && grep -qxF '    - {label: "Yes", text: "@kim leads, café"}' "$HAF" \
   && grep -qxF '    - {label: Recap, text: "Explain this in plain terms first"}' "$HAF" && grep -qxF 'Ship the thing today?' "$HAF" \
-  && o=$("$SK/work/scripts/lint-ask.sh" "$HAF" "$WG") && [ -z "$o" ] && python3 -I "$SK/work/scripts/ask-key.py" check "$HAF" && validate "$WG" >/dev/null \
+  && o=$("$SK/work/scripts/lint-ask.sh" "$HAF" "$WG") && [ -z "$o" ] && python3 -I -B "$SK/work/scripts/ask-key.py" check "$HAF" && validate "$WG" >/dev/null \
   || { echo "post-ask at the gate: the key, waiting or the board is wrong"; cat "$HAF"; cat "$GCF"; exit 1; }
 APPV="$(dirname "$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)")/../lanework-app/Schema/1"   # the app's own validator, when its checkout sits beside this repo
 if [ -f "$APPV/bin/lanework-validate.py" ] && sed -n 2p "$APPV/bin/lanework-validate.py" | grep -q 'v[6-9]'; then
