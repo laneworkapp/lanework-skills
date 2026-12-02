@@ -2,13 +2,10 @@
 schema: 1
 kind: card
 title: "Scripts outside lib.sh misread a file that starts with a byte-order mark"
-order: 5120
+order: 141312
 labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-02T12:38:31Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-02T17:24:10Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-02T17:54:10Z
+modified: {at: 2026-12-02T18:15:03Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 Found by the reviewer of [A card or lane file that starts with a byte-order mark reads with no title and no order](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/6d154804-70ad-40cb-9d7d-7903526a86a5), and left out of that card, which is scoped to `lanework/scripts/lib.sh`.
 
