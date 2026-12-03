@@ -1,5 +1,9 @@
 **December 2026**
 
+Healing a board no longer reads or changes anything reached through a symbolic link, and names each such link instead.
+
+A heal begun by the app's healer and finished by the skill's, or the reverse, now leaves one record on the card, not two.
+
 Skills now follow guide v130.
 
 Version 0.13.0: Skills now follow guide v127: they never write a `background` key, and an icon colour also draws the edge of a card or lane.
