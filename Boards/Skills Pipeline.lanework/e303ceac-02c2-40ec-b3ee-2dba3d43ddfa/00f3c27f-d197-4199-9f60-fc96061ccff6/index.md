@@ -2,12 +2,9 @@
 schema: 1
 kind: card
 title: "Bring the skills healer to v10"
-order: 1024
+order: 143360
 created:  {at: 2026-12-02T22:48:21Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-03T02:25:38Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-03T02:55:36Z
+modified: {at: 2026-12-03T03:44:43Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 ## Problem
 
