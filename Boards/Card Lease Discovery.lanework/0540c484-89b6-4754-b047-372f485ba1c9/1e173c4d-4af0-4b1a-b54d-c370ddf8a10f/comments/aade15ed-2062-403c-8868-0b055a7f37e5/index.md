@@ -3,14 +3,15 @@ schema: 1
 kind: comment
 created:  {at: 2026-11-14T14:07:55Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
 modified: {at: 2026-11-14T14:07:55Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+ask:
+  for: anyone
+  options:
+    - {label: A, text: "A script lists them. You delete the line or tell an agent to free it."}
+    - {label: B, text: "A, plus a `Held` label the script adds and removes."}
+    - {label: C, text: "Ask the app to draw the lease."}
+    - {label: Recap, text: "Explain this in plain terms first"}
 ---
-@anyone How should you see held cards and free one by hand?
-
-Options:
-- A: A script lists them. You delete the line or tell an agent to free it.
-- B: A, plus a `Held` label the script adds and removes.
-- C: Ask the app to draw the lease.
-- Recap: Explain this in plain terms first
+How should you see held cards and free one by hand?
 
 Recommended: A.
 If no answer: A stands when the round closes.

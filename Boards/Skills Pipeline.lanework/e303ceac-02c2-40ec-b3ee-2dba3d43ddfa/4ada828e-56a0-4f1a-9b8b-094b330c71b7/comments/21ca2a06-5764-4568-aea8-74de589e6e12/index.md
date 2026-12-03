@@ -3,14 +3,15 @@ schema: 1
 kind: comment
 created:  {at: 2026-10-25T16:24:12Z, by: {name: handler, kind: agent, model: sonnet, session: "board dispatch"}}
 modified: {at: 2026-10-25T16:24:12Z, by: {name: handler, kind: agent, model: sonnet, session: "board dispatch"}}
+ask:
+  for: rzen
+  options:
+    - {label: A, text: "A START with no later comment on the card for 30 minutes."}
+    - {label: B, text: "Any START from a \"board dispatch\" session older than this arm."}
+    - {label: C, text: "A START with no later comment for 2 hours."}
+    - {label: Recap, text: "Explain this in plain terms first"}
 ---
-@rzen What makes a claim stale in the arming report?
-
-Options:
-- A: A START with no later comment on the card for 30 minutes.
-- B: Any START from a "board dispatch" session older than this arm.
-- C: A START with no later comment for 2 hours.
-- Recap: Explain this in plain terms first
+What makes a claim stale in the arming report?
 
 Why now: the script cannot be written without a rule.
 If no answer: blocked. Recommended: A.
