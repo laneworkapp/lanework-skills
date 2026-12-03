@@ -1,6 +1,6 @@
 **December 2026**
 
-Healing a board no longer reads or changes anything reached through a symbolic link, and names each such link instead.
+Healing a board no longer follows symbolic links inside it or changes anything through one, and names each link it skips.
 
 A heal begun by the app's healer and finished by the skill's, or the reverse, now leaves one record on the card, not two.
 
