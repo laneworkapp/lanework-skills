@@ -4,7 +4,7 @@ kind: card
 title: "Bring the skills healer to v10"
 order: 1024
 created:  {at: 2026-12-02T22:48:21Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-02T22:48:21Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-03T00:12:58Z}
 ---
 ## Problem
 
