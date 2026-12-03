@@ -824,9 +824,112 @@ else printf '#!/usr/bin/env python3\n# lanework-heal v%s\n' $((HV + 3)) > "$WC/.
   wrun; chmod 644 "$WC/.schema/bin/lanework-heal.py"; wunread "a mode-000 copy"; fi   # the mode restored before any check can stop the run
 rm -f "$WC/.schema/bin/lanework-heal.py"; mkdir "$WC/.schema/bin/lanework-heal.py"; wrun; wunread "a directory at the path"; rmdir "$WC/.schema/bin/lanework-heal.py"
 ok "which copy: a board heal one version older or stating none heals with heal-board.py (one stderr line); the same or a later version, a CRLF line 2 included, is refused, exit 2, named; a copy that can't be read or a directory at its path heals with heal-board.py, saying it could not read the version; --ignore-board-copy runs regardless"
-AN="$T/anyone-heal"; cp -R "$T/icons-seed" "$AN"; S0=$(sum "$AN"); rc=0; "$HEAL" "$AN" --apply --name anyone --model test >/dev/null 2>"$T/an.err" || rc=$?
-[ "$rc" = 64 ] && grep -q 'anyone is reserved for the app' "$T/an.err" && [ "$S0" = "$(sum "$AN")" ] || hfail "--name anyone: rc $rc"
-ok "heal-board.py --apply --name anyone exits 64 and writes nothing"
+AN="$T/anyone-heal"; cp -R "$T/icons-seed" "$AN"; S0=$(sum "$AN")
+for n in anyone Anyone ANYONE " anyone " board healer shortcuts tracker; do rc=0; "$HEAL" "$AN" --apply --name "$n" --model test >/dev/null 2>"$T/an.err" || rc=$?
+  [ "$rc" = 64 ] && grep -q 'is reserved for the app; sign as yourself' "$T/an.err" && [ "$S0" = "$(sum "$AN")" ] || hfail "--name '$n': rc $rc, $(cat "$T/an.err")"; done
+ok "heal-board.py --apply --name anyone, Anyone, ANYONE, ' anyone ', board, healer, shortcuts or tracker exits 64 and writes nothing"
+
+# heal v10, one record: a record that differs only in the script name on its last line is the same record. The app's H04 fixture
+# other-name-dropped-with-a-record: a card whose modified-by drops with a record
+seed_h04() { local l="$1/a0000000-0000-4000-8000-000000000001" fs='{at: 2026-10-01T00:00:00Z, by: {name: claude, kind: agent, model: fixture}}'
+  mkdir -p "$l/c0000000-0000-4000-8000-000000000001"
+  printf -- '---\nschema: 1\nkind: board\ntitle: "Fixture"\nid: f0000000-0000-4000-8000-000000000000\ncreated:  %s\nmodified: %s\n---\nThe board.\n' "$fs" "$fs" > "$1/index.md"
+  printf -- '---\nschema: 1\nkind: lane\ntitle: "Lane"\norder: 1024\ncreated:  %s\nmodified: %s\n---\nThe lane.\n' "$fs" "$fs" > "$l/index.md"
+  printf -- '---\nschema: 1\nkind: card\ntitle: "Card"\norder: 1024\ncreated:  %s\nmodified: %s\nmodified-by: someone\n---\nThe card.\n' "$fs" "$fs" > "$l/c0000000-0000-4000-8000-000000000001/index.md"; }
+seed_h04 "$T/h04-seed"; H4L=a0000000-0000-4000-8000-000000000001; H4C="$H4L/c0000000-0000-4000-8000-000000000001"
+hskill() { "$HEAL" "$@" --ignore-board-copy; }; hbrd() { python3 "$BHEAL" "$@"; }
+recs() { find "$1" -path '*/comments/*/index.md' | grep -c . || true; }
+# h4twice <case> <first> <second> [<python on t>]: heal a copy with the first, put the card back as before the apply (its record stays),
+# edit the record with the python (t: its text), finish with the second; H4B is the board
+h4twice() { H4B="$T/h04-$1"; cp -R "$T/h04-seed" "$H4B"; "$2" "$H4B" --apply --name fixture --model fixture >/dev/null
+  cp "$T/h04-seed/$H4C/index.md" "$H4B/$H4C/index.md"
+  [ -z "${4:-}" ] || python3 - "$(find "$H4B" -path '*/comments/*/index.md')" "$4" <<'PY'
+import sys
+p = sys.argv[1]; t = open(p, encoding="utf-8").read(); exec(sys.argv[2]); open(p, "w", encoding="utf-8").write(t)
+PY
+  "$3" "$H4B" --apply --name fixture --model fixture >/dev/null; }
+OTHER='t = t.replace("Run by `heal-board.py`", "Run by `lanework-heal.py`")'
+h4twice other hskill hskill "$OTHER"
+[ "$(recs "$H4B")" = 1 ] && ! grep -rq 'Run by `heal-board.py`' "$H4B" && ! grep -q '^modified-by' "$H4B/$H4C/index.md" || hfail "a heal begun under the other copy's name: $(recs "$H4B") records"
+h4twice facts hskill hskill "$OTHER"'; t = t.replace("**\n\n", "**\n\nAn earlier fact.\n\n", 1)'
+[ "$(recs "$H4B")" = 2 ] || hfail "a record of other facts under the other copy's name stood in for this one: $(recs "$H4B") records"
+h4twice tail hskill hskill "$OTHER"'; t = t.replace("Nothing else changed", "Something else changed", 1)'
+[ "$(recs "$H4B")" = 2 ] || hfail "a record with another last line stood in for this one: $(recs "$H4B") records"
+if [ -n "$PAIR" ]; then
+  h4twice skill-board hskill hbrd; [ "$(recs "$H4B")" = 1 ] && ! grep -rq 'Run by `lanework-heal.py`' "$H4B" || hfail "begun by heal-board.py, finished by the board's: $(recs "$H4B") records"
+  h4twice board-skill hbrd hskill; [ "$(recs "$H4B")" = 1 ] && ! grep -rq 'Run by `heal-board.py`' "$H4B" || hfail "begun by the board's, finished by heal-board.py: $(recs "$H4B") records"
+fi
+ok "heal: a heal begun under another copy's name and finished by heal-board.py posts one record; other facts, or another last line, under that name post a second${PAIR:+; begun by either of heal-board.py and the board heal v$BHV and finished by the other, one record}"
+
+# heal v10, never through a link. Every target outside the board carries damage a heal would repair, so a heal that followed a link
+# would change its bytes. lbuild <dir>: <dir>/board.lanework (the H04 board) and <dir>/outside, linked as each comment says
+LN=a0000000-0000-4000-8000-000000000001; LC=c0000000-0000-4000-8000-000000000001
+ldamaged() { mkdir -p "$1"; printf -- '---\nschema: 1\nkind: %s\ntitle: "Out"\ncreated:  2026-10-01T00:00:00Z\nmodified: 2026-10-02T00:00:00Z\n---\nOutside.\n' "$2" > "$1/index.md"; }
+lbuild() { local B="$1/board.lanework" O="$1/outside"; mkdir -p "$O"; cp -R "$T/h04-seed" "$B"
+  ldamaged "$O/lane" lane; cp -R "$B/$LN/$LC" "$O/lane/c1111111-0000-4000-8000-000000000001"
+  cp -R "$B/$LN/$LC" "$O/card"; ldamaged "$O/comment" comment; ldamaged "$O/attachment" attachment
+  ldamaged "$O/comments/c3333333-0000-4000-8000-000000000001" comment; ldamaged "$O/file" card; cp "$B/$LN/$LC/index.md" "$O/file/index.md"
+  ldamaged "$O/relations/f1111111-0000-4000-8000-000000000001" relation; ldamaged "$O/lane-attachments/e2222222-0000-4000-8000-000000000001" attachment
+  ln -s "$O/lane" "$B/a1111111-0000-4000-8000-000000000001"                                # a lane
+  ln -s "$O/nowhere" "$B/a2222222-0000-4000-8000-000000000001"                             # a dangling lane link
+  ln -s "$O/lane" "$B/not-an-id"                                                           # not named like an id: ignored silently
+  ln -s "$O/card" "$B/$LN/c2222222-0000-4000-8000-000000000001"                            # a card
+  cp -R "$B/$LN/$LC" "$B/$LN/c5555555-0000-4000-8000-000000000001"
+  mkdir -p "$B/$LN/$LC/comments" "$B/$LN/$LC/attachments"
+  ln -s "$O/comment" "$B/$LN/$LC/comments/d1111111-0000-4000-8000-000000000001"           # a comment
+  ln -s "$O/attachment" "$B/$LN/$LC/attachments/e1111111-0000-4000-8000-000000000001"     # an attachment
+  ln -s "$O/relations" "$B/$LN/$LC/relations"                                              # a relations folder
+  ln -s "$O/lane-attachments" "$B/$LN/attachments"                                         # a lane's attachments folder
+  ln -s "$B/$LN/$LC" "$B/$LN/c4444444-0000-4000-8000-000000000001"                         # inside the board
+  ln -s "$O/comments" "$B/$LN/c5555555-0000-4000-8000-000000000001/comments"               # a comments folder
+  mkdir -p "$B/$LN/c6666666-0000-4000-8000-000000000001"
+  ln -s "$O/file/index.md" "$B/$LN/c6666666-0000-4000-8000-000000000001/index.md"          # an index.md
+  ln -s "$B" "$1/via-link.lanework"; }
+LWANT=$(printf '%s\n' a1111111-0000-4000-8000-000000000001 a2222222-0000-4000-8000-000000000001 "$LN/attachments" "$LN/c2222222-0000-4000-8000-000000000001" \
+  "$LN/$LC/comments/d1111111-0000-4000-8000-000000000001" "$LN/$LC/attachments/e1111111-0000-4000-8000-000000000001" "$LN/$LC/relations" \
+  "$LN/c4444444-0000-4000-8000-000000000001" "$LN/c5555555-0000-4000-8000-000000000001/comments" \
+  "$LN/c5555555-0000-4000-8000-000000000001/index.md" "$LN/c6666666-0000-4000-8000-000000000001/index.md" | sort)
+lskips() { sed -n 's/^skip \([^:]*\): .*/\1/p' <<<"$1" | sort; }
+# lwhy <output>: every skip says why as the app does: the link reason, or the dropped value the linked comments folder can't record
+lwhy() { [ -z "$(grep '^skip ' <<<"$1" | grep -v -e ': a symbolic link, never followed: left as written$' \
+    -e "^skip $LN/c5555555-0000-4000-8000-000000000001/index.md: a repair would drop a value, and the card's comments folder is a link no record is written through: left as written\$" || true)" ]; }
+LK="$T/links"; lbuild "$LK"; LB="$LK/board.lanework"; LO="$LK/outside"; DO=$(sum "$LO"); DB=$(sum "$LB")
+rc=0; LOUT=$(hskill "$LK/via-link.lanework" 2>&1) || rc=$?
+[ "$rc" = 0 ] && [ "$(lskips "$LOUT")" = "$LWANT" ] && lwhy "$LOUT" && grep -q "^$LN/$LC/index.md: H04 " <<<"$LOUT" && [ "$(grep -c ': H[0-9][0-9] ' <<<"$LOUT")" = 1 ] \
+  && grep -q '^1 repairs in 1 files' <<<"$LOUT" && [ "$DO" = "$(sum "$LO")" ] && [ "$DB" = "$(sum "$LB")" ] || hfail "the dry run through a board link (rc $rc): $LOUT"
+ok "heal dry run through a link to the board: exit 0, its own card's one repair, each linked lane, card, comment, attachment, relations, comments and index.md (a dangling link and one inside the board included) a skip with the app's reason, nothing written in or out"
+rc=0; LAPP=$(hskill "$LB" --apply --name fixture --model fixture 2>&1) || rc=$?
+[ "$rc" = 0 ] && [ "$(lskips "$LAPP")" = "$LWANT" ] && [ "$DO" = "$(sum "$LO")" ] \
+  && [ "$(find "$LB/$LN/$LC/comments" -depth 1 -type d | grep -c .)" = 1 ] && ! grep -q '^modified-by' "$LB/$LN/$LC/index.md" \
+  && grep -q '^modified-by: someone$' "$LB/$LN/c5555555-0000-4000-8000-000000000001/index.md" || hfail "--apply over linked folders (rc $rc): $LAPP"
+LAG=$(hskill "$LB" --apply --name fixture --model fixture 2>&1)
+[ "$(tail -1 <<<"$LAG")" = "0 repairs in 0 files" ] && [ "$(lskips "$LAG")" = "$LWANT" ] && [ "$DO" = "$(sum "$LO")" ] || hfail "a second --apply over linked folders: $LAG"
+if [ -n "$PAIR" ]; then LP="$T/links-board"; lbuild "$LP"
+  [ "$(hbrd "$LP/via-link.lanework" 2>&1)" = "$LOUT" ] || { diff <(echo "$LOUT") <(hbrd "$LP/via-link.lanework" 2>&1); hfail "links: the dry runs differ (heal-board.py, then the board's)"; }
+  [ "$(hbrd "$LP/board.lanework" --apply --name fixture --model fixture 2>&1)" = "$LAPP" ] || hfail "links: the --apply lines differ"
+  diff <(heal_tree "$LB") <(heal_tree "$LP/board.lanework") && diff <(heal_records "$LB") <(heal_records "$LP/board.lanework") || hfail "links: the healed boards differ"
+fi
+ok "heal --apply over linked folders: the same skips, one record, nothing outside changed, the card behind a linked comments folder keeps its modified-by; a second --apply finds 0 repairs and names the same skips${PAIR:+ (lines, files and records as the board heal v$BHV)}"
+# a linked board-root index.md: skipped (its damage stays, outside unchanged) while its config labels are still read: the root priority
+# key moves into labels with the definition's rank and colour
+LI="$T/link-index"; mkdir -p "$LI/out"; cp -R "$T/h04-seed" "$LI/board.lanework"
+printf -- '---\nschema: 1\nkind: board\ntitle: "Fixture"\nconfig: {labels: [{type: priority, text: Priority, icon: {glyph: flag}, single: true, values: [{text: High, rank: 7, color: "#123456"}]}]}\ncreated:  2026-10-01T00:00:00Z\nmodified: 2026-10-02T00:00:00Z\n---\nThe board.\n' > "$LI/out/index.md"
+ln -sf "$LI/out/index.md" "$LI/board.lanework/index.md"; sed -i '' 's/^modified-by: someone$/priority: High/' "$LI/board.lanework/$H4C/index.md"
+DI=$(sum "$LI/out"); rc=0; LIO=$(hskill "$LI/board.lanework" --apply --name fixture --model fixture 2>&1) || rc=$?
+[ "$rc" = 0 ] && grep -qx 'skip index.md: a symbolic link, never followed: left as written' <<<"$LIO" && ! grep -q '^index.md: ' <<<"$LIO" && [ "$DI" = "$(sum "$LI/out")" ] \
+  && grep -qF '{text: "High", rank: 7, color: "#123456", kind: {type: "priority"' "$LI/board.lanework/$H4C/index.md" || hfail "a linked board index.md (rc $rc): $LIO"
+ok "heal: a linked board index.md is a skip, never written, while its config labels are still read (a root priority key takes the definition's rank and colour)"
+# a linked lane is left out of H20's stack fit: the H20 lines match the board without it, and differ from the board holding it as a folder
+LS="$T/link-stack"; mkdir -p "$LS/out"
+lstack() { printf -- '---\nschema: 1\nkind: lane\ntitle: "%s"\norder: %s\nstack: {weight: %s}\ncreated:  %s\nmodified: %s\n---\nLane.\n' "$2" "$3" "$4" "$hst" "$hst" > "$1/index.md"; }
+mkdir -p "$LS/b/a0000000-0000-4000-8000-0000000000f1" "$LS/b/a0000000-0000-4000-8000-0000000000f3" "$LS/out/mid"; cp "$T/h04-seed/index.md" "$LS/b/index.md"
+lstack "$LS/b/a0000000-0000-4000-8000-0000000000f1" Top 1024 20; lstack "$LS/b/a0000000-0000-4000-8000-0000000000f3" Bottom 3072 20; lstack "$LS/out/mid" Middle 2048 6
+h20() { hskill "$LS/b" | grep ': H20 ' || true; }
+S20=$(h20); ln -s "$LS/out/mid" "$LS/b/a0000000-0000-4000-8000-0000000000f2"; L20=$(h20); LSO=$(hskill "$LS/b")
+rm "$LS/b/a0000000-0000-4000-8000-0000000000f2"; cp -R "$LS/out/mid" "$LS/b/a0000000-0000-4000-8000-0000000000f2"; F20=$(h20)
+[ -n "$S20" ] && [ "$L20" = "$S20" ] && [ "$F20" != "$S20" ] && grep -qx 'skip a0000000-0000-4000-8000-0000000000f2: a symbolic link, never followed: left as written' <<<"$LSO" \
+  || hfail "a linked lane in the stack fit: alone $S20 / linked $L20 / a folder $F20"
+ok "heal: a linked lane is a skip and stays out of H20's stack fit"
 # heal-board.py and a UTF-8 byte-order mark, in both locales: a marked card with a bare stamp (H02) is a skip line naming the mark, never
 # healed, nothing written by --apply; unmarked, the same card is the H02 repair
 BH="$T/bom-heal.lanework"; bom_pipeline "$BH"; BHF="$BC/index.md"; BHR="${BHF#"$BH/"}"
@@ -5017,6 +5120,17 @@ O=$("$SK/heal/scripts/heal-descriptors.py" "$HE"); if grep -q 'replace-body' <<<
 "$SK/heal/scripts/heal-descriptors.py" "$HE" --apply --model smoke >/dev/null
 { grep -q 'rewrites quietly' "$(lane_file "$HE" Brief)" && grep -q 'Cards stay' "$(lane_file "$HE" Decisions)"; } || { echo "an edited body lost its own text"; exit 1; }
 ok "heal-descriptors replaces the v0.8.0 discovery Brief and Decisions bodies word for word and keeps an edited body's own text"
+# never through a link: an empty-bodied Ideas lane (a fill-body unlinked) and the board sheet moved outside and linked back: each a skip,
+# nothing outside written by --apply
+HDL="$T/hd-links"; mkdir -p "$HDL/out"; bom_pipeline "$HDL/b.lanework"; HDI=$(lane_of "$HDL/b.lanework" Ideas); HDN=$(basename "$(dirname "$HDI")")
+awk '{ print } /^---$/ && ++n == 2 { exit }' "$HDI" > "$HDI.new" && mv "$HDI.new" "$HDI"
+python3 "$SK/heal/scripts/heal-descriptors.py" "$HDL/b.lanework" | grep -q '^lane Ideas: fill-body' || { echo "heal-descriptors on the unlinked empty lane: want a fill-body"; exit 1; }
+mv "$HDL/b.lanework/$HDN" "$HDL/out/lane"; ln -s "$HDL/out/lane" "$HDL/b.lanework/$HDN"
+mv "$HDL/b.lanework/index.md" "$HDL/out/index.md"; ln -s "$HDL/out/index.md" "$HDL/b.lanework/index.md"; HD0=$(sum "$HDL/out")
+O=$(python3 "$SK/heal/scripts/heal-descriptors.py" "$HDL/b.lanework" --apply --model smoke)
+grep -qx "skip lane $HDN: a symbolic link, never followed: left as written" <<<"$O" && grep -qx 'skip board sheet: a symbolic link, never followed: left as written' <<<"$O" \
+  && ! grep -q 'lane Ideas:' <<<"$O" && [ "$HD0" = "$(sum "$HDL/out")" ] || { echo "heal-descriptors over a linked lane and board sheet:"; echo "$O"; exit 1; }
+ok "heal-descriptors never goes through a link: a linked lane and a linked board sheet are skips, nothing outside written"
 }
 
 sec_lease() {

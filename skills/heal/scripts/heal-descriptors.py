@@ -42,7 +42,8 @@ Pipeline boards also get, on the board sheet (`index.md` body):
                      bullet and its wrapped lines
 
 Never touched: `.trash/`, cards, comments, the guide, `.schema/`, `collapsed`, `order`, `width`, and any lane
-whose title is not in the matched set. `skip` lines name what was left for the owner, among them a lane or
+whose title is not in the matched set. Never read or written: a lane folder or `index.md` (the board sheet's
+included) that is a symbolic link, or whose real path is outside the board's: a `skip` line each. `skip` lines name what was left for the owner, among them a lane or
 board sheet that starts with a UTF-8 byte-order mark (read through for the lane set, never written).
 """
 
@@ -387,11 +388,31 @@ def move_in(src, dst, board):
             shutil.rmtree(near, ignore_errors=True)
 
 
-def lane_docs(board):
-    out = []
+def outside(path, board_real):
+    """Why `path` is never gone through, or None: a symbolic link (wherever it points), or a real path outside the board.
+    The board heal's rule (lanework/scripts/heal-board.py outside())."""
+    if os.path.islink(path):
+        return "a symbolic link, never followed: left as written"
+    real = os.path.realpath(path)
+    if real != board_real and not real.startswith(board_real + os.sep):
+        return "its real path is outside the board, never followed: left as written"
+    return None
+
+
+def lane_docs(board, skips):
+    """Each lane's index.md; a lane folder or index.md that is a link, or resolves outside the board, is a skip, never read."""
+    out, real = [], os.path.realpath(board)
     for n in sorted(os.listdir(board)):
-        p = os.path.join(board, n, "index.md")
-        if UUID.fullmatch(n) and os.path.isfile(p):
+        if not UUID.fullmatch(n):
+            continue
+        d = os.path.join(board, n)
+        p = os.path.join(d, "index.md")
+        why = outside(d, real)
+        if why:
+            skips.append(("lane %s" % n, why)); continue
+        if os.path.islink(p):
+            skips.append(("lane %s/index.md" % n, outside(p, real))); continue
+        if os.path.isfile(p):
             out.append(p)
     return out
 
@@ -411,7 +432,7 @@ def check_board(board, sets, perm):
 def find_changes(board, sets, perm):
     info, changes, skips = [], [], []
     lanes, titles = [], []
-    for p in lane_docs(board):
+    for p in lane_docs(board, skips):
         try:
             d = Document(p)
         except (OSError, UnicodeDecodeError, ValueError) as e:
@@ -447,6 +468,8 @@ def find_changes(board, sets, perm):
             changes.append((d, where, "insert-actor", "customised: add \"%s\" after its first sentence" % sentence,
                             insert_after_first_sentence(d.body, sentence).rstrip("\n") + "\n"))
     if kind == "pipeline":
+        if os.path.islink(os.path.join(board, "index.md")):
+            skips.append(("board sheet", outside(os.path.join(board, "index.md"), os.path.realpath(board)))); return info, changes, skips
         try:
             idx = Document(os.path.join(board, "index.md"))
         except (OSError, UnicodeDecodeError, ValueError) as e:

@@ -11,13 +11,15 @@ Dry run by default: one line per repair, `<file>: <rule id> <code> <what>`, noth
 `skip <file>: <why>` line is left for a hand. `--apply` writes each repaired file (staged outside
 the board, then moved in). No `modified` is restamped: a heal is upkeep, not an edit (the app's own
 heal rule). `--name`/`--model` sign the records a heal posts. Idempotent: a second run finds
-nothing, and a record an interrupted run already posted is not posted again.
+nothing, and a record an interrupted run already posted is not posted again, even by the other copy
+(a record that differs only in the script name its last line names is the same record).
 `-h`/`--help` prints this text, exit 0.
 Which copy: the later heal version wins. A board whose `.schema/bin/lanework-heal.py` states this
 version or a later one on its line 2 (`# lanework-heal vN`, trailing blanks and a CR allowed) heals
 with its own; one stating an earlier version or none, or one that can't be read (or isn't a file),
 heals with this copy, which says so in one line on stderr.
-Exit 0 done (dry run or applied); exit 1 a card moved during the heal (message), or, at start, `templates/label-kinds.md` has no row for a reserved kind or a row that does not parse (message); exit 2 the board ships its own heal at
+Exit 0 done (dry run or applied); exit 1 a card moved during the heal (message), a record would be written
+through a link (message), or, at start, `templates/label-kinds.md` has no row for a reserved kind or a row that does not parse (message); exit 2 the board ships its own heal at
 this version or later and `--ignore-board-copy` is absent; exit 64 usage (unknown argument, no board or not a board,
 `--apply` without `--model`, `--apply` with an empty or reserved `--name`).
 
@@ -54,6 +56,12 @@ Rules (`.schema/HEAL.md` has each one in full, with its before and after):
   H20 stack-weights     a stack of lanes holding a `stack.weight` above 12, every weight rewritten as the
                         stack's fit; the one rule that reads several files, run after every file's own rules
 
+Never followed: a lane, card, comment, attachment or relation folder (or its `index.md`, or an
+`attachments`, `comments` or `relations` folder) that is a symbolic link, wherever it points, or whose
+real path is outside the board's. Each is named on a `skip` line, never read or written, and the rest
+of the board heals; a board reached through a link of its own heals as usual. A repair that would drop
+a value on a card whose `comments` folder is such a link is left as written (skip): no record can be posted.
+
 Never touched: `.trash/`, `comments/.draft`, `comments/.trash`, `relations/.trash`, any key or
 entry no rule names, and a foreign entry's stamps (a kind the definitions don't name, or a closed
 kind's unlisted value; a value whose `rank` has no reading drops out of its definition). The H14
@@ -86,7 +94,7 @@ from datetime import datetime, timezone
 
 # The board heal's version this copy is ported from (its line 2, `# lanework-heal vN`). A board copy at
 # this version or later wins.
-HEAL_VERSION = 9
+HEAL_VERSION = 10
 RESERVED_NAMES = {"anyone", "board", "healer", "shortcuts", "tracker"}
 FLOW_LIMIT = 120
 TEXT_KIND = {"type": "text", "text": "Text", "icon": {"glyph": "tag"}}
@@ -1721,6 +1729,11 @@ class Heal:
             self.lanes.append((path, doc))
         if not changed:
             return
+        card = card_of(self.board, path) if facts else None
+        if card and outside(os.path.join(card, "comments"), os.path.realpath(self.board)):
+            del self.repairs[mark:]      # no record can be posted, so nothing is dropped
+            self.skips.append((self.rel(path), "a repair would drop a value, and the card's comments folder is a link no record is written through: left as written"))
+            return
         self.writes.append((path, doc.text()))
         if facts:
             self.records.append((card_of(self.board, path), facts))
@@ -1737,30 +1750,73 @@ def card_of(board, path):
     return os.path.join(board, parts[0], parts[1]) if len(parts) >= 2 and UUID.fullmatch(parts[1]) else None
 
 
-def uuid_dirs(d):
+def outside(path, board_real):
+    """Why a heal must not go through `path`, or None: a symbolic link (wherever it points), or a
+    folder whose real path is outside the board (reached through a link above it)."""
+    if os.path.islink(path):
+        return "a symbolic link, never followed: left as written"
+    real = os.path.realpath(path)
+    if real != board_real and not real.startswith(board_real + os.sep):
+        return "its real path is outside the board, never followed: left as written"
+    return None
+
+
+def uuid_dirs(d, board_real=None, skipped=None, container=False):
+    """The id folders in `d` that hold an `index.md`. Given the board's real path, a folder (or its
+    `index.md`, or `d` itself when it is a `container`: `attachments`, `comments`, `relations`) that
+    is a link or resolves outside the board is left out, and named in `skipped` as (path, why)."""
+    def leave(path, why):
+        if skipped is not None:
+            skipped.append((path, why))
+    if board_real is not None and container and os.path.lexists(d):
+        why = outside(d, board_real)
+        if why:
+            leave(d, why); return []
     try:
         names = sorted(os.listdir(d))
     except OSError:
         return []
-    return [os.path.join(d, n) for n in names if UUID.fullmatch(n) and os.path.isfile(os.path.join(d, n, "index.md"))]
+    out = []
+    for n in names:
+        if not UUID.fullmatch(n):
+            continue
+        path = os.path.join(d, n)
+        index = os.path.join(path, "index.md")
+        if board_real is not None:
+            why = outside(path, board_real)
+            if why:
+                leave(path, why); continue
+            if os.path.islink(index):
+                leave(index, outside(index, board_real)); continue
+        if os.path.isfile(index):
+            out.append(path)
+    return out
 
 
-def documents(board):
-    """(path, role) for every live document; .trash/, the comment drafts and relations/.trash are never walked."""
-    yield os.path.join(board, "index.md"), "board"
-    for lane in uuid_dirs(board):
+def documents(board, skipped=None):
+    """(path, role) for every live document; .trash/, the comment drafts and relations/.trash are never
+    walked, nor a folder that is a link or resolves outside the board (named in `skipped`)."""
+    real = os.path.realpath(board)
+    ids = lambda d, container=True: uuid_dirs(d, real, skipped, container)
+    index = os.path.join(board, "index.md")
+    if os.path.islink(index):
+        if skipped is not None:
+            skipped.append((index, outside(index, real)))
+    else:
+        yield index, "board"
+    for lane in ids(board, container=False):
         yield os.path.join(lane, "index.md"), "lane"
-        for a in uuid_dirs(os.path.join(lane, "attachments")):
+        for a in ids(os.path.join(lane, "attachments")):
             yield os.path.join(a, "index.md"), "attachment"
-        for card in uuid_dirs(lane):
+        for card in ids(lane, container=False):
             yield os.path.join(card, "index.md"), "card"
-            for a in uuid_dirs(os.path.join(card, "attachments")):
+            for a in ids(os.path.join(card, "attachments")):
                 yield os.path.join(a, "index.md"), "attachment"
-            for c in uuid_dirs(os.path.join(card, "comments")):
+            for c in ids(os.path.join(card, "comments")):
                 yield os.path.join(c, "index.md"), "comment"
-                for a in uuid_dirs(os.path.join(c, "attachments")):
+                for a in ids(os.path.join(c, "attachments")):
                     yield os.path.join(a, "index.md"), "attachment"
-            for r in uuid_dirs(os.path.join(card, "relations")):
+            for r in ids(os.path.join(card, "relations")):
                 yield os.path.join(r, "index.md"), "relation"
 
 
@@ -1828,20 +1884,37 @@ def new_id():
         return str(uuid.uuid4())
 
 
+# A record's last paragraph names the script that posted it; another copy of this heal (the board's
+# own) carries another name, and a heal interrupted under one and finished under the other is
+# still one record.
+RUN_BY = re.compile(r"\n\nRun by `[^`\n]+`\. (Nothing else changed[^\n]*)\n\Z")
+
+
+def same_record(posted, body):
+    """Whether `posted` is the record `body`, byte for byte but for the back-quoted script name on its last line."""
+    if posted == body:
+        return True
+    a, b = RUN_BY.search(posted), RUN_BY.search(body)
+    return bool(a and b) and posted[:a.start()] == body[:b.start()] and a.group(1) == b.group(1)
+
+
 def post_record(board, card_dir, facts, at, by):
     cid = new_id()
     body = "**Healed this card: a repair dropped what is quoted below.**\n\n" + "\n\n".join(facts) + \
         "\n\nRun by `heal-board.py`. Nothing else changed and no `modified` was stamped: a heal is upkeep, not an edit.\n"
     text = "---\nschema: 1\nkind: comment\n" + emit_stamp("created", {"at": at, "by": by}) + "\n" + \
         emit_stamp("modified", {"at": at, "by": by}) + "\n---\n" + body
-    for existing in uuid_dirs(os.path.join(card_dir, "comments")):
+    real, comments = os.path.realpath(board), os.path.join(card_dir, "comments")
+    if outside(card_dir, real) or (os.path.lexists(comments) and outside(comments, real)):
+        raise SystemExit("a record would be written through a link: %s" % comments)
+    for existing in uuid_dirs(comments, real):
         try:
             with open(os.path.join(existing, "index.md"), encoding="utf-8") as f:
                 posted = f.read().split("\n---\n", 1)
         except (OSError, UnicodeDecodeError):
             continue
-        if len(posted) == 2 and posted[1] == body:
-            return          # the same record from an interrupted run: never posted twice
+        if len(posted) == 2 and same_record(posted[1], body):
+            return          # the same record from an interrupted run, under any copy's name: never posted twice
     stage = tempfile.mkdtemp(prefix="lanework-heal-")
     try:
         os.makedirs(os.path.join(stage, cid))
@@ -1925,7 +1998,8 @@ def main(argv):
         roster = roster_definition(config_of(board_index).get(RETIRED_PRIORITIES))
         if roster is not None:
             board_defs.update(definitions_of([roster]))
-    docs = list(documents(board))
+    walked = []                              # the folders a link keeps out of the walk
+    docs = list(documents(board, walked))
     used = used_root_kinds(p for p, r in docs if r == "card")
     added = []
     for s in SUGGESTED:                      # H06: the suggested definition
@@ -1940,6 +2014,7 @@ def main(argv):
     if args["session"]:
         by["session"] = args["session"]
     h = Heal(board, defs)
+    h.skips += [(h.rel(p), why) for p, why in walked]
     for path, role in docs:
         h.heal_file(path, role, added if role == "board" else ())
     h.heal_stacks()                          # H20: the one rule that reads several files at once
