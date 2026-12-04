@@ -1,6 +1,6 @@
 # Import mapping
 
-Both scripts: Python 3 standard library, no prompts, write only the columns used, row order is card order (no `order`). Ids: Trello ids kept as `uuid`; Obsidian gets `b1`, `l1`, `c1`, `a1`. The app mints real ids.
+Both scripts: Python 3 standard library, no prompts, write only the columns used, row order is card order (no `order`), line endings in cells written as `\n`. Ids: Trello ids kept as `uuid`; Obsidian gets `b1`, `l1`, `c1`, `a1`. The app mints real ids.
 
 ## Trello
 
@@ -11,7 +11,7 @@ Both scripts: Python 3 standard library, no prompts, write only the columns used
 | card, by `pos` | card; `desc` → body |
 | label | `labels`, a JSON list of plain text labels: its name, colour when unnamed |
 | `due`, `start` | `due`, `start` (UTC timestamp) |
-| `commentCard` actions, oldest first | comment rows; body first line `**Name**`; `created` = `{"at": its date}` |
+| `commentCard` actions, oldest first | comment rows; body first line `**Name**`; `created` and `modified` = `{"at": its date}` |
 | checklists | task list at the end of the body, checked items checked |
 | attachment that is a link | `**Links**` list in the body |
 | uploaded attachment | with `--attachments`: file in `assets/`, attachment row; else (or on failure) a link in the body |

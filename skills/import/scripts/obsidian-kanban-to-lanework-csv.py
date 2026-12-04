@@ -274,7 +274,8 @@ def to_csv(rows):
     w = csv.writer(buf, lineterminator="\n")
     w.writerow(used)
     for r in rows:
-        w.writerow([r.get(c, "") for c in used])
+        # \r\n and a lone \r become \n: Python 3.9 leaves a lone \r unquoted, and the app ends a record on it
+        w.writerow([r.get(c, "").replace("\r\n", "\n").replace("\r", "\n") for c in used])
     return buf.getvalue()
 
 

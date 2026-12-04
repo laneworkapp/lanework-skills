@@ -40,7 +40,7 @@ Every script that writes to a board also leaves a small signature file in it, so
 | `merge` | 2 | 379 | 2,496 |
 | `migrate` | 2 | 429 | 1,402 |
 | `heal` | 2 | 311 | 897 |
-| `import` | 2 | 406 | 871 |
+| `import` | 2 | 406 | 880 |
 
 Measured with `wc -w` on 2026-10-10 (`plan` on 2026-11-23, `import` on 2026-11-26, `lanework` and `watch` on 2026-11-28, `merge` on 2026-11-29, `migrate`, `work` and `discovery` on 2026-12-02), over the Markdown an agent reads: `SKILL.md`, references, and the templates it fills in. Scripts, and the templates only a script reads (the lane sets and board bodies passed to `found-board.sh`), are left out: they never enter context.
 
@@ -156,8 +156,8 @@ Measured with `wc -w` on 2026-10-10 (`plan` on 2026-11-23, `import` on 2026-11-2
 | file | words |
 |---|---|
 | `SKILL.md` | 406 |
-| `references/mapping.md` | 465 |
-| **total** | **871** |
+| `references/mapping.md` | 474 |
+| **total** | **880** |
 
 ## Install
 

@@ -20,7 +20,7 @@ import sys
 import urllib.error
 import urllib.request
 
-COLUMNS = ["kind", "uuid", "parent", "title", "body", "labels", "due", "start", "created", "file", "extension"]
+COLUMNS = ["kind", "uuid", "parent", "title", "body", "labels", "due", "start", "created", "modified", "file", "extension"]
 DEFAULT_MAX_BYTES = 25 * 1024 * 1024
 TIMEOUT = 20
 
@@ -259,6 +259,7 @@ def convert(export, include_archived=False, attachments=False, max_bytes=DEFAULT
                 ts = norm_ts(c.get("date"))
                 if ts and "T" in ts:  # a stamp needs a time and a zone; a bare day is left out
                     row["created"] = json.dumps({"at": ts})
+                    row["modified"] = row["created"]  # equal stamps: the app marks a comment edited when they differ
                 rows.append(row)
                 carry("comments")
             rows.extend(att_rows)
@@ -279,7 +280,8 @@ def to_csv(rows):
     w = csv.writer(buf, lineterminator="\n")
     w.writerow(used)
     for r in rows:
-        w.writerow([r.get(c, "") for c in used])
+        # \r\n and a lone \r become \n: Python 3.9 leaves a lone \r unquoted, and the app ends a record on it
+        w.writerow([r.get(c, "").replace("\r\n", "\n").replace("\r", "\n") for c in used])
     return buf.getvalue()
 
 
