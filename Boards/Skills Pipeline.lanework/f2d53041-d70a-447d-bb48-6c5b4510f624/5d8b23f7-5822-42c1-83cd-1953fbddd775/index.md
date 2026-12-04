@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "The merge may fail a board on retired keys it did not write"
-order: 2048
+order: 20480
 labels: [{text: "merge", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:55:56Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T01:09:54Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-04T01:20:14Z}
 ---
 This card stops the merge pass from failing a board over retired keys that were already on it before the merge, so it fails only on a `DEPRECATED` line its own writes brought in.
 
