@@ -7,7 +7,7 @@
 # never both), `options` from --option in order, split at the first colon, the label as given and the text with its leading spaces dropped.
 # With options, the standing `Recap: Explain this in plain terms first` is added last unless the last --option is already it. One
 # --option is refused (one option is not a choice), and so is any option the key's rules refuse (ask-key.py prints the reason codes).
-# Below the gate, or on a guide file with no readable number (lib.sh guide_gate; older app builds draw no buttons for the key), it writes the old form instead, no key, and checks it as v0.12.0
+# Below the gate, or on a guide file with no readable number (lib.sh guide_gate; older app builds draw no buttons for the key), it writes the old form instead, no key, and checks it as release 0.12.0
 # did: every --for handle on the body's first non-blank line, then lint-ask.sh --old-form on the body, against the board and alone. With no
 # --option (v0.12.0's call) the body is written byte for byte. With --option the options are refused by the key rules first, then follow
 # line 1 as `Options:` and `- <Label>: <text>` lines, Recap last, in the body's own line ends; each --for handle line 1 does not already
