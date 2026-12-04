@@ -588,6 +588,12 @@ def merge_doc(base, ours, theirs, kind, singles):
                     lost_title = lost
                 else:
                     losses.append({'line': 'Title: kept "%s"; the other side\'s was "%s".' % (kept, lost)})
+            elif k == 'ask' and kind == 'comment':
+                # a question is one unit: the later key stays whole, the earlier one goes in the merge comment
+                lost = lo if win == 'theirs' else lt
+                if lost and '\n'.join(lost) != '\n'.join(pick or []):
+                    losses.append({'line': 'The ask: kept the later key; the earlier is below.',
+                                   'label': 'The earlier ask', 'text': '\n'.join(lost)})
             elif k in ('rel', 'to') and kind == 'relation' and lo and lt:
                 # what a relation states: the earlier value goes in the merge comment, as a title does
                 lost = parse_value(lo if win == 'theirs' else lt)
