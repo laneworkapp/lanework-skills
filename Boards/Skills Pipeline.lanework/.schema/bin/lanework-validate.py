@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# lanework-validate v5
+# lanework-validate v6
 """lanework-validate — a board, or one index.md, checked against the schema set beside this script.
 
     python3 .schema/bin/lanework-validate.py <path> [<path> ...]
@@ -1392,6 +1392,8 @@ def validate_document(index_path, kind, is_board_root, display_path, validator, 
     check_schema_version(document, display_path, is_board_root, report)
     if not trusted:
         check_kind(document, kind, display_path, report)
+    if kind == "comment":
+        check_ask(document, display_path, report)
     return document
 
 
@@ -1443,6 +1445,84 @@ def check_kind(document, expected, path, report):
         return
     report.findings.append(Finding(path, "kind-placement", "#/kind", "#/kind",
                                    "kind is `%s` where this position says `%s`" % (written, expected)))
+
+
+# MARK: - The `ask` key (Schema/1/ASK.md)
+
+# The label grammar and the text grammar, spelled once; the schema's `ask` definition carries the same two
+# patterns (`$` is the end of the string only, see `pattern_matches`).
+ASK_LABEL_PATTERN = re.compile(r"^[A-Za-z](?:[^:\r\n]{0,22}[^:\s])?\Z")
+ASK_TEXT_PATTERN = re.compile(r"^[^\r\n]*\S[^\r\n]*\Z")
+
+
+def ask_problems(ask):
+    """A comment's `ask` value against the rules `ASK.md` states, as `(reason code, instance locator,
+    message)` triples, one per distinct fault. The codes are the fixed list in `ASK.md`; the conformance
+    vectors under `Schema/1/ask-vectors/` expect them by name. The schema (`common.json#/$defs/ask`) says what
+    its keywords can; this says everything, so a code never depends on which keyword happened to fire."""
+    problems = []
+    if not isinstance(ask, dict):
+        return [("ask-not-a-mapping", "#/ask", "`ask` is %s, not a mapping" % json_type(ask))]
+    if "for" not in ask:
+        problems.append(("ask-for-missing", "#/ask/for", "`ask` names nobody: it has no `for`"))
+    else:
+        target = ask["for"]
+        if isinstance(target, list):
+            if not target:
+                problems.append(("ask-for-empty", "#/ask/for", "`for` is an empty list"))
+            elif not all(isinstance(item, str) and item.strip() for item in target):
+                problems.append(("ask-for-invalid", "#/ask/for", "every handle in `for` must be a non-blank string"))
+        elif not (isinstance(target, str) and target.strip()):
+            problems.append(("ask-for-invalid", "#/ask/for", "`for` must be a non-blank string or a list of them"))
+    options = ask.get("options")
+    if "options" not in ask or options == []:
+        return problems
+    if not isinstance(options, list):
+        problems.append(("ask-options-not-a-list", "#/ask/options", "`options` must be a list"))
+        return problems
+    if len(options) == 1:
+        problems.append(("ask-options-one", "#/ask/options", "one option is not a choice: write none, or two or more"))
+    seen = {}
+    for index, option in enumerate(options):
+        here = "#/ask/options/%d" % index
+        if not isinstance(option, dict):
+            problems.append(("ask-option-not-a-mapping", here, "an option must be a mapping `{label, text}`"))
+            continue
+        if "label" not in option:
+            problems.append(("ask-label-missing", here + "/label", "an option needs a `label`"))
+        else:
+            label = option["label"]
+            if not isinstance(label, str):
+                problems.append(("ask-label-not-a-string", here + "/label",
+                                 "a label is a string; YAML read this one as %s (write it quoted)" % json_type(label)))
+            elif ASK_LABEL_PATTERN.search(label) is None:
+                problems.append(("ask-label-invalid", here + "/label",
+                                 "a label starts with an ASCII letter, holds no colon or line break, has no padding and is at most 24 characters"))
+            else:
+                seen.setdefault(label.lower(), []).append(index)
+        if "text" not in option:
+            problems.append(("ask-text-missing", here + "/text", "an option needs a `text`"))
+        else:
+            text = option["text"]
+            if not isinstance(text, str):
+                problems.append(("ask-text-not-a-string", here + "/text",
+                                 "text is a string; YAML read this one as %s (write it double-quoted)" % json_type(text)))
+            elif ASK_TEXT_PATTERN.search(text) is None:
+                problems.append(("ask-text-invalid", here + "/text", "text is one non-empty line"))
+    for key in sorted(seen):
+        if len(seen[key]) > 1:
+            problems.append(("ask-label-duplicate", "#/ask/options/%d/label" % seen[key][1],
+                             "labels %s differ only in case" % ", ".join("#%d" % i for i in seen[key])))
+    return problems
+
+
+def check_ask(document, path, report):
+    """A comment is a question if and only if it carries `ask`; one that does is checked whole, and a
+    document with no `ask` key is never touched by this rule."""
+    if "ask" not in document:
+        return
+    for code, instance, message in ask_problems(document["ask"]):
+        report.findings.append(Finding(path, code, "#/properties/ask", instance, message))
 
 
 def check_blob_name(folder, index_display, document, report):

@@ -1,4 +1,4 @@
-<!-- lanework-heal-catalog v9 — the board heal's rule catalog, written into .schema/ by the Lanework app. Don't edit it here: it is rewritten whenever the app ships a newer one. -->
+<!-- lanework-heal-catalog v10 — the board heal's rule catalog, written into .schema/ by the Lanework app. Don't edit it here: it is rewritten whenever the app ships a newer one. -->
 
 # The heal catalog
 
@@ -37,8 +37,8 @@ with the board's format.
 - **A dropped fact gets a record first.** A rule marked *drops a fact* posts a
   comment on the card before the file is rewritten, quoting what went. It is
   signed by whoever runs the heal: `healer` when the app runs it, your own
-  name when you run the script. Never sign `board`, `healer`, `shortcuts` or
-  `tracker` yourself.
+  name when you run the script. Never sign `anyone`, `board`, `healer`,
+  `shortcuts` or `tracker` yourself.
 - **No thread, no drop.** A board or a lane has no comments, so where a rule
   would drop a fact from one (the board's own settings included), that value
   is left as written and reported as a `skip`, for you to fix by hand. The
@@ -55,12 +55,23 @@ with the board's format.
   value a closed kind doesn't list, keeps every byte of its stamps (H13).
 - **Never walked**: `.trash/`, `comments/.draft`, `comments/.trash` and
   `relations/.trash`. A card's live relations are walked like its comments.
+- **Never through a link.** A lane, card, comment, attachment or relation
+  folder that is a symbolic link, wherever it points (inside the board too),
+  or whose real path is outside the board's, is never read or written: the
+  same holds for an `index.md` that is a link and for an `attachments`,
+  `comments` or `relations` folder that is one. Each is named on its own
+  `skip` line, and the rest of the board heals. A repair that would drop a
+  value on a card whose `comments` folder is such a link is left as written
+  (skip), since no record can be posted. A board opened through a link of its
+  own heals as usual: what counts is where its folders really are.
 - **Only what needs repair.** A file no rule changes is never rewritten. A
   rewritten list or mapping comes back in the writer's compact form, and a
   comment on its key line stays on that line.
 - **Idempotent.** A second `--apply` straight after the first finds nothing,
   and a run interrupted after its records and before its files posts no
-  record twice when it is run again.
+  record twice when it is run again, even by another copy of the script: a
+  record that differs only in the script name its last line names is the
+  same record.
 
 **Order.** In each document the rules run in id order, each on the previous
 one's output. H20 is the one rule that reads several files at once: it runs

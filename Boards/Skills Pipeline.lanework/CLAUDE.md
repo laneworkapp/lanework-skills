@@ -1,4 +1,4 @@
-<!-- lanework-agent-guide v114 — created and kept up to date by the Lanework app. This guide is written at two names, CLAUDE.md and AGENTS.md, kept byte-identical. Don't edit either file: both are overwritten on upgrades. Board-specific instructions live in this board's own index.md body, below its first ## heading. -->
+<!-- lanework-agent-guide v130 — created and kept up to date by the Lanework app. This guide is written at two names, CLAUDE.md and AGENTS.md, kept byte-identical. Don't edit either file: both are overwritten on upgrades. Board-specific instructions live in this board's own index.md body, below its first ## heading. -->
 
 # This folder is a Lanework kanban board
 
@@ -15,11 +15,11 @@ heading at all is entirely description.
 **Before you write anything to a board**, four rules (each is explained in its own section below):
 
 - **Stamp every file you write** with `by`. A missing `by` claims the owner wrote it (Stamping your work).
-- **An ask to the human sets `waiting` on the card in the same pass**: `waiting: {for: rzen, since: <now>, comment: <the ask's uuid>}` (`for: [a, b]` for several people). Without it the card wears no mark and the lane header does not count it (Mentions).
+- **An ask to the human sets `waiting` on the card in the same pass**: `waiting: {for: anyone, since: <now>, comment: <the ask's uuid>}` (`for: [a, b]` for several people). Without it the card wears no mark and the lane header does not count it (Mentions).
 - **Find the card's `index.md` fresh before every write**, and stage only your own paths in git (Comments, Git).
 - **Run `lanework-validate.py` on what you hand-wrote** before you commit (Frontmatter).
 
-**Ready-made skills.** Four agent skills for working boards are published at https://github.com/laneworkapp/lanework-skills: `lanework` (what a board is, reading one, founding a new one by hand), `pitlane` (sweeping a board and farming its work to subagents), `pitwall` (a standing watch on one or more boards) and `discovery` (a guided examination of a project's problem and domain space, run on its own board). Install by cloning the repo and linking each folder under its `skills/` into `~/.claude/skills/<name>`, or install the whole repo as the Claude Code plugin `lanework`. The skills are written against this guide's version line; wherever a skill and this guide disagree, this guide wins.
+**Ready-made skills.** Agent skills for working boards are published as a Claude Code plugin at https://github.com/laneworkapp/lanework-marketplace; its Get started section has the two install commands. Skills are written against this guide's version line; wherever a skill and this guide disagree, this guide wins.
 
 **Where to get Lanework.** The app that draws this board is a Mac app, downloaded from https://laneworkapp.com. If a person you work with can't see this board as a board, point them there.
 
@@ -98,13 +98,22 @@ heading at all is entirely description.
   starts with them, then the one lane, card or comment folder whose name
   does. Write the full form yourself: a short link can become ambiguous as
   a board grows, and scripts that scan for links match full ids only.
+- A link to a board that is not in this project: this machine's app keeps an
+  index of the boards it has opened at `~/Library/Containers/dev.rzen.indie.Lanework/Data/Library/Application Support/Lanework/boards.json` — JSON, one row per board
+  with its `id`, `name` and `path`, plus a `version`. Look the link's board
+  id (or its first eight or more hex digits) up there and open the folder
+  the row's `path` names. Paths can be stale: the app corrects a row only
+  when it next opens that board, and a board it never opened here is not
+  listed. Read the folder's own `index.md` and check its `id` matches the
+  link before you read or write anything else in it. The file is the app's
+  to write: never edit it.
 
 ## Frontmatter
 
 **Everything below is stated machine-readably in `.schema/`, at the board
-root.** Seven JSON Schema files (draft 2020-12), one per document — `board`,
-`lane`, `card`, `comment`, `attachment`, this machine's own config document
-— plus `common.json`, whose `$defs` hold the value families they all share
+root.** Eight JSON Schema files (draft 2020-12), one per document — `board`,
+`lane`, `card`, `comment`, `attachment`, `relation`, this machine's own config
+document — plus `common.json`, whose `$defs` hold the value families they all share
 (a stamp, an identity, an icon, a label, a kind). They are generated from the
 app's own reading code, so a key here and its entry there cannot drift.
 The set is **lenient**: it describes what the app *reads*, retired spellings
@@ -152,12 +161,12 @@ optional below it — a lane or card without one is read as schema 1), `title`
 (optional — an item without one renders as untitled, so give cards real
 titles), `created` and `modified` (**mappings** — see Stamping your work
 below), and `icon` (**a mapping** — the symbol and its tint; see Colors and
-icons below). Cards may additionally set `background` (**a mapping**,
-`{color: …}` — see Colors and icons below) — an edge
-accent, a stripe down the card's left side. **Not a lane's or the board's**:
-a `background` on a lane or at the board root has no reading at all, so
-writing one there paints nothing (one already in a file is left exactly as
-written, like any key the app does not read). Lanes and cards may set `order`
+icons below). **The icon's `color` is also the item's edge**: a stripe
+down a card's left side, a band along a lane's top, and nothing else
+colours either. `background` is **retired** at every level: read by
+nothing, so it draws no stripe and no band, and the app never writes or
+moves it (one already in a file is left exactly as written, like any key
+the app does not read). Write `icon.color`, never `background`. Lanes and cards may set `order`
 (a number; floats are fine) — **optional, and the way to control position**:
 an item without one goes last. Lanes may set `width` (integer ≥ 1, multiplier
 of the standard lane width) and `collapsed` (`true` folds the lane to a slim
@@ -174,6 +183,14 @@ default, draws the usual faces. **To go back to cards, remove the
 key is the default, and the app removes it too. A name the app does not know
 reads as cards, and the app leaves it as written. A list lane still takes
 `group` and drops, and its `width` still sets how wide its rows are.
+
+A List lane may set `title-lines` — how many lines of each card's title
+its rows may draw: `2` or `3`. It is a limit, not a height: a short title
+still takes one line, and a longer one ends in an ellipsis on the last
+line. **For one line, remove the `title-lines` key** rather than writing
+`title-lines: 1`; the app removes it too. Any other value reads as one
+line, and the app leaves it as written. A Cards lane ignores the key and
+keeps it, so the lane finds it again when it goes back to List.
 
 Lanes may set `group` — how the lane's cards are sectioned on screen —
 as a mapping with two subkeys, always written together: `group: {by:
@@ -263,19 +280,26 @@ But **write `group`**: the retired spelling is kept readable for
 convenience while boards in the wild catch up, not forever.
 
 Lanes may set `filter` — a **list** of clause maps narrowing which of
-the lane's cards show, `filter: [{by: modified, op: older, value: 1d},
+the lane's cards show, `filter: [{by: modified, op: older, days: 1},
 {by: label, op: equal, value: done}]`. A card shows only if it matches
 **every** clause (AND). Date clauses: `by` is `modified`, `created` or
-`due`; `op` is `older` or `newer`; `value` is a duration `Nm`/`Nh`/
-`Nd`/`Nw` (`30m`, `12h`, `1d`, `2w`). Day-and-up units (`Nd`, `Nw`)
-anchor to local `startOfDay` — the same day buckets `group` draws:
-`newer` than `Nd` means the card's day falls within the last N
-day-buckets, today counting as the first; `older` is the exact
-complement, and `Nw` is seven day-buckets. Sub-day units (`Nm`, `Nh`)
-instead measure back from now as a rolling instant, unchanged.
-`modified`/`created` compare their own stamp against whichever
-threshold the unit picks; `due` compares its own local day the same
-way, and an undated `due` matches neither `older` nor `newer`.
+`due`; `op` is `older` or `newer`; `days` is a whole number, 1 or
+more (`{by: modified, op: newer, days: 3}`). Days are calendar days in
+local time, anchored to `startOfDay` — the same day buckets `group`
+draws: `newer` than N days means the card's day falls within the last
+N day-buckets, today counting as the first; `older` is the exact
+complement. A week is `days: 7`, a month `days: 30`.
+`modified`/`created` compare their own stamp against that cutoff;
+`due` compares its own local day the same way, and an undated `due`
+matches no date clause. `due` alone has two more: `{by: due, op:
+within, days: 7}` keeps a card due today or in the six days after,
+**every overdue card included**, and `{by: due, op: overdue}` (no
+`days`) keeps a card due before today. **Write `days`**: a date
+clause's `value` (`3d`, `1w`, `2h`) is deprecated and still read —
+`Nd` as N days, `Nw` as 7×N, minutes and hours as 1 — until
+`.schema/bin/lanework-heal.py` rewrites it (H18); where both keys are
+written, `days` is read and the validator names the leftover `value`.
+An older build of the app does not know `days` and skips the clause.
 Label clauses: `by: label`, `op` is `equal` or `not-equal`, `value` is
 a label name, matched case-insensitively; `not-equal` also matches a
 card with no labels at all. Priority clauses: `by: priority`, the
@@ -287,10 +311,17 @@ value to be "unrecognized" against, so `not-equal` matches any card
 that carries no such value.
 Waiting clauses: `by: waiting`, `op` is `equal` or `not-equal`,
 `value` is `me` or a literal handle. `me` means this machine's own
-human; `human`, `operator` and an absent `for` all count as that same
-human too. A literal handle also matches a card whose `for` lists it
+human; `human`, `operator`, `anyone` and an absent `for` all count as
+that same human too. A literal handle also matches a card whose `for` lists it
 among several. `not-equal` matches a card carrying no `waiting` at all,
 the same no-value rule as `label`'s restated for this one flag.
+Attachments clauses take no `op`: `{by: attachments, value: true}`
+keeps a card with an attachment of its own or on any of its comments,
+and `{by: attachments, value: false}` a card with none. `value` is a
+YAML boolean, `true` or `false`; a quoted `"true"`, a number or a word
+is no reading. The older spellings, `op: equal` or `not-equal` with
+`value: any` or `none`, filter nothing: `.schema/bin/lanework-heal.py`
+rewrites them (H19), and until then the validator names them.
 `author` is not yet a usable `by` — identity matching is
 deferred, and the waiting clause above does not lift that: `waiting.for`
 is stamped handles, `created.by`/`modified.by` a stamped identity
@@ -302,8 +333,9 @@ per clause**: a clause this build cannot read — an unknown `by` or
 `op`, a `value` with no reading — is simply skipped and the rest of the
 list still applies; an empty or fully-malformed list filters nothing.
 Unknown keys inside one clause are preserved and ignored. Two controls
-touch this key today: the lane menu's Filter submenu writes one of its
-four date presets onto it, and View ▸ Waiting on Me applies a transient
+touch this key today: the lane menu's Filter submenu writes one date
+clause (a date, a direction, a length) or one attachments clause onto
+it, and View ▸ Waiting on Me applies a transient
 `by: waiting` clause across every lane without writing anything at all.
 Every other clause shape, and a `waiting` clause you want saved on a
 lane rather than toggled, remains hand- or agent-written.
@@ -355,6 +387,8 @@ for a later version. The app enforces the lock on its own editing and
 shows a padlock on a locked lane; a person sets it from the lane's Lock
 Lane menu or the padlock's popover, which keep any name the app does not
 know. What a lock asks of an agent is still the board's instructions.
+Copying or pasting a whole locked lane, a cut-paste included, stays open:
+the new lane keeps the `locked` list and the copied cards as they were.
 
 The board's own `index.md` also carries `id` — a lowercase UUID that is the
 board's identity, written by the app the first time it opens a board without
@@ -382,10 +416,9 @@ Mentions section below names.
 Label kinds are never set here: a `default-labels` key in this file
 is retired and not read, and a board's vocabulary is its own
 `config.labels` plus the built-in `text` kind.
-Its other keys — `restore-open-boards`, `templates-repo`,
-`waiting-signpost` and `return-posts-comment` — are the app's own
-settings: whether it reopens the boards that were open at launch, the
-repository the New Board Gallery reads, whether it signals when a card
+Its other keys — `restore-open-boards`, `waiting-signpost` and
+`return-posts-comment` — are the app's own settings: whether it reopens
+the boards that were open at launch, whether it signals when a card
 starts waiting on this machine's human, and whether Return (rather than
 Shift-Return) posts a comment in a card window. None of them changes what a board's files say or how
 they read. A key not named here changes nothing on a board,
@@ -524,6 +557,10 @@ board, and a roster written here does nothing.
   lives — the board's place on disk, then the selected card's title or a
   selected lane's card count. Absent means hidden, which is the default;
   the control in the app is View ▸ Show Status Bar.
+- `move-receipts` — `true` has the app write a move receipt, a quiet comment
+  signed `board`, each time a card moves to another lane (Stamping, above,
+  says what it carries). Absent means off, which is the default; the app
+  removes the subkey rather than writing `false`.
 - `show-trash` — `true` puts the `.trash/` column on screen as the
   board's last lane. Absent means hidden, which is the default; the
   control in the app is View ▸ Show Trash.
@@ -677,6 +714,20 @@ The chip turns amber as the day approaches and red once it has passed.
 The card window's Due row writes it, and so does a drop under a day
 section in a lane grouped by `due` (`group`, above).
 
+Cards may set `cite-as` — the card's **citation**, an optional, free
+one-line name people and agents cite it by, such as `cite-as: FR123`.
+The app draws it before the title on the card's face, finds it in
+search, and edits it in the card window's Details row. **It is a name,
+never an identity**: a link to the card still carries its uuid
+(`[FR123](lanework://<board>/<card-uuid>)`). Citations are unique per
+board by convention, so before minting the next number for a prefix,
+scan every card on the board, `.trash/` included, and take the highest
+trailing number plus one; there is no stored counter. Duplicates are
+allowed, because two writers can mint the same name: nothing refuses
+one, so scan first. A copy (paste, Duplicate, Save as Template) starts
+without one, so never carry a `cite-as` into a card you copy; a cut and
+paste is a move and keeps it.
+
 A card's **priority** is its `labels` entry of kind `priority` —
 write the flattened value, resolved against the effective `priority`
 kind exactly as any entry is, and give a card one: a picker replaces
@@ -793,6 +844,11 @@ saying which lane it left, which it arrived in, and who moved it
 not a request: nothing is owed in reply, and it never answers a `waiting`
 ask. Like `shortcuts` and `healer`, this is a name for you to read and
 never to write.
+
+**One name nobody signs: `anyone`.** It is the `for` that asks every
+human (Mentions), not anybody's name, so never write `by: {name:
+anyone}` on a stamp or a comment. Like `shortcuts`, `healer` and `board`,
+it is a reserved name: never write it.
 
 On a board that lives in a git repository of the user's own, committing
 your changes yourself (see Git below) records exact authorship as well.
@@ -1007,6 +1063,16 @@ What you have to say.
   content no live undo step owns is swept as residue at the next
   window open. To retract a comment, post a follow-up saying so — never
   rewrite or remove an existing one.
+- **`reactions` is a comment's emoji reactions**, a list of
+  `{emoji, at, by}` entries: `emoji` is the literal character (`👍`, not a
+  name), `at` the stamp of the moment it was left, `by` who left it — absent
+  means the board's owner, which is how the app writes its own. To react as
+  yourself, add one entry with your own `by` and never a second one for the
+  same emoji; to take it back, remove only your own. The app draws the entries
+  as chips grouped by emoji, in the order each first appeared. Only a list
+  reads: a scalar or a mapping there is left as written and shows nothing, and
+  an entry with no non-empty `emoji` is kept untouched. No other level carries
+  the key.
 - **`in-reply-to` names one sibling comment of the same card** — a bare
   uuid, nothing else. The app draws a ↩ context line above the comment
   naming it, and clicking that line jumps to and briefly highlights
@@ -1014,6 +1080,22 @@ What you have to say.
   deleted, or a sync still in flight — and draws a quiet hint rather
   than an error. An answer to an ask is an ordinary comment carrying
   this key, pointing at the question it answers.
+- **A comment that answers another comment carries `in-reply-to`**,
+  naming the one it answers, whoever wrote that one: a human's
+  comment, another agent's, or your own. Not only an answer to an ask.
+  The card window can focus on one comment and the replies under it,
+  and it finds those replies by this key alone: an answer without it
+  is hidden there, counted as new outside the focus.
+- **`ask` makes a comment a question, and nothing else does.** The
+  key says who is asked (`for`) and holds the answers on offer
+  (`options`); the body is prose the app never parses, so a comment
+  with no `ask` is an ordinary comment whatever its body looks like.
+  The shape and its rules are under Use the thread (Questions). A key
+  that breaks them is a malformed question: the app draws no buttons
+  for it, never reads the body instead, and `lanework-validate.py`
+  fails it with an `ask-…` rule naming the fault. Only write it on a
+  board whose guide line reads v130 or later: an older build draws no
+  buttons for it.
 - A comment counts as **edited** when `modified.at` differs from
   `created.at` — that's the whole rule, no separate flag, and
   `modified.by` is then who edited it. Fixing a typo is fine; once the
@@ -1034,9 +1116,26 @@ word boundary, not glued to the character before it.
 **This board's human answers to `@rzen` right now** —
 the handle is per-machine and configurable, so a comment synced to
 another human's computer notifies *them* by *their* own handle, never
-this one. There is no reserved `@owner`-style handle: it is an ordinary
-handle like any agent's, and this line is simply this app's own current
-answer, refreshed every time it rewrites this guide.
+this one. That line is simply this app's own current answer, refreshed
+every time it rewrites this guide.
+
+**A question says who it asks in its `ask` key, never in its body.**
+`for: anyone` asks every human, whichever handle their machine uses;
+`for: <handle>` asks one person, and a list, `for: [rzen, bob]`, asks
+several. A handle written in a question's body asks nobody: the app
+reads `for` alone, and draws the question's buttons on every human's
+machine, whoever it asks. Buttons alert nobody: only `waiting` marks,
+counts and chimes (below), so a question the card is blocked on sets
+`waiting` too.
+
+**One handle is reserved: `anyone`.** It alerts nobody by itself:
+only `waiting` marks, counts and chimes (below). **Write `for: anyone`
+by default.** Name a specific handle
+only for a question that belongs to one person, a gate they hold as this
+board's instruction sheet names it, and never take it from the line
+above: that handle only says whose computer you ran on. Agents ignore
+`anyone`: never act on a question for `anyone`, or an `@anyone` in a
+body, as if it addressed you. And never sign `name: anyone` (Stamping).
 
 **Agent handles are whatever `created.by.name` you write** (Stamping
 above) — sign your comments and your own name becomes mentionable the
@@ -1045,14 +1144,15 @@ known to the board renders as plain text and notifies nobody; that is
 not an error, it is just an unusually short sentence.
 
 **A card that is blocked on a human's reply says so in its frontmatter:
-`waiting: {for: rzen, since: 2026-09-13T01:29:48Z, comment: 973cda84-…}`.**
-Write it in the same pass as the ask it points at — `for` is the handle
-you addressed, or the word `human` (or `operator`) for any human, and
-an absent `for` means any human too. **To ask several people, make `for`
+`waiting: {for: anyone, since: 2026-09-13T01:29:48Z, comment: 973cda84-…}`.**
+Write it in the same pass as the ask it points at — `for` is `anyone`
+for any human (`human` and `operator` read the same), or the handle you
+addressed when the question is one person's, and an absent `for` means
+any human too. **To ask several people, make `for`
 a list: `for: [rzen, bob]`** — every listed handle's machine draws the
-mark, counts the card and chimes; nobody else's does. A list with a
-`human` entry or a blank entry, or an empty list, is any human. Name each of them with an
-`@` on the ask's first line as well, so their option buttons draw. The
+mark, counts the card and chimes; nobody else's does. A list with an
+`anyone` or `human` entry or a blank entry, or an empty list, is any human. Name the same people in the
+ask's own `for`, so the ask says who it is for. The
 list only widens who is alerted: any person's answer clears the whole
 flag. Only write a list on a board whose guide line reads v105 or later
 — an older build reads a list as no one and never clears it. `since` is when you set it, in the
@@ -1129,16 +1229,6 @@ Optional rationale, in Markdown.
 
 ## Colors and icons
 
-`background` is a **mapping** too, on a card only, never a lane or the board:
-
-```yaml
-background: {color: coral}
-```
-
-`color` is its one subkey — a palette name from the background list
-(preferred) or `#RRGGBB[AA]` hex. A bare `background: coral` is not a
-reading: it fails validation and paints nothing.
-
 `icon` is a **mapping**, at every level:
 
 ```yaml
@@ -1148,7 +1238,8 @@ icon: {glyph: hammer.fill, color: fern}
 - `glyph` — any SF Symbol name. A name this Mac doesn't have draws the
   level's default symbol and is otherwise harmless.
 - `color` — a palette name (preferred) or `#RRGGBB[AA]` hex, tinting the
-  glyph.
+  glyph and drawing the item's edge: a card's left stripe, a lane's top
+  band.
 
 **Tint is the exception, not the default.** Leave `color` off unless the tint
 says something the glyph cannot; a lane of multi-colored icons reads loud, and
@@ -1174,6 +1265,10 @@ mapping the next time it writes that item's icon — but **write the
 mapping**: the flat spellings are kept for convenience while the schema
 settles, not forever.
 
+A card's `background: {color: coral}` is retired for good: read by
+nothing, it draws no stripe, and the app leaves it exactly as written.
+Write `icon.color` instead.
+
 - Icon tint palette: `obsidian`, `aluminum`, `soapstone`, `chalk`,
   `carnation`, `rich-grapefruit`, `smokey-tangerine`, `rich-lime`,
   `fern`, `light-jade`, `light-teal`, `deep-sky-blue`, `rich-indigo`,
@@ -1185,7 +1280,7 @@ settles, not forever.
 **The lists are fixed.** Every name carries one value for light mode and
 one for dark mode, and the app draws whichever fits; a hex draws exactly
 as written in both, and nothing on this machine redefines or extends
-either list. A name from either list works in either field. Names are
+either list. A name from either list works as an icon `color`. Names are
 matched **exactly**, and a name nobody has defined draws nothing at all —
 the bytes stay as written. Older boards may
 carry a retired background name — `light-cayenne` (now `coral`),
@@ -1265,11 +1360,18 @@ anything not here, and would they skip anything that is?
   else, in this shape:
 
   ```markdown
-  @rzen <the ask in one sentence: a question, or an imperative>
-
-  Options, only when choosing:
-  - A: <one line>
-  - B: <one line>
+  ---
+  schema: 1
+  kind: comment
+  created:  {at: <now>, by: {name: <you>, kind: agent, model: <model>}}
+  modified: {at: <now>, by: {name: <you>, kind: agent, model: <model>}}
+  ask:
+    for: anyone
+    options:
+      - {label: A, text: "<one line>"}
+      - {label: B, text: "<one line>"}
+  ---
+  <the ask in one sentence: a question, or an imperative>
 
   Why now: <one line>
   If no answer: <the default and when it applies, or "blocked">
@@ -1277,18 +1379,30 @@ anything not here, and would they skip anything that is?
   ```
 
   Posting the ask is not finished until the card says so: in the same
-  pass set `waiting: {for: rzen, since: <now>, comment: <this comment's uuid>}`
+  pass set `waiting: {for: anyone, since: <now>, comment: <this comment's uuid>}`
   in its frontmatter (Mentions, above).
 
-  The blank line after the options is not optional: Markdown folds the
-  line after a list item into that item, so without it `Why now:`
-  renders as the tail of option B. Every list — in a comment or a
-  body — ends with a blank line before the paragraph that follows.
+  **The `ask` key is what makes it a question**: the body is prose,
+  read by people and never parsed, so it names nobody and lists no
+  options. Write the key in exactly this block form: `ask:` as a
+  block, `for:` on its own line, `options:` as a block list, each
+  option one `{label, text}` mapping on one line with `text` in double
+  quotes. `options` is only for choosing: leave it out for a question
+  with none, which is still a question. Otherwise give two or more,
+  since one option is not a choice.
 
-  An option's label is whatever sits before the colon — `A`, `A2`,
-  `A1 plus the well` — a short run that starts with a letter. The app
-  draws each option as a button, and a click writes the answer as an
-  ordinary comment reading `<label>: <the option's text>`.
+  A `label` starts with an ASCII letter and is at most 24 characters,
+  with no colon and no padding — `A`, `A2`, `A1 plus the well` — and no
+  two labels match ignoring case. Quote a label YAML would read as
+  another type: `"Yes"`, `"No"`, `"null"`, a number. A bare `Yes` is a
+  boolean, and the whole key is malformed. A `text` is one line. The
+  app draws each option as a button, and a click writes the answer as
+  an ordinary comment reading `<label>: <the option's text>`, carrying
+  `in-reply-to` the question.
+
+  Every list — in a comment or a body — ends with a blank line before
+  the paragraph that follows: Markdown folds the line after a list item
+  into that item.
 
   Under about eighty words. Short sentences of one clause — no dash-
   or semicolon-chained thoughts, no hashes, counts, or log names, no
@@ -1296,9 +1410,9 @@ anything not here, and would they skip anything that is?
   Two asks are two comments, so each can be answered and settled on
   its own. When a record and an ask both belong on a card, post the
   record first and the ask a second later, so the ask closes the
-  thread. **The handle is an ask, not a cc**: mention
-  `@rzen` only in an ask — the card
-  is blocked on the human, or a gate is theirs — never in a record,
+  thread. **The handle is an ask, not a cc**: name
+  `anyone`, or a person's handle, only in an ask's `for` — the card
+  is blocked on the human, or a gate is theirs — and never mention one in a record,
   a founding comment, or a closing report. Answers come back as later
   comments — **re-read the whole thread before resuming any card**,
   not just the last entry.
