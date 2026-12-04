@@ -1067,6 +1067,22 @@ hf_settle2() { local mode="$1" B="$T/HF2$1 Discovery.lanework" cid ask f o rc=0 
 hf_settle2 plain; [ "$HFRC" = 0 ] && [ "$HFREC" = 1 ] || { echo "settle-question, CLAUDE.md at 130: want the record in reply to the keyed ask (rc $HFRC, replies $HFREC)"; cat "$T/err.txt"; exit 1; }
 hf_settle2 split; [ "$HFRC" = 0 ] && [ "$HFREC" = 1 ] || { echo "settle-question, CLAUDE.md without a stamp and AGENTS.md at 130: want the record in reply to the keyed ask (rc $HFRC, replies $HFREC)"; cat "$T/err.txt"; exit 1; }
 ok "settle-question reads the gate for newest_ask and the staged lint from the same guide file: at 130 (CLAUDE.md, or AGENTS.md behind an unstamped CLAUDE.md) a newer key-less @ comment is no ask, and the record answers the keyed one"
+# both guide files unreadable (stamp 130) read as older (lib.sh guide_gate); settle-question stages each as an empty file, so the staged lint
+# and newest_ask agree: the newer key-less `@` comment is the newest ask and the record answers it
+if [ "$(id -u)" = 0 ]; then echo "# skip: guide files at mode 000 (running as root reads them)"
+else B="$T/HFU Discovery.lanework"; rc=0; "$SK/discovery/scripts/found-discovery-board.sh" "$B" --model smoke >/dev/null; mkguide "$B" 130; cp "$B/CLAUDE.md" "$B/AGENTS.md"
+  o=$("$SK/discovery/scripts/file-question.sh" "$B" "Pricing" --round 1 --body "$T/q1.md" --model smoke 2>&1); cid=$(head -1 <<<"$o" | sed 's#.*/##'); ask=$(sed -n 's/^ask comment //p' <<<"$o")
+  perl -0pi -e 's/^waiting: [^\n]*\n//m' "$B"/*/"$cid"/index.md
+  nd="$(dirname "$(ls "$B"/*/"$cid"/index.md)")/comments/$(uuidgen | tr A-Z a-z)"; mkdir -p "$nd"
+  printf -- '---\nschema: 1\nkind: comment\ncreated: {at: %s, by: {name: claude, kind: agent, model: x}}\n---\n@anyone Which price?\n\n- A: free\n- B: paid\n- Recap: Explain this in plain terms first\n' "$(date -u -v+1M +%FT%TZ)" > "$nd/index.md"
+  rd="$(dirname "$nd")/$(uuidgen | tr A-Z a-z)"; mkdir -p "$rd"; printf -- '---\nschema: 1\nkind: comment\ncreated: {at: %s}\n---\nRecap: Explain this in plain terms first\n' "$(date -u -v+2M +%FT%TZ)" > "$rd/index.md"
+  chmod 000 "$B/CLAUDE.md" "$B/AGENTS.md"
+  "$SK/discovery/scripts/settle-question.sh" "$B" "$cid" --ruling "$T/r1.md" --record "$T/rec.md" --model smoke >/dev/null 2>"$T/err.txt" || rc=$?
+  chmod 644 "$B/CLAUDE.md" "$B/AGENTS.md"
+  n=$(cat "$B"/*/"$cid"/comments/*/index.md 2>/dev/null | grep -c "^in-reply-to: $(basename "$nd")\$" || true)
+  [ "$rc" = 0 ] && [ "$n" = 1 ] || { echo "settle-question, both guide files unreadable: want the record in reply to the newer key-less @ ask (rc $rc, replies $n)"; cat "$T/err.txt"; exit 1; }
+  ok "settle-question with both guide files unreadable: newest_ask and the staged lint both read the board as older, and the record answers the newer key-less @ ask"
+fi
 # keyed candidates with no UTC stamp beside a live ask: the settle succeeds with nothing on stderr
 B="$T/HF3 Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$B" --model smoke >/dev/null; mkguide "$B" 130
 o=$("$SK/discovery/scripts/file-question.sh" "$B" "Pricing" --round 1 --body "$T/q1.md" --model smoke 2>&1); cid=$(head -1 <<<"$o" | sed 's#.*/##'); ask=$(sed -n 's/^ask comment //p' <<<"$o")
@@ -2069,6 +2085,25 @@ O=$("$SK/discovery/scripts/file-question.sh" "$NGD" "Pricing" --round 1 --body "
 NGDC="$(ls "$NGD"/*/"$(head -1 <<<"$O" | sed 's#.*/##')"/index.md)"; NGDA="$(dirname "$NGDC")/comments/$(sed -n 's/^ask comment //p' <<<"$O")/index.md"
 grep -q "^waiting: {for: anyone, " "$NGDC" && grep -qx '  for: anyone' "$NGDA" && grep -qx 'Is sync free?' "$NGDA" && ! grep -q '^@\|^- \|^Options:' "$NGDA" || { echo "file-question.sh on a board with no guide stamp: want for anyone in waiting and the key"; head -12 "$NGDC"; cat "$NGDA"; exit 1; }
 ok "file-question.sh on a found-discovery-board.sh board with no guide stamp writes the ask key: waiting.for and ask.for are anyone, the body is prose"
+# only a board with no guide file reads as current; a guide file with no readable number, or one that cannot be read, reads as older (lib.sh guide_gate)
+wl() { ( . "$SK/lanework/scripts/lib.sh"; waiting_lists_ok "$1" ); }
+gg3() { local k=false w=false; ! ko "$1" || k=true; ! wl "$1" || w=true; printf '%s %s %s' "$k" "$w" "$(ah "$1")"; }
+nonum() { printf 'no version here\n\n**This board'"'"'s human answers to `@kim` right now**\n' > "$1/CLAUDE.md"; }
+GNN="$T/GNoNumber.lanework"; mkdir -p "$GNN"; nonum "$GNN"
+GSP="$T/GSplit.lanework"; mkguide "$GSP" 130; mv "$GSP/CLAUDE.md" "$GSP/AGENTS.md"; printf 'no version here\n' > "$GSP/CLAUDE.md"
+[ "$(gg3 "$GNONE")" = "true true anyone" ] && [ "$(gg3 "$GNN")" = "false false kim" ] && [ "$(gg3 "$GSP")" = "true true anyone" ] \
+  || { echo "guide gates (key_only_asks waiting_lists_ok ask_handle): no guide file '$(gg3 "$GNONE")', numberless '$(gg3 "$GNN")', AGENTS.md at 130 behind an unstamped CLAUDE.md '$(gg3 "$GSP")'"; exit 1; }
+if [ "$(id -u)" = 0 ]; then echo "# skip: guide files at mode 000 (running as root reads them)"
+else GUR="$T/GUnreadable.lanework"; mkguide "$GUR" 130; cp "$GUR/CLAUDE.md" "$GUR/AGENTS.md"; chmod 000 "$GUR/CLAUDE.md" "$GUR/AGENTS.md"
+  r=$(gg3 "$GUR"); chmod 644 "$GUR/CLAUDE.md" "$GUR/AGENTS.md"
+  [ "$r" = "false false " ] || { echo "guide gates on both guide files at mode 000 (stamp 130): want 'false false ' (no handle), got '$r'"; exit 1; }
+fi
+FQN="$T/FQNoNumber Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$FQN" --model smoke >/dev/null; nonum "$FQN"
+O=$("$SK/discovery/scripts/file-question.sh" "$FQN" "Pricing" --round 1 --body "$T/fq-any.md" --model smoke 2>&1) || { echo "file-question.sh on a numberless guide refused: $O"; exit 1; }
+FC="$(ls "$FQN"/*/"$(head -1 <<<"$O" | sed 's#.*/##')"/index.md)"; FA="$(dirname "$FC")/comments/$(sed -n 's/^ask comment //p' <<<"$O")/index.md"
+grep -q "^waiting: {for: kim, " "$FC" && grep -q "^@kim Is sync free" "$FA" && grep -qx -- '- A: free' "$FA" && ! grep -q '^ask:' "$FA" \
+  || { echo "file-question.sh on a numberless guide: want the old form for kim, no key"; head -12 "$FC"; cat "$FA"; exit 1; }
+ok "guide gates: no guide file reads as current (true, true, anyone); a guide with no readable number, or both guide files unreadable, reads as older (false, false, the guide's handle or none); AGENTS.md's number behind an unstamped CLAUDE.md still wins; file-question.sh on a numberless guide writes the old form for the guide's handle"
 printf '@anyone Is sync free?\n\nOptions:\n- A: free\n- B: paid\n- Recap: Explain this in plain terms first\n' > "$T/fq-oldask.md"
 rc=0; O=$("$SK/discovery/scripts/file-question.sh" "$FQ" "Old" --round 1 --body "$T/fq-any.md" --ask "$T/fq-oldask.md" --model smoke 2>&1) || rc=$?
 [ "$rc" = 1 ] && grep -q '^body-shape: ' <<<"$O" && [ "$S0" = "$(sum "$FQ")" ] || { echo "file-question --ask with an old-form body at the gate: rc $rc, $O"; exit 1; }
@@ -2812,6 +2847,23 @@ for g in 100 104 105 110 129 130 none; do GB="$T/GateList$g.lanework"; GU=$(gbd 
   fi
 done
 ok "post-ask.sh with two --for handles refuses below WAITING_LIST_GUIDE (v100 and v104: exit 1, nothing written, 'one handle, or anyone'; one --for still posts) and writes the list at v105, v110, v129, v130 and with no guide stamp"
+# a guide file with no readable number reads as older (lib.sh guide_gate): each refusal words the guide (lib.sh guide_words), never an empty number;
+# the list refusal names the older build as the one that misreads a list
+noempty() { ! grep -qE "(line|board's) is ([^0-9]|\$)" "$1"; }
+GN="$T/GateNoNumber.lanework"; GU=$(gbd "$GN"); printf 'no version here\n\n**This board'"'"'s human answers to `@kim` right now**\n' > "$GN/CLAUDE.md"; G0=$(sum "$GN"); rc=0
+"$PC" "$GN" "$GU" --body "$T/gate-q.md" --ask "$T/gate-k.yml" --model smoke >"$T/gate-out.txt" 2>"$T/gate-err.txt" || rc=$?
+[ "$rc" = 1 ] && [ ! -s "$T/gate-out.txt" ] && [ "$G0" = "$(sum "$GN")" ] && [ "$(grep -c . "$T/gate-err.txt")" = 1 ] && grep -q 'guide has no readable version number' "$T/gate-err.txt" && noempty "$T/gate-err.txt" \
+  || { echo "post-comment --ask on a numberless guide: want exit 1, nothing written, one line saying the guide has no readable version number (rc $rc)"; cat "$T/gate-out.txt" "$T/gate-err.txt"; exit 1; }
+rc=$(gl "$GN" "$GU" --for kim --for lee)
+[ "$rc" = 1 ] && [ "$G0" = "$(sum "$GN")" ] && grep -q 'older build' "$T/gate-err.txt" && grep -q 'guide has no readable version number' "$T/gate-err.txt" && grep -q 'one handle, or anyone' "$T/gate-err.txt" && noempty "$T/gate-err.txt" \
+  || { echo "post-ask --for kim --for lee on a numberless guide: want exit 1, nothing written, the older build and no readable version number named (rc $rc)"; cat "$T/gate-out.txt" "$T/gate-err.txt"; exit 1; }
+rc=$(gl "$GN" "$GU" --for kim); GA=$(ls "$GN"/*/"$GU"/comments/"$(cat "$T/gate-out.txt")"/index.md 2>/dev/null || true)
+[ "$rc" = 0 ] && grep -q '^waiting: {for: kim, ' "$GN"/*/"$GU"/index.md && [ -n "$GA" ] && ! grep -q '^ask:' "$GA" && grep -q '^@kim Which store' "$GA" \
+  || { echo "post-ask --for kim on a numberless guide: want the old form, no key (rc $rc)"; cat "$T/gate-err.txt" ${GA:+"$GA"}; exit 1; }
+GO="$T/GateOlder100.lanework"; GU=$(gbd "$GO"); mkguide "$GO" 100; G0=$(sum "$GO"); rc=$(gl "$GO" "$GU" --for kim --for lee)
+[ "$rc" = 1 ] && [ "$G0" = "$(sum "$GO")" ] && grep -q 'older build' "$T/gate-err.txt" && grep -q 'guide line is 100' "$T/gate-err.txt" && grep -q 'one handle, or anyone' "$T/gate-err.txt" \
+  || { echo "post-ask --for kim --for lee on a v100 board: want exit 1, nothing written, the older build and guide line 100 named (rc $rc)"; cat "$T/gate-out.txt" "$T/gate-err.txt"; exit 1; }
+ok "a numberless guide reads as older: post-comment.sh --ask refuses in one line naming no readable version number, post-ask.sh with two --for refuses naming the older build and the unreadable number, one --for writes the old form; at v100 the list refusal names the older build and guide line 100; no refusal prints an empty number"
 
 # post-comment: the stamp stays near the clock, the card is found by its index.md, the same-second check is a check
 S6=$(sum "$PB")
