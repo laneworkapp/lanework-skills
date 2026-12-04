@@ -10,7 +10,8 @@ The single source for what `scripts/migrate-asks.py` does. Python 3, standard li
 - **The question mark alone is not converted** (ruling): two or more options, a `?` on line 1, and no opening handle, no `@anyone` on line 1 and no `Options:` line. It is most often a record with a bullet list. `skip` line, "reads as a question by its question mark alone: check by hand", file untouched. With an `Options:` line the same body converts.
 - Lines are split on `\n` alone, as the app did, so on a CRLF body the CR stays on its line while it is read: `Options:\r` is not an `Options:` line, a `\r`-only line is not blank, `- A: \r` has non-empty text. A CR never reaches the key: a trailing CR is cut from label and text when writing, and an option whose text is then empty makes the comment a `skip` ("empty once its line ending is removed"). For the blank-line collapse a `\r`-only line counts as blank.
 - A file with a byte-order mark is a `skip`: the app refuses it at load.
-- Known differences from the app's reader, accepted and not seen on real boards: label length is counted in code points that are not marks, not graphemes; handle characters use Python's letter and digit classes, not Swift's; a label whose first letter is a decomposed accented one is accepted here and refused by Swift; the boundary before `@` is read per code point, so `café@anyone` is a mention here.
+- A label whose second code point joins the first into one grapheme (a combining mark, ZWJ or ZWNJ, an emoji modifier) is no option, as in the app, where the first character was not ASCII.
+- Known differences from the app's reader, accepted and not seen on real boards: handle characters use Python's letter and digit classes, not Swift's; the boundary before `@` is read per code point, so `café@anyone` is a mention here.
 - A CR anywhere else in an option line (a lone CR inside a label or text) makes the comment a `skip`. A broken symlink to a lane, card or comment folder is a `skip` too.
 - A named handle in the middle of line 1 is not read: the app read it only for the one viewer it named.
 
@@ -24,6 +25,8 @@ The single source for what `scripts/migrate-asks.py` does. Python 3, standard li
 | no options, opens with a named handle, nothing points at it | left alone, no output |
 | exactly one option | read as no options; the option line stays |
 | two labels equal ignoring case | untouched, `skip` line |
+| the key built would be malformed (`ask_problems` from `work/scripts/ask-key.py`: blank or all-space text, a label over 24 characters, and so on) | untouched, `skip` line naming the codes |
+| read as a question, and an option-shaped line has a non-ASCII label over 24 by this script's count (the app counted graphemes, so it may have been an option) | untouched, `skip` line: "an option label the old app may have counted differently" |
 | already has an `ask` key, or no question | untouched, no output |
 
 - **`for`**: every mention that opens line 1, contiguous (only spaces or tabs between them), lower-cased, repeats dropped. None, or `anyone` among them → `anyone`. One → scalar, several → list. `@kim, @sam` stops at the comma: `kim` only.

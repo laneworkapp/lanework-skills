@@ -3786,6 +3786,13 @@ done
 ok "migrate-asks.py: every skip case prints a skip line naming its comment and the reason, a comment it leaves alone prints nothing, the board is named once first, and the count line counts the skips"
 validate "$T/mg/Migrate.lanework" >/dev/null || { echo "migrated board fails the validator"; exit 1; }
 ok "migrate-asks.py: the migrated board passes the board validator (block-form ask: for, options as flow maps with quoted text)"
+# every comment it converted is a well-formed ask (the one copy of the rule, work/scripts/ask-key.py)
+MGN=0; MGBAD=""
+while IFS= read -r mgl; do mgp="${mgl#convert }"; mgp="${mgp%%: *}"; MGN=$((MGN + 1))
+  python3 -I -B "$SK/work/scripts/ask-key.py" check "$T/mg/Migrate.lanework/$mgp" >/dev/null 2>&1 || MGBAD="$MGBAD $mgp"
+done < <(grep '^convert ' "$T/mg/run.out")
+[ "$MGN" = "$(grep -c '^convert ' "$T/mg/run.out")" ] && [ "$MGN" -ge 1 ] && [ -z "$MGBAD" ] || { echo "migrate: converted comments failing ask-key.py check (of $MGN):$MGBAD"; exit 1; }
+ok "migrate-asks.py: ask-key.py check passes on every one of the $MGN comments it converted"
 D1=$(mg_digest "$T/mg/Migrate.lanework"); DO1=$(mg_digest "$T/mg/Odd.lanework")
 "$MA" "$T/mg/Migrate.lanework" >"$T/mg/again.out"; "$MA" "$T/mg/Odd.lanework" >"$T/mg/again2.out"
 [ "$D1" = "$(mg_digest "$T/mg/Migrate.lanework")" ] && [ "$DO1" = "$(mg_digest "$T/mg/Odd.lanework")" ] && ! grep -q '^convert ' "$T/mg/again.out" "$T/mg/again2.out" \

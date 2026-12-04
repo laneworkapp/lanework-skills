@@ -38,7 +38,7 @@ Every script that writes to a board also leaves a small signature file in it, so
 | `discovery` | 14 | 510 | 3,044 |
 | `plan` | 9 | 467 | 2,926 |
 | `merge` | 2 | 379 | 2,547 |
-| `migrate` | 2 | 492 | 1,556 |
+| `migrate` | 2 | 492 | 1,637 |
 | `heal` | 2 | 311 | 905 |
 | `import` | 2 | 406 | 880 |
 
@@ -140,8 +140,8 @@ Measured with `wc -w` on 2026-10-10 (`plan` on 2026-11-23, `import` on 2026-11-2
 | file | words |
 |---|---|
 | `SKILL.md` | 492 |
-| `references/rules.md` | 1,064 |
-| **total** | **1,556** |
+| `references/rules.md` | 1,145 |
+| **total** | **1,637** |
 
 #### `heal`
 

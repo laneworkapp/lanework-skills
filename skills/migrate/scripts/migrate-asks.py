@@ -22,6 +22,7 @@ key_only_asks, so the number lives there; no readable stamp passes; no override:
 git repo and a comment it would rewrite has uncommitted changes (--force overrides). A dry run never refuses: it prints its plan and notes
 the guide or the dirty files on stderr and exits 0.
 """
+import importlib.util
 import json
 import os
 import re
@@ -120,14 +121,30 @@ def label_len(label):
     return sum(1 for c in label if not unicodedata.category(c).startswith("M"))
 
 
+def joins_first(label):
+    """True when the label's second code point joins its first into one grapheme (a mark, ZWJ or ZWNJ, an emoji modifier): the old
+    app's `first.isASCII` saw that cluster, not the ASCII letter."""
+    if len(label) < 2:
+        return False
+    c = label[1]
+    return unicodedata.category(c).startswith("M") or c in "\u200c\u200d" or "\U0001f3fb" <= c <= "\U0001f3ff"
+
+
 def is_option_label(label):
-    if not label or not (label[0].isascii() and label[0].isalpha()):
+    if not label or not (label[0].isascii() and label[0].isalpha()) or joins_first(label):
         return False
     return label_len(label) <= MAX_LABEL and ":" not in label
 
 
+def doubtful_label(label):
+    """A non-ASCII label that only fails on length by this script's count: the old app counted clusters, so it may have been an option."""
+    return (bool(label) and label[0].isascii() and label[0].isalpha() and not joins_first(label) and ":" not in label
+            and not label.isascii() and label_len(label) > MAX_LABEL)
+
+
 def parse_option(line):
-    """`<ws>- <label>: <text>` on one physical line, or None."""
+    """`<ws>- <label>: <text>` on one physical line: (label, text), or ("doubtful", label) for an option-shaped line whose label may
+    have been one to the old app (doubtful_label), or None."""
     rest = line.lstrip(" \t")
     if not rest.startswith("- "):
         return None
@@ -136,6 +153,8 @@ def parse_option(line):
     if k < 0:
         return None
     label, text = rest[:k], rest[k + 2:]
+    if text != "" and doubtful_label(label):
+        return "doubtful", label
     if not is_option_label(label) or text == "":
         return None
     return label, text
@@ -144,7 +163,7 @@ def parse_option(line):
 def read_old(lines):
     """Port of the old readers over the body split on "\\n" alone, so a CR stays on its line as in the app. Returns None when
     there is no non-blank line, else a dict: first (index), opening (the contiguous opening mention tokens), options
-    [(index, label, text)], markers (indexes of `Options:` lines above the first option), question (any old reading),
+    [(index, label, text)], doubtful (indexes of option-shaped lines with a doubtful label), markers (indexes of `Options:` lines above the first option), question (any old reading),
     strong (a reading other than the bare question mark)."""
     i = 0
     while i < len(lines) and is_blank(lines[i]):
@@ -162,7 +181,7 @@ def read_old(lines):
     anyone_anywhere = any(fold(t[2]) == ANYONE for t in toks)
     strong = bool(opening) or anyone_anywhere
     reads_as_question = strong or "?" in first
-    options, markers = [], []
+    options, markers, doubtful = [], [], []
     j = i + 1
     while j < len(lines):
         line = lines[j]
@@ -170,13 +189,15 @@ def read_old(lines):
         if any(t.startswith(p) for p in TAIL_PREFIXES):
             break
         opt = parse_option(line)
-        if opt:
+        if opt and opt[0] == "doubtful":
+            doubtful.append(j)
+        elif opt:
             options.append((j, opt[0], opt[1]))
         elif not options and t == "Options:":
             markers.append(j)
             reads_as_question = strong = True
         j += 1
-    return {"first": i, "opening": opening, "options": options, "markers": markers, "question": reads_as_question, "strong": strong}
+    return {"first": i, "opening": opening, "options": options, "doubtful": doubtful, "markers": markers, "question": reads_as_question, "strong": strong}
 
 
 # ---------------------------------------------------------------- the new form
@@ -266,6 +287,8 @@ def convert(raw, comment_uuid, waiting):
     if old is None:
         return None
     opening, options = old["opening"], old["options"]
+    if old["question"] and old["doubtful"] and len(options) + len(old["doubtful"]) >= 2:
+        raise Skip("an option label the old app may have counted differently: fix by hand")
     handles = list(dict.fromkeys(fold(t[2]) for t in opening))
     anyone = ANYONE in handles
     if len(options) >= 2 and old["question"]:
@@ -289,6 +312,10 @@ def convert(raw, comment_uuid, waiting):
             return None
         what = "ask with no options for %s" % (ANYONE if anyone else ", ".join(handles))
     for_list = [ANYONE] if (anyone or not handles) else handles
+    codes = ASK_PROBLEMS({"for": for_list[0] if len(for_list) == 1 else for_list,
+                          "options": [{"label": l, "text": t} for l, t in kept]})
+    if codes:
+        raise Skip("the key would be malformed (%s): fix by hand" % ", ".join(dict.fromkeys(c[0] for c in codes)))
     new_lines = ask_lines(for_list, kept)
 
     # body: the opening handles leave line 1, the options and the Options: lines go, a doubled blank collapses
@@ -407,6 +434,22 @@ def write_atomic(path, data):
         raise
 
 
+ASK_KEY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "work", "scripts", "ask-key.py")
+ASK_PROBLEMS = None
+
+
+def load_ask_problems():
+    """`ask_problems` from work/scripts/ask-key.py, the one copy of the rule for a well-formed key, loaded by path; None when it cannot be."""
+    sys.dont_write_bytecode = True   # no __pycache__ in work's folder
+    try:
+        spec = importlib.util.spec_from_file_location("ask_key", ASK_KEY)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.ask_problems
+    except (OSError, ImportError, AttributeError, SyntaxError):
+        return None
+
+
 LIB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "lanework", "scripts", "lib.sh")
 
 
@@ -442,6 +485,11 @@ def main(argv):
     if board is None:
         print("usage: " + USAGE, file=sys.stderr)
         return 2
+    global ASK_PROBLEMS
+    ASK_PROBLEMS = load_ask_problems()
+    if ASK_PROBLEMS is None:
+        print("migrate-asks.py: cannot load work/scripts/ask-key.py (skills are installed side by side): %s" % os.path.normpath(ASK_KEY), file=sys.stderr)
+        return 1
     shown = board
     board = os.path.abspath(board)
     if not os.path.isfile(os.path.join(board, "index.md")):
