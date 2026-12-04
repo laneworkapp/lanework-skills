@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "migrate turns some working questions into malformed ones"
-order: 12288
+order: 159744
 labels: [{text: "migrate", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:09:01Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "plugin audit"}}
-modified: {at: 2026-12-04T00:57:25Z}
+modified: {at: 2026-12-04T12:00:00Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
 ---
 This card stops `migrate-asks.py` from turning a working old-form question into a malformed `ask` key or silently changing its options.
 
