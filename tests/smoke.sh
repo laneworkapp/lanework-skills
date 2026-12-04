@@ -3361,6 +3361,19 @@ rlv() { bash -c 'source "$1"; "$2" "$3" "$4"' _ "$SK/lanework/scripts/lib.sh" "$
 [ "$(rlv fm_title "$RLS/$RL1/index.md")" = second ] && [ "$(rlv fm_title "$RLS/$RL4/index.md")" = "Last folded over two" ] && [ "$(rlv card_ref "$RLS/$RL1/index.md")" = second ] \
   || { echo "fm_title/card_ref on duplicated titles: [$(rlv fm_title "$RLS/$RL1/index.md")] [$(rlv fm_title "$RLS/$RL4/index.md")] [$(rlv card_ref "$RLS/$RL1/index.md")]"; exit 1; }
 ok "lib.sh: fm_last reads the last order line and fm_value still the first; fm_title and card_ref read the last title, a folded one whole"
+# a valid card whose LAST title and cite-as are not strings (a number): read-board.sh and arm-pass.sh print the same, the last one (red on the first-wins fallback)
+RL5=a1a00005-0000-4000-8000-000000000005; rlcard "$RLS/$RL5" $'title: Real\ncite-as: Q1\ncite-as: 7\ntitle: 2027\norder: 50'
+validate "$RLB" >/dev/null || { echo "the non-string duplicate fixture does not validate"; exit 1; }
+RLN=$("$RBS" "$RLB" | grep -E "  \[${RL5:0:8}\]\$" | sed -E 's/^ +[0-9.]+ +//; s/  \[[0-9a-f]{8}\]$//'); RLP=$("$SK/watch/scripts/arm-pass.sh" "$RLB" | awk -F'\t' -v c="$RL5" '$3 == c { print $5; exit }')
+[ "$RLN" = "7: 2027" ] && [ "$RLP" = 2027 ] || { echo "non-string last title and cite-as: read-board.sh [$RLN] (want '7: 2027'), arm-pass.sh [$RLP] (want 2027)"; exit 1; }
+ok "read-board.sh and arm-pass.sh: a card whose last title and last cite-as are numbers print the last title (2027), read-board.sh with the last cite-as (7)"
+# coverage for arm-pass.sh's other two order reads: a lane written with two order lines sorts by the last in both scripts; two Approved cards whose duplicated order flips the pick
+RLAL=$(dirname "$(lane_of "$RLB" Approved)"); perl -pi -e 's/^order: 4096$/order: 9000\norder: 100/' "$RLAL/index.md"
+rlcard "$RLAL/a1b00001-0000-4000-8000-000000000001" $'title: P1\norder: 1\norder: 100'; rlcard "$RLAL/a1b00002-0000-4000-8000-000000000002" $'title: P2\norder: 50'
+validate "$RLB" >/dev/null || { echo "the duplicate lane and pick fixture does not validate"; exit 1; }
+RLL=$("$RBS" "$RLB" | grep '^== ' | sed -E 's/ \(order.*//; s/^== //' | tr '\n' '|'); RLX=$("$SK/watch/scripts/arm-pass.sh" "$RLB" | awk -F'\t' '$1 == "arm" { printf "%s/%s|", $4, $5 }')
+[ "${RLL#Approved|}" != "$RLL" ] && [ "${RLX#Approved/P2|}" != "$RLX" ] || { echo "duplicate lane order and Approved pick: read-board.sh lanes [$RLL] (want Approved first), arm-pass.sh arm rows [$RLX] (want Approved/P2 first)"; exit 1; }
+ok "a lane written with two order lines sorts by the last in read-board.sh and arm-pass.sh, and a duplicated order flips arm-pass.sh's Approved pick to the card the last lines rank first (coverage: green before the fix too)"
 # read-board.sh without its parser: python3 off the path, heal-board.py missing: one stderr line naming it, nothing on stdout, exit 2 (not 127 or a traceback)
 RBN="$T/rb-nopy"; mkdir -p "$RBN/bin"
 for t in dirname sed awk tr cat perl grep basename; do ln -s "$(command -v $t)" "$RBN/bin/$t"; done
