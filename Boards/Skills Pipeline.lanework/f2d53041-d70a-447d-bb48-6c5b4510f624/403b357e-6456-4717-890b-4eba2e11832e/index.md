@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "read-board.sh fails silently without python3 or heal-board.py"
-order: 9216
+order: 29696
 labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T07:49:30Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T11:10:13Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-04T11:48:47Z}
 ---
 `read-board.sh` says in one stderr line what is missing when `python3` or `heal-board.py` cannot be run, and exits 2 instead of 127 or 1.
 

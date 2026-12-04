@@ -2,14 +2,14 @@
 schema: 1
 kind: card
 title: "A guide with no readable number, or unreadable guide files, reads as current"
-order: 1024
+order: 21504
 labels:
   - {text: "lanework", kind: {type: "skill", text: "Skill"}}
   - {text: "work", kind: {type: "skill", text: "Skill"}}
   - {text: "discovery", kind: {type: "skill", text: "Skill"}}
   - {text: "migrate", kind: {type: "skill", text: "Skill"}}
 created:  {at: 2026-12-04T10:02:00Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T11:10:04Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-04T11:48:47Z}
 ---
 A board whose guide file exists but gives no version number, or cannot be read, stops reading as the current guide; only a board with no guide file at all keeps that reading.
 

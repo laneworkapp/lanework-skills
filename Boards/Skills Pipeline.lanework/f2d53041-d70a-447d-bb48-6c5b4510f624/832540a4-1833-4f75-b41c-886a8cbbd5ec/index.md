@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "The merge case no-driver control stopped once in a parallel smoke run and passed alone"
-order: 7168
+order: 27648
 labels: [{text: "repo", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T10:02:01Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T11:10:11Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-04T11:48:47Z}
 ---
 The no-driver control in `tests/merge-case.sh` says why it stopped, and a merge that fails for any reason other than a content conflict stops at the merge, not at the control.
 

@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "migrate-asks refuses with a guide line of ? and the wrong remedy when lib.sh cannot be read"
-order: 4096
+order: 24576
 labels: [{text: "migrate", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T10:01:58Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T11:10:08Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-04T11:48:47Z}
 ---
 `migrate-asks.py` says what is wrong when it cannot check the guide: an unreadable `lib.sh` is reported as a missing library, and only a board really below the gate is sent to the app.
 

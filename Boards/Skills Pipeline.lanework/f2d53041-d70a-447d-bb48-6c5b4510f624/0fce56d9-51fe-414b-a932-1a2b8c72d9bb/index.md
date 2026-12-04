@@ -2,13 +2,13 @@
 schema: 1
 kind: card
 title: "Answer kind read as not the owner's in block-form comment and digit-key shapes, and with Unicode spaces"
-order: 3072
+order: 23552
 labels:
   - {text: "watch", kind: {type: "skill", text: "Skill"}}
   - {text: "work", kind: {type: "skill", text: "Skill"}}
   - {text: "lanework", kind: {type: "skill", text: "Skill"}}
 created:  {at: 2026-12-04T06:58:28Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T11:10:06Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-04T11:48:47Z}
 ---
 `arm-pass.sh` and `lint-waiting-clears.sh` read a comment author's `kind` through one shared function, so a hand-written `kind: human` is the person's in every shape the app reads it, in any locale.
 

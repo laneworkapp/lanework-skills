@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "The merge comment for a lost question reads oddly, names no stamps, and equal stamps are unruled"
-order: 8192
+order: 28672
 labels: [{text: "merge", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T06:07:36Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T11:10:12Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-04T11:48:47Z}
 ---
 The merge comment for a lost question reads like its sibling lines and names both edits' stamps, and the merge rules say that on equal stamps ours keeps the key.
 

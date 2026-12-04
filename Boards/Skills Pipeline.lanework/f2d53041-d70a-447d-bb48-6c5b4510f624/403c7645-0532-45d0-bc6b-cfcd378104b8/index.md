@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "Heal passes and the read disagree on a plain title with a space before a number sign"
-order: 10240
+order: 30720
 labels: [{text: "heal", kind: {type: "skill", text: "Skill"}}, {text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T05:17:28Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T11:10:15Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-04T11:48:47Z}
 ---
 The heal's descriptor pass reads a plain lane title with a space before a number sign, and a title that is only a comment, the way YAML does, and says what it read, so it no longer sits beside the data-repair pass's "quote it by hand" with no word of how the two fit.
 

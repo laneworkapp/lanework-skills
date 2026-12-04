@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "arm-pass reads the wrong session from a block-form by map, so it disagrees with lint-leases on a merge comment"
-order: 6144
+order: 26624
 labels: [{text: "watch", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T10:56:40Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T11:10:10Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-04T11:48:47Z}
 ---
 `arm-pass.sh` reads the same `created.by` values from a block-form map as `lint-leases.sh` does, so the two agree on a merge comment and on an app comment whatever the key order.
 

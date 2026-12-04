@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "The merge-comment smoke cases pass on a prefix match and skip the real-then-merge order"
-order: 5120
+order: 25600
 labels: [{text: "watch", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T10:56:41Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T11:10:09Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-04T11:48:47Z}
 ---
 The merge-comment smoke cases go red on a prefix, substring or case-folded match of the session, and cover a real session's comment before a merge comment; the same build carries the `arm-pass.sh` parse fix of [ed717d37](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/ed717d37-4525-436b-ab5a-f8c6b7ab6f61).
 
