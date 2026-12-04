@@ -7,7 +7,8 @@ Who's on a coding campaign, how they talk, and how hard the reviewer pushes. Whe
 | role | count | spawned by | lives until | writes code | heavy builds | worktree | stamps `by.name` | tier |
 |---|---|---|---|---|---|---|---|---|
 | **lead** | 1, the main session | the user | campaign end | no | no | **creates and removes all** | `claude` | the session's |
-| **fixer** | 1 per card | lead, at dispatch | its card closes | yes | in a granted slot | works in its own | `fixer` | `tiers.md`, sonnet default |
+| **counsel** | 1 per card, only under a lead below the top tier (`counsel.md`) | lead, before dispatch | its card closes | no | no | none | `counsel` | top (`tiers.md`) |
+| **fixer** | 1 per card | lead, at dispatch | its card closes | yes | in a granted slot | works in its own | `fixer` | `tiers.md`, sonnet default, or the counsel record's |
 | **reviewer** | 1 per branch, kept across rounds | lead, on Phase-2 | its branch merges | no | no | none; adversarial: a scratch one at the merge-base | `reviewer` | § Review stance |
 | **proposal reviewer** | not defined yet | | | | | | | |
 
@@ -29,7 +30,7 @@ Set by the lead at reviewer dispatch, automatically. **Adversarial** when any ho
 - Phase-1 UNCERTAINTY isn't "none"
 - Phase-2 blast radius differs from Phase-1's expected
 - the diff touches concurrency, a migration or persisted data, deletion, or auth / security
-- the card body or board sheet asks for it
+- the card body, the board sheet or the counsel record asks for it
 
 The reviewer prompt names the stance and the trigger that set it.
 

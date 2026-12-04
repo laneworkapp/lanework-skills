@@ -50,6 +50,7 @@ Always before, or alongside, farming. Per board: what waits on the human (gates,
 
 - Execution leaves the main session. Synthesis, review of agent output, and every judgment-call board write stay.
 - The farming session stakes each card before farming it (`lanework/scripts/lease.sh`, rules in `lanework/references/writes.md` § Lease), and releases it in the card's closing write. The subagent never stakes.
+- Session below the top tier → counsel before each hand-off (`counsel.md`).
 - Tier: `tiers.md`. Prompt: `templates/farmed-prompt.md`.
 - Workflow-scale orchestration needs the user's explicit opt-in. A handful of Agent-tool subagents doesn't. Enough parallel work for a workflow → say so and ask.
 - Substantial coding (≥2 independent Approved cards, or review independence matters) → a build team, `team.md`. Below that, work the card directly.

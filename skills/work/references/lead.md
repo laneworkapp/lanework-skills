@@ -1,11 +1,12 @@
 # Lead
 
-The main session. Orchestrate, own every worktree, grant slots, merge, close cards, cross-post, tear down. Write no code. Roster, channels, review stance: `team.md`.
+The main session. Orchestrate, own every worktree, grant slots, merge, close cards, cross-post, tear down. Write no code. Roster, channels, review stance: `team.md`. Below the top tier, the calls here (order, tier, stance, rulings) come from counsel: `counsel.md`.
 
 ## Cycle
 
 ```
-lead creates a worktree on a new branch, starts the card (lease, Active, START: one call), hands it off
+lead consults counsel when below the top tier: a recusal, or the decision record on the thread (counsel.md)
+  -> lead creates a worktree on a new branch, starts the card (lease, Active, START: one call), hands it off
   -> fixer reads the thread whole, posts its plan, writes the test, records FAIL-BEFORE, fixes
   -> fixer sends Phase-1 (= slot request, with pre-registered verification)
   -> lead grants a slot
@@ -36,7 +37,7 @@ git -C <repo> worktree add -b <slug> .claude/worktrees/<slug> origin/main       
 ```
 
 - **The lead is the session that holds the lease.** Start each card before the fixer gets its worktree, in one call: `scripts/start-card.sh <board> <card-uuid> --comment <START file> --model m --session <label>` stakes the lease, moves the card into the working lane (Active; already there: no move) and posts the START (`writing.md` § START). From Approved only, or a re-start in Active. Never stake and move apart: a card worked unleased is what `scripts/lint-leases.sh` reports. Exit 1 = refused (held by another session, the wrong lane, or the move or record failed: the card goes back, a lease the call made is released), exit 3 = lost. Lease rules, and the two-minute block over a lapsed lease: `lanework/references/writes.md` § Lease. Release it on the closing record: `scripts/post-comment.sh` with `--release`. Exit 1 after that comment landed = the release failed: run `lanework/scripts/lease.sh release <board> <card-uuid> --model m`, never repost. The fixer's plan: a record under this lease (`writing.md` § START).
-- **Fixer prompt** = `templates/farmed-prompt.md` + the worktree's absolute path + the branch + `fixer.md` + both phase-report templates. Tier: `tiers.md`.
+- **Fixer prompt** = `templates/farmed-prompt.md` + the worktree's absolute path + the branch + `fixer.md` + both phase-report templates. Tier: `tiers.md`, or the counsel record's.
 - **Reviewer**, on Phase-2 arrival: prompt = card path + branch + both phase reports + `reviewer.md` + the stance and its trigger (`team.md` § Review stance). Tier per stance.
 - **Adversarial** → also a scratch worktree at the merge-base, its path in the prompt:
   `git -C <repo> worktree add --detach .claude/worktrees/<slug>-review $(git -C <repo> merge-base main <slug>)`
@@ -80,7 +81,7 @@ After merging:
 
 ## Tear down
 
-- Reviewer: when its branch merges. Fixer: when its card closes. Structured shutdown request; prose terminates nothing.
+- Reviewer: when its branch merges. Fixer and counsel: when the card closes. Structured shutdown request; prose terminates nothing.
 - **Acknowledged ≠ exited.** Audit at campaign end: `ps -eo pid,etime,rss,command | grep '[-]-agent-'`, filtered to this session's agents. Other sessions' agents aren't yours.
 - Memory held by a dead agent → kill the dead one. Never shut down a working agent instead: it once lost a finished reviewer's verdict.
 - **Never remove a live agent's worktree.** Confirm it's gone, then `git -C <repo> worktree remove`: the fixer's after merge, the scratch one after the verdict. Delete the merged branch.
@@ -88,6 +89,6 @@ After merging:
 ## Disagreements
 
 - The fixer measured it and the lead recalled it → the ruling is usually wrong. **Evidence over seniority**: label claims per E13 (`evidence.md`).
-- **BLOCKING findings still open after round 2**: the lead rules on the labels, and records the ruling on the thread. Fix it (the fixer once more; the reviewer re-checks only that finding), accept it as a limitation, or split it into its own card.
+- **BLOCKING findings still open after round 2**: the lead rules on the labels (below the top tier: counsel does, `counsel.md` § Back), and the ruling is recorded on the thread. Fix it (the fixer once more; the reviewer re-checks only that finding), accept it as a limitation, or split it into its own card.
 - Retractions → durable artifact (E11).
 - **Escalate to the user** when the disagreement is scope or priority, not fact, or when two green branches made main red. Never settle scope by picking one.

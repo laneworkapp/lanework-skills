@@ -1,5 +1,35 @@
 **December 2026**
 
+Version 0.15.0: A session running on a cheaper model can now hand each card's key decisions to a counsel on your strongest model, which posts them on the card or steps aside when the work is low stakes.
+
+Questions asked on a board the app has not opened yet now get their buttons.
+
+Merging a board no longer loses a question's options when both sides edited it: the version that lost is kept in the merge comment.
+
+Migrating old questions now skips any it cannot convert cleanly, and says so, instead of leaving one without buttons.
+
+Moving or labelling a card no longer fails because of a retired key the card already carried.
+
+Asking a question on a board whose guide is too old for it is now refused with a line saying why.
+
+Lane and card titles written with quotes, escapes or over two lines are now read the way the app reads them.
+
+Reading a large board now takes seconds instead of minutes.
+
+The watch now reacts when a board's sheet, a lane's description or the guide is edited, and no longer misses two quick edits to the same file.
+
+A card that carries a merge comment is no longer reported as worked without a lease.
+
+Your answer to a question is now recognised however its `kind` is capitalised.
+
+Labelling a card now tidies stale and duplicate labels already on it.
+
+Heal's dry run now says where it will add a sentence, and no longer skips a lane whose title line ends in a comment.
+
+Imported Trello comments no longer show as edited, and a stray carriage return no longer breaks an import.
+
+Scripts no longer clear a card's waiting mark on their own, except when a discovery question is settled.
+
 Version 0.14.0: Healing a board no longer follows symbolic links inside it or changes anything through one, and names each link it skips.
 
 A heal begun by the app's healer and finished by the skill's, or the reverse, now leaves one record on the card, not two.

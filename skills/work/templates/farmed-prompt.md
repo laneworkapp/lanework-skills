@@ -5,7 +5,7 @@ Every farmed task's prompt carries all of these. A farmed agent reads only what 
 ```
 Card: <absolute path to the card folder>
 Board: <absolute path to the .lanework folder>
-Before acting: read <board>/CLAUDE.md, the board index.md body, the lane bodies, and the card's whole thread (cat, never head).
+Before acting: read <board>/CLAUDE.md, the board index.md body, the lane bodies, and the card's whole thread (cat, never head). A COUNSEL record on it binds: depart from it only by reporting back (work/references/counsel.md).
 Stamp every write with `by` (guide § Stamping your work): name <role>, kind agent, model <tier>; every timestamp from the clock when you write (`date -u +%FT%TZ`), never typed
 Board write rules: <skills>/lanework/references/writes.md
 Lease: held by this session on the card until <until>, renewed by its timer | none: the session holds no lease; writes pass as today
