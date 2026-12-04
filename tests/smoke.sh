@@ -252,13 +252,13 @@ PE() { CLAUDE_CODE_SESSION_ID=S-plan CLAUDE_PID="$PSP" TMPDIR="$PT" LEASE_TEST_S
 fixture_sentinel() {
   if [ -n "${SENT_TS:-}" ]; then return 0; fi
 # sentinel card for the lints: sent_card <lane dir> <card folder> [comment folder suffix] writes a card every lint finds something in, so a silent run
-# on a board that holds it proves the lint read the cards: a modified.at 10 minutes ahead (lint-stamps), an agent ask with no waiting (lint-waiting-clears
+# on a board that holds it proves the lint read the cards: a modified.at 10 minutes ahead (lint-stamps), an agent ask with no waiting, keyed so it is a question on a board with no guide stamp too (lint-waiting-clears
 # NO-QUOTE), a START with a session (lint-leases: one leased card). sent_check <script> <board as given> <lane dir as given> <card folder> [suffix]: the
 # lint's run on <board> (rc UR, stdout UO, stderr UE, from unr_run) must be exactly that card's findings, nothing else.
 SENT_TS=$(date -u -v+600S +%FT%TZ); SENT_ASK=f0000000-0000-4000-8000-00000000000a; SENT_START=f0000000-0000-4000-8000-00000000000b
 sent_card() { local d="$1/$2" x="${3:-}"; mkdir -p "$d/comments/$SENT_ASK$x" "$d/comments/$SENT_START$x"
   printf -- '---\nschema: 1\nkind: card\ntitle: "Sentinel"\norder: 1024\ncreated: {at: 2026-11-01T00:00:00Z, by: {name: kim, kind: human}}\nmodified: {at: %s, by: {name: kim, kind: human}}\n---\nBody.\n' "$SENT_TS" > "$d/index.md"
-  printf -- '---\nschema: 1\nkind: comment\ncreated: {at: 2026-11-17T10:00:00Z, by: {name: claude, kind: agent, model: smoke}}\n---\n@anyone Which route?\n' > "$d/comments/$SENT_ASK$x/index.md"
+  printf -- '---\nschema: 1\nkind: comment\ncreated: {at: 2026-11-17T10:00:00Z, by: {name: claude, kind: agent, model: smoke}}\nask:\n  for: anyone\n  options:\n    - {label: A, text: "x"}\n    - {label: B, text: "y"}\n---\nWhich route?\n' > "$d/comments/$SENT_ASK$x/index.md"
   printf -- '---\nschema: 1\nkind: comment\ncreated: {at: 2026-11-17T10:00:05Z, by: {name: claude, kind: agent, model: smoke, session: "S-sent"}}\n---\nSTART: sentinel\n' > "$d/comments/$SENT_START$x/index.md"; }
 esc() ( . "$SK/lanework/scripts/lib.sh"; show_name "$1" )   # the escaped form a lint prints for a name (lanework/scripts/lib.sh show_name)
 sent_check() { local want x="${5:-}"
@@ -2646,7 +2646,7 @@ rm -rf "$NL/$SOH"
 # an ask id holding a backslash, answered by an agent record in-reply-to it: still QUOTED (ids match as written, only the print is escaped)
 BA='f9100000-0000-4000-8000-000000000009\x'; sent_card "$NL" f9100000-0000-4000-8000-0000000000aa; rm -rf "$NL"/f9100000-0000-4000-8000-0000000000aa/comments/*
 mkdir -p "$NL/f9100000-0000-4000-8000-0000000000aa/comments/$BA" "$NL/f9100000-0000-4000-8000-0000000000aa/comments/rep1"
-printf -- '---\nschema: 1\nkind: comment\ncreated: {at: 2026-11-17T10:00:00Z, by: {name: claude, kind: agent, model: smoke}}\n---\n@anyone Which route?\n' > "$NL/f9100000-0000-4000-8000-0000000000aa/comments/$BA/index.md"
+printf -- '---\nschema: 1\nkind: comment\ncreated: {at: 2026-11-17T10:00:00Z, by: {name: claude, kind: agent, model: smoke}}\nask:\n  for: anyone\n  options:\n    - {label: A, text: "x"}\n    - {label: B, text: "y"}\n---\nWhich route?\n' > "$NL/f9100000-0000-4000-8000-0000000000aa/comments/$BA/index.md"
 printf -- '---\nschema: 1\nkind: comment\nin-reply-to: %s\ncreated: {at: 2026-11-17T10:00:05Z, by: {name: claude, kind: agent, model: smoke}}\n---\n**Owner ruled.**\n\n> A.\n\n**Given**: chat, 2026-11-17\n' "$BA" > "$NL/f9100000-0000-4000-8000-0000000000aa/comments/rep1/index.md"
 unr_run "$WL" "$NB"; [ "$UO" = "QUOTED f9100000-0000-4000-8000-0000000000aa f9100000-0000-4000-8000-000000000009\\\\x"$'\n'"QUOTED 1, NO-QUOTE 0" ] && [ "$UR" = 0 ] || unr_fail "lint-waiting-clears: an ask id with a backslash, quoted in reply, want QUOTED with the id printed escaped"
 rm -rf "$NL/f9100000-0000-4000-8000-0000000000aa"
