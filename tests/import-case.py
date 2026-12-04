@@ -308,6 +308,31 @@ def main():
     need("1 uploaded attachments not fetched" in out and "always left out: members" in out, "trello summary lacks the left-out lines:\n" + out)
     compare(o, "trello.csv", update)
     must_be_valid(o, "trello default")
+    rows = list(csv.reader(io.StringIO(open(os.path.join(o, "board.csv"), newline="").read(), newline="")))
+    head = rows[0]
+    dated = [dict(zip(head, r)) for r in rows[1:] if r[0] == "comment" and r[head.index("created")]]
+    need(dated and all(r.get("modified") and r["modified"] == r["created"] for r in dated),
+         "a dated Trello comment row must carry modified equal to created (else the app shows it as edited): %s" % dated)
+    print("ok - every dated Trello comment row carries modified equal to created")
+
+    # line endings in cells: a lone \r or \r\n becomes \n, so every Python quotes the cell and the app reads one cell
+    cr = os.path.join(SCRATCH, "cr.json")
+    json.dump({"id": "b1", "name": "CR", "lists": [{"id": "l1", "name": "L", "closed": False, "pos": 1}],
+               "cards": [{"id": "c1", "idList": "l1", "name": "C", "desc": "first\rsecond", "closed": False, "pos": 1,
+                          "idLabels": [], "labels": [], "idChecklists": [], "attachments": []}],
+               "actions": [{"id": "a1", "type": "commentCard", "date": "2026-11-01T10:00:00.000Z",
+                            "memberCreator": {"fullName": "Ada"}, "data": {"text": "a\r\nb", "card": {"id": "c1"}}}]},
+              open(cr, "w"))
+    o = os.path.join(SCRATCH, "tcr")
+    rc, out, err = run_main(trello, [cr, "--out", o], fetch=forbidden)
+    need(rc == 0, "trello carriage-return run failed: rc %s %s" % (rc, err))
+    raw = open(os.path.join(o, "board.csv"), "rb").read()
+    need(b"\r" not in raw, "board.csv holds a carriage return byte: %r" % raw)
+    rows = list(csv.reader(io.StringIO(raw.decode("utf-8"), newline="")))
+    need(len(rows) == 5, "carriage-return board: want 5 rows (header, board, lane, card, comment), got %d" % len(rows))
+    need(rows[3][rows[0].index("body")] == "first\nsecond", "card body read back as %r" % rows[3][rows[0].index("body")])
+    need(rows[4][rows[0].index("body")] == "**Ada**\n\na\nb", "comment body read back as %r" % rows[4][rows[0].index("body")])
+    must_be_valid(o, "trello carriage returns")
 
     # Trello, with --include-archived
     o = os.path.join(SCRATCH, "t2")
