@@ -3758,7 +3758,7 @@ mg_digest() { (cd "$1" && find . -name .git -prune -o -type f -print0 | sort -z 
 # mg_check <board> <odd board>: every case holds exactly its after.md (or its before.md where it has none), every modified line unchanged
 mg_check() { local c k dest
   for c in "$FX"/*/; do c="${c%/}"; k=$(basename "$c"); dest="$1"; [ ! -e "$c/odd" ] || dest="$2"
-    cmp -s "$c/after.md" "$(mg_path "$dest" "$k")" || { echo "migrate case $k: not its after.md"; diff <(cat -A "$c/after.md") <(cat -A "$(mg_path "$dest" "$k")") | head -20; return 1; }
+    cmp -s "$c/after.md" "$(mg_path "$dest" "$k")" || { echo "migrate case $k: not its after.md"; diff <(cat -vet "$c/after.md") <(cat -vet "$(mg_path "$dest" "$k")") | head -20; return 1; }
     [ "$(grep -a '^modified:' "$c/before.md")" = "$(grep -a '^modified:' "$(mg_path "$dest" "$k")")" ] || { echo "migrate case $k: modified restamped"; return 1; }
   done; }
 mg_build "$T/mg/Migrate.lanework" "$T/mg/Odd.lanework"
@@ -3855,6 +3855,12 @@ for L in $BOM_LOCALES; do
   for s in "$MB"/Migrate.lanework/*/*/index.md.saved; do cmp -s "$s" "${s%.saved}" || { echo "migrate-asks.py wrote a marked card ($L): ${s%.saved}"; exit 1; }; done
 done
 ok "migrate-asks.py reads a card's waiting through a byte-order mark: every waiting case still becomes its after.md, the marked card untouched (C and UTF-8)"
+# mg_check's failure line, exercised on a green run: a changed case on a scratch copy prints a diff with `$` line ends, never cat's usage text
+MCB="$T/mg/check-copy/Migrate.lanework"; mkdir -p "$T/mg/check-copy"; cp -R "$T/mg/Migrate.lanework" "$MCB"
+printf 'changed\there\n' >> "$(mg_path "$MCB" named_opts)"; rc=0; mco=$(mg_check "$MCB" "$T/mg/Odd.lanework" 2>&1) || rc=$?
+{ [ "$rc" = 1 ] && grep -q '^migrate case named_opts: not its after.md' <<<"$mco" && grep -qF 'changed^Ihere$' <<<"$mco" && ! grep -q 'illegal option' <<<"$mco"; } \
+  || { echo "mg_check on a changed case: want rc 1, the case line, a diff with ^I and \$ line ends, no cat usage text (rc $rc)"; printf '%s\n' "$mco"; exit 1; }
+ok "mg_check: a case that is not its after.md prints the case line and a diff with \$ line ends and ^I tabs (cat -vet, BSD and GNU), no cat usage text"
 # the guide's ask-key gate (lib.sh ASK_KEY_ONLY_GUIDE) is a refusal: below it exit 1 and nothing written, the dry run still prints its plan and notes it; at it, and with no stamp (the cases above), it converts
 for g in 129 130; do GM="$T/mg/Gate$g.lanework"; mg_build "$GM" "$T/mg/Gate${g}odd.lanework"; mkguide "$GM" "$g"; G0=$(mg_digest "$GM")
   rc=0; "$MA" "$GM" >"$T/mg/g.out" 2>"$T/mg/g.err" || rc=$?
