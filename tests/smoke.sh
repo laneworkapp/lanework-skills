@@ -2363,6 +2363,17 @@ lint "$LLB"; [ "$LR" = 1 ] && [ "$LO" = "$LUW" ] && [ "$LE" = "leased cards: 0, 
 llfresh; llworked "claimed: {by: {name: claude, kind: agent, model: smoke, session: \"S-lead\"}, until: $(llahead 1500)}"
 lint "$LLB"; [ "$LR" = 0 ] && [ -z "$LO" ] && [ "$LE" = "leased cards: 0, lease lost: 0, two STARTs: 0, lapsed: 0, no lease: 0" ] || llfail "case 10: the same board staked must be silent"
 ok "lint-leases, the incident's shape: each Active card with agent comments stamped with a session (\"Building.\", none opening START) and no claimed prints one line naming its latest such comment (3 of 9 cards); silent on a staked card, a card at a gate, one with an ask out, a human's, a sessionless agent's or the app's comments only, and the same board staked"
+# a merge comment (session exactly "merge", signed claude with a model or merge without) is no work: no worked-without-a-lease line; the same
+# card with a later comment carrying a real session still gets one
+llfresh; lllane $LLWN Active 90000
+LM1=d1000000-0000-4000-8000-0000000000e1; LM2=d1000000-0000-4000-8000-0000000000e2; LM3=d1000000-0000-4000-8000-0000000000e3
+llcard $LM1; llby $LM1 c1000000-0000-4000-8000-0000000000e1 "$(llago 2000)" '{name: claude, kind: agent, model: smoke, session: "merge"}' 'Merged the board.'; llto $LM1 $LLWN
+llcard $LM2; llby $LM2 c1000000-0000-4000-8000-0000000000e2 "$(llago 2000)" '{name: merge, kind: agent, session: "merge"}' 'Merged the board.'; llto $LM2 $LLWN
+llcard $LM3; llby $LM3 c1000000-0000-4000-8000-0000000000e3 "$(llago 2000)" '{name: claude, kind: agent, model: smoke, session: "merge"}' 'Merged the board.'
+llby $LM3 c1000000-0000-4000-8000-0000000000f3 "$(llago 1000)" '{name: claude, kind: agent, model: smoke, session: "Lanework Pitwall"}' 'Building.'; llto $LM3 $LLWN
+lint "$LLB"; [ "$LR" = 1 ] && [ "$LO" = "$LLB/$LLWN/$LM3: worked without a lease c1000000-0000-4000-8000-0000000000f3 $(llago 1000)" ] && [ "$LE" = "leased cards: 0, lease lost: 0, two STARTs: 0, lapsed: 0, no lease: 1" ] \
+  || llfail "merge comment: want no worked-without-a-lease line for the two merge-comment cards and one naming the real-session comment on the third (rc $LR): $LO / $LE"
+ok "lint-leases: a merge comment (session merge, signed claude or merge) is no work: no worked-without-a-lease line for it; a later comment with a real session on the same card still gets one"
 # a card and its comment that start with a UTF-8 byte-order mark: lint-leases.sh reads both through the mark, the same findings and tally
 # as unmarked, in both locales (a card in Active with a session's START and no lease: one leased card, worked without a lease)
 BLL="$T/bom-leases.lanework"; bom_pipeline "$BLL"; BLLD=$("$SK/work/scripts/move-card.sh" "$BLL" "$(basename "$BC")" Active --model smoke 2>/dev/null)
@@ -3222,6 +3233,18 @@ for u in $AU1 $AU3; do [ "$(grep "	$u	" <<<"$AUO" | cut -f1 | paste -sd, -)" = "
 grep -qE "^held	$AN	$AUS	" <<<"$AUO" || { echo "the staked Active card is not held:"; echo "$AUO"; exit 1; }
 ok "arm-pass.sh, the incident's shape: three Active cards a session worked with no lease (comments opening Building., none START) print arm (or comment, for an unanswered owner comment) then unstaked, naming the latest agent comment with a session; none for a staked card, one at a gate, one with an ask out, or a human's, a sessionless agent's or the app's comments only"
 validate "$AB" >/dev/null; ok "the unstaked fixture board validates"
+# a merge comment (session exactly "merge", signed claude with a model or merge without) is no work: arm, no unstaked; a later comment
+# with a real session on the same card still prints unstaked naming it
+AMM=e2000000-0000-4000-8000-0000000000a1; AMN=e2000000-0000-4000-8000-0000000000a2; AMR=e2000000-0000-4000-8000-0000000000a3
+acard Active $AMM "Active: merge comment with a model" 9216; acom Active $AMM f2000000-0000-4000-8000-0000000000a1 "$OLD2H" '{name: claude, kind: agent, model: x, session: "merge"}' "" "Merged the board."
+acard Active $AMN "Active: merge comment, no model" 10240; acom Active $AMN f2000000-0000-4000-8000-0000000000a2 "$OLD2H" '{name: merge, kind: agent, session: "merge"}' "" "Merged the board."
+acard Active $AMR "Active: merge comment then real work" 11264; acom Active $AMR f2000000-0000-4000-8000-0000000000a3 "$OLD3H" '{name: claude, kind: agent, model: x, session: "merge"}' "" "Merged the board."
+acom Active $AMR f2000000-0000-4000-8000-0000000000b3 "$OLD2H" "$AWS" "" "Building."
+AMO=$("$AP" "$AB") || { echo "arm-pass.sh on the merge-comment board failed"; exit 1; }
+for u in $AMM $AMN; do [ "$(grep "	$u	" <<<"$AMO" | cut -f1 | paste -sd, -)" = "arm" ] || { echo "want arm and no unstaked for a merge-comment card $u:"; echo "$AMO"; exit 1; }; done
+AMX=$(printf 'unstaked\t%s\t%s\tActive\t%s\t-\t%s/%s/comments/%s/index.md' "$AN" $AMR "Active: merge comment then real work" "$AAL" $AMR f2000000-0000-4000-8000-0000000000b3)
+grep -qxF "$AMX" <<<"$AMO" || { echo "want unstaked naming the real-session comment:"; echo "$AMX"; echo "$AMO"; exit 1; }
+ok "arm-pass.sh: a merge comment (session merge, signed claude or merge) is no work: the card prints arm and no unstaked; a later comment with a real session on the same card still prints unstaked naming it"
 # unmarked: an ask (agent comment, first line starts with @) with no owner comment after it or in reply to it and no waiting on its card
 AB="$T/Unmarked Pipeline.lanework"; AN="${AB##*/}"
 "$SK/lanework/scripts/found-board.sh" "$AB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Unmarked --var verified=make --model smoke >/dev/null

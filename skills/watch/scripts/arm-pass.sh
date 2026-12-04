@@ -19,7 +19,7 @@
 #            Report-only: never worked, never taken over, never released.
 #   unstaked a card in a working lane (lib.sh WORKING_LANES: Active, Working) with no lease row at all and no `waiting`, with an
 #            agent comment carrying a session (`created.by.kind` agent, non-empty `created.by.session`, a name other than the
-#            app's board, healer, shortcuts), whatever its first line: worked, never staked. Author `-`, paths = the latest such
+#            app's board, healer, shortcuts; nor the merge skill's comment, `session` exactly `merge`), whatever its first line: worked, never staked. Author `-`, paths = the latest such
 #            comment's path. Report-only; the card's `arm` line still prints before it, as a comment is no claim.
 #   unmarked a card in any lane but Done and the `none` lanes whose newest ask (a comment by an agent, `created.by.kind` agent, that is a question:
 #            its frontmatter carries `ask`, malformed or not, on every board; or, with no key and only on a board below lib.sh ASK_KEY_ONLY_GUIDE,
@@ -77,7 +77,7 @@ row() {
       b2 = blk; sub(/session: *("[^"]*"|\x27[^\x27]*\x27|[^,}|]*)/, "", b2); nm = ""
       if (match(b2, /name: *("[^"]*"|\x27[^\x27]*\x27|[^,}]*)/)) { nm = substr(b2, RSTART, RLENGTH); sub(/^name: */, "", nm); gsub(/^["\x27]|["\x27]$/, "", nm); sub(/[ \t]+$/, "", nm) }
       isag = (b2 ~ /kind: *["\x27]?agent["\x27]?([ ,}]|$)/) ? 1 : 0
-      if (!isag || tolower(nm) ~ /^(board|healer|shortcuts)$/) ses = "" } key = ""; blk = "" }
+      if (!isag || tolower(nm) ~ /^(board|healer|shortcuts)$/ || ses == "merge") ses = "" } key = ""; blk = "" }
     BEGIN { n = 0; keyonly = ENVIRON["LW_KEYONLY"] + 0 }
     { sub(/\r$/, "") }
     /^---[ \t]*$/ { n++; if (n == 2) { flush(); infm = 0 } next }

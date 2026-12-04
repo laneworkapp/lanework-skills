@@ -14,7 +14,7 @@
 #       counts, flow or block form. A voided claim (until unreadable or over 35 min ahead) is not lapsed: skipped)
 #   <card>: worked without a lease <comment id> <time>   (a card in a working lane, lib.sh WORKING_LANES (Active, Working), with no `claimed`
 #       and no `waiting` (an ask out), and an agent comment carrying a session: `created.by.kind` agent, a non-empty `created.by.session`,
-#       a name other than the app's board, healer and shortcuts. Its latest such comment is named, whatever its first line. A human's,
+#       a name other than the app's board, healer and shortcuts, and a session other than `merge` (the merge skill's comment). Its latest such comment is named, whatever its first line. A human's,
 #       a sessionless agent's and the app's comments count for nothing. The whole board counts, as for lapsed. Fix: work/scripts/start-card.sh)
 # A card is leased when it has a START (a session-less one too), or a lease-lost record, created at or after --since
 # (default: always). --first keeps the n leased cards with the earliest such comment, for the tally and the lost and
@@ -88,7 +88,7 @@ function emit(   rel, n, p, card, t, s, a, u, k) {
     if (lost != "" && index(first, lost) == 1) k = "LOST"
     wk = 0; nm = ""
     if (match(t, /name:[ \t]*("[^"]*"|\x27[^\x27]*\x27|[^,}\n]*)/)) { nm = substr(t, RSTART, RLENGTH); sub(/^name:[ \t]*/, "", nm); gsub(/^["\x27]|["\x27]$/, "", nm); sub(/[ \t]+$/, "", nm) }
-    if (t ~ /kind:[ \t]*["\x27]?agent["\x27]?[ \t]*([,}\n]|$)/ && tolower(nm) !~ /^(board|healer|shortcuts)$/) wk = 1
+    if (t ~ /kind:[ \t]*["\x27]?agent["\x27]?[ \t]*([,}\n]|$)/ && tolower(nm) !~ /^(board|healer|shortcuts)$/ && s != "merge") wk = 1
     printf "C\t%s\t%s\t%s\t%s\t%s\t%d\n", card, p[4], a, s, k, wk
   }
 }
