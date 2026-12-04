@@ -18,7 +18,7 @@
 # The key is read by its top-level `ask:` line alone (lint-ask.sh checks it); the `@` reading checks nothing else either.
 # A comment with no UTC stamp (none, or an offset) is no ask and orders nothing.
 # A leading UTF-8 byte-order mark on a card or comment is read through (lib.sh BOM_AWK).
-# Agent = a `created.by` with `kind: agent`; human = no `by`, or `kind: human`; any other kind, or a `by` with no kind (a shortcut), is neither an ask nor an answer.
+# Agent = a `created.by` with `kind: agent`; human = no `by`, or `kind: human` (case and surrounding spaces and tabs ignored, as the app reads it); any other kind, or a `by` with no kind (a shortcut), is neither an ask nor an answer.
 # A quote is a `>` line with text after it, a Given line starts `**Given**:`; both count outside a code fence only.
 set -u
 . "$(dirname "$0")/../../lanework/scripts/lib.sh"
@@ -60,7 +60,7 @@ comment_row() {
       at = ""
       if (match(cr, /(^|[ {,])at:[ \t]*["\x27]?[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z/)) { s = substr(cr, RSTART, RLENGTH); match(s, /[0-9]{4}-.*$/); at = substr(s, RSTART); sub(/\.[0-9]+Z$/, "Z", at) }
       kind = "human"
-      if (cr ~ /(^|[ {,])by:/) { kind = "other"; if (match(cr, /kind:[ \t]*["\x27]?[A-Za-z]+/)) { kind = substr(cr, RSTART, RLENGTH); sub(/^kind:[ \t]*["\x27]?/, "", kind); if (kind != "agent" && kind != "human") kind = "other" } }
+      if (cr ~ /(^|[ {,])by:/) { kind = "other"; if (match(cr, /kind:[ \t]*["\x27]?[ \t]*[A-Za-z]+/)) { kind = substr(cr, RSTART, RLENGTH); sub(/^kind:[ \t]*["\x27]?[ \t]*/, "", kind); kind = tolower(kind); if (kind != "agent" && kind != "human") kind = "other" } }
       if (keyonly) ask = 0
       if (haskey) ask = 1
       printf "%s\t%s\t%s\t%d\t%d\t%s\n", at, kind, irt, ask + 0, (q && g) + 0, id

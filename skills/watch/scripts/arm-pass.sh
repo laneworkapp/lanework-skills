@@ -36,7 +36,7 @@
 # A comment signed `board` (the app's move receipt, a `moved:` key) counts for nothing: not a reply.
 # Exit 0 = swept. Exit 1 = `lease.sh list` failed or is missing (above). Exit 2 = usage or setup, nothing printed:
 # no argument, not a board, no board-kinds.md (when no lane titles are given).
-# Owner = no `by`, or `by.kind: human` (either quote). CRLF files are read, and a leading UTF-8 byte-order mark is dropped from a comment and from a card's index.md (the has-waiting read): lib.sh nobom. Every comment's `created.at` orders the thread,
+# Owner = no `by`, or `by.kind: human` (either quote; case and surrounding spaces and tabs ignored, as the app reads it). CRLF files are read, and a leading UTF-8 byte-order mark is dropped from a comment and from a card's index.md (the has-waiting read): lib.sh nobom. Every comment's `created.at` orders the thread,
 # sorted by its stamp as written; the strict read (a UTC stamp `...Z`, fractions read to the second: an offset stamp is
 # unreadable, as in the lint) applies only where a stamp decides an ask, an owner answer to an ask, or a trial record.
 set -euo pipefail
@@ -71,7 +71,8 @@ row() {
   LW_KEYONLY="$KEYONLY" awk '
     function flush() { if (key == "created") { at = ""; if (match(blk, /at: *["\x27]?[^,}"\x27 ]+/)) { at = substr(blk, RSTART, RLENGTH); sub(/at: *["\x27]?/, "", at); sub(/\.[0-9]+Z$/, "Z", at) }
       uat = ""; if (match(blk, /at: *["\x27]?[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9](\.[0-9]+)?Z/)) { uat = substr(blk, RSTART, RLENGTH); sub(/at: *["\x27]?/, "", uat); sub(/\.[0-9]+Z$/, "Z", uat) }
-      who = (blk !~ /by:/ || blk ~ /kind: *["\x27]?human/) ? "owner" : (blk ~ /name: *["\x27]?board["\x27]?[ ,}]/ ? "board" : "agent")
+      kd = ""; if (match(blk, /kind: *("[^"]*"|\x27[^\x27]*\x27|[^,}]*)/)) { kd = substr(blk, RSTART, RLENGTH); sub(/^kind: */, "", kd); gsub(/^["\x27]|["\x27]$/, "", kd); gsub(/^[ \t]+|[ \t]+$/, "", kd); kd = tolower(kd) }
+      who = (blk !~ /by:/ || kd == "human") ? "owner" : (blk ~ /name: *["\x27]?board["\x27]?[ ,}]/ ? "board" : "agent")
       if (match(blk, /session: *("[^"]*"|\x27[^\x27]*\x27|[^,}|]*)/)) { ses = substr(blk, RSTART, RLENGTH); sub(/^session: */, "", ses); gsub(/^["\x27]|["\x27]$/, "", ses); sub(/[ \t]+$/, "", ses); gsub(/\|/, "/", ses) }
       b2 = blk; sub(/session: *("[^"]*"|\x27[^\x27]*\x27|[^,}|]*)/, "", b2); nm = ""
       if (match(b2, /name: *("[^"]*"|\x27[^\x27]*\x27|[^,}]*)/)) { nm = substr(b2, RSTART, RLENGTH); sub(/^name: */, "", nm); gsub(/^["\x27]|["\x27]$/, "", nm); sub(/[ \t]+$/, "", nm) }

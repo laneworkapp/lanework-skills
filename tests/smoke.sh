@@ -2400,6 +2400,14 @@ wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WASK"; wl_com 1 ${WH}1 1
 wl_card 2; wl_com 2 ${WA}1 10:00:00 agent - "$WASK"; wl_com 2 ${WH}1 09:00:00 human ${WA}1 'A: Yes.\n'
 wl_silent
 ok "lint-waiting-clears: an ask followed by a human comment, or a human reply in-reply-to it, with waiting absent (the app's clear) is silent"
+# kind read as the app reads it: an answer stamped Human, ' human ' or HUMAN clears the ask; robot does not
+for kv in '"Human"' '" human "' 'HUMAN' "'Human'"; do
+  wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WASK"; wl_com 1 ${WH}1 10:30:00 "$kv" ${WA}1 'A: Yes.\n'
+  wl_silent
+done
+wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WASK"; wl_com 1 ${WH}1 10:30:00 robot ${WA}1 'A: Yes.\n'
+wl_expect 1 "NO-QUOTE ${WC}1 ${WA}1\nQUOTED 0, NO-QUOTE 1"
+ok "lint-waiting-clears reads a comment's kind as the app does: Human, ' human ', HUMAN and 'Human' answer the ask (silent); robot does not (NO-QUOTE)"
 wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WASK"; wl_com 1 ${WA}2 11:00:00 agent - "$WASK"
 wl_expect 1 "NO-QUOTE ${WC}1 ${WA}2\nQUOTED 0, NO-QUOTE 1"
 ok "lint-waiting-clears: two asks, the newer unanswered and unmarked with no record, names the newer ask's uuid only"
@@ -3241,6 +3249,22 @@ AMOC=$(LC_ALL=C "$AP" "$AB") || { echo "arm-pass.sh under LC_ALL=C on the byte-o
 [ -z "$(grep "	$BM3	" <<<"$AMOC")" ] || { echo "BM3 under LC_ALL=C: a marked card with waiting still prints:"; grep "	$BM3	" <<<"$AMOC"; exit 1; }
 [ "$(bml "$BM4")" = "comment	f5000000-0000-4000-8000-000000000004/index.md" ] || { echo "BM4: want a comment line for a marked owner comment, got [$(bml "$BM4")]"; exit 1; }
 ok "arm-pass.sh: a leading byte-order mark on a comment or on a card's index.md reads as the file without it (a marked ask is unmarked as an unmarked-file ask is; a marked card with waiting is marked; a marked owner comment is a comment line)"
+# kind read as the app reads it (IntegrityRules.isHuman): trimmed of spaces and tabs, lowercased. An ask with waiting removed and an answer in reply to it
+KB="$T/Kind Case Pipeline.lanework"; KN="${KB##*/}"
+"$SK/lanework/scripts/found-board.sh" "$KB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=ArmKind --var verified=make --model smoke >/dev/null
+KLANE=$(dirname "$(lane_of "$KB" Issues)"); KC=e2000000-0000-4000-8000-000000000001; KQ=f2000000-0000-4000-8000-000000000001; KR=f2000000-0000-4000-8000-000000000002
+mkdir -p "$KLANE/$KC/comments/$KQ" "$KLANE/$KC/comments/$KR"
+printf -- '---\nschema: 1\nkind: card\ntitle: "Kind case"\norder: 1024\ncreated:  {at: %s}\nmodified: {at: %s}\n---\nBody.\n' "$OLD" "$OLD" > "$KLANE/$KC/index.md"
+printf -- '---\nschema: 1\nkind: comment\ncreated:  {at: %s, by: %s}\nask:\n  for: anyone\n---\nWhich route?\n' "$OLD2H" "$AGENT" > "$KLANE/$KC/comments/$KQ/index.md"
+for kv in '"Human"' '" human "' 'HUMAN' "'Human'" $'"\thuman"'; do
+  printf -- '---\nschema: 1\nkind: comment\nin-reply-to: %s\ncreated:  {at: %s, by: {name: Bob, kind: %s}}\n---\nA.\n' "$KQ" "$NOWS" "$kv" > "$KLANE/$KC/comments/$KR/index.md"
+  out=$("$AP" "$KB"); grep -q "^comment	$KN	$KC	" <<<"$out" && ! grep -q "^unmarked	$KN	$KC	" <<<"$out" || { echo "arm-pass.sh, answer stamped kind: $kv: want comment and no unmarked:"; echo "$out"; exit 1; }
+done
+for kv in robot agent; do
+  printf -- '---\nschema: 1\nkind: comment\nin-reply-to: %s\ncreated:  {at: %s, by: {name: Bob, kind: %s}}\n---\nA.\n' "$KQ" "$NOWS" "$kv" > "$KLANE/$KC/comments/$KR/index.md"
+  out=$("$AP" "$KB"); grep -q "^unmarked	$KN	$KC	" <<<"$out" && ! grep -q "^comment	$KN	$KC	" <<<"$out" || { echo "arm-pass.sh, answer stamped kind: $kv: want unmarked and no comment:"; echo "$out"; exit 1; }
+done
+ok "arm-pass.sh reads a comment's kind as the app does: Human, ' human ', HUMAN, 'Human' and a tab-led human are the owner's (comment, no unmarked); robot and agent are not (unmarked)"
 }
 
 sec_start_card() {
