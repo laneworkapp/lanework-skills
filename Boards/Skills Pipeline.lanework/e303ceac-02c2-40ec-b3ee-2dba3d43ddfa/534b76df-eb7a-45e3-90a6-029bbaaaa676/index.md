@@ -2,13 +2,10 @@
 schema: 1
 kind: card
 title: "heal skips a lane whose title line has a trailing comment, without saying so"
-order: 2048
+order: 148480
 labels: [{text: "heal", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:09:10Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "plugin audit"}}
-modified: {at: 2026-12-04T00:59:32Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-04T01:29:31Z
+modified: {at: 2026-12-04T05:17:08Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
 ---
 This card makes the heal read a lane title that has a trailing YAML comment as YAML does, and makes the dry run name the lanes it leaves out.
 
