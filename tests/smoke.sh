@@ -2468,9 +2468,34 @@ llcard $LM1; llby $LM1 c1000000-0000-4000-8000-0000000000e1 "$(llago 2000)" '{na
 llcard $LM2; llby $LM2 c1000000-0000-4000-8000-0000000000e2 "$(llago 2000)" '{name: merge, kind: agent, session: "merge"}' 'Merged the board.'; llto $LM2 $LLWN
 llcard $LM3; llby $LM3 c1000000-0000-4000-8000-0000000000e3 "$(llago 2000)" '{name: claude, kind: agent, model: smoke, session: "merge"}' 'Merged the board.'
 llby $LM3 c1000000-0000-4000-8000-0000000000f3 "$(llago 1000)" '{name: claude, kind: agent, model: smoke, session: "Lanework Pitwall"}' 'Building.'; llto $LM3 $LLWN
-lint "$LLB"; [ "$LR" = 1 ] && [ "$LO" = "$LLB/$LLWN/$LM3: worked without a lease c1000000-0000-4000-8000-0000000000f3 $(llago 1000)" ] && [ "$LE" = "leased cards: 0, lease lost: 0, two STARTs: 0, lapsed: 0, no lease: 1" ] \
-  || llfail "merge comment: want no worked-without-a-lease line for the two merge-comment cards and one naming the real-session comment on the third (rc $LR): $LO / $LE"
-ok "lint-leases: a merge comment (session merge, signed claude or merge) is no work: no worked-without-a-lease line for it; a later comment with a real session on the same card still gets one"
+# near misses are real sessions: `merged` (a prefix) and `Merge` (a case) each get a line naming the comment; a real session's comment
+# then a later merge comment: the line names the real one
+LMG=d1000000-0000-4000-8000-0000000000e4; LMC=d1000000-0000-4000-8000-0000000000e5; LMT=d1000000-0000-4000-8000-0000000000e6
+llcard $LMG; llby $LMG c1000000-0000-4000-8000-0000000000e4 "$(llago 2000)" '{name: claude, kind: agent, model: smoke, session: "merged"}' 'Merged the board.'; llto $LMG $LLWN
+llcard $LMC; llby $LMC c1000000-0000-4000-8000-0000000000e5 "$(llago 2000)" '{name: claude, kind: agent, model: smoke, session: "Merge"}' 'Merged the board.'; llto $LMC $LLWN
+llcard $LMT; llby $LMT c1000000-0000-4000-8000-0000000000e6 "$(llago 1900)" '{name: claude, kind: agent, model: smoke, session: "Lanework Pitwall"}' 'Building.'
+llby $LMT c1000000-0000-4000-8000-0000000000f6 "$(llago 1000)" '{name: claude, kind: agent, model: smoke, session: "merge"}' 'Merged the board.'; llto $LMT $LLWN
+# created.by as a block map, one key a line, the same cards as arm_pass: a merge session before model, bare and quoted, and a healer
+# named before kind, bare and quoted, are no work; the same shapes with a real session (S1) are work
+# llblk <card> <comment id> <at> <first line> <by line>...: a comment whose created.by is written as a block map
+llblk() { local d="$LLB/$LLN/$1/comments/$2" at=$3 body=$4; mkdir -p "$d"; shift 4
+  { printf -- '---\nschema: 1\nkind: comment\ncreated:\n  at: %s\n  by:\n' "$at"; printf '    %s\n' "$@"; printf 'modified: {at: %s}\n---\n%s\n' "$at" "$body"; } > "$d/index.md"; }
+LK1=d1000000-0000-4000-8000-0000000000e7; LK2=d1000000-0000-4000-8000-0000000000e8; LK3=d1000000-0000-4000-8000-0000000000e9; LK4=d1000000-0000-4000-8000-0000000000ea
+LK5=d1000000-0000-4000-8000-0000000000eb; LK6=d1000000-0000-4000-8000-0000000000ec; LK7=d1000000-0000-4000-8000-0000000000ed
+llcard $LK1; llblk $LK1 c1000000-0000-4000-8000-0000000000e7 "$(llago 2000)" 'Merged the board.' 'name: claude' 'kind: agent' 'session: merge' 'model: smoke'; llto $LK1 $LLWN
+llcard $LK2; llblk $LK2 c1000000-0000-4000-8000-0000000000e8 "$(llago 2000)" 'Merged the board.' 'name: claude' 'kind: agent' 'session: "merge"' 'model: smoke'; llto $LK2 $LLWN
+llcard $LK3; llblk $LK3 c1000000-0000-4000-8000-0000000000e9 "$(llago 2000)" 'Healed.' 'name: healer' 'kind: agent' 'session: app' 'model: smoke'; llto $LK3 $LLWN
+llcard $LK4; llblk $LK4 c1000000-0000-4000-8000-0000000000ea "$(llago 2000)" 'Healed.' 'name: "healer"' 'kind: agent' 'session: "app"'; llto $LK4 $LLWN
+llcard $LK5; llblk $LK5 c1000000-0000-4000-8000-0000000000eb "$(llago 2000)" 'Building.' 'name: claude' 'kind: agent' 'session: S1' 'model: smoke'; llto $LK5 $LLWN
+llcard $LK6; llblk $LK6 c1000000-0000-4000-8000-0000000000ec "$(llago 2000)" 'Building.' 'name: claude' 'kind: agent' 'session: "S1"' 'model: smoke'; llto $LK6 $LLWN
+llcard $LK7; llblk $LK7 c1000000-0000-4000-8000-0000000000ed "$(llago 2000)" 'Building.' 'name: "claude"' 'kind: agent' 'session: S1'; llto $LK7 $LLWN
+LMW=$(printf '%s\n' "$LLB/$LLWN/$LM3: worked without a lease c1000000-0000-4000-8000-0000000000f3 $(llago 1000)" \
+  "$LLB/$LLWN/$LMG: worked without a lease c1000000-0000-4000-8000-0000000000e4 $(llago 2000)" "$LLB/$LLWN/$LMC: worked without a lease c1000000-0000-4000-8000-0000000000e5 $(llago 2000)" \
+  "$LLB/$LLWN/$LMT: worked without a lease c1000000-0000-4000-8000-0000000000e6 $(llago 1900)" "$LLB/$LLWN/$LK5: worked without a lease c1000000-0000-4000-8000-0000000000eb $(llago 2000)" \
+  "$LLB/$LLWN/$LK6: worked without a lease c1000000-0000-4000-8000-0000000000ec $(llago 2000)" "$LLB/$LLWN/$LK7: worked without a lease c1000000-0000-4000-8000-0000000000ed $(llago 2000)")
+lint "$LLB"; [ "$LR" = 1 ] && [ "$LO" = "$LMW" ] && [ "$LE" = "leased cards: 0, lease lost: 0, two STARTs: 0, lapsed: 0, no lease: 7" ] \
+  || llfail "merge comment: want no worked-without-a-lease line for the merge-comment and healer cards, and one each naming the real-session comment (rc $LR): want $LMW / got $LO / $LE"
+ok "lint-leases: a merge comment (session exactly merge, signed claude or merge, flow or block form, bare or quoted) and a block-form healer comment are no work: no worked-without-a-lease line; a session merged or Merge, a real session before or after a merge comment, and a block-form real session each get one naming that comment"
 # a card and its comment that start with a UTF-8 byte-order mark: lint-leases.sh reads both through the mark, the same findings and tally
 # as unmarked, in both locales (a card in Active with a session's START and no lease: one leased card, worked without a lease)
 BLL="$T/bom-leases.lanework"; bom_pipeline "$BLL"; BLLD=$("$SK/work/scripts/move-card.sh" "$BLL" "$(basename "$BC")" Active --model smoke 2>/dev/null)
@@ -3429,11 +3454,38 @@ acard Active $AMM "Active: merge comment with a model" 9216; acom Active $AMM f2
 acard Active $AMN "Active: merge comment, no model" 10240; acom Active $AMN f2000000-0000-4000-8000-0000000000a2 "$OLD2H" '{name: merge, kind: agent, session: "merge"}' "" "Merged the board."
 acard Active $AMR "Active: merge comment then real work" 11264; acom Active $AMR f2000000-0000-4000-8000-0000000000a3 "$OLD3H" '{name: claude, kind: agent, model: x, session: "merge"}' "" "Merged the board."
 acom Active $AMR f2000000-0000-4000-8000-0000000000b3 "$OLD2H" "$AWS" "" "Building."
+# near misses are real sessions: `merged` (a prefix) and `Merge` (a case) print unstaked naming the comment; a real session's comment
+# then a later merge comment: unstaked naming the real one
+AMG=e2000000-0000-4000-8000-0000000000a4; AMC=e2000000-0000-4000-8000-0000000000a5; AMT=e2000000-0000-4000-8000-0000000000a6
+acard Active $AMG "Active: session merged" 12288; acom Active $AMG f2000000-0000-4000-8000-0000000000a4 "$OLD2H" '{name: claude, kind: agent, model: x, session: "merged"}' "" "Merged the board."
+acard Active $AMC "Active: session Merge" 13312; acom Active $AMC f2000000-0000-4000-8000-0000000000a5 "$OLD2H" '{name: claude, kind: agent, model: x, session: "Merge"}' "" "Merged the board."
+acard Active $AMT "Active: real work then a merge comment" 14336; acom Active $AMT f2000000-0000-4000-8000-0000000000a6 "$OLD3H" "$AWS" "" "Building."
+acom Active $AMT f2000000-0000-4000-8000-0000000000b6 "$OLD2H" '{name: claude, kind: agent, model: x, session: "merge"}' "" "Merged the board."
+# created.by as a block map, one key a line (lint-leases.sh reads it; a value must not run on into the next key): a merge session before
+# model, bare and quoted, and a healer named before kind, bare and quoted, are no work; the same shapes with a real session (S1) are work
+# acomb <lane> <card> <uuid> <at> <body> <by line>...: a comment whose created.by is written as a block map
+acomb() { local d at=$4 body=$5; d="$(alane "$1")/$2/comments/$3"; mkdir -p "$d"; shift 5
+  { printf -- '---\nschema: 1\nkind: comment\ncreated:\n  at: %s\n  by:\n' "$at"; printf '    %s\n' "$@"; printf 'modified: {at: %s}\n---\n%s\n' "$at" "$body"; } > "$d/index.md"; }
+AK1=e2000000-0000-4000-8000-0000000000a7; AK2=e2000000-0000-4000-8000-0000000000a8; AK3=e2000000-0000-4000-8000-0000000000a9; AK4=e2000000-0000-4000-8000-0000000000aa
+AK5=e2000000-0000-4000-8000-0000000000ab; AK6=e2000000-0000-4000-8000-0000000000ac; AK7=e2000000-0000-4000-8000-0000000000ad
+acard Active $AK1 "Active: block merge, bare" 15360; acomb Active $AK1 f2000000-0000-4000-8000-0000000000a7 "$OLD2H" "Merged the board." 'name: claude' 'kind: agent' 'session: merge' 'model: x'
+acard Active $AK2 "Active: block merge, quoted" 16384; acomb Active $AK2 f2000000-0000-4000-8000-0000000000a8 "$OLD2H" "Merged the board." 'name: claude' 'kind: agent' 'session: "merge"' 'model: x'
+acard Active $AK3 "Active: block healer, bare" 17408; acomb Active $AK3 f2000000-0000-4000-8000-0000000000a9 "$OLD2H" "Healed." 'name: healer' 'kind: agent' 'session: app' 'model: x'
+acard Active $AK4 "Active: block healer, quoted" 18432; acomb Active $AK4 f2000000-0000-4000-8000-0000000000aa "$OLD2H" "Healed." 'name: "healer"' 'kind: agent' 'session: "app"'
+acard Active $AK5 "Active: block S1, bare" 19456; acomb Active $AK5 f2000000-0000-4000-8000-0000000000ab "$OLD2H" "Building." 'name: claude' 'kind: agent' 'session: S1' 'model: x'
+acard Active $AK6 "Active: block S1, quoted" 20480; acomb Active $AK6 f2000000-0000-4000-8000-0000000000ac "$OLD2H" "Building." 'name: claude' 'kind: agent' 'session: "S1"' 'model: x'
+acard Active $AK7 "Active: block S1, name before kind" 21504; acomb Active $AK7 f2000000-0000-4000-8000-0000000000ad "$OLD2H" "Building." 'name: "claude"' 'kind: agent' 'session: S1'
 AMO=$("$AP" "$AB") || { echo "arm-pass.sh on the merge-comment board failed"; exit 1; }
-for u in $AMM $AMN; do [ "$(grep "	$u	" <<<"$AMO" | cut -f1 | paste -sd, -)" = "arm" ] || { echo "want arm and no unstaked for a merge-comment card $u:"; echo "$AMO"; exit 1; }; done
-AMX=$(printf 'unstaked\t%s\t%s\tActive\t%s\t-\t%s/%s/comments/%s/index.md' "$AN" $AMR "Active: merge comment then real work" "$AAL" $AMR f2000000-0000-4000-8000-0000000000b3)
-grep -qxF "$AMX" <<<"$AMO" || { echo "want unstaked naming the real-session comment:"; echo "$AMX"; echo "$AMO"; exit 1; }
-ok "arm-pass.sh: a merge comment (session merge, signed claude or merge) is no work: the card prints arm and no unstaked; a later comment with a real session on the same card still prints unstaked naming it"
+for u in $AMM $AMN $AK1 $AK2 $AK3 $AK4; do [ "$(grep "	$u	" <<<"$AMO" | cut -f1 | paste -sd, -)" = "arm" ] || { echo "want arm and no unstaked for a merge or healer comment card $u:"; echo "$AMO"; exit 1; }; done
+# amwork <card> <title> <comment>: the card prints arm then unstaked naming that comment
+amwork() { local x; x=$(printf 'unstaked\t%s\t%s\tActive\t%s\t-\t%s/%s/comments/%s/index.md' "$AN" "$1" "$2" "$AAL" "$1" "$3")
+  { [ "$(grep "	$1	" <<<"$AMO" | cut -f1 | paste -sd, -)" = "arm,unstaked" ] && grep -qxF "$x" <<<"$AMO"; } || { echo "want arm then unstaked naming $3 for \"$2\" ($1):"; echo "$AMO"; exit 1; }; }
+amwork $AMR "Active: merge comment then real work" f2000000-0000-4000-8000-0000000000b3
+amwork $AMG "Active: session merged" f2000000-0000-4000-8000-0000000000a4; amwork $AMC "Active: session Merge" f2000000-0000-4000-8000-0000000000a5
+amwork $AMT "Active: real work then a merge comment" f2000000-0000-4000-8000-0000000000a6
+amwork $AK5 "Active: block S1, bare" f2000000-0000-4000-8000-0000000000ab; amwork $AK6 "Active: block S1, quoted" f2000000-0000-4000-8000-0000000000ac
+amwork $AK7 "Active: block S1, name before kind" f2000000-0000-4000-8000-0000000000ad
+ok "arm-pass.sh: a merge comment (session exactly merge, signed claude or merge, flow or block form, bare or quoted) and a block-form healer comment are no work: arm and no unstaked; a session merged or Merge, a real session before or after a merge comment, and a block-form real session each print unstaked naming that comment"
 # unmarked: an ask (agent comment, first line starts with @) with no owner comment after it or in reply to it and no waiting on its card
 AB="$T/Unmarked Pipeline.lanework"; AN="${AB##*/}"
 "$SK/lanework/scripts/found-board.sh" "$AB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Unmarked --var verified=make --model smoke >/dev/null
