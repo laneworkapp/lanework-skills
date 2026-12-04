@@ -2,11 +2,11 @@
 # resolve-ticket.sh: record a ticket's resolution and move it; unblock what it was holding.
 # usage: resolve-ticket.sh <board> <card-uuid> --resolution F [--to resolved|out-of-scope] \
 #          --model m [--name n] [--session s]
-# Appends `## Resolution` + the --resolution text (templates/resolution.md), drops `waiting` and `claimed` (on every resolve, held lease or not),
+# Appends `## Resolution` + the --resolution text (templates/resolution.md), drops `claimed` (on every resolve, held lease or not),
 # restamps, moves the card to the bottom of Resolved (card must be in Working) or Out of scope
 # (card in Frontier, Blocked or Working). Then, only for resolved: every Blocked ticket with a dependency (a `depends-on` relation, deps.sh)
 # and every one in Resolved moves to the bottom of Frontier (fresh order,
-# `modified` rewritten whole, `waiting` dropped like the resolved card's), one `unblocked <name>` line each (its citation; a card with none: the `T<n>` of a legacy `T<n>: ` title, else the title). Staged outside the board; each
+# `modified` rewritten whole, `waiting` kept), one `unblocked <name>` line each (its citation; a card with none: the `T<n>` of a legacy `T<n>: ` title, else the title). Staged outside the board; each
 # card path is re-resolved just before landing. Prints `resolved <id> -> <lane> (order <n>)` first, then the `unblocked` lines, then the resolved card's link.
 # The lease (lanework/references/writes.md § Lease), after the refusals above and before anything is written: with
 # CLAUDE_CODE_SESSION_ID set (never --session), `lanework/scripts/lease.sh check`. Held: resolve, the write above
@@ -50,13 +50,12 @@ esac
 DEST=$(lane_by_title "$BOARD" "$LANE_TITLE") || { echo "resolve-ticket.sh: no lane titled $LANE_TITLE" >&2; exit 1; }
 BOARD_ID=$(fm_value "$BOARD/index.md" id)
 
-restamp() {  # restamp <src> <order> <dest> [claimed]: fresh order + modified, waiting dropped, and claimed with "claimed"
+restamp() {  # restamp <src> <order> <dest> [claimed]: fresh order + modified, waiting kept, and claimed with "claimed"
   LW_O="order: $2" LW_M="modified: {at: $NOW, by: $BY}" awk -v cl="${4:-}" '   # ENVIRON, not -v: awk -v interprets backslash escapes in a stamp value
     BEGIN { o = ENVIRON["LW_O"]; m = ENVIRON["LW_M"] }
     /^---[ \t]*$/ { n++ }
     n==1 && drop && /^[ \t]/ { next }          # its block lines, where the compact form opened it out
     { drop = 0 }
-    n==1 && /^waiting:/ { drop = 1; next }
     n==1 && cl == "claimed" && /^claimed:/ { drop = 1; next }
     n==1 && /^order:/ { print o; next }
     n==1 && /^modified:/ { print m; next }

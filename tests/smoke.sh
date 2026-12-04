@@ -1397,18 +1397,20 @@ PTP=$(sed -n 's/^pid=//p' "$(ls "$PT"/lanework-lease/*/*/"$T1" || true)" || true
 [ -n "$PTP" ] && grep -qx "$PTP" "$LEASE_TEST_PIDLOG" && timer_alive "$PTP" " $T1 S-plan " \
   || { echo "the claim's timer ($PTP) is not a live timer in the pid log $LEASE_TEST_PIDLOG (lease.sh without LEASE_TEST_PIDLOG?):"; cat "$LEASE_TEST_PIDLOG"; timers_show $PTP; exit 1; }
 ok "lease timers by pid: the plan claim's timer pid is in the run's pid log, and its command line names the card"
-# a Working ticket wearing waiting loses it on resolve; one of two deps resolved keeps T3 Blocked, unblocks T4
+# a Working ticket wearing waiting keeps it on resolve (claimed goes); a Blocked ticket wearing its own keeps it when unblocked; one of two deps resolved keeps T3 Blocked, unblocks T4
 TF1="$(ls "$PL"/*/"$T1"/index.md)"; awk -v w="$WBLOCK" '{print} /^order:/ {print w}' "$TF1" > "$T/w.md"; mv "$T/w.md" "$TF1"; grep -q '^  for: \[rzen, bobsmith' "$TF1"
+TF4="$(ls "$PL"/*/"$T4"/index.md)"; awk -v w="$WBLOCK" '{print} /^order:/ {print w}' "$TF4" > "$T/w.md"; mv "$T/w.md" "$TF4"
+WK1=$(sed -n '/^waiting:/,/^  comment:/p' "$TF1"); WK4=$(sed -n '/^waiting:/,/^  comment:/p' "$TF4"); [ -n "$WK1" ] && [ -n "$WK4" ] || { echo "waiting fixtures not written"; exit 1; }
 printf '**2026-10-10**: In the app, as recommended. "Yes."\n' > "$T/res1.md"
 RO1=$(PE "$PS/resolve-ticket.sh" "$PL" "$T1" --resolution "$T/res1.md" --model smoke)
 TF1="$(ls "$PL"/*/"$T1"/index.md)"
-{ [ "$(plane "$T1")" = Resolved ] && ! grep -q -E '^(waiting:|  (for|since|comment):)' "$TF1" && fm_parses "$TF1" && grep -qx '## Resolution' "$TF1" && grep -qF '"Yes."' "$TF1" &&
-  [ "$(plane "$T4")" = Frontier ] && [ "$(plane "$T3")" = Blocked ] && grep -qx 'unblocked T4' <<<"$RO1" && ! grep -q 'unblocked T3' <<<"$RO1" && [ "$(tail -1 <<<"$RO1")" = "$TL1" ]; } || { echo "resolve/unblock wrong: $RO1"; exit 1; }
+{ [ "$(plane "$T1")" = Resolved ] && [ "$(sed -n '/^waiting:/,/^  comment:/p' "$TF1")" = "$WK1" ] && ! grep -q '^claimed:' "$TF1" && fm_parses "$TF1" && grep -qx '## Resolution' "$TF1" && grep -qF '"Yes."' "$TF1" &&
+  [ "$(plane "$T4")" = Frontier ] && [ "$(sed -n '/^waiting:/,/^  comment:/p' "$(ls "$PL"/*/"$T4"/index.md)")" = "$WK4" ] && [ "$(plane "$T3")" = Blocked ] && grep -qx 'unblocked T4' <<<"$RO1" && ! grep -q 'unblocked T3' <<<"$RO1" && [ "$(tail -1 <<<"$RO1")" = "$TL1" ]; } || { echo "resolve/unblock wrong: $RO1"; exit 1; }
 PE "$PS/claim-ticket.sh" "$PL" "$T2" --model smoke >/dev/null
 RO2=$(PE "$PS/resolve-ticket.sh" "$PL" "$T2" --resolution "$T/res1.md" --model smoke)
 [ "$(plane "$T3")" = Frontier ] && grep -qx 'unblocked T3' <<<"$RO2" || { echo "T3 not unblocked once both deps resolved: $RO2"; exit 1; }
 [ "$(sed -n 's/^order: //p' "$(ls "$PL"/*/"$T3"/index.md)")" -gt "$(sed -n 's/^order: //p' "$(ls "$PL"/*/"$T4"/index.md)")" ] || { echo "unblocked ticket not at the bottom of Frontier"; exit 1; }
-validate "$PL" >/dev/null; ok "resolve-ticket.sh appends the resolution, drops a block-form list waiting whole, moves to Resolved; unblocks exactly the tickets whose deps are all Resolved (two deps: only after both), to the bottom of Frontier"
+validate "$PL" >/dev/null; ok "resolve-ticket.sh appends the resolution, keeps a block-form list waiting whole (on the resolved ticket and on an unblocked one), drops claimed, moves to Resolved; unblocks exactly the tickets whose deps are all Resolved (two deps: only after both), to the bottom of Frontier"
 # out of scope: from Frontier; a new ticket depending on it is refused; Resolved can't go out of scope
 printf '**2026-10-10**: Out of scope: past the destination.\n' > "$T/oos.md"
 PE "$PS/resolve-ticket.sh" "$PL" "$T4" --resolution "$T/oos.md" --to out-of-scope --model smoke >/dev/null
@@ -4681,11 +4683,13 @@ SH=$(lanedir "$WB" Shaping); PR=$(lanedir "$WB" Proposed); cp "$IDEAS/$OW2/index
 grep -qxF "modified: {at: $(atof "$SH/$OW1/index.md" modified), by: $BYF}" "$SH/$OW1/index.md" && grep -qxF 'created: {at: 2026-10-01T00:00:00Z}' "$SH/$OW1/index.md" || { echo "owner-filed card not stamped by the caller:"; cat "$SH/$OW1/index.md"; exit 1; }
 "$MC" "$WB" "$OW2" Shaping --model smoke >/dev/null; grep -qxF "waiting: {for: anyone, since: 2026-10-01T00:00:00Z, comment: $AQ}" "$SH/$OW2/index.md" && moved "$OW2" "$SH" "$T/mv2.md" || { echo "move-card dropped waiting by default"; exit 1; }
 printf 'Shaped: scope settled.\n\n**Evidence**: none needed.\n' > "$T/mvc.md"
-"$MC" "$WB" "$OW2" Proposed --clear-waiting --comment "$T/mvc.md" --model smoke --name fixer --session smoke >/dev/null
-! grep -q '^waiting:' "$PR/$OW2/index.md" && moved "$OW2" "$PR" "$T/mv2.md" || { echo "--clear-waiting left waiting, or changed another line"; cat "$PR/$OW2/index.md"; exit 1; }
+SCW=$(sum "$WB"); rc=0; "$MC" "$WB" "$OW2" Proposed --clear-waiting --comment "$T/mvc.md" --model smoke --name fixer --session smoke >/dev/null 2>&1 || rc=$?
+[ "$rc" -eq 2 ] && [ "$SCW" = "$(sum "$WB")" ] || { echo "--clear-waiting: want exit 2 and nothing written, got $rc"; exit 1; }
+"$MC" "$WB" "$OW2" Proposed --comment "$T/mvc.md" --model smoke --name fixer --session smoke >/dev/null
+grep -qxF "waiting: {for: anyone, since: 2026-10-01T00:00:00Z, comment: $AQ}" "$PR/$OW2/index.md" && moved "$OW2" "$PR" "$T/mv2.md" || { echo "a plain move changed waiting, or another line"; cat "$PR/$OW2/index.md"; exit 1; }
 MCF=$(ls "$PR/$OW2"/comments/*/index.md); [ "$(echo "$MCF" | wc -l | tr -d ' ')" -eq 1 ] && grep -q "^created:  {at: [^,]*, by: $BYF}\$" "$MCF" && grep -q 'Shaped: scope settled' "$MCF" || { echo "--comment did not carry the caller's by"; cat "$MCF"; exit 1; }
 validate "$WB" >/dev/null && "$LST" "$WB" || exit 1
-ok "move-card.sh: an owner-filed card (no by) comes out stamped by the caller, created untouched; waiting kept by default, dropped with --clear-waiting; --comment posts with the same by; validates, lint-stamps clean"
+ok "move-card.sh: an owner-filed card (no by) comes out stamped by the caller, created untouched; waiting kept byte for byte, --clear-waiting refused (exit 2, nothing written); --comment posts with the same by; validates, lint-stamps clean"
 WG="$T/helpers-git"; mkdir -p "$WG"; cp -R "$WB" "$WG/Helpers.lanework"; gw() { GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$WG" "$@"; }
 gw init -q -b main && gw config user.name smoke && gw config user.email smoke@example.com && gw add -A && gw commit -q -m seed; h0=$(gw rev-parse HEAD)
 "$MC" "$WG/Helpers.lanework" "$OW1" Proposed --model smoke >/dev/null
@@ -6262,18 +6266,18 @@ RC2=0; env -u CLAUDE_PID CLAUDE_CODE_SESSION_ID=S-pa TMPDIR="$LT" "$PS/claim-tic
 [ "$RC$RC2" = 11 ] && [ "$H" = "$(sum "$PB")" ] && [ "$(plb "$PC4")" = Frontier ] || pl_fail "plan claim without a session id or CLAUDE_PID: rc $RC $RC2"
 ok "plan claim without a session id (--session given or not) or a CLAUDE_PID exits 1 and writes nothing"
 
-# P5. resolve drops claimed (the flow line of a short session id, the 3-line block of a real one) with waiting, and stops the timer
+# P5. resolve drops claimed (the flow line of a short session id, the 3-line block of a real one), keeps waiting, and stops the timer
 SIDP=$(uuidgen | tr A-Z a-z); PC5=$(ptk "Flow lease"); PC5b=$(ptk "Block lease")
 pclaim S-pa "$PC5"; pclaim "$SIDP" "$PC5b"; grep -q '^claimed: {' "$(pf "$PC5")" && grep -q '^claimed:$' "$(pf "$PC5b")" || pl_fail "plan resolve: the fixtures are not one flow and one block claimed"
 for e in "S-pa $PC5" "$SIDP $PC5b"; do
   read -r s c <<<"$e"; TP=$(pmpid "$s" "$c"); F=$(pf "$c"); awk -v w="$WBLOCK" '{print} /^order:/ {print w}' "$F" > "$T/pw.md"; mv "$T/pw.md" "$F"
   RC=0; pres "$s" "$c" --session R-label >/dev/null 2>"$T/pl-err.txt" || RC=$?
   # one write: the card's last stamp is the resolve's own (--session R-label), never a release clearing claimed after it
-  [ $RC = 0 ] && [ "$(plb "$c")" = Resolved ] && ! grep -q -E '^(waiting:|  (for|since|comment):)' "$(pf "$c")" && released "$s" "$c" "$TP" \
+  [ $RC = 0 ] && [ "$(plb "$c")" = Resolved ] && [ "$(grep -c -E '^(waiting:|  (for|since|comment):)' "$(pf "$c")")" = 4 ] && released "$s" "$c" "$TP" \
     && grep -q '^modified: {at: [0-9TZ:-]*, by: {name: claude, kind: agent, model: smoke, session: "R-label"}}$' "$(pf "$c")" \
     || { cat "$(pf "$c")"; pl_fail "plan resolve did not release ($s): rc $RC, err: $(cat "$T/pl-err.txt")"; }
 done
-validate "$PB" >/dev/null; ok "plan resolve releases the lease: no claimed in flow or block form, waiting dropped with it, the timer stopped, no Lease lost record"
+validate "$PB" >/dev/null; ok "plan resolve releases the lease: no claimed in flow or block form, waiting kept, the timer stopped, no Lease lost record"
 
 # P6. resolve refuses another session's lease, writing nothing: one this session lost (the check posts the one loss record), and one
 # it never held, live or lapsed. A Working ticket with no lease (claimed before the lease) still resolves

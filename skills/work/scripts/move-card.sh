@@ -1,14 +1,13 @@
 #!/bin/bash
 # move-card.sh: move one card to another lane, stamped by the caller.
 # usage: move-card.sh <board> <card-uuid-or-prefix> <lane-title> --model m [--name n] [--session s]
-#          [--comment F] [--top|--bottom|--order N] [--clear-waiting]
+#          [--comment F] [--top|--bottom|--order N]
 # The card is found in any lane by its uuid or a lowercase prefix of 8+ characters: exactly one match.
 # Rewrites `modified` whole (`at` from the clock, `by` from the caller, any old `by` replaced; a card
 # the owner filed has none) and `order`: the lane's max + 1024 (--bottom, the default), or half the
 # lane's lowest with --top (lowest - 1024 when that is 0 or less; 1024 in an empty lane), or N with --order (a number: a card put back
-# where it was, as start-card.sh's undo does). --clear-waiting
-# drops `waiting`; the default keeps it. Every other line stays byte for byte, except that the indented
-# continuation lines of a block-form `order`, `modified` or (with --clear-waiting) `waiting` go with their key.
+# where it was, as start-card.sh's undo does). `waiting` is never touched. Every other line stays byte for byte, except that the indented
+# continuation lines of a block-form `order` or `modified` go with their key.
 # --comment F posts F through post-comment.sh with the same `by`, only once every refusal below has passed
 # (just before the first `mv`); a validator failure after the `mv` leaves it posted. Staged outside the board, then one `mv` of the
 # card's folder, then the board's .schema validator on the card (skipped with a note when the board
@@ -27,10 +26,10 @@
 # check failure: exit 1, nothing written. No release here.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lib.sh"
-USAGE="move-card.sh <board> <card-uuid-or-prefix> <lane-title> --model m [--name n] [--session s] [--comment F] [--top|--bottom|--order N] [--clear-waiting]"
+USAGE="move-card.sh <board> <card-uuid-or-prefix> <lane-title> --model m [--name n] [--session s] [--comment F] [--top|--bottom|--order N]"
 [ $# -ge 3 ] || { echo "usage: $USAGE" >&2; exit 2; }
 BOARD="$1"; PREFIX="$2"; LANE_TITLE="$3"; shift 3
-MODEL=""; NAME="claude"; SESSION=""; COMMENT=""; PLACE=""; CLEAR=""
+MODEL=""; NAME="claude"; SESSION=""; COMMENT=""; PLACE=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --model)   need_value "$@"; MODEL="$2"; shift 2 ;;
@@ -40,7 +39,6 @@ while [ $# -gt 0 ]; do
     --top|--bottom) [ -z "$PLACE" ] || [ "$PLACE" = "$1" ] || { echo "move-card.sh: one of --top, --bottom, --order" >&2; exit 2; }; PLACE="$1"; shift ;;
     --order) need_value "$@"; [ -z "$PLACE" ] || { echo "move-card.sh: one of --top, --bottom, --order" >&2; exit 2; }
       [[ "$2" =~ ^-?[0-9]+(\.[0-9]+)?$ ]] || { echo "move-card.sh: --order wants a number, got: '$2'" >&2; exit 2; }; PLACE=--order; ORDER="$2"; shift 2 ;;
-    --clear-waiting) CLEAR=1; shift ;;
     *) echo "move-card.sh: unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -116,9 +114,9 @@ NOW=$(now_utc)
 STAGE=$(mktemp -d "${TMPDIR:-/tmp}/work-move.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
 CARD=$(find_card)   # fresh, in the same command as the write
 bom_free "$CARD/index.md" || exit 1
-# frontmatter only: order and modified rewritten whole (block-form continuation lines dropped), waiting dropped on --clear-waiting;
+# frontmatter only: order and modified rewritten whole (block-form continuation lines dropped);
 # a missing order or modified is added before the closing ---
-LW_O="order: $ORDER" LW_M="modified: {at: $NOW, by: $BY}" awk -v clear="$CLEAR" '   # ENVIRON, not -v: awk -v interprets backslash escapes in a stamp value
+LW_O="order: $ORDER" LW_M="modified: {at: $NOW, by: $BY}" awk '   # ENVIRON, not -v: awk -v interprets backslash escapes in a stamp value
   BEGIN { o = ENVIRON["LW_O"]; m = ENVIRON["LW_M"] }
   NR == 1 && $0 == "---" { fm = 1; print; next }
   fm && drop && /^[ \t]/ { next }
@@ -126,7 +124,6 @@ LW_O="order: $ORDER" LW_M="modified: {at: $NOW, by: $BY}" awk -v clear="$CLEAR" 
   fm && $0 == "---" { if (!so) print o; if (!sm) print m; fm = 0; print; next }
   fm && /^order:/ { print o; so = 1; drop = 1; next }
   fm && /^modified:/ { print m; sm = 1; drop = 1; next }
-  fm && clear && /^waiting:/ { drop = 1; next }
   { print }' "$CARD/index.md" > "$STAGE/index.md"
 if ! stamp_lines_ok "$STAGE/index.md" order modified; then echo "move-card.sh: triple brace after the restamp; nothing written" >&2; exit 1; fi
 [ "$(head -1 "$STAGE/index.md")" = "---" ] || { echo "move-card.sh: $CARD/index.md has no frontmatter; nothing written" >&2; exit 1; }

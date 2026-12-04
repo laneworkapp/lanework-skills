@@ -78,7 +78,7 @@ Buttons alert nobody; `waiting` is what marks, counts and chimes, so a blocking 
 - Record, `in-reply-to` that ask, no handle: line 1 `**Owner ruled off the board.**`, then the owner's words verbatim as a `>` quote line, then `**Given**: <where>, <date>`.
 - Write: read the card's `index.md` fresh, delete the `waiting` key whole (block lines too), restamp `modified`, change nothing else. A human comment already after `since` → leave it to the app.
 - Not a ruling, the mark stays: a lean ("inclined"), a `Recap:` click, an answer to another question, your own summary with no owner words.
-- Nothing else lets you clear it, `move-card.sh --clear-waiting` included. Cleared before the reply you needed → set it again.
+- Nothing else lets you clear it: no flag on `move-card.sh`, and `resolve-ticket.sh` keeps it. `discovery/scripts/settle-question.sh` is the one script that drops it, and it refuses without owner words. Cleared before the reply you needed → set it again.
 
 Options become buttons. A click posts `<label>: <option text>` as the human's comment, `in-reply-to` the question.
 
