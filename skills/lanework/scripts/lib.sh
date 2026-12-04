@@ -307,12 +307,15 @@ if hb.Heal(".", {}).heal_layout(doc):
 EOF
 }
 
-# union_labels [--strict] [--json] <staged-fm> <board> <entry>...: the one label model. Rewrites the staged file's `labels`: the card's own entries as
-# written, then each <entry> it lacks, stamped from the board's current config.labels (guide § Frontmatter, labels). An entry is `Text` (a free label) or
+# union_labels [--strict] [--json] <staged-fm> <board> <entry>...: the one label model. Rewrites the staged file's `labels` as the app's setLabelEntries
+# does: each readable entry of the card re-stamped from the board's current config.labels (heal-board.py flattened), then each <entry> it lacks, stamped
+# the same way, entries of one kind and text (case-insensitive) folded to the first; an entry the reader cannot read (no `kind`, a bare string) stays as
+# written, at the tail (guide § Frontmatter, labels: re-stamp the whole list on a labels write). An extra value of a `single` kind already on the card
+# stays (trimming it is the heal's H14). An entry is `Text` (a free label) or
 # `Text:kind` (the part after the last colon names the kind; `Text:text` for a free label whose text holds a colon); with --json each is one JSON value:
 # a string (a free label as is) or a label map. An entry is dropped when the card has the same text and kind (case-insensitive), or its own value of a
 # `single` kind; several of one `single` kind keep one (lowest rank, a ranked entry before an unranked, else the first). An undefined kind stays as
-# written, in a map. Nothing to add: the file is left untouched. --strict (a caller's own labels, not a lane's defaults): an undefined kind, a value a
+# written, in a map. Nothing to add: the file is left untouched, nothing re-stamped (never on a read). --strict (a caller's own labels, not a lane's defaults): an undefined kind, a value a
 # closed kind does not list, or a different value of a `single` kind the card holds (or another entry names) is stderr and
 # exit 1, nothing written, the owner's value never overwritten. The heal's label model, loaded by path. Run it before compact_fm.
 union_labels() {
@@ -391,7 +394,12 @@ for item in raw:
 added = [f for t, f, single in cands if not single or best[t] is f]
 if not added:
     sys.exit(0)
-doc.set("labels", hb.emit_key("labels", own + added))
+# the app's setLabelEntries: readable entries re-stamped, then the new ones, kind+text folded (first kept); unreadable ones as written, at the tail
+out, keys = [], set()
+for f in [hb.flattened(item, defs) for item in own if hb.entry_of(item)] + added:
+    if key(f) not in keys:
+        keys.add(key(f)); out.append(f)
+doc.set("labels", hb.emit_key("labels", out + [item for item in own if not hb.entry_of(item)]))
 with open(staged, "w", encoding="utf-8", newline="") as fh:
     fh.write(doc.text())
 EOF

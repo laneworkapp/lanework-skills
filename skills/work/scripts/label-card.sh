@@ -3,7 +3,8 @@
 # usage: label-card.sh <board> <card-index-or-dir> <label>... --model m [--name n] [--session s]
 # A label is `Text` (a free label) or `Text:kind` (stamped from the board's config.labels: `High:priority`).
 # `a: b` splits at the LAST colon, so a free label whose text holds one is `a: b:text`.
-# Runs union_labels --strict then compact_fm on a staged copy outside the board, restamps `modified` whole
+# Runs union_labels --strict on a staged copy outside the board (the card's existing entries re-stamped from the board, case duplicates
+# folded, unreadable entries kept as written at the tail; `labels` in the compact form, no other key relaid out), restamps `modified` whole
 # (guide § Stamping: every write to a card; `at` from the clock, the caller's `by`), validates with the board's
 # .schema validator (skipped with a note when the board has none; it runs on the card as read too: a DEPRECATED line the write introduced fails, one the card already carried is a note naming lanework/scripts/heal-board.py, lib.sh deprecated_new), then one `mv` in. The card must be unchanged
 # since it was read (compared just before the rename: a window of a few instructions remains between that compare and the
@@ -72,7 +73,6 @@ LW_M="modified: {at: $(now_utc), by: $BY}" awk '   # ENVIRON, not -v: awk -v int
   fm && /^modified:/ { print m; sm = 1; drop = 1; next }
   { print }' "$STAGE/index.md" > "$STAGE/new" && mv "$STAGE/new" "$STAGE/index.md"
 stamp_lines_ok "$STAGE/index.md" modified || { echo "label-card.sh: a brace in the stamp (--model, --name or --session); nothing written" >&2; exit 1; }
-compact_fm "$STAGE/index.md"
 VAL="$BOARD/.schema/bin/lanework-validate.py"
 if [ -f "$VAL" ]; then
   VB="$STAGE/v/Stage.lanework"; mkdir -p "$VB/lane/$CID"   # a one-card board, so the validator finds the card's place

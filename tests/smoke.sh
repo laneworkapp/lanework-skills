@@ -4623,12 +4623,40 @@ rc=0; "$FC" "$DP" Frontier "Clash" --body "$T/fc.md" --model smoke --label "High
 setdef "$DP" Frontier -
 ok "file-card.sh --label: the labels, then the lane's default, on one compact line; heal finds nothing; two values of one single kind exit 1"
 
-# compact_fm earns its place: a block `icon:` that fits one line is rewritten by the same write, so the card leaves no H17 behind
+# a labels write re-stamps and folds the card's list (card ba9b6ce7): a board with the catalog `type` kind and the borrowed validator
+ULB="$T/union-labels.lanework"; "$SK/lanework/scripts/found-board.sh" "$ULB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" \
+  --var project=Acme --var verified=x --labels type --model smoke >/dev/null; cp -R "$VAL" "$ULB/.schema"; ULI=$(lanedir "$ULB" Ideas)
+# ul_card <id> <labels flow>: a card in Ideas with the labels and a block-form waiting
+ul_card() { mkdir -p "$ULI/$1"; printf -- '---\nschema: 1\nkind: card\ntitle: "Repro"\norder: 1024\nlabels: %s\nwaiting:\n  for: anyone\n  since: 2026-10-01T00:00:00Z\n  comment: abcd0000-0000-4000-8000-0000000000ff\ncreated: {at: 2026-10-01T00:00:00Z}\nmodified: {at: 2026-10-01T00:00:00Z}\n---\nBody.\n' "$2" > "$ULI/$1/index.md"; }
+ul_wait() { sed -n '/^waiting:$/,/^  comment:/p' "$1"; }
+UL1=abcd0000-0000-4000-8000-0000000000c1; UL2=abcd0000-0000-4000-8000-0000000000c2; UL3=abcd0000-0000-4000-8000-0000000000c3
+ULREPRO='[{text: bug, rank: 9, color: red, kind: {type: type, text: Type, color: red}}, {text: Bug, kind: {type: type}}]'
+ul_card $UL1 "$ULREPRO"; ul_card $UL2 "$ULREPRO"; W1=$(ul_wait "$ULI/$UL1/index.md"); [ -n "$W1" ] || { echo "fixture: no block waiting"; exit 1; }
+rc=0; "$LC" "$ULB" "$ULI/$UL1" newone --model smoke >/dev/null 2>"$T/ul-err" || rc=$?
+[ "$rc" -eq 0 ] && [ "$(labels_of "$ULB" $UL1)" = "labels: [{text: Bug, rank: 1, color: red, icon: {glyph: ladybug}, kind: {type: type, text: Type, icon: {glyph: cube}}}, {text: newone, $TXT}]" ] \
+  && [ "$(ul_wait "$ULI/$UL1/index.md")" = "$W1" ] && validate "$ULB" >/dev/null || { echo "label-card on the repro card (rc $rc):"; cat "$T/ul-err" "$ULI/$UL1/index.md"; exit 1; }
+ok "label-card.sh re-stamps the card's list: the stale bug and Bug fold into one Bug at the definition's rank 1 with its ladybug icon and kind (own colour kept), then the new label; block waiting byte for byte; the board validates"
+cp "$ULI/$UL1/index.md" "$T/ul1.md"; cp "$ULI/$UL2/index.md" "$T/ul2.md"
+rc=0; "$LC" "$ULB" "$ULI/$UL1" NEWONE --model smoke >/dev/null 2>&1 || rc=$?; rc2=0; "$LC" "$ULB" "$ULI/$UL2" "BUG:type" --model smoke >/dev/null 2>&1 || rc2=$?
+[ "$rc" -eq 0 ] && [ "$rc2" -eq 0 ] && cmp -s "$T/ul1.md" "$ULI/$UL1/index.md" && cmp -s "$T/ul2.md" "$ULI/$UL2/index.md" \
+  || { echo "label-card, a label the card has: want exit 0 and the file byte-identical, stale entries included (rc $rc, $rc2)"; exit 1; }
+ok "label-card.sh: a label already on the card is a no-op (exit 0, byte-identical), and a no-op re-stamps nothing, even on stale entries"
+# position shift (review note 3 on card 487cca07): the kindless entry at index 0 goes to the tail, as written; its DEPRECATED line's
+# pointer moves from labels/0 to labels/2 and deprecated_new still finds it old: exit 0, the note
+ul_card $UL3 '[{text: "Old"}, {text: work, kind: {type: text}}]'
+ulv() { python3 -I "$ULB/.schema/bin/lanework-validate.py" --schema "$ULB/.schema" "$ULI/$UL3/index.md" | grep '^DEPRECATED ' | grep -o 'instance #/labels/[0-9]*'; }
+[ "$(ulv)" = "instance #/labels/0" ] || { echo "fixture: want the kindless entry's DEPRECATED line at labels/0, got '$(ulv)'"; exit 1; }
+rc=0; "$LC" "$ULB" "$ULI/$UL3" newer --model smoke >/dev/null 2>"$T/ul-err" || rc=$?
+[ "$rc" -eq 0 ] && grep -q 'heal-board.py' "$T/ul-err" && [ "$(labels_of "$ULB" $UL3)" = "labels: [{text: work, $TXT}, {text: newer, $TXT}, {text: Old}]" ] \
+  && grep -qxF '  - {text: "Old"}' "$ULI/$UL3/index.md" && [ "$(ulv)" = "instance #/labels/2" ] && [ "$(ul_wait "$ULI/$UL3/index.md")" = "$W1" ] \
+  || { echo "label-card, kindless entry: want exit 0, the note, the entry as written at the tail (rc $rc):"; cat "$T/ul-err" "$ULI/$UL3/index.md"; exit 1; }
+ok "label-card.sh keeps an entry with no kind as written, at the tail: its DEPRECATED line moves from labels/0 to labels/2 and is still the card's own (exit 0, the note)"
+# label-card relays out no key but labels and modified (card ba9b6ce7): a block `icon:` it did not touch stays as written
 L3=$("$FC" "$DP" Frontier "Block icon" --body "$T/fc.md" --model smoke); perl -pi -e 's/^(order: .*)$/$1\nicon:\n  glyph: hammer.fill\n  color: fern/' "$L3/index.md"
 [ "$(fmlines "$L3/index.md" icon)" = 3 ] || { echo "fixture: block icon"; exit 1; }
 env -u CLAUDE_CODE_SESSION_ID "$LC" "$DP" "$L3" "tidy" --model smoke >/dev/null
-[ "$(fmlines "$L3/index.md" icon)" = 1 ] && [ "$(fmlines "$L3/index.md" labels)" = 1 ] && nothing_to_heal "$DP" || { echo "label-card, compact_fm:"; sed -n 1,12p "$L3/index.md"; exit 1; }
-ok "label-card.sh runs compact_fm over the card: a block icon that fits one line comes out on one, and heal finds nothing"
+[ "$(grep -A2 '^icon:$' "$L3/index.md")" = "$(printf 'icon:\n  glyph: hammer.fill\n  color: fern')" ] && [ "$(fmlines "$L3/index.md" labels)" = 1 ] || { echo "label-card relaid out a block icon it did not touch:"; sed -n 1,12p "$L3/index.md"; exit 1; }
+ok "label-card.sh leaves a block icon it did not touch as written; labels on one compact line"
 
 # the validator step, on a board that ships one (VB: a copy of WB with the borrowed .schema re-copied in place; the label-card cases above ran on DP, the plan board, which has no .schema, so they skipped validation)
 VB="$T/Validated.lanework"; cp -R "$WB" "$VB"; rm -rf "$VB/.schema"; cp -R "$VAL" "$VB/.schema"; [ -f "$VB/.schema/bin/lanework-validate.py" ] || { echo "fixture: VB has no validator"; exit 1; }
