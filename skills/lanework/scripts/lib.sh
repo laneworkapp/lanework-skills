@@ -220,11 +220,13 @@ relation_targets() {
   done
 }
 
-# cite_of <index.md>: the card's `cite-as`, quotes stripped; empty when it has none.
 # fm_title <file>: a title as one line, for a listing or link text. The `title:` value plus every following line that starts with a space or
-# tab (a folded continuation), up to the next key or the closing ---, joined by one space; scalar_text decodes it; then every whitespace run
-# (a tab, a decoded break, a joined line) is one space, ends trimmed: read-board.sh's rule. CRLF read (a CR dropped per line), a leading mark
-# read through. One awk per call. fm_value stays the one-line reader for every other key, lane lookup and the citation-prefix scans.
+# tab (a folded continuation), up to the next key or the closing ---, joined by one space; scalar_text decodes it; every whitespace run is one
+# space, ends trimmed. Whitespace = Python's str.split set, as read-board.sh reads it, literal or decoded: tab, LF, VT, FF, CR, U+001C..U+001F,
+# space, U+0085, U+00A0, U+1680, U+2000..U+200A, U+2028, U+2029, U+202F, U+205F, U+3000. Matched as bytes, so every locale reads the same.
+# Linear in the title: awk (LC_ALL=C) folds space and tab runs (YAML blanks, so a ` #` comment still reads as one) and flags a title holding a
+# backslash or another whitespace byte; only a flagged title takes one perl pass after scalar_text. CRLF read (a CR dropped per line), a
+# leading mark read through. fm_value stays the one-line reader for every other key, lane lookup and the citation-prefix scans.
 fm_title() {
   local t
   t=$(LC_ALL=C awk "$BOM_AWK"'
@@ -233,13 +235,17 @@ fm_title() {
     fm && $0=="---" { exit }
     got { if ($0 ~ /^[ \t]/) { sub(/^[ \t]+/, ""); v = v " " $0; next } exit }
     fm { n = index($0, ":"); if (n && substr($0, 1, n-1) == "title") { v = substr($0, n+1); sub(/^[ \t]+/, "", v); got=1 } }
-    END { if (got) print v }
+    END { if (!got) exit
+      f = match(v, /[\\\013\014\015\034-\037]|\302[\205\240]|\341\232\200|\342\200[\200-\212\250\251\257]|\342\201\237|\343\200\200/) ? 1 : 0
+      gsub(/[ \t]+/, " ", v); print f v }
   ' "$1")
-  t=$(scalar_text "$t"); t=${t//[[:space:]]/ }
-  while [[ "$t" == *"  "* ]]; do t=${t//  / }; done
-  t=${t# }; printf '%s' "${t% }"
+  case "$t" in
+    1*) scalar_text "${t#1}" | perl -0777 -ne 's/(?:[\t\n\x0b\f\r\x1c-\x1f ]|\xc2[\x85\xa0]|\xe1\x9a\x80|\xe2\x80[\x80-\x8a\xa8\xa9\xaf]|\xe2\x81\x9f|\xe3\x80\x80)+/ /g; s/\A //; s/ \z//; print' ;;
+    *) t=$(scalar_text "${t#0}"); t=${t# }; printf '%s' "${t% }" ;;
+  esac
 }
 
+# cite_of <index.md>: the card's `cite-as`, quotes stripped; empty when it has none.
 cite_of() { fm_value "$1" cite-as | sed -E "s/[[:space:]]+\$//; s/^[\"']//; s/[\"']\$//"; }
 
 # card_ref <index.md>: what to write between the brackets of a link to the card: its citation, else its title (fm_title), escaped as link text.
