@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "Migrate skips a precomposed non-ASCII label it counted exactly, and the rules row for the skip omits a condition"
-order: 4096
+order: 33792
 labels: [{text: "migrate", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T12:00:06Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T12:50:22Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-04T13:02:13Z}
 ---
 `migrate-asks.py` skips a comment over a non-ASCII label only when its own count of that label can really differ from the old app's grapheme count, and the `rules.md` row for the skip states both of its conditions.
 
