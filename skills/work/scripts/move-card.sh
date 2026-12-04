@@ -82,6 +82,7 @@ DEST=$(lane_by_title "$BOARD" "$LANE_TITLE") || { echo "move-card.sh: no lane \"
 [ "$(dirname "$CARD")" != "$DEST" ] || { echo "move-card.sh: ${CID:0:8} is already in $LANE_TITLE; a reorder rewrites order only" >&2; exit 1; }
 [ ! -e "$DEST/$CID" ] || { echo "move-card.sh: $DEST/$CID already exists" >&2; exit 1; }
 
+[ "$(head -1 "$CARD/index.md")" = "---" ] || { echo "move-card.sh: $CARD/index.md has no frontmatter; nothing written" >&2; exit 1; }   # before the validator, which would only say the delimiter is missing
 VAL="$BOARD/.schema/bin/lanework-validate.py"; BEFORE=""
 if [ -f "$VAL" ]; then   # the card as read: invalid already = refused, so a move never half-completes
   BEFORE=$(python3 -I "$VAL" "$CARD/index.md" 2>&1) || { printf '%s\n' "$BEFORE" >&2; echo "move-card.sh: the card fails the board's validator as read: $CARD; nothing moved" >&2; exit 1; }
