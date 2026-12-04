@@ -2,13 +2,10 @@
 schema: 1
 kind: card
 title: "The watch misses a second edit made in the same second with the same size"
-order: 10240
+order: 146432
 labels: [{text: "watch", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:09:06Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "plugin audit"}}
-modified: {at: 2026-12-04T01:00:04Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-04T01:30:03Z
+modified: {at: 2026-12-04T04:24:49Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
 ---
 This card makes the watcher's snapshot use sub-second modification times, so a second same-size write inside one second is reported.
 
