@@ -60,7 +60,8 @@ fm_value() {
 # scalar_text <raw>: the text of a one-line YAML scalar, as fm_value returns it. Double-quoted: escapes decoded (YAML table: \\ \" \/ \xNN
 # \uNNNN \UNNNNNNNN, a \u surrogate pair, the one-letter ones); an unknown escape or a lone surrogate stays as written. Single-quoted: '' -> '.
 # Plain: a trailing ` # comment` and trailing blanks dropped; a value that is only a comment is empty. After a closing quote, the same.
-# A decoded line break or tab (\r\n counts once) -> one space: a title stays one line. A quote never closed: the value as written, less trailing blanks.
+# A decoded line break or tab (\r\n counts once) -> one space: a title stays one line. A quote never closed (a broken file): as written, less
+# trailing blanks and one " at each end, so a listing still names the card.
 # Fast path, no process: "<text with no \ or ">", or a plain value with no quote, no # and no trailing blank. Else one perl call (bytes in, UTF-8 out).
 scalar_text() {
   local s="$1" in
@@ -89,7 +90,7 @@ scalar_text() {
     } elsif ($s =~ /\A\x27((?:[^\x27]|\x27\x27)*)\x27$tail/s) {
       ($s = $1) =~ s/\x27\x27/\x27/g;
     } elsif ($s =~ /\A["\x27]/) {
-      $s =~ s/[ \t\r]+\z//;
+      $s =~ s/[ \t\r]+\z//; $s =~ s/\A"//; $s =~ s/"\z//;
     } else {
       $s =~ s/(?:\A|[ \t])#.*\z//s; $s =~ s/[ \t\r]+\z//;
     }
