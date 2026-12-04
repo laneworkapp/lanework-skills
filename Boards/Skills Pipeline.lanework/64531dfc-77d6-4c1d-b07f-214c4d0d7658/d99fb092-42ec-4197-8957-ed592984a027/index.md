@@ -2,10 +2,13 @@
 schema: 1
 kind: card
 title: "A failing migrate fixture prints a cat usage error instead of its diff on macOS"
-order: 3072
+order: 17408
 labels: [{text: "repo", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T12:00:06Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T12:00:29Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-04T12:41:25Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+claimed:
+  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
+  until: 2026-12-04T13:11:25Z
 ---
 `tests/smoke.sh` prints a `cat` usage error instead of the diff when a migrate fixture fails, because `cat -A` is GNU-only.
 

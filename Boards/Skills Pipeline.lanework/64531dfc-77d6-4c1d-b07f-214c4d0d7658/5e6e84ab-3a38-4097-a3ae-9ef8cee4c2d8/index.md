@@ -2,10 +2,13 @@
 schema: 1
 kind: card
 title: "The migrate joiner test misses grapheme extenders that are not combining marks, so some labels convert with the wrong option count"
-order: 1024
+order: 15360
 labels: [{text: "migrate", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T12:00:05Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T12:00:29Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-04T12:41:21Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+claimed:
+  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
+  until: 2026-12-04T13:11:21Z
 ---
 `migrate-asks.py` miscounts options when a label's second character is a grapheme extender that is not a combining mark, and the new key check cannot catch it.
 

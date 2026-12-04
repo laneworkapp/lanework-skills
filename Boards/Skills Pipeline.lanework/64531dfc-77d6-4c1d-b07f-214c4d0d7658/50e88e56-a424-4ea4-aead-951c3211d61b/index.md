@@ -2,10 +2,13 @@
 schema: 1
 kind: card
 title: "Migrate skips a precomposed non-ASCII label it counted exactly, and the rules row for the skip omits a condition"
-order: 2048
+order: 16384
 labels: [{text: "migrate", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T12:00:06Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T12:00:29Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-04T12:41:18Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+claimed:
+  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
+  until: 2026-12-04T13:11:18Z
 ---
 `migrate-asks.py` skips a comment over a precomposed non-ASCII label it counted exactly, and the `rules.md` row for that skip omits a condition.
 
