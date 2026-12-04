@@ -5,8 +5,8 @@ title: "The committed board validator has no ask rules, so the merge test cannot
 order: 25600
 labels: [{text: "merge", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T06:07:37Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-waiting: {for: anyone, since: 2026-12-04T12:08:21Z, comment: 23a6ef65-1c6f-423b-8672-a2b210a84295}
-modified: {at: 2026-12-04T12:08:22Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+waiting: {for: anyone, since: 2026-12-04T12:11:48Z, comment: 88c18479-48e6-45a1-af97-4aa21a75345a}
+modified: {at: 2026-12-04T12:11:49Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
 ---
 The Skills Pipeline board's committed validator, healer and guide are the versions the skills target, and the merge test proves its validator has the `ask` rules before it relies on it.
 
