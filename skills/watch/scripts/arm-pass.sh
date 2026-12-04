@@ -126,7 +126,7 @@ done | sort -n | while IFS=$'\t' read -r _ lane; do
       c="${c%/}"; [ -f "$c/index.md" ] || continue
       cn="${c##*/}"; [ "${cn#.}" = "$cn" ] || continue   # a dot-folder (.draft)
       printf '%s|%s|%s\n' "$(basename "$c")" "$c" "$(row "$c/index.md")"
-    done | awk -F'|' '{ print $3 "|" $0 }' | sort | cut -d'|' -f2-)
+    done | LC_ALL=C awk -F'|' '{ print $3 "|" $0 }' | LC_ALL=C sort | LC_ALL=C cut -d'|' -f2-)   # bytes, as row(): a byte that is not UTF-8 stops a UTF-8 sort or cut
     own_uuid=; own_path=; st_sess=; st_path=; ask_uuid=; ask_at=; ask_path=
     declare -a replies=() own_ats=() own_reps=() trial_reps=()
     while IFS='|' read -r uuid path at uat who rep ses isag qt isq first; do
