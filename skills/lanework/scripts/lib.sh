@@ -592,6 +592,22 @@ SHOW_NAME_AWK='function show_name(s,   o, i, c) {
   return o
 }
 '
+# BY_KIND_AWK: function by_kind(blk), spliced in front of an awk program run under LC_ALL=C (bytes, alike in every caller locale). blk = a
+# `created` block, its lines joined. Prints the `kind:` value after the first `kind:`, "" with none: quoted -> up to the closing quote; bare
+# -> cut at `,` or `}`, then at a blank before `#` (a YAML comment; `human#me` stays), then at the next ` key:` (letters, digits, `_`, `-`).
+# Trimmed of space, tab and Unicode White_Space (U+0085 U+00A0 U+1680 U+2000-200A U+2028 U+2029 U+202F U+205F U+3000) as whole UTF-8
+# sequences (a lead byte never continues another: half a space is never cut), then lowercased. The app's isHuman reading; one list, here.
+BY_KIND_AWK='function by_kind(blk,   k, ws) {
+  if (!match(blk, /kind:[ \t]*/)) return ""
+  k = substr(blk, RSTART + RLENGTH)
+  if (k ~ /^"/) { sub(/^"/, "", k); sub(/".*/, "", k) }
+  else if (k ~ /^\x27/) { sub(/^\x27/, "", k); sub(/\x27.*/, "", k) }
+  else { sub(/[,}].*/, "", k); sub(/[ \t]#.*/, "", k); sub(/[ \t]+[A-Za-z0-9_-]+:.*/, "", k) }
+  ws = "([ \t]|\302\205|\302\240|\341\232\200|\342\200\200|\342\200\201|\342\200\202|\342\200\203|\342\200\204|\342\200\205|\342\200\206|\342\200\207|\342\200\210|\342\200\211|\342\200\212|\342\200\250|\342\200\251|\342\200\257|\342\201\237|\343\200\200)"
+  sub("^" ws "+", "", k); sub(ws "+$", "", k)
+  return tolower(k)
+}
+'
 
 # board_index_files <dir> <outfile>: writes every readable index.md under <dir> (not .dot or attachments folders), NUL-separated, to <outfile>
 # (a shell variable cannot hold NULs, and a name may hold a newline). Symlinked folders, lanes and cards included, are followed (find -L; a symlink loop is skipped by find without a message, exit 0), spelled as
