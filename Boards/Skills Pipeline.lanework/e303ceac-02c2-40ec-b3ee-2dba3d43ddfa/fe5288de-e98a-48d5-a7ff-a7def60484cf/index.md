@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "The heal smoke order sub-case passes before the fix"
-order: 32768
+order: 174080
 labels: [{text: "heal", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T05:17:28Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T11:48:47Z}
+modified: {at: 2026-12-04T17:18:17Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 The `order` sub-case in the heal descriptors smoke loop fails on the code before the fix, so it guards the order reading it was added for.
 
