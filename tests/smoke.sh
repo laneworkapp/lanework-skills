@@ -3265,6 +3265,30 @@ mkdir -p "$RTI/ffffffff-0000-4000-8000-000000000006"; printf -- '---\nkind: card
 RTL=$("$RBS" "$RTB" | sed -n '/^== Ideas/,/^== /p')
 grep -qE '^   3072 +Marked card  \[eeeeeeee\]$' <<<"$RTL" && grep -qE '^   4096 +Broken card  \[ffffffff\]$' <<<"$RTL" || { echo "marked and broken cards:"; echo "$RTL"; exit 1; }
 ok "read-board.sh: a card with a byte-order mark and a card whose frontmatter never closes both still print"
+# lib.sh fm_title: a tabbed or folded title prints whole on one line, no tab: arm-pass.sh keeps 7 fields (a card's title, a lane's), read-board.sh agrees, card_ref links it whole
+FTB="$T/Title Pipeline.lanework"; FTS=$(dirname "$("$SK/lanework/scripts/found-board.sh" "$FTB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Titles --var verified=make --model smoke >/dev/null; lane_of "$FTB" Shaping)")
+ftcard() { mkdir -p "$1"; printf -- '---\nschema: 1\nkind: %s\n%s\norder: %s\ncreated:  {at: 2026-10-01T00:00:00Z}\nmodified: {at: 2026-10-01T00:00:00Z}\n---\nBody.\n' "$2" "$3" "$4" > "$1/index.md"; }
+FT1=f7a00001-0000-4000-8000-000000000001; FT2=f7a00002-0000-4000-8000-000000000002; FT3=f7a00003-0000-4000-8000-000000000003; FT4=f7a00004-0000-4000-8000-000000000004
+FTL="$FTB/f7a0000a-0000-4000-8000-00000000000a"; ftcard "$FTL" lane $'title: "Tab\tlane"' 99328
+ftcard "$FTS/$FT1" card $'title: "tab\tinside"' 1024; ftcard "$FTS/$FT2" card $'title: long text, folded over\n  a second line' 2048; ftcard "$FTS/$FT3" card 'title: "plain title"' 3072
+ftcard "$FTL/$FT4" card 'title: "lane card"' 1024; mkdir -p "$FTL/$FT4/comments/f7b00001-0000-4000-8000-000000000001"
+printf -- '---\nschema: 1\nkind: comment\ncreated:  {at: 2026-10-01T00:00:00Z}\nmodified: {at: 2026-10-01T00:00:00Z}\n---\nWhy?\n' > "$FTL/$FT4/comments/f7b00001-0000-4000-8000-000000000001/index.md"
+validate "$FTB" >/dev/null || { echo "the title fixture board does not validate"; exit 1; }
+FTO=$("$SK/watch/scripts/arm-pass.sh" "$FTB" Shaping) || { echo "arm-pass.sh on the title board failed"; exit 1; }
+ftf() { awk -F'\t' -v c="$1" '$3 == c { print NF "|" $4 "|" $5 }' <<<"$FTO"; }
+[ "$(ftf $FT1)" = "7|Shaping|tab inside" ] && [ "$(ftf $FT2)" = "7|Shaping|long text, folded over a second line" ] && [ "$(ftf $FT3)" = "7|Shaping|plain title" ] \
+  && [ "$(ftf $FT4)" = "7|Tab lane|lane card" ] && [ -z "$(awk -F'\t' 'NF != 7' <<<"$FTO")" ] || { echo "arm-pass.sh titles: want 7 fields, titles on one line; got:"; cat -t <<<"$FTO"; exit 1; }
+ok "arm-pass.sh: a card titled with a tab, a folded card, a plain card and a card in a lane titled with a tab print 7 fields each, the titles whole with a space"
+FTR=$("$RBS" "$FTB")
+for c in $FT1 $FT2 $FT3 $FT4; do
+  rb=$(grep -E "  \[${c:0:8}\]\$" <<<"$FTR" | sed -E 's/^ +[0-9.]+ +//; s/  \[[0-9a-f]{8}\]$//'); ap=$(awk -F'\t' -v c="$c" '$3 == c { print $5; exit }' <<<"$FTO")
+  [ -n "$rb" ] && [ "$rb" = "$ap" ] || { echo "title of $c: read-board.sh [$rb], arm-pass.sh [$ap]"; exit 1; }
+done
+ok "read-board.sh and arm-pass.sh print the same title for a tabbed, a folded and a plain card"
+ftref() { bash -c 'source "$1"; card_ref "$2"' _ "$SK/lanework/scripts/lib.sh" "$1"; }
+[ "$(ftref "$FTS/$FT2/index.md")" = "long text, folded over a second line" ] && [ "$(ftref "$FTS/$FT1/index.md")" = "tab inside" ] \
+  || { echo "card_ref: folded [$(ftref "$FTS/$FT2/index.md")], tabbed [$(ftref "$FTS/$FT1/index.md" | cat -t)]"; exit 1; }
+ok "card_ref: a link to a folded card carries the whole title, a tabbed title as one space"
 # read-board.sh without its parser: python3 off the path, heal-board.py missing: one stderr line naming it, nothing on stdout, exit 2 (not 127 or a traceback)
 RBN="$T/rb-nopy"; mkdir -p "$RBN/bin"
 for t in dirname sed awk tr cat perl grep basename; do ln -s "$(command -v $t)" "$RBN/bin/$t"; done
@@ -6105,6 +6129,14 @@ cp "$(lcf "$C12r")" "$T/unq.bak"; cp "$T/unq.claimed" "$(lcf "$C12r")"; perl -pi
 [ "$("$LS" list "$LB" | awk -F'\t' -v c="$C12r" '$1==c {print $2}')" = '"open (?)' ] || { echo "list on an unclosed quoted name: $("$LS" list "$LB" | awk -F'\t' -v c="$C12r" '$1==c')"; exit 1; }
 cp "$T/unq.bak" "$(lcf "$C12r")"
 ok "lease: list prints a stake name holding a comma, quotes, a backslash and a brace whole, and an unclosed quoted name by the bare reading"
+# a leased folded card and a leased tabbed card (lib.sh fm_title): 5 fields each, the title whole on one line; then both leave the board
+C12f=$(lcard "Folded one"); perl -pi -e 's/^title: .*/title: folded over\n  two lines/' "$(lcf "$C12f")"
+C12t=$(lcard "Tabbed one"); perl -pi -e 's/^title: .*/title: "tab\tinside"/' "$(lcf "$C12t")"
+for c in $C12f $C12t; do setclaim "$(lcf "$c")" S-ttl "$(iso $(( $(date -u +%s) - 600 )))"; done
+LO=$("$LS" list "$LB"); ltf() { awk -F'\t' -v c="$1" '$1==c {print NF "|" $5}' <<<"$LO"; }
+[ "$(ltf "$C12f")" = "5|folded over two lines" ] && [ "$(ltf "$C12t")" = "5|tab inside" ] || { echo "list on folded and tabbed titles:"; grep -e "$C12f" -e "$C12t" <<<"$LO" | cat -t; exit 1; }
+for c in $C12f $C12t; do mv "$(dirname "$(lcf "$c")")" "$T/lease-title-$c"; done
+ok "lease: list prints a leased folded card and a leased tabbed card in 5 fields, the title whole with a space"
 
 # work: the card-writing scripts check the lease first (post-comment, move-card, post-ask), on the lease board, before 13 releases
 # what is left. LW <session> <cmd...>: the command as that session, with L's stand-in CLAUDE_PID, TMPDIR and knobs; LN: no session id
