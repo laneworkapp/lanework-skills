@@ -2,13 +2,10 @@
 schema: 1
 kind: card
 title: "Writers ignore the guide's version gates for the ask key and for waiting lists"
-order: 9216
+order: 156672
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}, {text: "migrate", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:09:02Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "plugin audit"}}
-modified: {at: 2026-12-04T01:00:01Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-04T01:29:59Z
+modified: {at: 2026-12-04T10:01:35Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
 ---
 This card makes the writers hold the two version gates the in-board guide sets: the `ask` key only from the key's guide on, and a `waiting.for` list only from the list's guide on.
 

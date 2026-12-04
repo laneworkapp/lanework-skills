@@ -2,15 +2,12 @@
 schema: 1
 kind: card
 title: "A question on a board the app has not opened gets no buttons"
-order: 8192
+order: 155648
 labels:
   - {text: "work", kind: {type: "skill", text: "Skill"}}
   - {text: "discovery", kind: {type: "skill", text: "Skill"}}
 created:  {at: 2026-12-04T00:09:00Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "plugin audit"}}
-modified: {at: 2026-12-04T00:59:57Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-04T01:29:56Z
+modified: {at: 2026-12-04T10:01:32Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
 ---
 This card makes a question asked on a board no app has opened yet carry the `ask` key, so it gets buttons on first open instead of reading as an ordinary comment.
 
