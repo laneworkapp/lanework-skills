@@ -118,7 +118,9 @@ if [ -n "$RECORD" ]; then
 fi
 if [ "$LINT" = 1 ]; then   # the waiting-clear lint on the card as it will land: one lane, one card
   LC="$STAGE/lint/lane/$CID"; mkdir -p "$LC/comments"; cp "$STAGE/index.md" "$LC/index.md"
-  for g_ in CLAUDE.md AGENTS.md; do cp "$BOARD/$g_" "$STAGE/lint/" 2>/dev/null || true; done   # both guide files: the lint reads its gate from them as guide_version does, newest_ask's gate alike
+  for g_ in CLAUDE.md AGENTS.md; do   # both guide files: the lint reads its gate from them as lib.sh guide_gate does, newest_ask's gate alike
+    if [ -e "$BOARD/$g_" ] || [ -L "$BOARD/$g_" ]; then cp "$BOARD/$g_" "$STAGE/lint/" 2>/dev/null || : > "$STAGE/lint/$g_"; fi   # one that cannot be read: staged empty, still a guide file with no number
+  done
   for ci in "$CARD"/comments/*/index.md; do   # the lint reads only each comment's index.md: attachments stay out
     [ -f "$ci" ] || continue; ! is_recap_click "$ci" || continue; cd_=$(basename "$(dirname "$ci")"); mkdir -p "$LC/comments/$cd_"; cp "$ci" "$LC/comments/$cd_/index.md"
   done

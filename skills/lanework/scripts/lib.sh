@@ -117,16 +117,25 @@ guide_version() {
   printf '%s' "$v"; [ -n "$v" ]
 }
 
-# ask_handle <board>: whom an ask addresses by default. `anyone` on a board whose guide has `@anyone` (older builds draw no buttons for it),
-# else owner_handle (empty + exit 1 if none). No readable stamp reads as current (a board no app has opened: the first open installs today's
-# guide): `anyone`. A person's handle for a question that is theirs alone is the caller's call, never this one's.
-ask_handle() {
+# guide_absent <board>: true when neither guide file (CLAUDE.md, AGENTS.md) exists, a dangling link counting as one that exists.
+guide_absent() { local f; for f in "$1/CLAUDE.md" "$1/AGENTS.md"; do [ ! -e "$f" ] && [ ! -L "$f" ] || return 1; done; }
+# guide_gate <board> <min>: the one reading of a version gate for writers that pick today's form. True when guide_version is <min> or more,
+# or no guide file exists (a board no app has opened: the first open installs today's guide). A guide file with no readable number, or
+# that cannot be read: false (older; every build reads the older form). cite_enabled and relations_enabled read only the number.
+guide_gate() { local v; v=$(guide_version "$1" || true); if [ -n "$v" ]; then [ "$v" -ge "$2" ]; else guide_absent "$1"; fi; }
+# guide_words <board>: the board's guide as a refusal names it: `guide line is N`, `guide has no readable version number`, or `has no guide file`.
+guide_words() {
   local v; v=$(guide_version "$1" || true)
-  if [ -z "$v" ] || [ "$v" -ge 117 ]; then printf anyone; else owner_handle "$1"; fi
+  if [ -n "$v" ]; then printf 'guide line is %s' "$v"; elif guide_absent "$1"; then printf 'has no guide file'; else printf 'guide has no readable version number'; fi
 }
 
+# ask_handle <board>: whom an ask addresses by default. `anyone` on a board whose guide has `@anyone` (guide_gate 117; older builds draw no
+# buttons for it), else owner_handle (empty + exit 1 if none, as for a guide that cannot be read). No guide file reads as current: `anyone`.
+# A person's handle for a question that is theirs alone is the caller's call, never this one's.
+ask_handle() { if guide_gate "$1" 117; then printf anyone; else owner_handle "$1"; fi; }
+
 # cite_enabled <board>: true when the board's guide line is new enough for the builds that draw a card's `cite-as`. Only then does a script
-# mint a citation and write a bare title; below it, or with no readable stamp (a board no app has opened), it files as before (unlike ask_handle and key_only_asks, which read no stamp as current).
+# mint a citation and write a bare title; below it, or with no readable stamp (a board no app has opened), it files as before (unlike guide_gate, which reads no guide file as current).
 cite_enabled() { local v; v=$(guide_version "$1" || true); [ -n "$v" ] && [ "$v" -ge 117 ]; }
 
 # ASK_KEY_ONLY_GUIDE: the guide version that teaches the `ask` key (a comment is a question if and only if its frontmatter carries `ask`).
@@ -135,14 +144,14 @@ cite_enabled() { local v; v=$(guide_version "$1" || true); [ -n "$v" ] && [ "$v"
 # (lint-waiting-clears, arm-pass, settle-question): a comment with the key is a question on every board, malformed or not; a comment with no
 # key is a question by its leading `@` only below this version.
 ASK_KEY_ONLY_GUIDE=130
-# key_only_asks <board>: true when the board's guide line is at or above ASK_KEY_ONLY_GUIDE. No readable stamp: true (read as current: a board no
-# app has opened gets today's guide on its first open, and readers count a comment as a question by its key alone).
-key_only_asks() { local v; v=$(guide_version "$1" || true); [ -z "$v" ] || [ "$v" -ge "$ASK_KEY_ONLY_GUIDE" ]; }
+# key_only_asks <board>: guide_gate at ASK_KEY_ONLY_GUIDE. No guide file: true (read as current: a board no app has opened gets today's guide
+# on its first open, and readers count a comment as a question by its key alone). A guide with no readable number: false, both forms count.
+key_only_asks() { guide_gate "$1" "$ASK_KEY_ONLY_GUIDE"; }
 
 # WAITING_LIST_GUIDE: the guide version from which a card's `waiting.for` may be a list; an older build reads a list as no one and never clears it.
-# waiting_lists_ok <board>: true at or above it; no readable stamp reads as current, key_only_asks' reading. post-ask.sh refuses several --for below it.
+# waiting_lists_ok <board>: guide_gate at it; no guide file reads as current, key_only_asks' reading. post-ask.sh refuses several --for below it.
 WAITING_LIST_GUIDE=105
-waiting_lists_ok() { local v; v=$(guide_version "$1" || true); [ -z "$v" ] || [ "$v" -ge "$WAITING_LIST_GUIDE" ]; }
+waiting_lists_ok() { guide_gate "$1" "$WAITING_LIST_GUIDE"; }
 
 # relations_enabled <board>: true when the board's guide line is new enough to have relations (guide § Relations) and its .schema a relation.json.
 # Below it, or with no readable stamp, a relation fails the board's own validator: a script writes none there. cite_enabled's shape.

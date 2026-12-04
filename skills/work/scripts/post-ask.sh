@@ -7,7 +7,7 @@
 # never both), `options` from --option in order, split at the first colon, the label as given and the text with its leading spaces dropped.
 # With options, the standing `Recap: Explain this in plain terms first` is added last unless the last --option is already it. One
 # --option is refused (one option is not a choice), and so is any option the key's rules refuse (ask-key.py prints the reason codes).
-# Below the gate (older app builds draw no buttons for the key) it writes the old form instead, no key, and checks it as v0.12.0
+# Below the gate, or on a guide file with no readable number (lib.sh guide_gate; older app builds draw no buttons for the key), it writes the old form instead, no key, and checks it as v0.12.0
 # did: every --for handle on the body's first non-blank line, then lint-ask.sh --old-form on the body, against the board and alone. With no
 # --option (v0.12.0's call) the body is written byte for byte. With --option the options are refused by the key rules first, then follow
 # line 1 as `Options:` and `- <Label>: <text>` lines, Recap last, in the body's own line ends; each --for handle line 1 does not already
@@ -19,8 +19,8 @@
 # frontmatter is rewritten: `waiting: {for: <handle or [list]>, since: <the ask's created.at>, comment: <the ask's uuid>}` (replacing
 # any earlier `waiting`) and `modified` whole with the caller's `by`. Staged outside the board, then `mv`. Prints the ask's uuid.
 # Exit 2, nothing written: no model (--model, else CLAUDE_MODEL), no --body, no --for, a bad flag or handle, `anyone` beside a handle, no card or several.
-# Exit 1, nothing written: two or more --for on a board whose guide line is below lib.sh WAITING_LIST_GUIDE (older builds read a list as no one and
-# never clear it: ask one handle, or anyone), not a board, not a lowercase uuid, a card that starts with a UTF-8 byte-order mark (lib.sh bom_free; a marked comment is read through), the key refused (reason codes on stdout) or the comment failing lint-ask.sh,
+# Exit 1, nothing written: two or more --for on a board whose guide line is below lib.sh WAITING_LIST_GUIDE or has no readable number (older builds
+# read a list as no one and never clear it: ask one handle, or anyone; lib.sh guide_gate), not a board, not a lowercase uuid, a card that starts with a UTF-8 byte-order mark (lib.sh bom_free; a marked comment is read through), the key refused (reason codes on stdout) or the comment failing lint-ask.sh,
 # the newest comment over 30 s ahead of the clock, post-comment.sh refused. Exit 3, nothing
 # written but the Lease lost record: post-comment.sh found this session's lease on the card lost
 # (lanework/references/writes.md § Lease); `waiting` untouched. Exit 1 after the ask landed: the card
@@ -57,7 +57,7 @@ UUID_RE='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 [ -f "$BOARD/index.md" ] || { echo "post-ask.sh: not a board: $BOARD" >&2; exit 1; }
 [[ "$CID" =~ $UUID_RE ]] || { echo "post-ask.sh: not a lowercase card uuid: $CID" >&2; exit 1; }
 [ -r "$BODY" ] || { echo "post-ask.sh: cannot read --body $BODY" >&2; exit 1; }
-[ "${#FORS[@]}" -lt 2 ] || waiting_lists_ok "$BOARD" || { echo "post-ask.sh: this board's guide line is $(guide_version "$BOARD"), below $WAITING_LIST_GUIDE, which reads a waiting list as no one: ask one handle, or anyone; nothing written" >&2; exit 1; }
+[ "${#FORS[@]}" -lt 2 ] || waiting_lists_ok "$BOARD" || { echo "post-ask.sh: an older build reads a waiting list as no one (this board's $(guide_words "$BOARD"), lists from $WAITING_LIST_GUIDE): ask one handle, or anyone; nothing written" >&2; exit 1; }
 card() {
   local m n; m=$(ls "$BOARD"/*/"$CID"/index.md 2>/dev/null || true); n=$(printf '%s' "$m" | grep -c . || true)
   [ "$n" -eq 1 ] || { echo "post-ask.sh: $n cards $CID on the board; need exactly one" >&2; exit 2; }

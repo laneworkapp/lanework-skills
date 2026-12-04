@@ -53,7 +53,7 @@ ask:
 
 - Not a board (no `index.md`): exit 1.
 - The board is in a git repo and a comment it would rewrite has uncommitted changes (modified, staged, untracked): exit 1, nothing written, each file named. `--force` applies anyway. `--dry-run` never refuses; it notes the files on stderr. A board outside a repo is never refused.
-- The board's guide line is below `lanework/scripts/lib.sh` `ASK_KEY_ONLY_GUIDE` (the first with the `ask` key; older builds draw no buttons for it): exit 1, nothing written, one stderr line naming the board's number and the gate's. The script asks `lib.sh` (`key_only_asks`), so the number lives there. No readable stamp passes. No override flag: it would write what the guide forbids; the remedy is opening the board once in the current app, which rewrites the guide. `--dry-run` still prints its plan, exits 0 and adds a stderr note that applying would refuse.
+- The board's guide line is below `lanework/scripts/lib.sh` `ASK_KEY_ONLY_GUIDE` (the first with the `ask` key; older builds draw no buttons for it): exit 1, nothing written, one stderr line naming the board's number and the gate's. The script asks `lib.sh` (`key_only_asks`), so the number lives there. No guide file passes; a guide file with no readable number, or one that cannot be read, is refused. No override flag: it would write what the guide forbids; the remedy is opening the board once in the current app, which rewrites the guide. `--dry-run` still prints its plan, exits 0 and adds a stderr note that applying would refuse.
 - Bad arguments: exit 2.
 
 ## Output

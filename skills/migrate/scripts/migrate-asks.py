@@ -18,7 +18,7 @@ then `converted N, skipped M` (`would convert N, skipped M` under --dry-run). A 
 carrying `ask`, and an old question to a named handle that nothing points at are left alone and not printed.
 Exit 0: the run completed (nothing to do included). Exit 1: refused or an error, nothing written on a refusal. Usage errors exit 2.
 Refusals: not a board (no index.md); the board's guide line is below lanework/scripts/lib.sh ASK_KEY_ONLY_GUIDE (read through lib.sh
-key_only_asks, so the number lives there; no readable stamp passes; no override: open the board once in the current app); the board is in a
+key_only_asks, so the number lives there; no guide file passes, a guide file with no readable number is refused; no override: open the board once in the current app); the board is in a
 git repo and a comment it would rewrite has uncommitted changes (--force overrides). A dry run never refuses: it prints its plan and notes
 the guide or the dirty files on stderr and exits 0.
 """
