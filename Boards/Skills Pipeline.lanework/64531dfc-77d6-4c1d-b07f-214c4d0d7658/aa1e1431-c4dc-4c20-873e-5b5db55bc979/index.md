@@ -5,7 +5,10 @@ title: "arm-pass and fm_value readers mishandle folded and tabbed titles"
 order: 21504
 labels: [{text: "watch", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:55:56Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T00:57:18Z}
+modified: {at: 2026-12-04T00:57:36Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+claimed:
+  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
+  until: 2026-12-04T01:27:36Z
 ---
 ## What is wrong
 
