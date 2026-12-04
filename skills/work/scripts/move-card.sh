@@ -147,7 +147,7 @@ if [ -f "$VAL" ]; then
   rc=0; OUT=$(python3 -I "$VAL" "$DEST/$CID/index.md" 2>&1) || rc=$?
   NEW=$(deprecated_new "$BEFORE" "$OUT")
   if [ "$rc" -ne 0 ] || [ -n "$NEW" ]; then printf '%s\n' "$OUT" >&2; echo "move-card.sh: the card fails the board's validator: $DEST/$CID" >&2; exit 1; fi
-  ! grep -q '^DEPRECATED ' <<<"$OUT" || echo "move-card.sh: note: ${CID:0:8} carries DEPRECATED keys it already had, left as written; heal apart with lanework/scripts/heal-board.py" >&2
+  ! grep -q '^DEPRECATED ' <<<"$OUT" || ( trap '' PIPE; echo "move-card.sh: note: ${CID:0:8} carries DEPRECATED keys it already had, left as written; heal apart with lanework/scripts/heal-board.py" >&2 ) || true   # the note never changes the exit
 else
   echo "move-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated" >&2
 fi

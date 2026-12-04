@@ -4797,6 +4797,13 @@ rc=0; "$SK/work/scripts/label-card.sh" "$RKS" "$RKSI/$RK4" tripwire --model smok
 rc=0; RK_STANDIN_DIR="$(basename "$RKSA")" "$SK/work/scripts/move-card.sh" "$RKS" "$RK5" Active --model smoke >/dev/null 2>"$T/rk-err" || rc=$?
 [ "$rc" -eq 1 ] && grep -q 'stand-in: a spelling the write introduced' "$T/rk-err" || { echo "move-card.sh whose write introduces a DEPRECATED line: want exit 1 and the line shown (rc $rc):"; cat "$T/rk-err"; exit 1; }
 ok "a write that introduces a DEPRECATED line still exits 1 from label-card.sh (nothing written) and move-card.sh, the new line shown (stand-in validator, after-run only)"
+# the retired-key note never changes the exit: with stderr closed (2>&-) both scripts still land the write and exit 0, stdout the new path
+RK6=abcd0000-0000-4000-8000-0000000000b6; RK7=abcd0000-0000-4000-8000-0000000000b7; rk_card $RK6; rk_card $RK7
+rc=0; rko=$("$SK/work/scripts/label-card.sh" "$RKB" "$RKI/$RK6" closed --model smoke 2>&-) || rc=$?
+[ "$rc" -eq 0 ] && [ "$rko" = "$RKI/$RK6" ] && grep -qF 'closed' "$RKI/$RK6/index.md" || { echo "label-card.sh on a retired-key card with stderr closed: want exit 0, the path, the label landed (rc $rc, out '$rko')"; exit 1; }
+rc=0; rko=$("$SK/work/scripts/move-card.sh" "$RKB" "$RK7" Active --model smoke 2>&-) || rc=$?
+[ "$rc" -eq 0 ] && [ "$rko" = "$RKA/$RK7" ] && [ -f "$RKA/$RK7/index.md" ] && [ ! -e "$RKI/$RK7" ] || { echo "move-card.sh on a retired-key card with stderr closed: want exit 0, the new path, the card in Active (rc $rc, out '$rko')"; exit 1; }
+ok "move-card.sh and label-card.sh on a retired-key card with stderr closed: exit 0, the new path on stdout, the move and the label landed (the note never changes the exit)"
 }
 
 sec_commit_board() {
