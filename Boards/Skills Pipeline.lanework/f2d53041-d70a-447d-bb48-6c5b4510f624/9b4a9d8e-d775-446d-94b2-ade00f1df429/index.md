@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "Watch rules do not say whether item 2 or item 9 wins when an out-of-scope lane's own body is edited"
-order: 5120
+order: 25600
 labels: [{text: "watch", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T09:04:33Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T11:05:24Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-04T11:05:49Z}
 ---
 Item 2 of the watch's event rules says that an edit to an out-of-scope lane's own `index.md` is item 9, and the same pass fixes three wording gaps in item 9.
 

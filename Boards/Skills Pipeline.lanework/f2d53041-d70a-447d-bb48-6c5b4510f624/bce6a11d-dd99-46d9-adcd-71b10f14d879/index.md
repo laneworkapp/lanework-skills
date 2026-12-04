@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "Dead none guards remain in two smoke loops"
-order: 2048
+order: 22528
 labels: [{text: "repo", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T10:02:00Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T11:03:50Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-04T11:05:49Z}
 ---
 Remove the `[ "$g" = none ] ||` guard from the two `sec_lint_ask` loops whose lists no longer hold `none`, with the smoke check count unchanged.
 

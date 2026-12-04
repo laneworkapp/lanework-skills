@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "The item 9 watch smoke case waits a fixed 2 s, so a slow-starting watcher gives a false failure"
-order: 3072
+order: 23552
 labels: [{text: "watch", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T09:04:33Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T11:05:23Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-04T11:05:49Z}
 ---
 The item 9 watch smoke case proves the watcher is live before it edits anything, so a slow-starting fswatch no longer gives a false red.
 

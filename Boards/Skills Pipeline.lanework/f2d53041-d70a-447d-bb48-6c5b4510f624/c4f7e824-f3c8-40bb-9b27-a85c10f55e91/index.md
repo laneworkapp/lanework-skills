@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "The watch smoke failure prints the wrong attempt's log and a count it did not measure"
-order: 4096
+order: 24576
 labels: [{text: "watch", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T04:25:40Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T11:05:24Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-04T11:05:49Z}
 ---
 The two-write watch smoke case's failure branch prints the log of the attempt that folded and the count that attempt measured.
 

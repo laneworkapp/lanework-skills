@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "Watch item 9 does not link the lease release, names the guide without the board prefix, and leaves the report count unclear"
-order: 6144
+order: 26624
 labels: [{text: "watch", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T09:04:34Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T11:05:25Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-04T11:05:49Z}
 ---
 Item 9 of the watch's event rules links the lease release, names the guide with the board prefix the watcher prints, and says the guide pair is one report line.
 

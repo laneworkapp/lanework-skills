@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "The README date list still dates the heal word counts to 2026-10-10"
-order: 1024
+order: 21504
 labels: [{text: "heal", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T05:17:29Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T11:03:49Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-04T11:05:49Z}
 ---
 Drop the hand-kept measurement dates from the README's Sizes section, because `tests/check-sizes.sh` already proves every count on each smoke run and the dates are wrong for eight of nine skills.
 
