@@ -320,7 +320,18 @@ class Document:
                 q = re.match(r"'((?:[^']|'')*)'\s*(?:#.*)?$", v)
                 if q:
                     return q.group(1).replace("''", "'")
+                if v.startswith("#"):                          # a value that is only a comment is YAML null, as heal-board.py's heal_title reads it
+                    return None
                 return re.sub(r"\s+#.*$", "", v).strip()       # a plain value ends at the first # that follows a blank
+        return None
+
+    def plain_title(self):
+        """The whole plain (unquoted) title value when it carries a blank before a #, else None."""
+        for line in self.fm:
+            m = re.match(r"title:\s*(.*)$", line)
+            if m:
+                v = m.group(1).strip()
+                return v if v[:1] not in ('"', "'", "#") and re.search(r"\s#", v) else None
         return None
 
     def order(self):
@@ -469,6 +480,9 @@ def find_changes(board, sets, perm):
         body = d.body.strip()
         sentence = actor_sentence(cur)
         where = "lane %s" % title
+        full = d.plain_title()
+        if full:                    # an info line, not a change: what was read, and what quoting by hand would do
+            info.append('lane %s: title carries a # comment: read as "%s"; quoting it by hand would make the title "%s", outside the lane set' % (title, title, full))
         if not body:
             changes.append((d, where, "fill-body", "empty: the current template body", cur + "\n"))
         elif norm(body) == norm(cur):

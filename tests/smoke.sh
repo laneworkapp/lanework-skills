@@ -4014,6 +4014,16 @@ grep -qx 'lanes outside the set, left as written: Rejected' <<<"$O" || { echo "w
 O2=$("$HD" "$X"); ! grep -q 'lanes outside the set' <<<"$O2" || { echo "a board with no extra lane got the info line"; exit 1; }
 "$HD" "$RX" --apply --name fixer --model test >/dev/null; [ "$RXS" = "$(shasum "$RX/aaaaaaaa-0000-4000-8000-000000000001/index.md")" ] || { echo "the Rejected lane was written"; exit 1; }
 ok "heal-descriptors reads a lane title and order through a trailing YAML comment (title kept byte-identical), and names lanes outside the set on one info line"
+# a plain title with a space before a # (YAML reads the rest as a comment): one info line says what was read and what quoting would do, the title line stays; a title that is only a comment is null, so its lane drops out
+mkcm info 's/^title: "Proposed"$/title: Proposed # gate/'; d="$T/Heal Comment info.lanework"; L0=$(grep -E '^title:' "$CF")
+IL='lane Proposed: title carries a # comment: read as "Proposed"; quoting it by hand would make the title "Proposed # gate", outside the lane set'
+O=$("$HD" "$d"); [ "$(grep -cxF "$IL" <<<"$O")" = 1 ] && grep -q '^lane Proposed: fill-body ' <<<"$O" || { echo "want the one info line and the fill-body line:"; echo "$O"; exit 1; }
+"$HD" "$d" --apply --name fixer --model test >/dev/null; validate "$d" >/dev/null
+[ "$L0" = "$(grep -E '^title:' "$CF")" ] || { echo "the plain title line changed"; exit 1; }
+mkcm null 's/^title: "Proposed"$/title: "Proposed"   # gate/'; d="$T/Heal Comment null.lanework"
+mkdir "$d/aaaaaaaa-0000-4000-8000-000000000002"; printf -- '---\nschema: 1\nkind: lane\ntitle: # only\norder: 9000\n---\nNot taken.\n' > "$d/aaaaaaaa-0000-4000-8000-000000000002/index.md"
+O=$("$HD" "$d"); ! grep -q '# only' <<<"$O" && grep -q '^lane Proposed: fill-body ' <<<"$O" || { echo "a title that is only a comment must read as null, not as a lane outside the set:"; echo "$O"; exit 1; }
+ok "heal-descriptors says once what it read from a plain title with a # comment (title line kept), and reads a title that is only a comment as null"
 W="$T/Heal Wrap.lanework"; cp -R "$T/Heal Sheet.lanework" "$W"; sed -i '' '/^- \*\*Agent lanes\*\*/d' "$W/index.md"
 perl -0pi -e 's/(\*\*Two human gates\*\*: triage out of Ideas,) and/$1\n  and/' "$W/index.md"
 "$HD" "$W" --apply --name fixer --model test >/dev/null; validate "$W" >/dev/null
