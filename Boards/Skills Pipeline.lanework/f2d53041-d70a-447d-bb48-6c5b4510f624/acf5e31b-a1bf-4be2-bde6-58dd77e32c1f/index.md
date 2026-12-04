@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "move-card --clear-waiting still works though writing.md says nothing clears it"
-order: 1024
+order: 31744
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:09:13Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "plugin audit"}}
-modified: {at: 2026-12-04T11:59:14Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-04T14:02:15Z}
 ---
 This card brings the scripts that drop a card's `waiting` in line with the rule that only the app clears it, apart from the owner's off-board-ruling trial.
 
