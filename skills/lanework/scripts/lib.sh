@@ -118,14 +118,15 @@ guide_version() {
 }
 
 # ask_handle <board>: whom an ask addresses by default. `anyone` on a board whose guide has `@anyone` (older builds draw no buttons for it),
-# else owner_handle (empty + exit 1 if none). A person's handle for a question that is theirs alone is the caller's call, never this one's.
+# else owner_handle (empty + exit 1 if none). No readable stamp reads as current (a board no app has opened: the first open installs today's
+# guide): `anyone`. A person's handle for a question that is theirs alone is the caller's call, never this one's.
 ask_handle() {
   local v; v=$(guide_version "$1" || true)
-  if [ -n "$v" ] && [ "$v" -ge 117 ]; then printf anyone; else owner_handle "$1"; fi
+  if [ -z "$v" ] || [ "$v" -ge 117 ]; then printf anyone; else owner_handle "$1"; fi
 }
 
 # cite_enabled <board>: true when the board's guide line is new enough for the builds that draw a card's `cite-as`. Only then does a script
-# mint a citation and write a bare title; below it, or with no readable stamp (a board no app has opened), it files as before. ask_handle's gate.
+# mint a citation and write a bare title; below it, or with no readable stamp (a board no app has opened), it files as before (unlike ask_handle and key_only_asks, which read no stamp as current).
 cite_enabled() { local v; v=$(guide_version "$1" || true); [ -n "$v" ] && [ "$v" -ge 117 ]; }
 
 # ASK_KEY_ONLY_GUIDE: the guide version that teaches the `ask` key (a comment is a question if and only if its frontmatter carries `ask`).
@@ -134,8 +135,9 @@ cite_enabled() { local v; v=$(guide_version "$1" || true); [ -n "$v" ] && [ "$v"
 # (lint-waiting-clears, arm-pass, settle-question): a comment with the key is a question on every board, malformed or not; a comment with no
 # key is a question by its leading `@` only below this version.
 ASK_KEY_ONLY_GUIDE=130
-# key_only_asks <board>: true when the board's guide line is at or above ASK_KEY_ONLY_GUIDE. No readable stamp: false (the `@` test applies).
-key_only_asks() { local v; v=$(guide_version "$1" || true); [ -n "$v" ] && [ "$v" -ge "$ASK_KEY_ONLY_GUIDE" ]; }
+# key_only_asks <board>: true when the board's guide line is at or above ASK_KEY_ONLY_GUIDE. No readable stamp: true (read as current: a board no
+# app has opened gets today's guide on its first open, and readers count a comment as a question by its key alone).
+key_only_asks() { local v; v=$(guide_version "$1" || true); [ -z "$v" ] || [ "$v" -ge "$ASK_KEY_ONLY_GUIDE" ]; }
 
 # relations_enabled <board>: true when the board's guide line is new enough to have relations (guide § Relations) and its .schema a relation.json.
 # Below it, or with no readable stamp, a relation fails the board's own validator: a script writes none there. cite_enabled's shape.

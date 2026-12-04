@@ -1950,6 +1950,7 @@ cp "$VX/reject/one-option.md" "$LC/dddd0000-0000-4000-8000-000000000002/index.md
 cp "$T/n-handle.md" "$LC/dddd0000-0000-4000-8000-000000000003/index.md"
 cp "$T/n-record.md" "$LC/dddd0000-0000-4000-8000-000000000004/index.md"
 mkdir -p "$LB/.trash/x/comments/y"; cp "$VX/reject/one-option.md" "$LB/.trash/x/comments/y/index.md"
+mkguide "$LB" 128   # below the gate (a board with no guide stamp reads as current)
 o=$("$LA" --board "$LB") && { echo "lint-ask --board: want exit 1"; exit 1; }
 ! grep -q '^look-alike' <<<"$o" || { echo "lint-ask --board below the gate took an old-form question for a look-alike: $o"; exit 1; }
 mkguide "$LB" 130
@@ -1990,7 +1991,7 @@ printf '@anyone Which lane do we build?\n\nOptions:\n* A: Keep\n* B: Move\n%s\n'
 printf '@anyone Which lane do we build?\r\n\r\nOptions:\r\n- A: Keep\r\n- B: Move\r\n%s\r\n' "$R1" > "$T/old-d.md"
 printf '@anyone Which lane do we build?\n\nOptions:\n- A: ask @lee first\n- B: Move\n%s\n' "$R1" > "$T/old-e.md"
 printf '@anyone Which lane do we build?\n\nOptions:\n- A: Keep\n- B: Move\n%s\n\nWhy now: it blocks.\n' "$R1" > "$T/old-ok.md"
-for g in 120 128 none; do OB="$T/Old$g.lanework"; rm -rf "$OB"; mkdir -p "$OB"; [ "$g" = none ] || mkguide "$OB" "$g"
+for g in 120 128; do OB="$T/Old$g.lanework"; rm -rf "$OB"; mkdir -p "$OB"; [ "$g" = none ] || mkguide "$OB" "$g"
   for c in "a:not an option line (\`- Label: text\`, label 24 characters or fewer, a letter first, no colon): - 1A: Keep" "b:options must end with the standing line: $R1" \
            "c:options use \`- \`, not this marker: * A: Keep" "d:CRLF line ends; write the comment with LF line ends" "e:handle @lee is not on the first line"; do
     o=$("$LA" "$T/old-${c%%:*}.md" "$OB") && { echo "lint-ask on a v$g board passed old-${c%%:*}"; exit 1; }
@@ -1998,32 +1999,32 @@ for g in 120 128 none; do OB="$T/Old$g.lanework"; rm -rf "$OB"; mkdir -p "$OB"; 
   done
   o=$("$LA" "$T/old-ok.md" "$OB") && [ -z "$o" ] || { echo "lint-ask on a v$g board failed a good old-form ask: $o"; exit 1; }
 done
-ok "lint-ask below the gate (v120, v128, no guide stamp) lints a key-less ask by the v0.12.0 rules: a label with a digit first, no Recap line, * bullets, CRLF, a handle not on line 1 each fail with v0.12.0's message; a good old-form ask passes"
+ok "lint-ask below the gate (v120, v128) lints a key-less ask by the v0.12.0 rules: a label with a digit first, no Recap line, * bullets, CRLF, a handle not on line 1 each fail with v0.12.0's message; a good old-form ask passes"
 # the gate: ASK_KEY_ONLY_GUIDE is the guide that teaches the key (130); below it a key-less `@` ask still counts and writers write the old form
 AKG=$(sed -n 's/^ASK_KEY_ONLY_GUIDE=\([0-9][0-9]*\)$/\1/p' "$SK/lanework/scripts/lib.sh")
 [ "$AKG" = 130 ] && [ "$(grep -c '^ASK_KEY_ONLY_GUIDE=' "$SK/lanework/scripts/lib.sh")" = 1 ] || { echo "ASK_KEY_ONLY_GUIDE must be one bare 130 (the guide that teaches the key), got '$AKG'"; exit 1; }
 KO="$T/KeyOnly.lanework"; KB="$T/KeyBelow.lanework"; mkguide "$KO" "$AKG"; mkguide "$KB" $((AKG - 1))
 ko() { ( . "$SK/lanework/scripts/lib.sh"; key_only_asks "$1" ); }
-ko "$KO" && ! ko "$KB" && ! ko "$T/no-such-board" || { echo "key_only_asks: at $AKG true, below and with no guide false"; exit 1; }
+ko "$KO" && ! ko "$KB" && ko "$T/no-such-board" || { echo "key_only_asks: at $AKG true, below it false, with no guide (read as current) true"; exit 1; }
 # below the gate, with the board: a key-less body opening with a handle is an old-form question, linted as prose, not a look-alike
 o=$("$LA" "$T/n-handle.md" "$KB") && [ -z "$o" ] || { echo "lint-ask below the gate: an old-form question: $o"; exit 1; }
 o=$("$LA" "$T/n-handle.md" "$KO") && grep -q '^warning: look-alike' <<<"$o" || { echo "lint-ask at the gate: want the look-alike: $o"; exit 1; }
 printf '@kim maybe ship it; worth a try?\n' | kc n-oldbad -
 o=$("$LA" "$T/n-oldbad.md" "$KB") && { echo "lint-ask below the gate passed a hedged old-form question"; exit 1; }; grep -q hedged <<<"$o" || { echo "want hedged: $o"; exit 1; }
-ok "ASK_KEY_ONLY_GUIDE is one bare 130; key_only_asks is true at it, false below it and with no guide; below it a key-less handle-led comment lints as an old-form question, at it as a look-alike"
+ok "ASK_KEY_ONLY_GUIDE is one bare 130; key_only_asks is true at it and with no guide stamp (read as current), false below it; below it a key-less handle-led comment lints as an old-form question, at it as a look-alike"
 
 # guide v117+: asks address anyone; the board's own stamp gates it (ask_handle), older boards keep the handle
 G118="$T/G118.lanework"; G117="$T/G117.lanework"; G116="$T/G116.lanework"; G114="$T/G114.lanework"; GNONE="$T/GNone.lanework"
 mkguide "$G118" 118; mkguide "$G117" 117; mkguide "$G116" 116; mkguide "$G114" 114; mkdir -p "$GNONE"
 ah() { ( . "$SK/lanework/scripts/lib.sh"; ask_handle "$1" ) || true; }
 { [ "$(gv "$G118")" = 118 ] && [ "$(gv "$G114")" = 114 ] && [ -z "$(gv "$GNONE")" ] \
-  && [ "$(ah "$G118")" = anyone ] && [ "$(ah "$G117")" = anyone ] && [ "$(ah "$G116")" = kim ] && [ "$(ah "$G114")" = kim ] && [ -z "$(ah "$GNONE")" ]; } \
+  && [ "$(ah "$G118")" = anyone ] && [ "$(ah "$G117")" = anyone ] && [ "$(ah "$G116")" = kim ] && [ "$(ah "$G114")" = kim ] && [ "$(ah "$GNONE")" = anyone ]; } \
   || { echo "guide_version/ask_handle: 118=$(gv "$G118") 114=$(gv "$G114") none=$(gv "$GNONE") ah118=$(ah "$G118") ah117=$(ah "$G117") ah116=$(ah "$G116") ah114=$(ah "$G114") ahnone=$(ah "$GNONE")"; exit 1; }
 GAG="$T/GAgents.lanework"; mkguide "$GAG" 118; mv "$GAG/CLAUDE.md" "$GAG/AGENTS.md"
 { [ "$(gv "$GAG")" = 118 ] && [ "$(ah "$GAG")" = anyone ]; } || { echo "guide_version/ask_handle ignore AGENTS.md when CLAUDE.md is absent"; exit 1; }
-rc=0; ( . "$SK/lanework/scripts/lib.sh"; ask_handle "$GNONE" ) >/dev/null || rc=$?; [ "$rc" -ne 0 ] || { echo "ask_handle on a board with no guide and no handle exited 0"; exit 1; }
+rc=0; ( . "$SK/lanework/scripts/lib.sh"; ask_handle "$GNONE" ) >/dev/null || rc=$?; [ "$rc" -eq 0 ] || { echo "ask_handle on a board with no guide stamp exited $rc"; exit 1; }
 [ "$( . "$SK/lanework/scripts/lib.sh"; owner_handle "$GAG" )" = kim ] || { echo "owner_handle ignores AGENTS.md when CLAUDE.md is absent"; exit 1; }
-ok "guide_version reads the stamp; ask_handle is anyone from v117 on, the guide's handle below it, and empty with exit 1 when neither exists; both read AGENTS.md"
+ok "guide_version reads the stamp; ask_handle is anyone from v117 on and with no guide stamp (exit 0), the guide's handle below it; both read AGENTS.md"
 printf 'Is sync free?\n\n## Options\n\n- A: free\n- B: paid\n\n## Recommended\n\nA. Simple.\n' > "$T/fq-any.md"
 for g in 130 118 114; do
   FQ="$T/FQ$g Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$FQ" --model smoke >/dev/null; mkguide "$FQ" "$g"
@@ -2043,12 +2044,29 @@ printf 'Is sync free?\n\n## Options\n\n- A: free\n\n## Recommended\n\nA. Simple.
 FQ="$T/FQone Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$FQ" --model smoke >/dev/null; mkguide "$FQ" 130; S0=$(sum "$FQ")
 rc=0; O=$("$SK/discovery/scripts/file-question.sh" "$FQ" "One" --round 1 --body "$T/fq-one.md" --model smoke 2>&1) || rc=$?
 [ "$rc" = 1 ] && grep -q '^ask-options-one' <<<"$O" && [ "$S0" = "$(sum "$FQ")" ] || { echo "file-question with one option: rc $rc, $O"; exit 1; }
-for g in 120 none; do FQB="$T/FQbelow$g Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$FQB" --model smoke >/dev/null; [ "$g" = none ] || mkguide "$FQB" "$g"
+for g in 120; do FQB="$T/FQbelow$g Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$FQB" --model smoke >/dev/null; [ "$g" = none ] || mkguide "$FQB" "$g"
   O=$("$SK/discovery/scripts/file-question.sh" "$FQB" "One" --round 1 --body "$T/fq-one.md" --model smoke 2>&1) || { echo "file-question below the gate (v$g) refused one option: $O"; exit 1; }
   FA="$(dirname "$(ls "$FQB"/*/"$(head -1 <<<"$O" | sed 's#.*/##')"/index.md)")/comments/$(sed -n 's/^ask comment //p' <<<"$O")/index.md"
   grep -qx -- '- A: free' "$FA" && ! grep -q '^ask:' "$FA" || { echo "file-question below the gate (v$g): want the old form with its one option"; cat "$FA"; exit 1; }
 done
-ok "file-question.sh below the gate (v120, no guide stamp) files a question whose body has one option, as v0.12.0 did: the old form, warnings only"
+ok "file-question.sh below the gate (v120) files a question whose body has one option, as v0.12.0 did: the old form, warnings only"
+# a board no app has opened (no guide stamp) reads as current: the key is written, for anyone, no handle or option lines in the body
+NG="$T/NoGuide Pipeline.lanework"; "$SK/lanework/scripts/found-board.sh" "$NG" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=x --var verified=x --model smoke >/dev/null
+[ ! -e "$NG/CLAUDE.md" ] && [ ! -e "$NG/AGENTS.md" ] || { echo "found-board.sh wrote a guide; the no-stamp case needs none"; exit 1; }
+printf 'Should we keep the lane?\n' > "$T/ng-q.md"; printf 'Idea body\n' > "$T/ng-card.md"
+NGC=$("$SK/work/scripts/file-card.sh" "$NG" Ideas "Lane question" --body "$T/ng-card.md" --model smoke 2>/dev/null); NGU=$(basename "$NGC")
+NGA=$("$SK/work/scripts/post-ask.sh" "$NG" "$NGU" --body "$T/ng-q.md" --model smoke --for anyone --option "A: Keep" --option "B: Move") || { echo "post-ask.sh on a board with no guide stamp refused"; exit 1; }
+NGF="$NGC/comments/$NGA/index.md"
+grep -qx 'ask:' "$NGF" && grep -qx '  for: anyone' "$NGF" && grep -qx '    - {label: A, text: "Keep"}' "$NGF" && grep -qx '    - {label: Recap, text: "Explain this in plain terms first"}' "$NGF" \
+  && grep -qx 'Should we keep the lane?' "$NGF" && ! grep -q '^@anyone\|^Options:\|^- ' "$NGF" && python3 -I -B "$SK/work/scripts/ask-key.py" check "$NGF" >/dev/null \
+  || { echo "post-ask.sh on a board with no guide stamp: want the ask key and a prose body"; cat "$NGF"; exit 1; }
+ok "post-ask.sh on a found-board.sh board with no guide stamp writes the ask key (for anyone, both options, Recap last), a prose body with no @anyone and no Options line, and ask-key.py check passes"
+NGD="$T/NoGuide Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$NGD" --model smoke >/dev/null
+[ ! -e "$NGD/CLAUDE.md" ] || { echo "found-discovery-board.sh wrote a guide; the no-stamp case needs none"; exit 1; }
+O=$("$SK/discovery/scripts/file-question.sh" "$NGD" "Pricing" --round 1 --body "$T/fq-any.md" --model smoke 2>&1) || { echo "file-question.sh on a board with no guide stamp refused: $O"; exit 1; }
+NGDC="$(ls "$NGD"/*/"$(head -1 <<<"$O" | sed 's#.*/##')"/index.md)"; NGDA="$(dirname "$NGDC")/comments/$(sed -n 's/^ask comment //p' <<<"$O")/index.md"
+grep -q "^waiting: {for: anyone, " "$NGDC" && grep -qx '  for: anyone' "$NGDA" && grep -qx 'Is sync free?' "$NGDA" && ! grep -q '^@\|^- \|^Options:' "$NGDA" || { echo "file-question.sh on a board with no guide stamp: want for anyone in waiting and the key"; head -12 "$NGDC"; cat "$NGDA"; exit 1; }
+ok "file-question.sh on a found-discovery-board.sh board with no guide stamp writes the ask key: waiting.for and ask.for are anyone, the body is prose"
 printf '@anyone Is sync free?\n\nOptions:\n- A: free\n- B: paid\n- Recap: Explain this in plain terms first\n' > "$T/fq-oldask.md"
 rc=0; O=$("$SK/discovery/scripts/file-question.sh" "$FQ" "Old" --round 1 --body "$T/fq-any.md" --ask "$T/fq-oldask.md" --model smoke 2>&1) || rc=$?
 [ "$rc" = 1 ] && grep -q '^body-shape: ' <<<"$O" && [ "$S0" = "$(sum "$FQ")" ] || { echo "file-question --ask with an old-form body at the gate: rc $rc, $O"; exit 1; }
@@ -2363,7 +2381,7 @@ ok "lint-leases reads a card and a comment through a byte-order mark: the unmark
 sec_lint_waiting() {
 # work: lint-waiting-clears (the discovery board with its cards removed, so only the cards built here count; read-only, so the tree is byte-identical after)
 needs fixture_discovery
-WL="$SK/work/scripts/lint-waiting-clears.sh"; WB="$T/Clears.lanework"; cp -R "$D" "$WB"
+WL="$SK/work/scripts/lint-waiting-clears.sh"; WB="$T/Clears.lanework"; cp -R "$D" "$WB"; mkguide "$WB" 128   # below the gate: key-less handle-led asks count (a board with no guide stamp reads as current)
 WLANE=$(dirname "$(ls "$WB"/*/index.md | sed -n 2p)"); rm -rf "$WB"/*/*/
 WC=c0000000-0000-4000-8000-00000000000; WA=a0000000-0000-4000-8000-00000000000; WH=b0000000-0000-4000-8000-00000000000   # card, agent comment, human comment ids, last digit appended
 # wl_card <n> [<waiting lines, \n-separated>] [<folder>]: card n, in the lane or the given folder
@@ -2488,13 +2506,13 @@ for g in none 128 129 130; do
   wl_card 3 'waiting: {for: anyone, since: 2026-11-17T10:00:00Z, comment: '${WA}1'}\n'; wl_comk 3 ${WA}1 10:00:00 agent "$WK" 'Which route?\n'
   wl_silentk
   wl_card 4; wl_com 4 ${WA}1 10:00:00 agent - "$WASK"
-  if [ "$g" = 130 ]; then wl_silentk; else wl_expect 1 "NO-QUOTE ${WC}4 ${WA}1\nQUOTED 0, NO-QUOTE 1"; fi
+  if [ "$g" = 130 ] || [ "$g" = none ]; then wl_silentk; else wl_expect 1 "NO-QUOTE ${WC}4 ${WA}1\nQUOTED 0, NO-QUOTE 1"; fi
 done
-ok "lint-waiting-clears: an agent comment with the ask key (block, malformed, or a quoted key in flow form) is an ask on every board (none, 128, 129, 130) and closes as any other; a human's keyed comment, a handle-free body and a marked ask are silent; a key-less handle-led ask is listed below 130 and not at it"
+ok "lint-waiting-clears: an agent comment with the ask key (block, malformed, or a quoted key in flow form) is an ask on every board (none, 128, 129, 130) and closes as any other; a human's keyed comment, a handle-free body and a marked ask are silent; a key-less handle-led ask is listed below 130 and not at it or with no guide stamp"
 wl_reset
 # lint-waiting-clears.sh through a UTF-8 byte-order mark, in both locales: an ask in a marked comment (no `waiting`) is still listed, and a
 # marked card that holds `waiting` is still not; the same output as unmarked
-BW2="$T/bom-waiting.lanework"; bom_pipeline "$BW2"; BWA="$BC"
+BW2="$T/bom-waiting.lanework"; bom_pipeline "$BW2"; mkguide "$BW2" 128; BWA="$BC"   # below the gate: the key-less handle-led ask counts
 BWB=$("$SK/work/scripts/file-card.sh" "$BW2" Ideas "Waiting" --body "$T/bom-body.md" --model smoke 2>/dev/null)
 for c in "$BWA" "$BWB"; do mkdir -p "$c/comments/f9000000-0000-4000-8000-00000000000a"
   printf -- '---\nschema: 1\nkind: comment\ncreated: {at: 2026-11-17T10:00:00Z, by: {name: claude, kind: agent, model: smoke}}\n---\n@anyone Which route?\n' > "$c/comments/f9000000-0000-4000-8000-00000000000a/index.md"; done
@@ -3181,6 +3199,7 @@ validate "$AB" >/dev/null; ok "the unstaked fixture board validates"
 # unmarked: an ask (agent comment, first line starts with @) with no owner comment after it or in reply to it and no waiting on its card
 AB="$T/Unmarked Pipeline.lanework"; AN="${AB##*/}"
 "$SK/lanework/scripts/found-board.sh" "$AB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Unmarked --var verified=make --model smoke >/dev/null
+mkguide "$AB" 128   # below the gate: key-less handle-led asks count (a board with no guide stamp reads as current)
 AK1=e3000000-0000-4000-8000-000000000001; AK2=e3000000-0000-4000-8000-000000000002; AK3=e3000000-0000-4000-8000-000000000003
 AK4=e3000000-0000-4000-8000-000000000004; AK5=e3000000-0000-4000-8000-000000000005; AK6=e3000000-0000-4000-8000-000000000006
 AK7=e3000000-0000-4000-8000-000000000007; AK8=e3000000-0000-4000-8000-000000000008; AK9=e3000000-0000-4000-8000-000000000009
@@ -3288,14 +3307,14 @@ acard Ideas $H6 "Ideas: keyed ask, offset stamp" 36864; akom Ideas $H6 f4000000-
 hf_unm() { "$AP" "$AB" | awk -F'\t' '$1 == "unmarked" && $3 ~ /^e4000000/ { print $3 }' | sort | paste -sd, -; }
 for g in none 128 129 130; do
   if [ "$g" = none ]; then rm -f "$AB/CLAUDE.md" "$AB/AGENTS.md"; else mkguide "$AB" "$g"; fi
-  if [ "$g" = 130 ]; then want="$H1,$H2"; else want="$H1,$H2,$H4"; fi
+  if [ "$g" = 130 ] || [ "$g" = none ]; then want="$H1,$H2"; else want="$H1,$H2,$H4"; fi
   AHE=$("$AP" "$AB" 2>&1 >/dev/null || true)
   [ "$(hf_unm)" = "$want" ] && [ -z "$AHE" ] || { echo "arm-pass.sh with guide $g: want unmarked for $want, got $(hf_unm), stderr [$AHE]"; exit 1; }
   AHO=$("$AP" "$AB"); ! grep -q "^arm	$AN	$H2	" <<<"$AHO" && grep -q "^arm	$AN	$H3	" <<<"$AHO" || { echo "arm-pass.sh with guide $g: want no arm for the unmarked $H2, an arm for $H3"; exit 1; }
   LWO=$("$SK/work/scripts/lint-waiting-clears.sh" "$AB" 2>&1 || true); [ "$(awk '$1 == "NO-QUOTE" && $2 ~ /^e4000000/ { print $2 }' <<<"$LWO" | sort | paste -sd, -)" = "$want" ] || { echo "with guide $g the clear lint names other cards than arm-pass.sh:"; echo "$LWO"; exit 1; }
 done
-rm -f "$AB/CLAUDE.md" "$AB/AGENTS.md"   # the cases below read a board with no guide stamp, as before
-ok "arm-pass.sh: an agent comment with the ask key, malformed or not, with no waiting and no answer is unmarked on every board (none, 128, 129, 130), as the clear lint lists it; a key-less handle-led ask is unmarked below 130 only; a handle-free body, an answered ask and an offset stamp are not; nothing on stderr"
+mkguide "$AB" 128   # the cases below read a board below the gate, as before
+ok "arm-pass.sh: an agent comment with the ask key, malformed or not, with no waiting and no answer is unmarked on every board (none, 128, 129, 130), as the clear lint lists it; a key-less handle-led ask is unmarked below 130 only (none reads as current); a handle-free body, an answered ask and an offset stamp are not; nothing on stderr"
 # a leading UTF-8 byte-order mark is dropped from a comment and from a card's index.md: the file reads as it does without the mark (as the waiting-clear lint reads it)
 BM1=e5000000-0000-4000-8000-000000000001; BM2=e5000000-0000-4000-8000-000000000002; BM3=e5000000-0000-4000-8000-000000000003; BM4=e5000000-0000-4000-8000-000000000004
 for u in "$BM1" "$BM2" "$BM3" "$BM4"; do acard Ideas "$u" "Ideas: byte-order mark $u" 30000; done
