@@ -3041,6 +3041,49 @@ NB="$T/NoPrio Pipeline.lanework"
 PFB="$NB" pfile Ideas "Plain one" >/dev/null; PFB="$NB" pfile Ideas "Plain two" >/dev/null
 RN=$("$RBS" "$NB" | sed -n '/^== Ideas/,/^== /p'); [ "$(grep -cE '^   [0-9.]+ +Plain (one|two)  \[[0-9a-f]{8}\]$' <<<"$RN")" -eq 2 ] || { echo "$RN"; exit 1; }
 ok "read-board.sh: a board with no priority kind prints every card line as before (nothing after the id)"
+# read-board.sh ties and titles: equal `order` goes by folder name (as arm-pass.sh and the app), a folded title prints whole, a tab can't shift the id
+RTB="$T/Ties Pipeline.lanework"
+"$SK/lanework/scripts/found-board.sh" "$RTB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Ties --var verified=make --model smoke >/dev/null
+RTS=$(dirname "$(lane_of "$RTB" Shaping)"); RTI=$(dirname "$(lane_of "$RTB" Ideas)")
+# rtcard <dir> <title line(s)> <order> [<prefix>]: a card or lane index.md written by hand, kind from the folder depth
+rtcard() { local k=card; [ "$(dirname "$1")" = "$RTB" ] && k=lane; mkdir -p "$1"
+  printf -- '%s---\nschema: 1\nkind: %s\n%s\norder: %s\ncreated:  {at: 2026-10-01T00:00:00Z}\nmodified: {at: 2026-10-01T00:00:00Z}\n---\nBody.\n' "${4:-}" "$k" "$2" "$3" > "$1/index.md"; }
+rtcard "$RTS/bbbbbbbb-0000-4000-8000-000000000002" 'title: "Apple"' 1024; rtcard "$RTS/aaaaaaaa-0000-4000-8000-000000000001" 'title: "Zebra"' 1024
+RTO=$("$RBS" "$RTB" | sed -n '/^== Shaping/,/^== /p' | grep -oE '\[[0-9a-f]{8}\]' | tr -d '[]' | tr '\n' ' ')
+RTA=$("$SK/watch/scripts/arm-pass.sh" "$RTB" | awk -F'\t' '$1 == "arm" && $4 == "Shaping" { printf "%s ", substr($3, 1, 8) }')
+[ "$RTO" = "aaaaaaaa bbbbbbbb " ] && [ "$RTA" = "$RTO" ] || { echo "tied cards: read-board.sh '$RTO', arm-pass.sh '$RTA', want 'aaaaaaaa bbbbbbbb '"; exit 1; }
+ok "read-board.sh: two cards with equal order print in folder-name order, not title order, and arm-pass.sh lists them the same"
+rtcard "$RTB/c1000000-0000-4000-8000-000000000002" 'title: "Alder"' 500; rtcard "$RTB/c1000000-0000-4000-8000-000000000001" 'title: "Yonder"' 500
+[ "$("$RBS" "$RTB" | grep '^== ' | sed -n 1,2p | tr '\n' '|')" = "== Yonder (order 500)|== Alder (order 500)|" ] || { echo "tied lanes:"; "$RBS" "$RTB" | grep '^== '; exit 1; }
+ok "read-board.sh: two lanes with equal order print in folder-name order"
+rtcard "$RTI/dddddddd-0000-4000-8000-000000000004" $'title: long text, folded over\n  a second line' 1024
+rtcard "$RTI/cccccccc-0000-4000-8000-000000000003" $'title: "tab\tinside"' 2048
+RTL=$("$RBS" "$RTB" | sed -n '/^== Ideas/,/^== /p')
+grep -qE '^   1024 +long text, folded over a second line  \[dddddddd\]$' <<<"$RTL" || { echo "folded title:"; echo "$RTL"; exit 1; }
+ok "read-board.sh: a title folded over two lines prints whole on one line"
+grep -qE '^   2048 +tab inside  \[cccccccc\]$' <<<"$RTL" || { echo "tabbed title:"; echo "$RTL" | cat -t; exit 1; }
+ok "read-board.sh: a title holding a tab prints with a space and its correct 8-character id"
+validate "$RTB" >/dev/null; ok "the read-board ties fixture board validates"
+rtcard "$RTI/eeeeeeee-0000-4000-8000-000000000005" 'title: "Marked card"' 3072 $'\xef\xbb\xbf'
+mkdir -p "$RTI/ffffffff-0000-4000-8000-000000000006"; printf -- '---\nkind: card\ntitle: "Broken card\norder: 4096\n' > "$RTI/ffffffff-0000-4000-8000-000000000006/index.md"
+RTL=$("$RBS" "$RTB" | sed -n '/^== Ideas/,/^== /p')
+grep -qE '^   3072 +Marked card  \[eeeeeeee\]$' <<<"$RTL" && grep -qE '^   4096 +Broken card  \[ffffffff\]$' <<<"$RTL" || { echo "marked and broken cards:"; echo "$RTL"; exit 1; }
+ok "read-board.sh: a card with a byte-order mark and a card whose frontmatter never closes both still print"
+# timing: 1200 generated cards (most in Done, one in seven with a priority) read in under 5 seconds
+RBB="$T/Big Pipeline.lanework"
+"$SK/lanework/scripts/found-board.sh" "$RBB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Big --var verified=make --labels priority --model smoke >/dev/null
+python3 - "$(dirname "$(lane_of "$RBB" Done)")" "$(dirname "$(lane_of "$RBB" Ideas)")" <<'PY'
+import os, sys, uuid
+for n in range(1200):
+    d = os.path.join(sys.argv[1] if n >= 100 else sys.argv[2], str(uuid.UUID(int=n + 1)))
+    os.makedirs(d)
+    lab = 'labels: [{text: "High", rank: 1, kind: {type: "priority", text: "Priority"}}]\n' if n % 7 == 0 else ""
+    open(os.path.join(d, "index.md"), "w").write('---\nschema: 1\nkind: card\ntitle: "Card %d"\norder: %d\n%screated:  {at: 2026-10-01T00:00:00Z}\nmodified: {at: 2026-10-01T00:00:00Z}\n---\nBody.\n' % (n, (n % 600) * 1024, lab))
+PY
+RBT0=$(perl -MTime::HiRes=time -e 'printf "%.3f", time'); RBO=$("$RBS" "$RBB"); RBT=$(perl -MTime::HiRes=time -e 'printf "%.3f", time - $ARGV[0]' "$RBT0")
+[ "$(grep -cE '^   [0-9]+ +Card [0-9]+  \[[0-9a-f]{8}\]' <<<"$RBO")" -eq 1200 ] && [ "$(grep -c '  priority: High (1)$' <<<"$RBO")" -eq 172 ] || { echo "1200-card board: $(grep -c '^   ' <<<"$RBO") card lines"; exit 1; }
+awk -v t="$RBT" 'BEGIN { exit !(t < 5) }' || { echo "read-board.sh took ${RBT}s on 1200 cards (limit 5s)"; exit 1; }
+ok "read-board.sh: 1200 cards read in ${RBT}s (under 5s), every card line and its priority printed"
 # arm-pass.sh: Approved arms the first card by (rank, order)
 AP2="$SK/watch/scripts/arm-pass.sh"; AGP='Approved'
 PA1=$(pfile Approved "Rank three first" --label Low:priority); PA2=$(pfile Approved "Rank one second" --label High:priority); PA3=$(pfile Approved "Unranked third")
