@@ -5,7 +5,10 @@ title: "A lane whose title is written with escapes or single quotes cannot be na
 order: 6144
 labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:09:03Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "plugin audit"}}
-modified: {at: 2026-12-04T00:10:32Z}
+modified: {at: 2026-12-04T00:42:02Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+claimed:
+  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
+  until: 2026-12-04T01:12:02Z
 ---
 ## What is wrong
 

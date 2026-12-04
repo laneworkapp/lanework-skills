@@ -5,7 +5,10 @@ title: "The board merge drops one side's ask without a trace"
 order: 2048
 labels: [{text: "merge", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:09:01Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "plugin audit"}}
-modified: {at: 2026-12-04T00:10:32Z}
+modified: {at: 2026-12-04T00:42:03Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+claimed:
+  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
+  until: 2026-12-04T01:12:04Z
 ---
 ## What is wrong
 

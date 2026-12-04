@@ -5,7 +5,10 @@ title: "move-card --clear-waiting still works though writing.md says nothing cle
 order: 20480
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:09:13Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "plugin audit"}}
-modified: {at: 2026-12-04T00:10:32Z}
+modified: {at: 2026-12-04T00:41:57Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+claimed:
+  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
+  until: 2026-12-04T01:11:57Z
 ---
 ## What is wrong
 

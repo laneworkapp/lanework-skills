@@ -5,7 +5,10 @@ title: "The heal dry run misstates where the actor sentence goes above markup"
 order: 15360
 labels: [{text: "heal", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:09:09Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "plugin audit"}}
-modified: {at: 2026-12-04T00:10:32Z}
+modified: {at: 2026-12-04T00:41:58Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+claimed:
+  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
+  until: 2026-12-04T01:11:58Z
 ---
 ## What is wrong
 

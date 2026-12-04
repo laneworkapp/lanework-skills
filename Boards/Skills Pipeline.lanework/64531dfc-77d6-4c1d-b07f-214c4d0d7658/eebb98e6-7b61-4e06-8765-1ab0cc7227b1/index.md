@@ -5,7 +5,10 @@ title: "Imported Trello comments would all show as edited"
 order: 18432
 labels: [{text: "import", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:09:12Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "plugin audit"}}
-modified: {at: 2026-12-04T00:10:32Z}
+modified: {at: 2026-12-04T00:42:08Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+claimed:
+  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
+  until: 2026-12-04T01:12:08Z
 ---
 ## What is wrong
 
