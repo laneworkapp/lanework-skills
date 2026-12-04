@@ -116,18 +116,23 @@ def mention_tokens(text):
     return out
 
 
+def extends(c):
+    """True for a code point that clusters with the one before it (grapheme Extend and SpacingMark, as Swift applies them): a mark,
+    ZWNJ, ZWJ, half-width voiced marks, Thai and Lao sara am, an emoji modifier, a tag character. Exact ranges: a wide rule would
+    also catch `A-b`."""
+    return (unicodedata.category(c).startswith("M") or c in "\u200c\u200d\uff9e\uff9f\u0e33\u0eb3"
+            or "\U0001f3fb" <= c <= "\U0001f3ff" or "\U000e0020" <= c <= "\U000e007f")
+
+
 def label_len(label):
-    """Swift counts Characters (grapheme clusters); combining marks are the part that matters here."""
-    return sum(1 for c in label if not unicodedata.category(c).startswith("M"))
+    """Swift counts Characters (grapheme clusters); code points that extend the one before (extends) are the part that matters here."""
+    return sum(1 for c in label if not extends(c))
 
 
 def joins_first(label):
-    """True when the label's second code point joins its first into one grapheme (a mark, ZWJ or ZWNJ, an emoji modifier): the old
-    app's `first.isASCII` saw that cluster, not the ASCII letter."""
-    if len(label) < 2:
-        return False
-    c = label[1]
-    return unicodedata.category(c).startswith("M") or c in "\u200c\u200d" or "\U0001f3fb" <= c <= "\U0001f3ff"
+    """True when the label's second code point joins its first into one grapheme (extends): the old app's `first.isASCII` saw that
+    cluster, not the ASCII letter."""
+    return len(label) >= 2 and extends(label[1])
 
 
 def is_option_label(label):
