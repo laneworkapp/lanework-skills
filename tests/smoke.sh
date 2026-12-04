@@ -2773,6 +2773,15 @@ if command -v fswatch >/dev/null; then
   pkill -P "$WP" 2>/dev/null || true; kill "$WP" 2>/dev/null || true; wait "$WP" 2>/dev/null || true
   grep -q "^CHANGED Sync: v2 Discovery.lanework/.*/comments/dddd0000-0000-4000-8000-000000000004/index.md$" "$W" && ! grep -q "\.draft" "$W" || { cat "$W"; exit 1; }
   ok "watch-boards: comment post on the 2nd board reported with its board, draft not reported"
+  # two same-size writes to one file inside one whole second, 0.6 s apart: both reported (snapshot mtime has sub-second digits)
+  TW="$T/Twice.lanework"; TWC="$TW/lane/cccc0000-0000-4000-8000-000000000001/index.md"; WT="$T/watch-twice.log"; mkdir -p "${TWC%/*}"
+  printf -- '---\nkind: board\n---\n# Twice\n' > "$TW/index.md"; printf -- '---\nkind: card\norder: 1024\n---\nx\n' > "$TWC"
+  "$SK/watch/scripts/watch-boards.sh" "$T/snap-twice" "$TW" > "$WT" 2>&1 & WP=$!
+  sleep 2; s0=$(date +%s); while [ "$(date +%s)" = "$s0" ]; do sleep 0.01; done
+  printf -- '---\nkind: card\norder: 1111\n---\nx\n' > "$TWC"; sleep 0.6; printf -- '---\nkind: card\norder: 2222\n---\nx\n' > "$TWC"; sleep 2
+  pkill -P "$WP" 2>/dev/null || true; kill "$WP" 2>/dev/null || true; wait "$WP" 2>/dev/null || true
+  [ "$(grep -c '^CHANGED Twice.lanework/lane/cccc0000-0000-4000-8000-000000000001/index.md$' "$WT" || true)" = 2 ] || { echo "two same-second same-size writes not both reported:"; cat "$WT"; exit 1; }
+  ok "watch-boards: a second same-size write in the same second is reported (two CHANGED lines)"
   if "$SK/watch/scripts/watch-boards.sh" "$T/snap2" "$P" "$P/" 2>/dev/null; then exit 1; fi; ok "watch-boards refuses two boards with one folder name"
   [ ! -e "$T/snap.skills" ] || { echo "no --skills, yet a .skills state file appeared"; exit 1; }; ok "watch-boards: without --skills no .skills state file is written"
 

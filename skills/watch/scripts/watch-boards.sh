@@ -28,8 +28,9 @@
 # way, so file-level FSEvents carry only the renamed DIRECTORY paths, never the
 # unchanged index.md inside. A path filter on the raw events silently drops
 # exactly the owner comments and card moves the watch exists for. The snapshot
-# diff sees every path that appeared, vanished, or changed, whatever the app
-# did on disk.
+# diff sees every path that appeared, vanished, or was written (a bare touch counts),
+# whatever the app did on disk. The snapshot carries the mtime with sub-seconds (%Fm),
+# so a second same-size write in the same second is seen too.
 #
 # -o collapses each event burst to one counter line (count discarded, it only
 # fires the diff); -l 0.5 batches a burst so a lane move lands as one diff.
@@ -57,7 +58,7 @@ names=(${BOARDS:t})
 uniq=(${(u)names})
 (( ${#uniq} == ${#names} )) || { echo "watch-boards.sh: two boards share a folder name; watch them separately" >&2; exit 2 }
 
-snap() { find "${BOARDS[@]}" -name '*.md' -not -path '*/.trash/*' -not -path '*/comments/.draft/*' -exec stat -f '%m %z %N' {} + 2>/dev/null | sort; }
+snap() { find "${BOARDS[@]}" -name '*.md' -not -path '*/.trash/*' -not -path '*/comments/.draft/*' -exec stat -f '%Fm %z %N' {} + 2>/dev/null | sort; }
 
 # each skill folder may be a symlink (per-skill installs): resolve it, find from inside it,
 # and give fswatch the resolved folder, since edits land in the link target
