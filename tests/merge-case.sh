@@ -106,6 +106,12 @@ validate_board() {
   grep -q '^failures    0 ' <<<"$out" && ! grep -q DEPRECATED <<<"$out" || { echo "$out"; fail "$2: board does not validate"; }
 }
 validate_board "$O" "base"
+if [ "$MODE" = merge ]; then  # instrument check, once: the validator copied above must reject a numeric ask `for` (a copy without the `ask` rules passes it)
+  rm -rf "$W/probe"; mkdir -p "$W/probe"; cp -R "$P" "$W/probe/board.lanework"
+  PC="$W/probe/board.lanework/$IDEAS/$AK/comments/$(uuid)"; mkdir -p "$PC"; cp "$ROOT/tests/fixtures/ask-vectors/reject/for-a-number.md" "$PC/index.md"
+  PRC=0; PO=$(python3 "$VAL/.schema/bin/lanework-validate.py" --schema "$VAL/.schema" "$W/probe/board.lanework") || PRC=$?
+  { [ "$PRC" -ne 0 ] && grep -q 'ask-for-invalid' <<<"$PO"; } || { echo "$PO"; fail "probe: the board validator accepted a numeric ask for (exit $PRC, no ask-for-invalid): its copy has no ask rules"; }
+fi
 
 git clone -q "$O" "$W/A"; git clone -q "$O" "$W/B"
 for c in A B; do G "$W/$c" config user.email "$c@t"; G "$W/$c" config user.name "$c"; done
