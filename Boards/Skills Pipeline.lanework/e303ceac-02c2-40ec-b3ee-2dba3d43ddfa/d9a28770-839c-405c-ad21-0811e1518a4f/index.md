@@ -2,13 +2,10 @@
 schema: 1
 kind: card
 title: "The board merge drops one side's ask without a trace"
-order: 11264
+order: 149504
 labels: [{text: "merge", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:09:01Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "plugin audit"}}
-modified: {at: 2026-12-04T01:00:08Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-04T01:30:06Z
+modified: {at: 2026-12-04T06:07:36Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
 ---
 This card makes the board merge keep a question's losing `ask` key in the merge comment, as it already does for a losing title or body.
 
