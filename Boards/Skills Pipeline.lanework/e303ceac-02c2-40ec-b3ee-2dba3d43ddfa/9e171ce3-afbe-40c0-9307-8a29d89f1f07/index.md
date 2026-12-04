@@ -2,13 +2,10 @@
 schema: 1
 kind: card
 title: "A lone carriage return in a Trello description breaks the CSV under Python 3.9"
-order: 3072
+order: 144384
 labels: [{text: "import", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:09:11Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "plugin audit"}}
-modified: {at: 2026-12-04T00:59:37Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-04T01:29:35Z
+modified: {at: 2026-12-04T03:32:13Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
 ---
 This card makes both import converters write a cell holding a lone carriage return so that the app reads it as one cell, under the macOS system Python too.
 

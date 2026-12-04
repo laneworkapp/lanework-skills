@@ -2,13 +2,10 @@
 schema: 1
 kind: card
 title: "Imported Trello comments would all show as edited"
-order: 4096
+order: 145408
 labels: [{text: "import", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:09:12Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "plugin audit"}}
-modified: {at: 2026-12-04T00:59:41Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-04T01:29:40Z
+modified: {at: 2026-12-04T03:32:15Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
 ---
 This card makes the Trello converter give each dated comment a `modified` equal to its `created`, so the app does not mark every imported comment as edited.
 
