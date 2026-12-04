@@ -1991,7 +1991,7 @@ printf '@anyone Which lane do we build?\n\nOptions:\n* A: Keep\n* B: Move\n%s\n'
 printf '@anyone Which lane do we build?\r\n\r\nOptions:\r\n- A: Keep\r\n- B: Move\r\n%s\r\n' "$R1" > "$T/old-d.md"
 printf '@anyone Which lane do we build?\n\nOptions:\n- A: ask @lee first\n- B: Move\n%s\n' "$R1" > "$T/old-e.md"
 printf '@anyone Which lane do we build?\n\nOptions:\n- A: Keep\n- B: Move\n%s\n\nWhy now: it blocks.\n' "$R1" > "$T/old-ok.md"
-for g in 120 128; do OB="$T/Old$g.lanework"; rm -rf "$OB"; mkdir -p "$OB"; [ "$g" = none ] || mkguide "$OB" "$g"
+for g in 120 128; do OB="$T/Old$g.lanework"; rm -rf "$OB"; mkdir -p "$OB"; mkguide "$OB" "$g"
   for c in "a:not an option line (\`- Label: text\`, label 24 characters or fewer, a letter first, no colon): - 1A: Keep" "b:options must end with the standing line: $R1" \
            "c:options use \`- \`, not this marker: * A: Keep" "d:CRLF line ends; write the comment with LF line ends" "e:handle @lee is not on the first line"; do
     o=$("$LA" "$T/old-${c%%:*}.md" "$OB") && { echo "lint-ask on a v$g board passed old-${c%%:*}"; exit 1; }
@@ -2044,7 +2044,7 @@ printf 'Is sync free?\n\n## Options\n\n- A: free\n\n## Recommended\n\nA. Simple.
 FQ="$T/FQone Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$FQ" --model smoke >/dev/null; mkguide "$FQ" 130; S0=$(sum "$FQ")
 rc=0; O=$("$SK/discovery/scripts/file-question.sh" "$FQ" "One" --round 1 --body "$T/fq-one.md" --model smoke 2>&1) || rc=$?
 [ "$rc" = 1 ] && grep -q '^ask-options-one' <<<"$O" && [ "$S0" = "$(sum "$FQ")" ] || { echo "file-question with one option: rc $rc, $O"; exit 1; }
-for g in 120; do FQB="$T/FQbelow$g Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$FQB" --model smoke >/dev/null; [ "$g" = none ] || mkguide "$FQB" "$g"
+for g in 120; do FQB="$T/FQbelow$g Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$FQB" --model smoke >/dev/null; mkguide "$FQB" "$g"
   O=$("$SK/discovery/scripts/file-question.sh" "$FQB" "One" --round 1 --body "$T/fq-one.md" --model smoke 2>&1) || { echo "file-question below the gate (v$g) refused one option: $O"; exit 1; }
   FA="$(dirname "$(ls "$FQB"/*/"$(head -1 <<<"$O" | sed 's#.*/##')"/index.md)")/comments/$(sed -n 's/^ask comment //p' <<<"$O")/index.md"
   grep -qx -- '- A: free' "$FA" && ! grep -q '^ask:' "$FA" || { echo "file-question below the gate (v$g): want the old form with its one option"; cat "$FA"; exit 1; }
