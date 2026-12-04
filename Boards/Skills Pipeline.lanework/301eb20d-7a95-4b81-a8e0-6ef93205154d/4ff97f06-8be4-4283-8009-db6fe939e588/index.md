@@ -2,13 +2,12 @@
 schema: 1
 kind: card
 title: "read-board reads a duplicated title or order first-wins where the app reads last"
-order: 28672
+order: 2048
 labels:
   - {text: "lanework", kind: {type: "skill", text: "Skill"}}
   - {text: "watch", kind: {type: "skill", text: "Skill"}}
 created:  {at: 2026-12-04T07:49:31Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-waiting: {for: anyone, since: 2026-12-04T11:10:32Z, comment: 559d7494-102f-4adc-ac8f-0de827c05954}
-modified: {at: 2026-12-04T11:10:33Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-04T12:03:16Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 `read-board.sh` and `arm-pass.sh` read a duplicated `title`, `cite-as` or `order` key from its last occurrence, the one the healer says the app reads, and still agree with each other.
 
@@ -51,7 +50,7 @@ Smoke section `arm_pass`, on a throwaway board:
 
 ## Risks
 
-- The premise (the app reads the last) is the healer's, confirmed for lane keys only. If the app reads the first for a card, this change moves the read the wrong way; the owner can confirm it against the app before the card is built.
+- ~~The premise (the app reads the last) is the healer's, confirmed for lane keys only. If the app reads the first for a card, this change moves the read the wrong way; the owner can confirm it against the app before the card is built.~~ **ruled 2026-12-04: the skills follow the app. The app reads the last: its frontmatter reader (`FrontmatterDocument.parse`, `lastWinsValues`) takes the last occurrence of a duplicated top-level key in every document, cards included. Build as proposed.**
 - `lease.sh`, `card_ref` and the other `fm_value` readers stay first-wins for `title` until `fm_title` reads the last; a listing from them can show the other title of a duplicated pair.
 - The `order` change in `arm-pass.sh` touches lines no other approved card edits (`row` awk and `title_of` are elsewhere), so the order of builds does not matter.
 
