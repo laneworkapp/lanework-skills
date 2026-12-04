@@ -2,10 +2,13 @@
 schema: 1
 kind: card
 title: "Watch has no rule for an edited lane body, board sheet or guide"
-order: 8192
+order: 13312
 labels: [{text: "watch", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:09:06Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "plugin audit"}}
-modified: {at: 2026-12-04T00:57:25Z}
+modified: {at: 2026-12-04T04:26:09Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+claimed:
+  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
+  until: 2026-12-04T04:56:08Z
 ---
 This card gives the watch a rule for a changed board sheet, lane body or guide, so it stops acting on what it read at arming once the owner or the app changes them.
 
