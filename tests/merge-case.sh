@@ -905,13 +905,17 @@ if [ "$MODE" != nodriver ]; then
   python3 "$MRG" install "$M" | grep -q 'already carries' || fail "install did not find the committed rule"
 fi
 G "$M" fetch -q "$B" main
+# the step must stop on a content conflict: a non-zero exit whose output carries CONFLICT (git's C-locale text);
+# any other failure is named here, with its output, not later at the control
+stopdump() { echo "$MOUT" >&2; echo "--- status" >&2; G "$M" status --porcelain >&2 || true; echo "--- unmerged" >&2; G "$M" diff --name-only --diff-filter=U >&2 || true; }
 if [ "$MODE" != rebase ]; then
-  if G "$M" merge -q --no-edit FETCH_HEAD >/dev/null 2>&1; then fail "expected the merge to stop on a rename/rename"; fi
+  if MOUT=$(LC_ALL=C G "$M" merge --no-edit FETCH_HEAD 2>&1); then echo "$MOUT" >&2; fail "expected the merge to stop on a rename/rename"; fi
 else
-  if G "$M" rebase -q FETCH_HEAD >/dev/null 2>&1; then fail "expected the rebase to stop on a rename/rename"; fi
+  if MOUT=$(LC_ALL=C G "$M" rebase FETCH_HEAD 2>&1); then echo "$MOUT" >&2; fail "expected the rebase to stop on a rename/rename"; fi
 fi
+grep -qF 'CONFLICT' <<<"$MOUT" || { echo "$MOUT" >&2; fail "the $([ "$MODE" = rebase ] && echo rebase || echo merge) did not stop on a conflict: no CONFLICT in its output"; }
 if [ "$MODE" = nodriver ]; then  # control: a clone without the driver gets git's markers
-  grep -rIl '<<<<<<<' "$M/$BN" >/dev/null || fail "control: no conflict marker without the driver"
+  grep -rIl '<<<<<<<' "$M/$BN" >/dev/null || { stopdump; fail "control: no conflict marker without the driver"; }
 fi
 OUT=$("$SK/merge/scripts/merge-board.sh" "$M" </dev/null) || { echo "$OUT"; fail "merge-board.sh exited non-zero"; }
 echo "$OUT" | grep -q '^Board merge' || { echo "$OUT"; fail "no report paragraph"; }
