@@ -141,14 +141,21 @@ def is_option_label(label):
     return label_len(label) <= MAX_LABEL and ":" not in label
 
 
+# Prepend letters of category Lo: each joins the character after it (U+0D4E, U+111C2, U+111C3, U+113D1, U+1193F, U+11941,
+# U+11A84 to U+11A89, U+11D46, U+11F02). The Cf prepend characters are caught by category.
+PREPEND_LO = set("\u0d4e\U000111c2\U000111c3\U000113d1\U0001193f\U00011941\U00011d46\U00011f02") | {chr(c) for c in range(0x11A84, 0x11A8A)}
+
+
 def inexact(label):
     """True when this script's count of the label may differ from the old app's grapheme count: a non-ASCII code point in Cc, Cf, Co,
-    Cs, Cn, Sk or So, a virama, a Hangul jamo, or one extends() accepts. Precomposed letters and digits count exactly."""
+    Cs, Cn, Sk or So, a virama, a Hangul jamo, a prepend letter of category Lo (PREPEND_LO: U+0D4E, U+111C2, U+111C3, U+113D1,
+    U+1193F, U+11941, U+11A84 to U+11A89, U+11D46, U+11F02), or one extends() accepts. Precomposed letters and digits count exactly."""
     for c in label:
         if c.isascii():
             continue
         if (unicodedata.category(c) in ("Cc", "Cf", "Co", "Cs", "Cn", "Sk", "So") or unicodedata.combining(c) == 9
-                or "\u1100" <= c <= "\u11ff" or "\ua960" <= c <= "\ua97f" or "\ud7b0" <= c <= "\ud7ff" or extends(c)):
+                or "\u1100" <= c <= "\u11ff" or "\ua960" <= c <= "\ua97f" or "\ud7b0" <= c <= "\ud7ff" or c in PREPEND_LO
+                or extends(c)):
             return True
     return False
 
