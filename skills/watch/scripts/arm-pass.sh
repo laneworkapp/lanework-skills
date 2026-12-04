@@ -37,7 +37,9 @@
 # A comment signed `board` (the app's move receipt, a `moved:` key) counts for nothing: not a reply.
 # Exit 0 = swept. Exit 1 = `lease.sh list` failed or is missing (above). Exit 2 = usage or setup, nothing printed:
 # no argument, not a board, no board-kinds.md (when no lane titles are given).
-# Owner = no `by`, or `by.kind: human` (either quote; lib.sh by_kind: case, surrounding spaces, tabs and Unicode spaces ignored, a bare value cut at a ` #` comment or the next key, in any locale, as the app reads it). CRLF files are read, and a leading UTF-8 byte-order mark is dropped from a comment and from a card's index.md (the has-waiting read): lib.sh nobom. Every comment's `created.at` orders the thread,
+# Owner = no `by`, or `by.kind: human` (either quote; lib.sh by_kind: case, surrounding spaces, tabs and Unicode spaces ignored, a bare value cut at a ` #` comment or the next key, in any locale, as the app reads it).
+# `created.by.session` and `created.by.name` read one value each, the map in flow or block form, as lint-leases.sh reads them: quoted
+# -> to its closing quote; bare -> cut at `,`, `}` (and `|` for the session) or blanks before the next `key:`. CRLF files are read, and a leading UTF-8 byte-order mark is dropped from a comment and from a card's index.md (the has-waiting read): lib.sh nobom. Every comment's `created.at` orders the thread,
 # sorted by its stamp as written; the strict read (a UTC stamp `...Z`, fractions read to the second: an offset stamp is
 # unreadable, as in the lint) applies only where a stamp decides an ask, an owner answer to an ask, or a trial record.
 set -euo pipefail
@@ -70,13 +72,26 @@ title_of() { local t; t=$(fm_title "$1"); printf '%s' "${t:--}"; }
 # row <comment index.md>: "<at>|<at if a UTC stamp, else empty>|<author>|<in-reply-to>|<created.by.session of an agent other than the app, else empty>|<1 if created.by.kind is agent>|<1 if the body has a > quote and a **Given**: line outside a code fence>|<1 if it is a question: an `ask` key, or (below the gate) a first body line starting `@`>|<first body line>"
 row() {
   LW_KEYONLY="$KEYONLY" LC_ALL=C awk "$BY_KIND_AWK"'
+    # by_val(s, key, cut): the value after the first `key:` in s (a block, lines joined by spaces, so flow or block form); bv_beg and
+    # bv_end = where `key:` starts and the index just past the value (0 with none). Quoted, decided first -> up to its closing quote;
+    # bare (or a quote never closed, its quote dropped) -> cut at a byte of cut, then at blanks before another `key:` (the by_kind
+    # key class), cut before leading blanks are dropped, so an empty block value reads empty, as lint-leases.sh reads it
+    function by_val(s, key, cut,   st, v, i, j) {
+      bv_beg = bv_end = 0
+      if (!match(s, key ":")) return ""
+      bv_beg = RSTART; st = RSTART + RLENGTH; v = substr(s, st)
+      if (match(v, /^[ \t]*["\x27]/)) { i = RLENGTH; j = index(substr(v, i + 1), substr(v, i, 1))
+        if (j) { bv_end = st + i + j; return substr(v, i + 1, j - 1) } }
+      sub("[" cut "].*", "", v); sub(/[ \t]+[A-Za-z0-9_-]+:.*/, "", v); bv_end = st + length(v)
+      sub(/^[ \t]+/, "", v); sub(/^["\x27]/, "", v); sub(/[ \t]+$/, "", v); return v
+    }
     function flush() { if (key == "created") { at = ""; if (match(blk, /at: *["\x27]?[^,}"\x27 ]+/)) { at = substr(blk, RSTART, RLENGTH); sub(/at: *["\x27]?/, "", at); sub(/\.[0-9]+Z$/, "Z", at) }
       uat = ""; if (match(blk, /at: *["\x27]?[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9](\.[0-9]+)?Z/)) { uat = substr(blk, RSTART, RLENGTH); sub(/at: *["\x27]?/, "", uat); sub(/\.[0-9]+Z$/, "Z", uat) }
       kd = by_kind(blk)
       who = (blk !~ /by:/ || kd == "human") ? "owner" : (blk ~ /name: *["\x27]?board["\x27]?[ ,}]/ ? "board" : "agent")
-      if (match(blk, /session: *("[^"]*"|\x27[^\x27]*\x27|[^,}|]*)/)) { ses = substr(blk, RSTART, RLENGTH); sub(/^session: */, "", ses); gsub(/^["\x27]|["\x27]$/, "", ses); sub(/[ \t]+$/, "", ses); gsub(/\|/, "/", ses) }
-      b2 = blk; sub(/session: *("[^"]*"|\x27[^\x27]*\x27|[^,}|]*)/, "", b2); nm = ""
-      if (match(b2, /name: *("[^"]*"|\x27[^\x27]*\x27|[^,}]*)/)) { nm = substr(b2, RSTART, RLENGTH); sub(/^name: */, "", nm); gsub(/^["\x27]|["\x27]$/, "", nm); sub(/[ \t]+$/, "", nm) }
+      ses = by_val(blk, "session", ",}|"); gsub(/\|/, "/", ses)
+      b2 = blk; if (bv_beg) b2 = substr(blk, 1, bv_beg - 1) substr(blk, bv_end)   # the session gone: no name or kind read inside it
+      nm = by_val(b2, "name", ",}")
       isag = (b2 ~ /kind: *["\x27]?agent["\x27]?([ ,}]|$)/) ? 1 : 0
       if (!isag || tolower(nm) ~ /^(board|healer|shortcuts)$/ || ses == "merge") ses = "" } key = ""; blk = "" }
     BEGIN { n = 0; keyonly = ENVIRON["LW_KEYONLY"] + 0 }
