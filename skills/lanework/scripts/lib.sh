@@ -228,6 +228,19 @@ by_of() {
   else printf '{name: %s, kind: agent, model: %s}' "$n" "$m"; fi
 }
 
+# deprecated_new <before> <after>: the DEPRECATED lines of the validator output <after> that <before> lacks, whole, one per line (empty when
+# none). A line is compared from its "deprecated at" on (its path, a lane move, is left out) with the numbers in its pointers read as N, and as
+# a multiset: a retired key the card already carried, or an entry that shifted position, is not new. A write script fails only on these.
+deprecated_new() {
+  LW_B="$1" LW_A="$2" awk '
+    function key(l,   i) { i = index(l, ": deprecated at "); l = substr(l, i + 2); gsub(/\/[0-9]+/, "/N", l); return l }
+    BEGIN {
+      n = split(ENVIRON["LW_B"], b, "\n"); for (i = 1; i <= n; i++) if (b[i] ~ /^DEPRECATED /) have[key(b[i])]++
+      n = split(ENVIRON["LW_A"], a, "\n")
+      for (i = 1; i <= n; i++) if (a[i] ~ /^DEPRECATED /) { k = key(a[i]); if (have[k] > 0) have[k]--; else print a[i] }
+    }' </dev/null
+}
+
 # stamp_args_ok <name> <model> [session]: call right after require_model. The exit-2 causes every stamping script shares, listed here only,
 # each "nothing written": an empty --name or --model; a control character (newline, tab, a C1 control) in any value, which no quoting carries;
 # a name with leading or trailing whitespace (refused, never trimmed: a stamp is written as given); a name the guide reserves

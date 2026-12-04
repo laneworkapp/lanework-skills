@@ -4747,6 +4747,56 @@ for L in $BOM_LOCALES; do
     || { echo "label-card.sh then move-card.sh on the unmarked card ($L): want both to land"; exit 1; }
 done
 ok "move-card.sh and label-card.sh refuse a card that starts with a byte-order mark, naming the mark, nothing written (C and UTF-8; no traceback); unmarked, both land"
+# retired keys the card already carried (card 487cca07): move-card.sh and label-card.sh fail only on a DEPRECATED line their own write
+# introduced; one on a key they did not write is a note on stderr, the key left byte for byte. A card invalid as read is refused.
+RKB="$T/retired-keys.lanework"; bom_pipeline "$RKB"; cp -R "$VAL" "$RKB/.schema"
+RKI=$(lanedir "$RKB" Ideas); RKA=$(lanedir "$RKB" Active)
+# rk_card <id> [extra frontmatter line]: a card in Ideas carrying author, iconColor, a bare icon and a label entry with no kind
+rk_card() { mkdir -p "$RKI/$1"; printf -- '---\nschema: 1\nkind: card\ntitle: "Old keys"\norder: 1024\nauthor: someone\niconColor: red\nicon: hammer.fill\nlabels: [{text: "Old"}]\n%screated: {at: 2026-10-01T00:00:00Z}\nmodified: {at: 2026-10-01T00:00:00Z}\n---\nBody.\n' "${2:+$2
+}" > "$RKI/$1/index.md"; }
+rk_kept() { local l; for l in 'author: someone' 'iconColor: red' 'icon: hammer.fill'; do grep -qxF "$l" "$1" || { echo "retired key line '$l' missing or changed in $1:"; cat "$1"; exit 1; }; done; grep -qF '{text: "Old"}' "$1" || { echo "the kindless label entry changed in $1"; cat "$1"; exit 1; }; }
+RK1=abcd0000-0000-4000-8000-0000000000b1; RK2=abcd0000-0000-4000-8000-0000000000b2
+rk_card $RK1; rk_card $RK2
+rkv=$(python3 -I "$RKB/.schema/bin/lanework-validate.py" "$RKI/$RK1/index.md") || { echo "the seeded retired-key card fails the validator as written:"; echo "$rkv"; exit 1; }
+[ "$(grep -c '^DEPRECATED ' <<<"$rkv")" -eq 4 ] || { echo "want four DEPRECATED lines on the seeded card (author, iconColor, icon, label entry):"; echo "$rkv"; exit 1; }
+rc=0; "$SK/work/scripts/label-card.sh" "$RKB" "$RKI/$RK1" newlabel --model smoke >/dev/null 2>"$T/rk-err" || rc=$?
+[ "$rc" -eq 0 ] && grep -q 'note' "$T/rk-err" && grep -q 'heal-board.py' "$T/rk-err" && grep -qF 'newlabel' "$RKI/$RK1/index.md" && rk_kept "$RKI/$RK1/index.md" \
+  || { echo "label-card.sh on a card with retired keys: want exit 0, a note naming heal-board.py, the label landed and every retired key as written (rc $rc):"; cat "$T/rk-err"; cat "$RKI/$RK1/index.md"; exit 1; }
+rc=0; "$SK/work/scripts/move-card.sh" "$RKB" "$RK2" Active --model smoke >/dev/null 2>"$T/rk-err" || rc=$?
+[ "$rc" -eq 0 ] && grep -q 'note' "$T/rk-err" && grep -q 'heal-board.py' "$T/rk-err" && [ ! -e "$RKI/$RK2" ] && [ -f "$RKA/$RK2/index.md" ] && rk_kept "$RKA/$RK2/index.md" \
+  || { echo "move-card.sh on a card with retired keys: want exit 0, a note naming heal-board.py, the card in Active and every retired key as written (rc $rc):"; cat "$T/rk-err"; ls "$RKI" "$RKA"; exit 1; }
+rc=0; "$SK/work/scripts/move-card.sh" "$RKB" "$RK1" Active --model smoke >/dev/null 2>&1 || rc=$?
+[ "$rc" -eq 0 ] && [ -f "$RKA/$RK1/index.md" ] && rk_kept "$RKA/$RK1/index.md" && grep -qF 'newlabel' "$RKA/$RK1/index.md" || { echo "the labelled retired-key card did not move (rc $rc)"; exit 1; }
+ok "move-card.sh and label-card.sh on a card carrying author, iconColor, a bare icon and a kindless label entry: exit 0, one note naming heal-board.py, the move and the label landed, every retired key byte for byte"
+# a card that fails the validator as read: move-card.sh refuses before moving, label-card.sh before writing; nothing changes
+RK3=abcd0000-0000-4000-8000-0000000000b3; rk_card $RK3 'background: blue'
+rc=0; python3 -I "$RKB/.schema/bin/lanework-validate.py" "$RKI/$RK3/index.md" >/dev/null 2>&1 || rc=$?; [ "$rc" -ne 0 ] || { echo "the invalid seed card validates"; exit 1; }
+s0=$(sum "$RKB"); cp "$RKI/$RK3/index.md" "$T/rk3.md"
+rc1=0; "$SK/work/scripts/move-card.sh" "$RKB" "$RK3" Active --model smoke >/dev/null 2>"$T/rk-err1" || rc1=$?
+rc2=0; "$SK/work/scripts/label-card.sh" "$RKB" "$RKI/$RK3" newlabel --model smoke >/dev/null 2>"$T/rk-err2" || rc2=$?
+[ "$rc1" -eq 1 ] && [ "$rc2" -eq 1 ] && [ -f "$RKI/$RK3/index.md" ] && [ ! -e "$RKA/$RK3" ] && cmp -s "$T/rk3.md" "$RKI/$RK3/index.md" && [ "$s0" = "$(sum "$RKB")" ] \
+  || { echo "a card invalid as read: want exit 1 from both, nothing moved or written (move $rc1, label $rc2):"; cat "$T/rk-err1" "$T/rk-err2"; exit 1; }
+ok "move-card.sh exits 1 with the card left in its lane, and label-card.sh exits 1 with it unchanged, for a card that fails the validator as read; the board is byte-identical"
+# a write that introduces a DEPRECATED line still fails: a stand-in validator that prints one extra line for the after-run only
+RKS="$T/retired-keys-standin.lanework"; cp -R "$RKB" "$RKS"; mv "$RKS/.schema/bin/lanework-validate.py" "$RKS/.schema/bin/real-validate.py"
+cat > "$RKS/.schema/bin/lanework-validate.py" <<'PY'
+import os, subprocess, sys
+r = subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(os.path.abspath(__file__)), "real-validate.py")] + sys.argv[1:], capture_output=True, text=True)
+sys.stdout.write(r.stdout); sys.stderr.write(r.stderr)
+f = sys.argv[-1]
+d = os.environ.get("RK_STANDIN_DIR")
+if os.path.isfile(f) and ("tripwire" in open(f).read() or (d and d in f)):
+    print("DEPRECATED %s: deprecated at #/properties/extra (instance #/extra) - stand-in: a spelling the write introduced" % f)
+sys.exit(r.returncode)
+PY
+RKSI=$(lanedir "$RKS" Ideas); RKSA=$(lanedir "$RKS" Active); RK4=abcd0000-0000-4000-8000-0000000000b4; RK5=abcd0000-0000-4000-8000-0000000000b5
+mkdir -p "$RKSI/$RK4" "$RKSI/$RK5"; for c in $RK4 $RK5; do printf -- '---\nschema: 1\nkind: card\ntitle: "Plain"\norder: 1024\ncreated: {at: 2026-10-01T00:00:00Z}\nmodified: {at: 2026-10-01T00:00:00Z}\n---\nBody.\n' > "$RKSI/$c/index.md"; done
+cp "$RKSI/$RK4/index.md" "$T/rk4.md"
+rc=0; "$SK/work/scripts/label-card.sh" "$RKS" "$RKSI/$RK4" tripwire --model smoke >/dev/null 2>"$T/rk-err" || rc=$?
+[ "$rc" -eq 1 ] && grep -q 'stand-in: a spelling the write introduced' "$T/rk-err" && cmp -s "$T/rk4.md" "$RKSI/$RK4/index.md" || { echo "label-card.sh whose write introduces a DEPRECATED line: want exit 1, the line shown, nothing written (rc $rc):"; cat "$T/rk-err"; exit 1; }
+rc=0; RK_STANDIN_DIR="$(basename "$RKSA")" "$SK/work/scripts/move-card.sh" "$RKS" "$RK5" Active --model smoke >/dev/null 2>"$T/rk-err" || rc=$?
+[ "$rc" -eq 1 ] && grep -q 'stand-in: a spelling the write introduced' "$T/rk-err" || { echo "move-card.sh whose write introduces a DEPRECATED line: want exit 1 and the line shown (rc $rc):"; cat "$T/rk-err"; exit 1; }
+ok "a write that introduces a DEPRECATED line still exits 1 from label-card.sh (nothing written) and move-card.sh, the new line shown (stand-in validator, after-run only)"
 }
 
 sec_commit_board() {

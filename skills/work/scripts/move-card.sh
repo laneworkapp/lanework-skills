@@ -12,11 +12,12 @@
 # --comment F posts F through post-comment.sh with the same `by`, only once every refusal below has passed
 # (just before the first `mv`); a validator failure after the `mv` leaves it posted. Staged outside the board, then one `mv` of the
 # card's folder, then the board's .schema validator on the card (skipped with a note when the board
-# has none). Prints the card's new path. No git, no commit.
+# has none), which also runs on the card as read, before anything is written. Prints the card's new path. No git, no commit.
 # Exit 2, nothing written: no model (--model, else CLAUDE_MODEL), a bad flag, fewer than 3 arguments, an id that is not a lowercase uuid or a prefix of 8+ characters, no match or several. Exit 1, nothing written: not a
 # board, an unreadable --comment, the card's index.md starting with a UTF-8 byte-order mark (lib.sh bom_free, ahead of the lease check), no such lane, the card already in that lane (a reorder rewrites `order` only), a card folder of that id already in the destination, no frontmatter,
-# a triple brace after the restamp, the comment refused. Exit 1 after the `mv`: the validator failed on
-# the card, or printed a DEPRECATED line (counts as failure).
+# a triple brace after the restamp, the comment refused, the validator failing on the card as read. Exit 1 after the `mv`: the validator failed on
+# the card, or printed a DEPRECATED line the move introduced (lib.sh deprecated_new). A DEPRECATED line the card already carried before the move is
+# left as written: one note on stderr naming lanework/scripts/heal-board.py, exit 0.
 # The lease (lanework/references/writes.md § Lease), after the refusals above and before anything is
 # written: with CLAUDE_CODE_SESSION_ID set (never --session), `lanework/scripts/lease.sh check`. Held or
 # never held: move. Never held and the lane a working lane (lanework/scripts/lib.sh WORKING_LANES: Active, Working): one note on
@@ -81,6 +82,11 @@ DEST=$(lane_by_title "$BOARD" "$LANE_TITLE") || { echo "move-card.sh: no lane \"
 [ "$(dirname "$CARD")" != "$DEST" ] || { echo "move-card.sh: ${CID:0:8} is already in $LANE_TITLE; a reorder rewrites order only" >&2; exit 1; }
 [ ! -e "$DEST/$CID" ] || { echo "move-card.sh: $DEST/$CID already exists" >&2; exit 1; }
 
+VAL="$BOARD/.schema/bin/lanework-validate.py"; BEFORE=""
+if [ -f "$VAL" ]; then   # the card as read: invalid already = refused, so a move never half-completes
+  BEFORE=$(python3 -I "$VAL" "$CARD/index.md" 2>&1) || { printf '%s\n' "$BEFORE" >&2; echo "move-card.sh: the card fails the board's validator as read: $CARD; nothing moved" >&2; exit 1; }
+fi
+
 if [ "$PLACE" = --order ]; then :
 elif [ "$PLACE" = --top ]; then
   LOW=$(low_order "$DEST")
@@ -137,9 +143,11 @@ mv "$CARD" "$DEST/$CID"
 # the note never changes the exit or stdout: a subshell ignoring SIGPIPE, its failure ignored, so a closed or broken stderr costs only
 # the note (a `{ ...; } 2>/dev/null` around it would send the note itself to /dev/null)
 [ -z "$UNSTAKED" ] || ( trap '' PIPE; echo "move-card.sh: note: ${CID:0:8} went into $LANE_TITLE unstaked: this session holds no lease on it (never-held); start a card with work/scripts/start-card.sh" >&2 ) || true
-VAL="$BOARD/.schema/bin/lanework-validate.py"
 if [ -f "$VAL" ]; then
-  OUT=$(python3 -I "$VAL" "$DEST/$CID/index.md" 2>&1) && ! grep -q DEPRECATED <<<"$OUT" || { printf '%s\n' "$OUT" >&2; echo "move-card.sh: the card fails the board's validator: $DEST/$CID" >&2; exit 1; }
+  rc=0; OUT=$(python3 -I "$VAL" "$DEST/$CID/index.md" 2>&1) || rc=$?
+  NEW=$(deprecated_new "$BEFORE" "$OUT")
+  if [ "$rc" -ne 0 ] || [ -n "$NEW" ]; then printf '%s\n' "$OUT" >&2; echo "move-card.sh: the card fails the board's validator: $DEST/$CID" >&2; exit 1; fi
+  ! grep -q '^DEPRECATED ' <<<"$OUT" || echo "move-card.sh: note: ${CID:0:8} carries DEPRECATED keys it already had, left as written; heal apart with lanework/scripts/heal-board.py" >&2
 else
   echo "move-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated" >&2
 fi

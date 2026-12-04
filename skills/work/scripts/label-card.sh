@@ -5,14 +5,14 @@
 # `a: b` splits at the LAST colon, so a free label whose text holds one is `a: b:text`.
 # Runs union_labels --strict then compact_fm on a staged copy outside the board, restamps `modified` whole
 # (guide § Stamping: every write to a card; `at` from the clock, the caller's `by`), validates with the board's
-# .schema validator (skipped with a note when the board has none), then one `mv` in. The card must be unchanged
+# .schema validator (skipped with a note when the board has none; it runs on the card as read too: a DEPRECATED line the write introduced fails, one the card already carried is a note naming lanework/scripts/heal-board.py, lib.sh deprecated_new), then one `mv` in. The card must be unchanged
 # since it was read (compared just before the rename: a window of a few instructions remains between that compare and the
 # `mv`, and no lock is shared with the app or other writers; LABEL_CARD_TEST_HOLD=<dir> holds the script there until <dir>/release exists, for tests; no release after
 # about 20 s: "hold expired", exit 1, nothing written).
 # A card with CRLF line endings, or an index.md under an attachments/ or dot folder, is refused (exit 1). A label the card already has (text and kind, case aside) is a no-op: exit 0, nothing written.
 # Lease (lanework/references/writes.md § Lease): with CLAUDE_CODE_SESSION_ID set, `lease.sh check` first.
 # Exit 1, nothing written: not a board or card, a card that starts with a UTF-8 byte-order mark (lib.sh bom_free), CRLF line endings, an undefined kind, a value a closed kind does not list, a different
-# value of a `single` kind the card holds, the card changed meanwhile, the validator failed on the staged card, a test hold expired.
+# value of a `single` kind the card holds, the card changed meanwhile, the validator failed on the card as read or on the staged card, a test hold expired.
 # Exit 2, nothing written: no model (--model, else CLAUDE_MODEL), no label, a bad flag. Exit 3: the lease is lost.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lib.sh"
@@ -76,8 +76,12 @@ compact_fm "$STAGE/index.md"
 VAL="$BOARD/.schema/bin/lanework-validate.py"
 if [ -f "$VAL" ]; then
   VB="$STAGE/v/Stage.lanework"; mkdir -p "$VB/lane/$CID"   # a one-card board, so the validator finds the card's place
-  cp "$BOARD/index.md" "$VB/index.md"; printf -- '---\nkind: lane\n---\n' > "$VB/lane/index.md"; cp "$STAGE/index.md" "$VB/lane/$CID/index.md"
-  OUT=$(python3 -I "$VAL" --schema "$BOARD/.schema" "$VB/lane/$CID/index.md" 2>&1) && ! grep -q DEPRECATED <<<"$OUT" || { printf '%s\n' "$OUT" >&2; echo "label-card.sh: the staged card fails the board's validator; nothing written" >&2; exit 1; }
+  cp "$BOARD/index.md" "$VB/index.md"; printf -- '---\nkind: lane\n---\n' > "$VB/lane/index.md"; cp "$STAGE/read" "$VB/lane/$CID/index.md"
+  BEFORE=$(python3 -I "$VAL" --schema "$BOARD/.schema" "$VB/lane/$CID/index.md" 2>&1) || { printf '%s\n' "$BEFORE" >&2; echo "label-card.sh: the card fails the board's validator as read; nothing written" >&2; exit 1; }
+  cp "$STAGE/index.md" "$VB/lane/$CID/index.md"; rc=0; OUT=$(python3 -I "$VAL" --schema "$BOARD/.schema" "$VB/lane/$CID/index.md" 2>&1) || rc=$?
+  NEW=$(deprecated_new "$BEFORE" "$OUT")
+  if [ "$rc" -ne 0 ] || [ -n "$NEW" ]; then printf '%s\n' "$OUT" >&2; echo "label-card.sh: the staged card fails the board's validator; nothing written" >&2; exit 1; fi
+  ! grep -q '^DEPRECATED ' <<<"$OUT" || echo "label-card.sh: note: ${CID:0:8} carries DEPRECATED keys it already had, left as written; heal apart with lanework/scripts/heal-board.py" >&2
 else
   echo "label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated" >&2
 fi
