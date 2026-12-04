@@ -5,8 +5,8 @@ title: "heal-board reads through a byte-order mark where the app's healer does n
 order: 14336
 labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:09:08Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "plugin audit"}}
-waiting: {for: anyone, since: 2026-12-04T11:56:29Z, comment: f5c756ca-19df-47e8-8342-08fbcd9abe3e}
-modified: {at: 2026-12-04T11:56:30Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+waiting: {for: anyone, since: 2026-12-04T12:08:24Z, comment: e1be1576-6606-48d9-92b0-5c8dc4d29ddf}
+modified: {at: 2026-12-04T12:08:24Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
 ---
 This card makes `heal-board.py` read a file that starts with a byte-order mark the way the board's own healer does, so the two write the same bytes, and fixes one wrong word in its `--apply` error.
 
