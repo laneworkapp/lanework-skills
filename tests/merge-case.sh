@@ -14,6 +14,8 @@
 #   identical entries with no emoji), `modified` untouched
 #   lanegone: one side removes a whole lane with `git rm -r`, the other changes a card in it: to the trash, or its other live place
 #   laneadd: one side deletes a lane, the other adds a card to it or moves one in; git finishes, the pass places them
+#   retired: retired keys already on both sides (untouched card, both-sides-edited card, a card one side moved, a rebase) never
+#   fail the pass; a DEPRECATED line on neither side (a stand-in validator) still does
 #   blocked [phase...]: a plain file or a symlink where the pass needs a folder (phases: comments card trash attach restore stopped
 #   linkcomments linkcard deadlink linkattach linkstopped rerun vialink linkmc linkid linkattid linksame linkindex deadindex
 #   ebdone ebtrash xatrash;
@@ -21,8 +23,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; SK="$ROOT/skills"
 VAL="$ROOT/Boards/Skills Pipeline.lanework"
-T="${1:?usage: merge-case.sh <dir> <mode>}"; MODE="${2:?merge, rebase, nodriver, clean, rebasemove, dirty, appside, delete, deleteadd, stamps, interrupt, reactions, lanegone, laneadd or blocked}"
-case "$MODE" in merge|rebase|nodriver|clean|rebasemove|dirty|appside|delete|deleteadd|stamps|interrupt|reactions|lanegone|laneadd|blocked) ;; *) echo "merge-case: unknown mode '$MODE'" >&2; exit 2 ;; esac
+T="${1:?usage: merge-case.sh <dir> <mode>}"; MODE="${2:?merge, rebase, nodriver, clean, rebasemove, dirty, appside, delete, deleteadd, stamps, interrupt, reactions, lanegone, laneadd, retired or blocked}"
+case "$MODE" in merge|rebase|nodriver|clean|rebasemove|dirty|appside|delete|deleteadd|stamps|interrupt|reactions|lanegone|laneadd|retired|blocked) ;; *) echo "merge-case: unknown mode '$MODE'" >&2; exit 2 ;; esac
 . "$SK/lanework/scripts/lib.sh"
 MRG="$SK/merge/scripts/lanework-merge.py"
 fail() { echo "merge-case ($MODE): $*" >&2; exit 1; }
@@ -681,6 +683,51 @@ laneadd)
   [ -f "$D/$IDEAS/$N2/index.md" ] && [ ! -f "$D/index.md" ] || fail "$PH: the harness did not leave N2 in a deleted board"
   h=$(snap); passrc; [ "$OUT" = "$NOTHING" ] && [ "$RC" = 0 ] && [ "$(snap)" = "$h" ] || { echo "$OUT"; fail "$PH: the pass acted in a deleted board"; }
   echo "$OUT"; exit 0 ;;
+retired)
+  # keys the schema retired, on both sides' commits before the merge: the validator prints DEPRECATED for them; the pass leaves
+  # them as written, says so, exits 0 and signs. Each sub-case: fresh A, B and M from the origin, Y1 edited on both sides so git
+  # stops. untouched: the keys on T1, which no side touches; edited: on Y1 itself; moved: on T1, which B moves to Approved;
+  # rebase: untouched, as a rebase; control: untouched, with a stand-in validator in M's working tree that adds one DEPRECATED
+  # line for the working-tree board only, never for a side's extracted board: exit 1, FAILS validation
+  RET=$'author: owner\niconColor: red\nicon: star'
+  fresh() { rm -rf "$A" "$B" "$W/M"; git clone -q "$O" "$A"; git clone -q "$O" "$B"
+    for c in A B; do G "$W/$c" config user.email "$c@t"; G "$W/$c" config user.name "$c"; done; }
+  rpass() { RC=0; OUT=$(RV_BOARD="$D" "$SK/merge/scripts/merge-board.sh" "$M" --model test </dev/null 2>"$W/err") || RC=$?; }
+  for sub in untouched edited moved rebase control; do
+    fresh; X=$T1; ex=""; [ "$sub" = edited ] && { X=$Y1; ex=$RET; }
+    card "$A" "$IDEAS" "$X" "X base" "$T0" "$BY0" "X base body." "$RET"; printf '.*.lanework-*\n' > "$A/$BN/.gitignore"  # the app's line: signable
+    cm "$A" rbase; G "$B" pull -q --ff-only "$A" main
+    [ "$sub" = moved ] && { mvcard "$B" "$IDEAS" "$X" "$APPROVED"; restamp "$B" "$TB" "$BYB" "$X"; }
+    card "$A" "$IDEAS" "$Y1" "Y1 base" "$TA" "$BYA" "Y1 body TOKEN_A_Y1." "$ex"; cm "$A" a1
+    card "$B" "$IDEAS" "$Y1" "Y1 base" "$TB" "$BYB" "Y1 body TOKEN_B_Y1." "$ex"; cm "$B" b1
+    mclone
+    if [ "$sub" = rebase ]; then G "$M" rebase -q FETCH_HEAD >/dev/null 2>&1 && fail "$sub: the rebase should stop on Y1"
+    else G "$M" merge -q --no-edit FETCH_HEAD >/dev/null 2>&1 && fail "$sub: the merge should stop on Y1"; fi
+    if [ "$sub" = control ]; then
+      V="$D/.schema/bin/lanework-validate.py"; cp "$V" "$W/real-validate.py"
+      cat > "$V" <<PY
+import os, subprocess, sys
+r = subprocess.run([sys.executable, '$W/real-validate.py', '--schema', '$D/.schema'] + sys.argv[1:], capture_output=True, text=True)
+sys.stdout.write(r.stdout); sys.stderr.write(r.stderr)
+if any(os.path.realpath(a) == os.path.realpath(os.environ['RV_BOARD']) for a in sys.argv[1:]):
+    print('DEPRECATED Acme Pipeline.lanework/index.md: deprecated at #/properties/standin (instance #/standin) — stand-in: on neither side')
+sys.exit(r.returncode)
+PY
+      rpass; { [ "$RC" = 1 ] && grep -q 'FAILS validation' <<<"$OUT" && grep -q 'standin' "$W/err"; } || { echo "$OUT"; cat "$W/err"; fail "$sub: a DEPRECATED line on neither side: want exit 1 and FAILS validation, got exit $RC"; }
+      echo "$sub: $OUT"; continue
+    fi
+    rpass
+    [ "$RC" = 0 ] || { echo "$OUT"; cat "$W/err"; fail "$sub: merge-board.sh exit $RC on retired keys already on both sides, want 0"; }
+    grep -qE 'validates \([0-9]+ documents\); 3 retired keys were already on it, left as written \(heal-board\.py folds them\)' <<<"$OUT" || { echo "$OUT"; fail "$sub: no validates line with the retired-keys note"; }
+    [ -f "$D/.plugin.lanework-signature" ] || fail "$sub: the board is not signed"
+    f=$(cardfile "$M" "$X"); for k in 'author: owner' 'iconColor: red' 'icon: star'; do grep -qx "$k" "$f" || fail "$sub: '$k' not kept as written"; done
+    case "$sub" in untouched|rebase) [ -z "$(G "$M" diff HEAD -- "$f")" ] || fail "$sub: the retired card changed" ;;
+      moved) cmp -s "$B/$BN/$APPROVED/$X/index.md" "$f" || fail "$sub: the moved retired card is not B's, byte for byte" ;; esac
+    echo "$sub: $OUT"
+    if [ "$sub" = rebase ]; then GIT_EDITOR=true G "$M" rebase --continue >/dev/null 2>&1 || fail "$sub: rebase --continue"
+    else G "$M" commit -q --no-edit; fi
+  done
+  exit 0 ;;
 blocked)
   # a plain file (the person's) where the pass needs a folder; each phase a fresh clone. Side A removes Approved and removes EB
   # whole; side B adds N (a comment NC) to Approved, moves XA (an attachment) bare into Approved, comments on EB. Git finishes.

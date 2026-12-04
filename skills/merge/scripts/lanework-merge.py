@@ -21,12 +21,13 @@ Exit codes:
            error (ours kept byte for byte, never rewritten), and the pass leaves it unmerged too.
            --quiet writes the merged file and exits 0 even when one side's text would be lost;
            it still exits 1 for a non-board path, a rename-paired card or an error.
-  resolve  exit 0 every unmerged board path resolved. exit 1 something is left or a touched board fails validation.
+  resolve  exit 0 every unmerged board path resolved. exit 1 something is left or a touched board fails validation: the
+           validator fails, or prints a DEPRECATED line on neither side's commit (HEAD, the operation's head).
   install  exit 0 done.
   any      exit 2 usage (this text on stderr): unknown subcommand, too few arguments, `--model` with no value.
            exit 2 too when <repo> is not a git repo (resolve, install): `lanework-merge: not a git repo: <path>`.
 """
-import datetime, json, os, re, shutil, subprocess, sys, tempfile, uuid as uuidlib
+import collections, datetime, io, json, os, re, shutil, subprocess, sys, tarfile, tempfile, uuid as uuidlib
 
 UUID = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
 HEADER = '**Merged two edits to this card.**'
@@ -1539,6 +1540,41 @@ def left_on_disk(repo):
     return out
 
 
+def deprecated_lines(out):
+    return [l for l in out.splitlines() if l.startswith('DEPRECATED ')]
+
+
+def deprecated_key(line):
+    """A DEPRECATED line -> (document inside the board, a card's lane and trash segments dropped; its text from
+    `deprecated at` on, pointer numbers as N). lib.sh deprecated_new's key, widened to a board."""
+    path, _, text = line[len('DEPRECATED '):].partition(': deprecated at ')
+    c = classify(path)
+    doc = path if not c else ('card', c['card'], '/'.join(c['within'])) if c['cls'] == 'card' else '/'.join(c['rel'])
+    return doc, re.sub(r'/[0-9]+', '/N', 'deprecated at ' + text)
+
+
+def side_deprecated(repo, board, rev, validator):
+    """The DEPRECATED lines of <board> as committed at <rev>, through <validator>: [] when <rev> has no such board.
+    Regular files only: the validator skips symlinks."""
+    r = subprocess.run(['git', '-C', repo, 'archive', '--format=tar', rev, '--', board], capture_output=True)
+    if r.returncode != 0:
+        return []
+    tmp = tempfile.mkdtemp(prefix='lanework-merge-')
+    try:
+        with tarfile.open(fileobj=io.BytesIO(r.stdout)) as t:
+            for m in t.getmembers():
+                if not m.isfile() or m.name.startswith('/') or '..' in m.name.split('/'):
+                    continue
+                dst = os.path.join(tmp, m.name)
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                with open(dst, 'wb') as f:
+                    f.write(t.extractfile(m).read())
+        v = subprocess.run([sys.executable, validator, os.path.join(tmp, board)], capture_output=True, text=True)
+        return deprecated_lines(v.stdout + v.stderr)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def refresh_install(repo):
     d = git(repo, 'config', '--get', 'merge.lanework.driver', check=False).decode()
     dst = os.path.join(state_dir(repo), 'lanework-merge.py')
@@ -1629,11 +1665,18 @@ def cmd_resolve(argv):
             continue
         r = subprocess.run([sys.executable, v, os.path.join(repo, board)], capture_output=True, text=True)
         out = r.stdout + r.stderr
-        ok = r.returncode == 0 and 'DEPRECATED' not in out
+        after, new = deprecated_lines(out), False
+        if after:  # fail only on a line on neither side's commit: one already there is left as written
+            have = collections.Counter(map(deprecated_key, after))
+            sides = [collections.Counter(map(deprecated_key, side_deprecated(repo, board, x, v))) for x in ('HEAD', theirs) if x]
+            new = any(have[k] > max(s[k] for s in sides) for k in have)
+        ok = r.returncode == 0 and not new
         bad |= not ok
         n = re.search(r'documents\s+(\d+)', out)
-        vals.append('%s %s (%s documents)' % (os.path.basename(board), 'validates' if ok else 'FAILS validation',
-                                             n.group(1) if n else '?'))
+        vals.append('%s %s (%s documents)%s' % (os.path.basename(board), 'validates' if ok else 'FAILS validation',
+                                               n.group(1) if n else '?',
+                                               '; %d retired key%s already on it, left as written (heal-board.py folds them)'
+                                               % (len(after), ' was' if len(after) == 1 else 's were') if ok and after else ''))
         if not ok:
             sys.stderr.write(out)
     left = [p for p in unmerged(repo) if classify(p)]
