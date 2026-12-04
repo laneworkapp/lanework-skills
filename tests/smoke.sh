@@ -4086,6 +4086,23 @@ for g in 129 130; do GM="$T/mg/Gate$g.lanework"; mg_build "$GM" "$T/mg/Gate${g}o
   fi
 done
 ok "migrate-asks.py refuses a board whose guide is below ASK_KEY_ONLY_GUIDE (v129: exit 1, nothing written, one stderr line naming 129; --dry-run exits 0 with its plan and a note) and converts at the gate (v130)"
+# the three gate faults each have their own refusal: a lib.sh that cannot be read (a broken install: no word of the app), a guide with no readable number (no `?`), a board below the gate (above)
+LONE="$T/mg/lone"; mkdir -p "$LONE/migrate/scripts" "$LONE/work/scripts"; cp "$MA" "$LONE/migrate/scripts/"; cp "$SK/work/scripts/ask-key.py" "$LONE/work/scripts/"
+GL="$T/mg/GateLib.lanework"; mg_build "$GL" "$T/mg/GateLibodd.lanework"; mkguide "$GL" 130; G0=$(mg_digest "$GL")
+rc=0; python3 -B "$LONE/migrate/scripts/migrate-asks.py" "$GL" >"$T/mg/g.out" 2>"$T/mg/g.err" || rc=$?
+[ "$rc" = 1 ] && [ "$G0" = "$(mg_digest "$GL")" ] && [ ! -s "$T/mg/g.out" ] && grep -q 'lib\.sh' "$T/mg/g.err" && ! grep -qi 'guide line\|Lanework app\|?' "$T/mg/g.err" \
+  || { echo "migrate with no lanework/scripts/lib.sh: want exit 1, nothing written, stderr naming lib.sh and not the guide line or the app (rc $rc)"; cat "$T/mg/g.out" "$T/mg/g.err"; exit 1; }
+rc=0; python3 -B "$LONE/migrate/scripts/migrate-asks.py" "$GL" --dry-run >"$T/mg/g.out" 2>"$T/mg/g.err" || rc=$?
+[ "$rc" = 0 ] && [ "$G0" = "$(mg_digest "$GL")" ] && grep -q '^would convert [1-9]' "$T/mg/g.out" && grep -q 'lib\.sh' "$T/mg/g.err" && grep -q 'applying would refuse' "$T/mg/g.err" && ! grep -qi 'guide line\|Lanework app\|?' "$T/mg/g.err" \
+  || { echo "migrate --dry-run with no lib.sh: want exit 0, the plan, a note naming lib.sh (rc $rc)"; cat "$T/mg/g.out" "$T/mg/g.err"; exit 1; }
+GN="$T/mg/GateNoNum.lanework"; mg_build "$GN" "$T/mg/GateNoNumodd.lanework"; printf 'no version here\n\nBody.\n' > "$GN/CLAUDE.md"; G0=$(mg_digest "$GN")
+rc=0; "$MA" "$GN" >"$T/mg/g.out" 2>"$T/mg/g.err" || rc=$?
+[ "$rc" = 1 ] && [ "$G0" = "$(mg_digest "$GN")" ] && [ ! -s "$T/mg/g.out" ] && [ "$(grep -c . "$T/mg/g.err")" = 1 ] && grep -q 'no readable version number' "$T/mg/g.err" && ! grep -q '?' "$T/mg/g.err" \
+  || { echo "migrate on a guide with no number: want exit 1, nothing written, one stderr line saying no readable version number, no '?' (rc $rc)"; cat "$T/mg/g.out" "$T/mg/g.err"; exit 1; }
+rc=0; "$MA" "$GN" --dry-run >"$T/mg/g.out" 2>"$T/mg/g.err" || rc=$?
+[ "$rc" = 0 ] && [ "$G0" = "$(mg_digest "$GN")" ] && grep -q '^would convert [1-9]' "$T/mg/g.out" && grep -q 'no readable version number' "$T/mg/g.err" && grep -q 'applying would refuse' "$T/mg/g.err" && ! grep -q '?' "$T/mg/g.err" \
+  || { echo "migrate --dry-run on a guide with no number: want exit 0, the plan, a note (rc $rc)"; cat "$T/mg/g.out" "$T/mg/g.err"; exit 1; }
+ok "migrate-asks.py tells the gate's faults apart: no lib.sh beside it refuses naming lib.sh and no app remedy; a guide with no readable number says so without a '?'; each leaves the board untouched, and --dry-run keeps its plan, exit 0 and a would-refuse note"
 }
 
 sec_lane_actors() {
