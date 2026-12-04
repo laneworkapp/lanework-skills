@@ -5,7 +5,8 @@
 # as 999999999. A card id prints as its first 8 characters. Dot-folders (.schema, .log, .trash) are skipped.
 # Titles and ids only, a card's `cite-as` before its title as `<citation>: <title>`; read the bodies next (references/reading.md).
 # Titles and `cite-as` print on one line: read through heal-board.py's parser (a folded title whole, escapes decoded), every whitespace
-# run (a tab, a line break) as one space. A file the parser can't read falls back to the `fm_value` line read, so it still prints.
+# run (a tab, a line break) as one space. A file the parser can't read falls back to the `fm_value` line read, so it still prints (a title
+# decoded by lib.sh scalar_text).
 # A card with a `priority` label ends its line with `  priority: <text> (<rank>)` (its lowest rank; `(-)` = no readable rank); a card with none
 # prints as before. Cards still print by `order`, never re-sorted by priority; apply the pick order (references/reading.md) from the ranks.
 # One python3 pass for the whole board; priorities_of (lib.sh) runs once, joined by card folder name.
@@ -20,10 +21,11 @@ command -v python3 >/dev/null || { echo "read-board.sh: python3 not found" >&2; 
 
 # priorities: `<card path>\t<text>\t<rank>` per card with a priority, read as a file (a board of priorities could overflow an env var)
 python3 -B - "$LIB_DIR/heal-board.py" "$BOARD" <(priorities_of "$BOARD"/*/*/index.md 2>/dev/null || true) <<'EOF'
-import importlib.util, math, os, signal, sys
+import importlib.util, math, os, signal, subprocess, sys
 signal.signal(signal.SIGPIPE, signal.SIG_DFL)   # a closed pipe ends the read quietly, as the shell's printf did
 spec = importlib.util.spec_from_file_location("heal_board", sys.argv[1]); hb = importlib.util.module_from_spec(spec); spec.loader.exec_module(hb)
 board = sys.argv[2]
+LIB = os.path.join(os.path.dirname(sys.argv[1]), "lib.sh")
 BOM = b"\xef\xbb\xbf"
 
 def dec(b):
@@ -78,12 +80,9 @@ def title_of(d, path):
     v, ok = parsed(d, "title")
     if ok and isinstance(v, str):
         return flat(v)
-    s = fm_value(path, "title")   # fallback: lib.sh strip_quotes over the line read
-    if s.endswith('"'):
-        s = s[:-1]
-    if s.startswith('"'):
-        s = s[1:]
-    return flat(s)
+    s = fm_value(path, "title")   # fallback: lib.sh scalar_text over the line read (one bash call: the decoder lives in lib.sh alone)
+    r = subprocess.run(["bash", "-c", '. "$1"; scalar_text "$2"', "_", LIB, s], stdout=subprocess.PIPE)
+    return flat(dec(r.stdout) if r.returncode == 0 else s)
 
 def cite_of(d, path):
     v, ok = parsed(d, "cite-as")

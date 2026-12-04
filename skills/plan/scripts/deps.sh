@@ -35,7 +35,7 @@ card_of() {
   printf '%s' "$hit"
 }
 
-lane_of() { local d; d=$(card_of "$1" "$2" || true); [ -n "$d" ] && strip_quotes "$(fm_value "$(dirname "$d")/index.md" title)"; }
+lane_of() { local d; d=$(card_of "$1" "$2" || true); [ -n "$d" ] && scalar_text "$(fm_value "$(dirname "$d")/index.md" title)"; }
 
 deps_of() {
   local to k c rc n
@@ -55,6 +55,6 @@ deps_of() {
 # (colon and space); empty when it has neither
 ticket_no() {
   local t; t=$(cite_of "$1")
-  if [ -z "$t" ]; then t=$(strip_quotes "$(fm_value "$1" title)"); [[ "$t" =~ ^T[0-9]+:\  ]] || return 0; t=${t%%:*}; fi
+  if [ -z "$t" ]; then t=$(scalar_text "$(fm_value "$1" title)"); [[ "$t" =~ ^T[0-9]+:\  ]] || return 0; t=${t%%:*}; fi
   if [[ "$t" =~ ^T0*([0-9]+)$ ]]; then printf '%s' "${BASH_REMATCH[1]}"; fi
 }

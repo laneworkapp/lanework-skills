@@ -54,7 +54,7 @@ HANDLE=$(ask_handle "$BOARD" || true); HANDLE="${HANDLE:-human}"
 if ! cite_enabled "$BOARD"; then
   MAXQ=0
   while IFS= read -r f; do
-    t=$(strip_quotes "$(fm_value "$f" title)")
+    t=$(scalar_text "$(fm_value "$f" title)")
     if [[ "$t" =~ ^Q([0-9]+): ]] && [ "${BASH_REMATCH[1]}" -gt "$MAXQ" ]; then MAXQ="${BASH_REMATCH[1]}"; fi
   done < <(find "$BOARD" -mindepth 1 -maxdepth 1 -type d -name '.*' -prune -o -mindepth 3 -maxdepth 3 -type f -name index.md -print)
 fi

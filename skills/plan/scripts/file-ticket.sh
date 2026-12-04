@@ -58,7 +58,7 @@ for link in ${DEPENDS[@]+"${DEPENDS[@]}"}; do
     || { echo "file-ticket.sh: --depends wants lanework://$BOARD_ID/<card-uuid>, got: $link" >&2; exit 2; }
   dcard=$(ls -d "$BOARD"/*/"${BASH_REMATCH[1]}" 2>/dev/null | head -1 || true)
   [ -n "$dcard" ] && [ -f "$dcard/index.md" ] || { echo "file-ticket.sh: no card ${BASH_REMATCH[1]} on the board (file dependencies first)" >&2; exit 1; }
-  dlane=$(strip_quotes "$(fm_value "$(dirname "$dcard")/index.md" title)")
+  dlane=$(scalar_text "$(fm_value "$(dirname "$dcard")/index.md" title)")
   dtitle=$(card_ref "$dcard/index.md")
   case "$dlane" in
     "Out of scope") echo "file-ticket.sh: $dtitle is Out of scope: rule this ticket out too, or drop the dependency" >&2; exit 1 ;;
@@ -75,7 +75,7 @@ if [ "$OPEN" -eq 1 ]; then DEST="$BLOCKED"; DEST_TITLE=Blocked; else DEST="$FRON
 if ! cite_enabled "$BOARD"; then
   MAXT=0
   while IFS= read -r f; do
-    t=$(strip_quotes "$(fm_value "$f" title)")
+    t=$(scalar_text "$(fm_value "$f" title)")
     if [[ "$t" =~ ^T([0-9]+): ]] && [ "${BASH_REMATCH[1]}" -gt "$MAXT" ]; then MAXT="${BASH_REMATCH[1]}"; fi
   done < <(find "$BOARD" -mindepth 1 -maxdepth 1 -type d -name '.*' -prune -o -mindepth 3 -maxdepth 3 -type f -name index.md -print)
 fi

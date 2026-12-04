@@ -64,7 +64,7 @@ KINDS="$(dirname "${BASH_SOURCE[0]}")/../../lanework/references/board-kinds.md"
 [ ! -f "$KINDS" ] || NONE_LANES+="$(awk -F'|' '$3 ~ /^ *none *$/ { t=$2; gsub(/^ +| +$/, "", t); print t }' "$KINDS")"$'\n'
 # has_waiting <index.md>: the front matter has a `waiting` key (flow or block, CRLF read)
 has_waiting() { awk '{ sub(/\r$/, "") } NR == 1 && $0 == "---" { fm = 1; next } fm && $0 == "---" { exit } fm && /^waiting:/ { f = 1; exit } END { exit !f }' < <(nobom "$1"); }
-title_of() { local t; t=$(strip_quotes "$(fm_value "$1" title)"); printf '%s' "${t:--}"; }
+title_of() { local t; t=$(scalar_text "$(fm_value "$1" title)"); printf '%s' "${t:--}"; }
 
 # row <comment index.md>: "<at>|<at if a UTC stamp, else empty>|<author>|<in-reply-to>|<created.by.session of an agent other than the app, else empty>|<1 if created.by.kind is agent>|<1 if the body has a > quote and a **Given**: line outside a code fence>|<1 if it is a question: an `ask` key, or (below the gate) a first body line starting `@`>|<first body line>"
 row() {

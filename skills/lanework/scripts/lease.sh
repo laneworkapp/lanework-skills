@@ -268,7 +268,7 @@ list() {
   for f in "$BOARD"/*/*/index.md; do
     [ "$(fm_value "$f" kind)" = card ] || continue
     read_claim "$f"; [ -n "$CL_TEXT" ] || continue
-    status_of; t=$(strip_quotes "$(fm_value "$f" title)")
+    status_of; t=$(scalar_text "$(fm_value "$f" title)")
     if [ -z "$UE" ]; then mins="-"
     elif [ "$UE" -gt "$NOWE" ]; then mins="$(( (UE - NOWE) / 60 )) min left"
     else mins="$(( (NOWE - UE) / 60 )) min lapsed"; fi

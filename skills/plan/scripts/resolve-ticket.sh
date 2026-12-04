@@ -130,7 +130,7 @@ if [ "$TO" = resolved ]; then
       mv "$STAGE/u.md" "$BLOCKED/$bid/index.md"; mv "$BLOCKED/$bid" "$FRONTIER/$bid"
       t=$(cite_of "$FRONTIER/$bid/index.md")
       if [ -z "$t" ]; then
-        t=$(strip_quotes "$(fm_value "$FRONTIER/$bid/index.md" title)")
+        t=$(scalar_text "$(fm_value "$FRONTIER/$bid/index.md" title)")
         if [[ "$t" =~ ^T[0-9]+:\  ]]; then t="${t%%:*}"; fi
       fi
       printf 'unblocked %s\n' "$t"

@@ -25,7 +25,7 @@ waiting_set() {
     fm && /^waiting:/ { v=$0; sub(/^waiting:[ \t]*/, "", v); if (v != "") { f=1; exit } w=1 }
     END { exit !f }' "$1"
 }
-title_of() { strip_quotes "$(fm_value "$1/index.md" title)" | perl -pe 's/\\(.)/$1/g'; }
+title_of() { scalar_text "$(fm_value "$1/index.md" title)"; }
 name_of() { local c; c=$(cite_of "$1/index.md"); if [ -n "$c" ]; then printf '%s' "$c"; else title_of "$1"; fi; }   # how a message names a ticket
 label_of() { local c; c=$(cite_of "$1/index.md"); if [ -n "$c" ]; then printf '%s: %s' "$c" "$(title_of "$1")"; else title_of "$1"; fi; }   # the listing line
 cards_in() {  # cards_in <lane title>: card dirs in order

@@ -43,7 +43,7 @@ LEASE="$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lease.sh"
 [ -n "${CLAUDE_PID:-}" ] || { echo "claim-ticket.sh: no CLAUDE_PID: the lease's timer needs the session's process; nothing written" >&2; exit 1; }
 [ -f "$LEASE" ] || { echo "claim-ticket.sh: no lanework/scripts/lease.sh beside plan: no lease, no claim; nothing written" >&2; exit 1; }
 
-where() { local d; d=$(ls -d "$BOARD"/*/"$CID" 2>/dev/null | head -1 || true); [ -n "$d" ] && strip_quotes "$(fm_value "$(dirname "$d")/index.md" title)"; }
+where() { local d; d=$(ls -d "$BOARD"/*/"$CID" 2>/dev/null | head -1 || true); [ -n "$d" ] && scalar_text "$(fm_value "$(dirname "$d")/index.md" title)"; }
 refuse_unless_frontier() {
   [ -f "$FRONTIER/$CID/index.md" ] && return 0
   local l; l=$(where || true)

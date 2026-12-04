@@ -56,10 +56,10 @@ if ! [[ $FIRST =~ $START_ERE ]] || [[ $LOWER =~ $SHAPE_ERE ]]; then
 fi
 ! lane_by_title "$BOARD" Frontier >/dev/null || { echo "start-card.sh: a plan board: claim a ticket with plan/scripts/claim-ticket.sh; nothing written" >&2; exit 1; }
 DEST=$(working_lane "$BOARD") || { echo "start-card.sh: no working lane ($(printf '%s' "$WORKING_LANES" | paste -sd, - | sed 's/,/, /g')) on $BOARD; nothing written" >&2; exit 1; }
-LANE=$(strip_quotes "$(fm_value "$DEST/index.md" title)")
+LANE=$(scalar_text "$(fm_value "$DEST/index.md" title)")
 N=$(ls "$BOARD"/*/"$CID"/index.md 2>/dev/null | grep -c . || true)
 [ "$N" = 1 ] || { echo "start-card.sh: $N cards $CID on the board; need exactly one" >&2; exit 1; }
-SRC=$(dirname "$(dirname "$(ls "$BOARD"/*/"$CID"/index.md)")"); SRCT=$(strip_quotes "$(fm_value "$SRC/index.md" title)")
+SRC=$(dirname "$(dirname "$(ls "$BOARD"/*/"$CID"/index.md)")"); SRCT=$(scalar_text "$(fm_value "$SRC/index.md" title)")
 bom_free "$SRC/$CID/index.md" || exit 1   # a card that starts with a byte-order mark: never staked, moved or recorded (lib.sh bom_free)
 ALREADY=""; [ "$SRC" != "$DEST" ] || ALREADY=1
 if [ -z "$ALREADY" ] && lane_by_title "$BOARD" Approved >/dev/null && [ "$SRCT" != Approved ]; then
@@ -79,7 +79,7 @@ ORDER=$(fm_value "$SRC/$CID/index.md" order); [[ "$ORDER" =~ ^-?[0-9]+(\.[0-9]+)
 PRE=$(ls "$SRC/$CID/comments" 2>/dev/null || true)   # the thread before this call: a START folder not in it is this call's
 # card_dir: the card's folder now (empty unless exactly one); lane_now: its lane's title; lease_now: its lease from lease.sh list
 card_dir() { local m; m=$(ls "$BOARD"/*/"$CID"/index.md 2>/dev/null || true); [ "$(printf '%s' "$m" | grep -c . || true)" = 1 ] && dirname "$m"; }
-lane_now() { local d; d=$(card_dir) || { echo "no one card of that id"; return 0; }; strip_quotes "$(fm_value "$(dirname "$d")/index.md" title)"; }
+lane_now() { local d; d=$(card_dir) || { echo "no one card of that id"; return 0; }; scalar_text "$(fm_value "$(dirname "$d")/index.md" title)"; }
 lease_now() { local h; h=$("$LEASE" list "$BOARD" 2>/dev/null | awk -F'\t' -v c="$CID" '$1 == c { print $2 }' || true)
   case "$h" in "") echo none ;; *"($CLAUDE_CODE_SESSION_ID)") echo "this session's" ;; *) echo "held by $h" ;; esac; }
 # my_start: the id of a comment new since PRE whose body opens with F's first line (the START this call posted); exit 1 when none

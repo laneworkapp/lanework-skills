@@ -57,16 +57,54 @@ fm_value() {
   ' "$1"
 }
 
-strip_quotes() { local s="$1"; s="${s%\"}"; s="${s#\"}"; printf '%s' "$s"; }
+# scalar_text <raw>: the text of a one-line YAML scalar, as fm_value returns it. Double-quoted: escapes decoded (YAML table: \\ \" \/ \xNN
+# \uNNNN \UNNNNNNNN, a \u surrogate pair, the one-letter ones); an unknown escape or a lone surrogate stays as written. Single-quoted: '' -> '.
+# Plain: a trailing ` # comment` and trailing blanks dropped; a value that is only a comment is empty. After a closing quote, the same.
+# A decoded line break or tab (\r\n counts once) -> one space: a title stays one line. A quote never closed: the value as written, less trailing blanks.
+# Fast path, no process: "<text with no \ or ">", or a plain value with no quote, no # and no trailing blank. Else one perl call (bytes in, UTF-8 out).
+scalar_text() {
+  local s="$1" in
+  case "$s" in
+    \"*\") in="${s:1:${#s}-2}"; case "$in" in *[\\\"]*) ;; *) printf '%s' "$in"; return 0 ;; esac ;;
+    \'*) ;;
+    *) case "$s" in *[\"\'#]*|*[[:space:]]) ;; *) printf '%s' "$s"; return 0 ;; esac ;;
+  esac
+  perl -e '
+    sub u8 { my $c = chr($_[0]); utf8::encode($c); $c }
+    sub cp { my $n = $_[0]; return " " if $n == 9 || $n == 10 || $n == 13 || $n == 0x85 || $n == 0x2028 || $n == 0x2029; u8($n) }
+    my %one = ("0" => "\0", a => "\a", b => "\b", t => " ", "\t" => " ", n => " ", v => "\x0b", f => "\f", r => " ", e => "\e",
+      " " => " ", "\"" => "\"", "/" => "/", "\\" => "\\", N => " ", _ => u8(0xA0), L => " ", P => " ");
+    sub esc {
+      my ($all, $hi, $lo, $x, $u, $U, $c) = @_;
+      return " " if $all eq "\\r\\n";
+      return u8(0x10000 + ((hex($hi) - 0xD800) << 10) + (hex($lo) - 0xDC00)) if defined $hi;
+      return cp(hex $x) if defined $x;
+      if (defined $u) { my $n = hex $u; return ($n >= 0xD800 && $n <= 0xDFFF) ? $all : cp($n); }
+      if (defined $U) { my $n = hex $U; return ($n > 0x10FFFF || ($n >= 0xD800 && $n <= 0xDFFF)) ? $all : cp($n); }
+      return exists $one{$c} ? $one{$c} : $all;
+    }
+    my $s = $ARGV[0]; my $tail = qr/(?:[ \t]+#.*)?[ \t\r]*\z/s;
+    if ($s =~ /\A"((?:[^"\\]|\\.)*)"$tail/s) {
+      ($s = $1) =~ s{(\\(?:r\\n|u([dD][89abAB][0-9a-fA-F]{2})\\u([dD][c-fC-F][0-9a-fA-F]{2})|x([0-9a-fA-F]{2})|u([0-9a-fA-F]{4})|U([0-9a-fA-F]{8})|(.)))}{esc($1, $2, $3, $4, $5, $6, $7)}gse;
+    } elsif ($s =~ /\A\x27((?:[^\x27]|\x27\x27)*)\x27$tail/s) {
+      ($s = $1) =~ s/\x27\x27/\x27/g;
+    } elsif ($s =~ /\A["\x27]/) {
+      $s =~ s/[ \t\r]+\z//;
+    } else {
+      $s =~ s/(?:\A|[ \t])#.*\z//s; $s =~ s/[ \t\r]+\z//;
+    }
+    print $s;
+  ' -- "$s"
+}
 
-# lane_by_title <board> <title>: path of the lane with that title.
+# lane_by_title <board> <title>: path of the lane with that title (scalar_text: its real title, whatever form it is written in).
 lane_by_title() {
   local d
   for d in "$1"/*/; do
     d="${d%/}"
     [ -f "$d/index.md" ] || continue
     [ "$(fm_value "$d/index.md" kind)" = lane ] || continue
-    [ "$(strip_quotes "$(fm_value "$d/index.md" title)")" = "$2" ] && { printf '%s' "$d"; return 0; }
+    [ "$(scalar_text "$(fm_value "$d/index.md" title)")" = "$2" ] && { printf '%s' "$d"; return 0; }
   done
   return 1
 }
@@ -184,10 +222,10 @@ relation_targets() {
 # cite_of <index.md>: the card's `cite-as`, quotes stripped; empty when it has none.
 cite_of() { fm_value "$1" cite-as | sed -E "s/[[:space:]]+\$//; s/^[\"']//; s/[\"']\$//"; }
 
-# card_ref <index.md>: what to write between the brackets of a link to the card: its citation, else its title, escaped as link text.
+# card_ref <index.md>: what to write between the brackets of a link to the card: its citation, else its title (scalar_text), escaped as link text.
 card_ref() {
-  local c; c=$(cite_of "$1"); [ -n "$c" ] || c=$(strip_quotes "$(fm_value "$1" title)")
-  printf '%s' "$c" | perl -pe 's/\\(.)/$1/g; s/([\\\[\]])/\\$1/g'
+  local c; c=$(cite_of "$1"); [ -n "$c" ] || c=$(scalar_text "$(fm_value "$1" title)")
+  printf '%s' "$c" | perl -pe 's/([\\\[\]])/\\$1/g'
 }
 
 # next_cite <board> <prefix>: the next citation for a prefix (`Q`, `T`, `ADR`, `PDR`): the highest trailing number over every card, `.trash/`
@@ -196,7 +234,7 @@ next_cite() {
   local f c t max=0 re_c="^$(printf '%s' "$2" | tr a-z A-Z)([0-9]+)\$" re_t="^$2([0-9]+): "
   for f in "$1"/*/*/index.md "$1"/.trash/*/index.md "$1"/.trash/*/*/index.md; do
     [ -f "$f" ] || continue
-    c=$(fm_value "$f" cite-as | sed -E "s/[[:space:]]+#.*\$//; s/[[:space:]]+\$//; s/^[\"']//; s/[\"']\$//" | tr a-z A-Z); t=$(strip_quotes "$(fm_value "$f" title)")
+    c=$(fm_value "$f" cite-as | sed -E "s/[[:space:]]+#.*\$//; s/[[:space:]]+\$//; s/^[\"']//; s/[\"']\$//" | tr a-z A-Z); t=$(scalar_text "$(fm_value "$f" title)")
     if [[ "$c" =~ $re_c ]] && [ "$((10#${BASH_REMATCH[1]}))" -gt "$max" ]; then max=$((10#${BASH_REMATCH[1]})); fi   # 10#: a zero-padded number is decimal
     if [[ "$t" =~ $re_t ]] && [ "$((10#${BASH_REMATCH[1]}))" -gt "$max" ]; then max=$((10#${BASH_REMATCH[1]})); fi
   done
