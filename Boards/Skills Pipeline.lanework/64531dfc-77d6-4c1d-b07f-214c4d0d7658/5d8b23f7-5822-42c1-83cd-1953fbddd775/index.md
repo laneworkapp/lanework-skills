@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "The merge may fail a board on retired keys it did not write"
-order: 2048
+order: 22528
 labels: [{text: "merge", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:55:56Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T00:55:56Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-04T00:57:18Z}
 ---
 ## What is wrong
 

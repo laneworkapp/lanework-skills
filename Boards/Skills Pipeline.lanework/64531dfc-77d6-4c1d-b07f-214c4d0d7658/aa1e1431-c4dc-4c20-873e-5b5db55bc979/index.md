@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "arm-pass and fm_value readers mishandle folded and tabbed titles"
-order: 1024
+order: 21504
 labels: [{text: "watch", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:55:56Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T00:55:56Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-04T00:57:18Z}
 ---
 ## What is wrong
 
