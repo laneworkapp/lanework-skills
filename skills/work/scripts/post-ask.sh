@@ -18,6 +18,7 @@
 # posted just before), the comment is posted through post-comment.sh --ask (clock stamp, same-second refusal), and the card's
 # frontmatter is rewritten: `waiting: {for: <handle or [list]>, since: <the ask's created.at>, comment: <the ask's uuid>}` (replacing
 # any earlier `waiting`) and `modified` whole with the caller's `by`. Staged outside the board, then `mv`. Prints the ask's uuid.
+# A repeated --for handle counts once (case ignored, the first spelling kept): `--for kim --for Kim` is one handle for the list gate, the `anyone` rule and the written list.
 # Exit 2, nothing written: no model (--model, else CLAUDE_MODEL), no --body, no --for, a bad flag or handle, `anyone` beside a handle, no card or several.
 # Exit 1, nothing written: two or more --for on a board whose guide line is below lib.sh WAITING_LIST_GUIDE or has no readable number (older builds
 # read a list as no one and never clear it: ask one handle, or anyone; lib.sh guide_gate), not a board, not a lowercase uuid, a card that starts with a UTF-8 byte-order mark (lib.sh bom_free; a marked comment is read through), the key refused (reason codes on stdout) or the comment failing lint-ask.sh,
@@ -52,6 +53,8 @@ ANY=""; for h in "${FORS[@]}"; do
   [[ "$h" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "post-ask.sh: --for is one handle, no @: $h" >&2; exit 2; }
   [ "$(printf '%s' "$h" | tr 'A-Z' 'a-z')" != anyone ] || ANY=1
 done
+# a repeated handle counts once (case ignored, first spelling kept): one for the list gate, the anyone rule and the written list
+U=(); for h in "${FORS[@]}"; do d=""; for u in ${U[@]+"${U[@]}"}; do [ "$(printf '%s' "$u" | tr 'A-Z' 'a-z')" != "$(printf '%s' "$h" | tr 'A-Z' 'a-z')" ] || d=1; done; [ -n "$d" ] || U+=("$h"); done; FORS=("${U[@]}")
 [ -z "$ANY" ] || [ "${#FORS[@]}" -eq 1 ] || { echo "post-ask.sh: --for anyone asks every human: give it alone" >&2; exit 2; }
 UUID_RE='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 [ -f "$BOARD/index.md" ] || { echo "post-ask.sh: not a board: $BOARD" >&2; exit 1; }

@@ -2924,6 +2924,20 @@ GO="$T/GateOlder100.lanework"; GU=$(gbd "$GO"); mkguide "$GO" 100; G0=$(sum "$GO
 [ "$rc" = 1 ] && [ "$G0" = "$(sum "$GO")" ] && grep -q 'older build' "$T/gate-err.txt" && grep -q 'guide line is 100' "$T/gate-err.txt" && grep -q 'one handle, or anyone' "$T/gate-err.txt" \
   || { echo "post-ask --for kim --for lee on a v100 board: want exit 1, nothing written, the older build and guide line 100 named (rc $rc)"; cat "$T/gate-out.txt" "$T/gate-err.txt"; exit 1; }
 ok "a numberless guide reads as older: post-comment.sh --ask refuses in one line naming no readable version number, post-ask.sh with two --for refuses naming the older build and the unreadable number, one --for writes the old form; at v100 the list refusal names the older build and guide line 100; no refusal prints an empty number"
+# a repeated --for handle (compared ignoring case, first spelling kept) counts once: for the list gate, the `anyone` rule and the written list
+for g in 100 130; do for pair in "kim kim" "kim Kim"; do set -- $pair
+  GR="$T/GateRepeat$g.lanework"; GU=$(gbd "$GR"); mkguide "$GR" "$g"; rc=$(gl "$GR" "$GU" --for "$1" --for "$2"); GA=$(ls "$GR"/*/"$GU"/comments/"$(cat "$T/gate-out.txt")"/index.md 2>/dev/null || true)
+  [ "$rc" = 0 ] && [ -n "$GA" ] && grep -q '^waiting: {for: kim, ' "$GR"/*/"$GU"/index.md && ! grep -q 'for: \[' "$GR"/*/"$GU"/index.md \
+    && { [ "$g" = 100 ] || { grep -qx '  for: kim' "$GA" && ! grep -q 'kim, ' "$GA"; }; } \
+    || { echo "post-ask --for $1 --for $2 on a v$g board: want one handle written, not a list (rc $rc)"; cat "$T/gate-out.txt" "$T/gate-err.txt"; [ -z "$GA" ] || cat "$GA"; exit 1; }
+done; done
+GR="$T/GateRepeatAny.lanework"; GU=$(gbd "$GR"); mkguide "$GR" 130; rc=$(gl "$GR" "$GU" --for anyone --for anyone)
+[ "$rc" = 0 ] && grep -q '^waiting: {for: anyone, ' "$GR"/*/"$GU"/index.md \
+  || { echo "post-ask --for anyone --for anyone: want one anyone written (rc $rc)"; cat "$T/gate-out.txt" "$T/gate-err.txt"; exit 1; }
+GR="$T/GateRepeatTwo.lanework"; GU=$(gbd "$GR"); mkguide "$GR" 130; rc=$(gl "$GR" "$GU" --for kim --for lee --for Kim)
+[ "$rc" = 0 ] && grep -q '^waiting: {for: \[kim, lee\], ' "$GR"/*/"$GU"/index.md \
+  || { echo "post-ask --for kim --for lee --for Kim on a v130 board: want [kim, lee] (rc $rc)"; cat "$T/gate-out.txt" "$T/gate-err.txt"; exit 1; }
+ok "post-ask.sh counts a repeated --for handle once: kim kim and kim Kim post at v100 and v130 as one handle (waiting and ask key not a list), anyone anyone posts one anyone, kim lee Kim writes [kim, lee]"
 
 # post-comment: the stamp stays near the clock, the card is found by its index.md, the same-second check is a check
 S6=$(sum "$PB")
