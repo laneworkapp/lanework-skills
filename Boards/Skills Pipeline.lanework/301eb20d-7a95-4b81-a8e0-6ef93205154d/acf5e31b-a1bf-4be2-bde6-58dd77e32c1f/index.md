@@ -2,11 +2,10 @@
 schema: 1
 kind: card
 title: "move-card --clear-waiting still works though writing.md says nothing clears it"
-order: 20480
+order: 1024
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:09:13Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "plugin audit"}}
-waiting: {for: anyone, since: 2026-12-04T00:55:55Z, comment: 68d5de23-5e90-4734-976a-3d26f78a651c}
-modified: {at: 2026-12-04T00:55:56Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-04T11:59:14Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 This card brings the scripts that drop a card's `waiting` in line with the rule that only the app clears it, apart from the owner's off-board-ruling trial.
 
@@ -52,7 +51,7 @@ Gating `resolve-ticket.sh` on the same lint as `settle-question.sh` was rejected
 
 ## Open calls
 
-- **Whether `resolve-ticket.sh` keeps clearing `waiting` when it closes a ticket.** The card as filed left this to the owner. Options: *Stop* (recommended): as proposed above, it stops, and `settle-question.sh` is the one script named in `writing.md` because it refuses without owner words. *List*: both closing scripts keep their clear and `writing.md` names both as allowed. The flag is removed either way: `writing.md` already rules it out.
+- ~~**Whether `resolve-ticket.sh` keeps clearing `waiting` when it closes a ticket.** The card as filed left this to the owner. Options: *Stop* (recommended): as proposed above, it stops, and `settle-question.sh` is the one script named in `writing.md` because it refuses without owner words. *List*: both closing scripts keep their clear and `writing.md` names both as allowed. The flag is removed either way: `writing.md` already rules it out.~~ **ruled 2026-12-04: Stop. `resolve-ticket.sh` stops clearing `waiting`, and only `settle-question.sh` may, as proposed.**
 
 ## Recommendation
 
