@@ -5,8 +5,7 @@ title: "heal-board reads through a byte-order mark where the app's healer does n
 order: 14336
 labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:09:08Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "plugin audit"}}
-waiting: {for: anyone, since: 2026-12-04T12:08:24Z, comment: e1be1576-6606-48d9-92b0-5c8dc4d29ddf}
-modified: {at: 2026-12-04T12:08:24Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-04T12:09:23Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 This card makes `heal-board.py` read a file that starts with a byte-order mark the way the board's own healer does, so the two write the same bytes, and fixes one wrong word in its `--apply` error.
 
@@ -67,4 +66,4 @@ Build: the board's healer is the reference the port must match, and both repros 
 
 ## Open calls
 
-- **Which reader the port follows for a marked file.** The board's script healer refuses it and the app's built-in heal reads through it, so the app's two healers disagree. Options: *Follow* (recommended): the port matches the board's script healer now, as proposed above. *Wait*: the card stays here until the app settles its own two healers, then the port matches the winner.
+- ~~**Which reader the port follows for a marked file.** The board's script healer refuses it and the app's built-in heal reads through it, so the app's two healers disagree. Options: *Follow* (recommended): the port matches the board's script healer now, as proposed above. *Wait*: the card stays here until the app settles its own two healers, then the port matches the winner.~~ **ruled 2026-12-04: Wait. The card is held in Shaping until the app's two healers agree, then the port matches the winner.**
