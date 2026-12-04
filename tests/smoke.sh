@@ -3137,6 +3137,16 @@ mkdir -p "$RTI/ffffffff-0000-4000-8000-000000000006"; printf -- '---\nkind: card
 RTL=$("$RBS" "$RTB" | sed -n '/^== Ideas/,/^== /p')
 grep -qE '^   3072 +Marked card  \[eeeeeeee\]$' <<<"$RTL" && grep -qE '^   4096 +Broken card  \[ffffffff\]$' <<<"$RTL" || { echo "marked and broken cards:"; echo "$RTL"; exit 1; }
 ok "read-board.sh: a card with a byte-order mark and a card whose frontmatter never closes both still print"
+# read-board.sh without its parser: python3 off the path, heal-board.py missing: one stderr line naming it, nothing on stdout, exit 2 (not 127 or a traceback)
+RBN="$T/rb-nopy"; mkdir -p "$RBN/bin"
+for t in dirname sed awk tr cat perl grep basename; do ln -s "$(command -v $t)" "$RBN/bin/$t"; done
+RC=0; RBE=$(PATH="$RBN/bin" /bin/bash "$RBS" "$RTB" 2>&1 >"$RBN/out") || RC=$?
+[ $RC = 2 ] && [ ! -s "$RBN/out" ] && [ "$RBE" = "read-board.sh: python3 not found" ] || { echo "read-board.sh without python3: rc $RC, stdout $(wc -c <"$RBN/out") bytes, stderr: $RBE"; exit 1; }
+ok "read-board.sh: with python3 off the path it prints one 'python3 not found' line on stderr, nothing on stdout, and exits 2"
+mkdir -p "$RBN/lib"; cp "$RBS" "$SK/lanework/scripts/lib.sh" "$RBN/lib/"
+RC=0; RBE=$("$RBN/lib/read-board.sh" "$RTB" 2>&1 >"$RBN/out") || RC=$?
+[ $RC = 2 ] && [ ! -s "$RBN/out" ] && [ "$(wc -l <<<"$RBE" | tr -d ' ')" = 1 ] && grep -qF 'heal-board.py' <<<"$RBE" || { echo "read-board.sh without heal-board.py: rc $RC, stdout $(wc -c <"$RBN/out") bytes, stderr: $RBE"; exit 1; }
+ok "read-board.sh: with no heal-board.py beside it it prints one stderr line naming heal-board.py, nothing on stdout, and exits 2"
 # timing: 1200 generated cards (most in Done, one in seven with a priority) read in under 5 seconds
 RBB="$T/Big Pipeline.lanework"
 "$SK/lanework/scripts/found-board.sh" "$RBB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Big --var verified=make --labels priority --model smoke >/dev/null
