@@ -113,7 +113,7 @@ row() {
 printf '%s\n' "$BOARD"/*/ | while IFS= read -r lane; do
   lane="${lane%/}"; [ -f "$lane/index.md" ] || continue
   case "$(basename "$lane")" in .*) continue ;; esac
-  o=$(fm_value "$lane/index.md" order)
+  o=$(fm_last "$lane/index.md" order)
   printf '%s\t%s\n' "${o:-999999999}" "$lane"
 done | sort -n | while IFS=$'\t' read -r _ lane; do
   lt=$(title_of "$lane/index.md")
@@ -124,7 +124,7 @@ done | sort -n | while IFS=$'\t' read -r _ lane; do
   if [ "$lt" = Approved ]; then   # the first card by (rank, order); no rank sorts last
     topcard=$(for card in "$lane"/*/; do
       card="${card%/}"; [ -f "$card/index.md" ] || continue
-      co=$(fm_value "$card/index.md" order)
+      co=$(fm_last "$card/index.md" order)
       rk=-; [ -z "$PRI" ] || rk=$(printf '%s\n' "$PRI" | awk -F'\t' -v p="$card/index.md" '$1 == p && $3 != "-" { print $3; found = 1; exit } END { if (!found) print "-" }')
       printf '%s\t%s\t%s\n' "$rk" "${co:-999999999}" "$card"
     done | awk -F'\t' '{ r = ($1 == "-") ? 1 : 0; k = $1 + 0; o = $2 + 0   # ranked before unranked, compared explicitly: no sentinel a big rank could pass
@@ -133,7 +133,7 @@ done | sort -n | while IFS=$'\t' read -r _ lane; do
   fi
   for card in "$lane"/*/; do
     card="${card%/}"; [ -f "$card/index.md" ] || continue
-    co=$(fm_value "$card/index.md" order)
+    co=$(fm_last "$card/index.md" order)
     printf '%s\t%s\n' "${co:-999999999}" "$card"
   done | sort -n | while IFS=$'\t' read -r _ card; do
     id=$(basename "$card"); ct=$(title_of "$card/index.md")

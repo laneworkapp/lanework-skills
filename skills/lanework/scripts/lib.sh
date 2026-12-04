@@ -57,6 +57,17 @@ fm_value() {
   ' "$1"
 }
 
+# fm_last <file> <key>: fm_value for a key written twice: the raw scalar from the last matching line, as the app reads it ('' if none). Only
+# `order` and `title` read this way (read-board.sh agrees); every other key stays first-wins in fm_value.
+fm_last() {
+  LC_ALL=C awk -v key="$2" "$BOM_AWK"'
+    NR==1 && $0=="---" { fm=1; next }
+    fm && $0=="---" { exit }
+    fm { n = index($0, ":"); if (n && substr($0, 1, n-1) == key) { v = substr($0, n+1); sub(/^[ \t]+/, "", v) } }
+    END { print v }
+  ' "$1"
+}
+
 # scalar_text <raw>: the text of a one-line YAML scalar, as fm_value returns it. Double-quoted: escapes decoded (YAML table: \\ \" \/ \xNN
 # \uNNNN \UNNNNNNNN, a \u surrogate pair, the one-letter ones); an unknown escape or a lone surrogate stays as written. Single-quoted: '' -> '.
 # Plain: a trailing ` # comment` and trailing blanks dropped; a value that is only a comment is empty. After a closing quote, the same.
@@ -220,7 +231,7 @@ relation_targets() {
   done
 }
 
-# fm_title <file>: a title as one line, for a listing or link text. The `title:` value plus every following line that starts with a space or
+# fm_title <file>: a title as one line, for a listing or link text. The last `title:` (the app's reading; fm_last) value plus every following line that starts with a space or
 # tab (a folded continuation), up to the next key or the closing ---, joined by one space; scalar_text decodes it; every whitespace run is one
 # space, ends trimmed. Whitespace = Python's str.split set, as read-board.sh reads it, literal or decoded: tab, LF, VT, FF, CR, U+001C..U+001F,
 # space, U+0085, U+00A0, U+1680, U+2000..U+200A, U+2028, U+2029, U+202F, U+205F, U+3000. Matched as bytes, so every locale reads the same.
@@ -233,9 +244,9 @@ fm_title() {
     { sub(/\r$/, "") }
     NR==1 && $0=="---" { fm=1; next }
     fm && $0=="---" { exit }
-    got { if ($0 ~ /^[ \t]/) { sub(/^[ \t]+/, ""); v = v " " $0; next } exit }
-    fm { n = index($0, ":"); if (n && substr($0, 1, n-1) == "title") { v = substr($0, n+1); sub(/^[ \t]+/, "", v); got=1 } }
-    END { if (!got) exit
+    got { if ($0 ~ /^[ \t]/) { sub(/^[ \t]+/, ""); v = v " " $0; next } got = 0 }
+    fm { n = index($0, ":"); if (n && substr($0, 1, n-1) == "title") { v = substr($0, n+1); sub(/^[ \t]+/, "", v); got = 1; seen = 1 } }
+    END { if (!seen) exit
       f = match(v, /[\\\013\014\015\034-\037]|\302[\205\240]|\341\232\200|\342\200[\200-\212\250\251\257]|\342\201\237|\343\200\200/) ? 1 : 0
       gsub(/[ \t]+/, " ", v); print f v }
   ' "$1")

@@ -3341,6 +3341,26 @@ for lc in C en_US.UTF-8; do
     && [ "$out" = "$(perl -e 'print join(" ", ("ab") x 2250)')" ] || { echo "fm_title on a 9000-character title under LC_ALL=$lc: not read whole within 10 s"; exit 1; }
 done
 ok "fm_title: a title holding Unicode and control whitespace reads the same under LC_ALL=C and UTF-8, as read-board.sh reads it; a 9000-character title reads in under 10 s in both"
+# a duplicated title, cite-as or order reads from its last occurrence (the app's reading): read-board.sh, fm_title, card_ref, fm_last, and arm-pass.sh's card order agree
+RLB="$T/Last Pipeline.lanework"; RLS=$(dirname "$("$SK/lanework/scripts/found-board.sh" "$RLB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Last --var verified=make --model smoke >/dev/null; lane_of "$RLB" Shaping)")
+rlcard() { mkdir -p "$1"; printf -- '---\nschema: 1\nkind: card\n%s\ncreated:  {at: 2026-10-01T00:00:00Z}\nmodified: {at: 2026-10-01T00:00:00Z}\n---\nBody.\n' "$2" > "$1/index.md"; }
+RL1=a1a00001-0000-4000-8000-000000000001; RL2=a1a00002-0000-4000-8000-000000000002; RL3=a1a00003-0000-4000-8000-000000000003; RL4=a1a00004-0000-4000-8000-000000000004
+rlcard "$RLS/$RL1" $'title: first\ntitle: second\norder: 20\norder: 5'; rlcard "$RLS/$RL2" $'title: Ten\norder: 10'
+rlcard "$RLS/$RL3" $'cite-as: Q1\ncite-as: Q2\ntitle: Cited\norder: 30'; rlcard "$RLS/$RL4" $'title: Folded one\n  and more\ntitle: Last folded\n  over two\norder: 40'
+validate "$RLB" >/dev/null || { echo "the duplicate-key fixture board does not validate"; exit 1; }
+RLR=$("$RBS" "$RLB" | sed -n '/^== Shaping/,/^== /p' | grep -E '^   [0-9]')
+[ "$(sed -E 's/ +/ /g' <<<"$RLR" | tr '\n' '|')" = " 5 second [a1a00001]| 10 Ten [a1a00002]| 30 Q2: Cited [a1a00003]| 40 Last folded over two [a1a00004]|" ] \
+  || { echo "read-board.sh on duplicated title, order and cite-as: want last of each (5 second, 10 Ten, 30 Q2: Cited, 40 Last folded over two); got:"; echo "$RLR"; exit 1; }
+ok "read-board.sh: a card with two title lines, two order lines or two cite-as lines prints and sorts by the last of each, a folded last title whole"
+RLA=$("$SK/watch/scripts/arm-pass.sh" "$RLB" | awk -F'\t' '$1 == "arm" && $4 == "Shaping" { printf "%s ", substr($3, 1, 8) }')
+[ "$RLA" = "a1a00001 a1a00002 a1a00003 a1a00004 " ] && [ "$RLA" = "$(grep -oE '\[[0-9a-f]{8}\]' <<<"$RLR" | tr -d '[]' | tr '\n' ' ')" ] || { echo "arm-pass.sh card order on duplicated order lines: '$RLA', read-board.sh lists $(grep -oE '\[[0-9a-f]{8}\]' <<<"$RLR" | tr -d '[]' | tr '\n' ' ')"; exit 1; }
+ok "arm-pass.sh: the same board lists its cards in read-board.sh's order (by the last order line)"
+rlv() { bash -c 'source "$1"; "$2" "$3" "$4"' _ "$SK/lanework/scripts/lib.sh" "$@"; }
+[ "$(rlv fm_last "$RLS/$RL1/index.md" order)" = 5 ] && [ -z "$(rlv fm_last "$RLS/$RL1/index.md" nokey)" ] && [ "$(rlv fm_value "$RLS/$RL1/index.md" order)" = 20 ] \
+  || { echo "fm_last order: [$(rlv fm_last "$RLS/$RL1/index.md" order)] (want 5), fm_value order [$(rlv fm_value "$RLS/$RL1/index.md" order)] (want 20, still first)"; exit 1; }
+[ "$(rlv fm_title "$RLS/$RL1/index.md")" = second ] && [ "$(rlv fm_title "$RLS/$RL4/index.md")" = "Last folded over two" ] && [ "$(rlv card_ref "$RLS/$RL1/index.md")" = second ] \
+  || { echo "fm_title/card_ref on duplicated titles: [$(rlv fm_title "$RLS/$RL1/index.md")] [$(rlv fm_title "$RLS/$RL4/index.md")] [$(rlv card_ref "$RLS/$RL1/index.md")]"; exit 1; }
+ok "lib.sh: fm_last reads the last order line and fm_value still the first; fm_title and card_ref read the last title, a folded one whole"
 # read-board.sh without its parser: python3 off the path, heal-board.py missing: one stderr line naming it, nothing on stdout, exit 2 (not 127 or a traceback)
 RBN="$T/rb-nopy"; mkdir -p "$RBN/bin"
 for t in dirname sed awk tr cat perl grep basename; do ln -s "$(command -v $t)" "$RBN/bin/$t"; done

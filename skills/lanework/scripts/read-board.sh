@@ -9,6 +9,8 @@
 # decoded by lib.sh scalar_text).
 # A card with a `priority` label ends its line with `  priority: <text> (<rank>)` (its lowest rank; `(-)` = no readable rank); a card with none
 # prints as before. Cards still print by `order`, never re-sorted by priority; apply the pick order (references/reading.md) from the ranks.
+# A key written twice in one frontmatter (`title`, `cite-as`, `order`, the board `id`) reads from its last occurrence, as the app does; the
+# fallback line read stays first-wins (no parse to say which is last). arm-pass.sh reads `order` the same way (lib.sh fm_last).
 # One python3 pass for the whole board; priorities_of (lib.sh) runs once, joined by card folder name.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -62,13 +64,13 @@ def parsed(d, key):
     if d is None or not d.has(key):
         return None, False
     try:
-        return d.get(key), True
+        return d.last(key), True
     except Exception:
         return None, False
 
 def raw(d, path, key):
-    """The key's text as written: from the parsed file's own line (a CRLF file too), else the fm_value line read."""
-    ls = d.raw_lines(key) if d is not None else None
+    """The key's text as written: from the parsed file's own last line (a CRLF file too), else the fm_value line read."""
+    ls = next((ls for k, ls in reversed(d.spans) if k == key), None) if d is not None else None
     if ls:
         return ls[0].split(":", 1)[1].lstrip(" \t")
     return fm_value(path, key)
