@@ -58,7 +58,7 @@ fm_value() {
 }
 
 # fm_last <file> <key>: fm_value for a key written twice: the raw scalar from the last matching line, as the app reads it ('' if none). Only
-# `order` and `title` read this way (read-board.sh agrees); every other key stays first-wins in fm_value.
+# `order` reads this way (arm-pass.sh; read-board.sh agrees); fm_title has its own awk for the last `title:`; every other key stays first-wins in fm_value.
 fm_last() {
   LC_ALL=C awk -v key="$2" "$BOM_AWK"'
     NR==1 && $0=="---" { fm=1; next }

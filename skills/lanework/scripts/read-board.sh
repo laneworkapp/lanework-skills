@@ -82,7 +82,7 @@ def title_of(d, path):
     v, ok = parsed(d, "title")
     if ok and isinstance(v, str):
         return flat(v)
-    s = fm_value(path, "title")   # fallback: lib.sh scalar_text over the line read (one bash call: the decoder lives in lib.sh alone)
+    s = raw(d, path, "title")   # fallback: lib.sh scalar_text over the line read (one bash call: the decoder lives in lib.sh alone); a parsed file's last line, fm_value only for an unparsed one
     r = subprocess.run(["bash", "-c", '. "$1"; scalar_text "$2"', "_", LIB, s], stdout=subprocess.PIPE)
     return flat(dec(r.stdout) if r.returncode == 0 else s)
 
@@ -90,7 +90,7 @@ def cite_of(d, path):
     v, ok = parsed(d, "cite-as")
     if ok and isinstance(v, str):
         return flat(v)
-    s = fm_value(path, "cite-as").rstrip()   # fallback: lib.sh cite_of
+    s = raw(d, path, "cite-as").rstrip()   # fallback: lib.sh cite_of, from the parsed file's last line
     if s[:1] in ("\"", "'"):
         s = s[1:]
     if s[-1:] in ("\"", "'"):
