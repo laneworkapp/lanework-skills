@@ -259,10 +259,15 @@ def says(body, sentence):
 NOT_PROSE = re.compile(r"(#|[-*+]\s|>|```|~~~|\||<|\d+[.)]\s)")
 
 
+def opens_with_markup(body):
+    """True when a heading, list, quote, fence, table, tag or numbered item opens the body (leading blanks aside)."""
+    return bool(NOT_PROSE.match(body.lstrip()))
+
+
 def insert_after_first_sentence(body, sentence):
     lead = body[:len(body) - len(body.lstrip())]
     content = body.lstrip()
-    if NOT_PROSE.match(content):       # a heading, list, quote, fence, table or tag opens it: the sentence is its own paragraph above
+    if opens_with_markup(body):       # a heading, list, quote, fence, table or tag opens it: the sentence is its own paragraph above
         return lead + sentence + "\n\n" + content
     cut = content.find("\n\n")
     para, tail = (content[:cut], content[cut:]) if cut >= 0 else (content.rstrip(), "")
@@ -309,16 +314,18 @@ class Document:
             m = re.match(r"title:\s*(.*)$", line)
             if m:
                 v = m.group(1).strip()
-                if v[:1] == '"' and v.endswith('"') and len(v) > 1:
-                    return v[1:-1].replace('\\"', '"').replace("\\\\", "\\")
-                if v[:1] == "'" and v.endswith("'") and len(v) > 1:
-                    return v[1:-1].replace("''", "'")
-                return v
+                q = re.match(r'"((?:[^"\\]|\\.)*)"\s*(?:#.*)?$', v)       # a quoted value; only blanks and a # comment may follow it
+                if q:
+                    return q.group(1).replace('\\"', '"').replace("\\\\", "\\")
+                q = re.match(r"'((?:[^']|'')*)'\s*(?:#.*)?$", v)
+                if q:
+                    return q.group(1).replace("''", "'")
+                return re.sub(r"\s+#.*$", "", v).strip()       # a plain value ends at the first # that follows a blank
         return None
 
     def order(self):
         for line in self.fm:
-            m = re.match(r"order:\s*(-?[0-9.]+)\s*$", line)
+            m = re.match(r"order:\s*(-?[0-9.]+)\s*(?:#.*)?$", line)
             if m:
                 return float(m.group(1))
         return float("inf")
@@ -448,6 +455,9 @@ def find_changes(board, sets, perm):
         return info, changes, skips
     rows = {t.lower(): b for t, b in sets[kind]}
     info.append("lane set: %s" % kind)
+    extra = [d.title() for d in lanes if d.title().lower() not in {t.lower() for t, _ in sets[kind]}]
+    if extra:
+        info.append("lanes outside the set, left as written: %s" % ", ".join(extra))
     olds = {t.lower(): {norm(b) for b in bs} for t, bs in OLD_BODIES.get(kind, {}).items()}
     # an earlier template's actor sentence counts as present: an owner-edited body that carries it is left alone, never given the new one beside it
     old_actors = {t.lower(): [actor_sentence(b) for b in bs] for t, bs in OLD_BODIES.get(kind, {}).items()}
@@ -466,7 +476,8 @@ def find_changes(board, sets, perm):
         elif norm(body) in olds.get(title.lower(), ()):
             changes.append((d, where, "replace-body", "an older template's body: the current one", cur + "\n"))
         elif sentence and not says(body, sentence) and not any(o and says(body, o) for o in old_actors.get(title.lower(), ())):
-            changes.append((d, where, "insert-actor", "customised: add \"%s\" after its first sentence" % sentence,
+            detail = "above the body, as its own paragraph (it opens with markup)" if opens_with_markup(d.body) else "after its first sentence"
+            changes.append((d, where, "insert-actor", "customised: add \"%s\" %s" % (sentence, detail),
                             insert_after_first_sentence(d.body, sentence).rstrip("\n") + "\n"))
     if kind == "pipeline":
         if os.path.islink(os.path.join(board, "index.md")):

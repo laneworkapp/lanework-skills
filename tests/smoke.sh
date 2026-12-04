@@ -3782,6 +3782,33 @@ for l in Ideas Issues Tasks; do t=$(lane_text "$N" $l)
 lane_text "$N" Ideas | grep -qxF '## Policy' && lane_text "$N" Ideas | grep -qxF 'Only the owner triages. Agents file here.' && lane_text "$N" Issues | grep -qxF -- '- another rule' && lane_text "$N" Tasks | grep -qxF '> quoted note' || { echo "markup was edited"; exit 1; }
 [ "$(sum "$N")" = "$(sum "$N")" ] && grep -q '^0 changes' <<<"$("$HD" "$N")" || exit 1
 ok "heal-descriptors puts the sentence above a heading, list or quote that opens a body, and leaves the markup as written"
+# the dry run says where the sentence goes: above a body that opens with markup, after the first sentence of a prose one
+DM="$T/Heal DryMarkup.lanework"; "$SK/lanework/scripts/found-board.sh" "$DM" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Heal --var verified=make --model smoke >/dev/null
+for l in Ideas Issues Tasks; do f=$(lane_file "$DM" $l); sed -i '' '$d' "$f"; done
+printf '## Policy\n\nOnly the owner triages.\n' >> "$(lane_file "$DM" Ideas)"
+printf -- '- builds happen here\n- one at a time\n' >> "$(lane_file "$DM" Issues)"
+printf '> quoted note\n' >> "$(lane_file "$DM" Tasks)"
+O=$("$HD" "$DM"); for l in Ideas Issues Tasks; do grep -Eq "^lane $l: insert-actor .* above the body" <<<"$O" || { echo "lane $l: want 'above the body':"; echo "$O"; exit 1; }; done
+! grep -q 'after its first sentence' <<<"$O" || { echo "a markup-led body still says 'after its first sentence':"; echo "$O"; exit 1; }
+DP="$T/Heal DryProse.lanework"; "$SK/lanework/scripts/found-board.sh" "$DP" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Heal --var verified=make --model smoke >/dev/null
+f=$(lane_file "$DP" Tasks); sed -i '' '$d' "$f"; printf 'Owner chores, built through Active. Nothing here needs shaping.\n' >> "$f"
+O=$("$HD" "$DP"); grep -Eq '^lane Tasks: insert-actor .* after its first sentence$' <<<"$O" && ! grep -q 'above the body' <<<"$O" || { echo "prose Tasks line:"; echo "$O"; exit 1; }
+ok "heal-descriptors dry run says 'above the body' for a lane body that opens with markup and 'after its first sentence' for a prose one"
+# a trailing YAML comment on a lane's title or order line is no part of the value; lanes outside the set are named on one info line
+mkcm() { local d="$T/Heal Comment $1.lanework"; "$SK/lanework/scripts/found-board.sh" "$d" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Heal --var verified=make --model smoke >/dev/null; CF=$(lane_file "$d" Proposed); sed -i '' '$d' "$CF"; sed -i '' -E "$2" "$CF"; grep -qE '^(title|order): .* # ' "$CF" || { echo "fixture lacks the comment: $1"; exit 1; }; validate "$d" >/dev/null; }
+for c in 'quoted|s/^title: "Proposed"$/title: "Proposed"   # gate/' 'plain|s/^title: "Proposed"$/title: Proposed # gate/' 'order|s/^order: ([0-9]+)$/order: \1 # x/'; do
+  mkcm "${c%%|*}" "${c#*|}"; d="$T/Heal Comment ${c%%|*}.lanework"; L0=$(grep -E '^(title|order):' "$CF")
+  O=$("$HD" "$d"); grep -q '^lane Proposed: fill-body ' <<<"$O" || { echo "${c%%|*}: want 'lane Proposed: fill-body':"; echo "$O"; exit 1; }
+  "$HD" "$d" --apply --name fixer --model test >/dev/null; validate "$d" >/dev/null
+  [ "$L0" = "$(grep -E '^(title|order):' "$CF")" ] || { echo "${c%%|*}: the title or order line changed"; exit 1; }
+done
+RX="$T/Heal Rejected.lanework"; "$SK/lanework/scripts/found-board.sh" "$RX" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Heal --var verified=make --model smoke >/dev/null
+mkdir "$RX/aaaaaaaa-0000-4000-8000-000000000001"; printf -- '---\nschema: 1\nkind: lane\ntitle: Rejected\norder: 9000\n---\nNot taken.\n' > "$RX/aaaaaaaa-0000-4000-8000-000000000001/index.md"
+RXS=$(shasum "$RX/aaaaaaaa-0000-4000-8000-000000000001/index.md"); O=$("$HD" "$RX")
+grep -qx 'lanes outside the set, left as written: Rejected' <<<"$O" || { echo "want the outside-the-set line:"; echo "$O"; exit 1; }
+O2=$("$HD" "$X"); ! grep -q 'lanes outside the set' <<<"$O2" || { echo "a board with no extra lane got the info line"; exit 1; }
+"$HD" "$RX" --apply --name fixer --model test >/dev/null; [ "$RXS" = "$(shasum "$RX/aaaaaaaa-0000-4000-8000-000000000001/index.md")" ] || { echo "the Rejected lane was written"; exit 1; }
+ok "heal-descriptors reads a lane title and order through a trailing YAML comment (title kept byte-identical), and names lanes outside the set on one info line"
 W="$T/Heal Wrap.lanework"; cp -R "$T/Heal Sheet.lanework" "$W"; sed -i '' '/^- \*\*Agent lanes\*\*/d' "$W/index.md"
 perl -0pi -e 's/(\*\*Two human gates\*\*: triage out of Ideas,) and/$1\n  and/' "$W/index.md"
 "$HD" "$W" --apply --name fixer --model test >/dev/null; validate "$W" >/dev/null

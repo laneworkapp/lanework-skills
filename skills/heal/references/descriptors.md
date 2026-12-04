@@ -12,7 +12,7 @@ scripts/heal-descriptors.py <board>... [--skip LANE]... --apply --model M [--nam
 - Source = the template tables, read at run time: `lanework/templates/{pipeline,design-loop,datapoint}-lanes.md`, `discovery/templates/lanes.md`. The script holds no copy of the current text.
 - Board's lane titles pick the set: ≥ 75% of a set's titles, one set clearly best. No match → data repairs only, nothing else.
 - Every depth-1 folder with a title is a lane, `kind: lane` or not (depth defines it).
-- Lanes outside the set (`Rejected`, `Deferred`) are never touched.
+- Lanes outside the set (`Rejected`, `Deferred`) are never touched; the dry run names them on one line.
 
 ## Per lane
 
