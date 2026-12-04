@@ -3289,6 +3289,21 @@ ftref() { bash -c 'source "$1"; card_ref "$2"' _ "$SK/lanework/scripts/lib.sh" "
 [ "$(ftref "$FTS/$FT2/index.md")" = "long text, folded over a second line" ] && [ "$(ftref "$FTS/$FT1/index.md")" = "tab inside" ] \
   || { echo "card_ref: folded [$(ftref "$FTS/$FT2/index.md")], tabbed [$(ftref "$FTS/$FT1/index.md" | cat -t)]"; exit 1; }
 ok "card_ref: a link to a folded card carries the whole title, a tabbed title as one space"
+# fm_title reads the same in every locale, by read-board.sh's rule (Python str.split whitespace, literal or decoded): a quoted title and a plain one
+# whose U+00A0 is no YAML blank (its # stays text); and a 9000-character title of short words reads whole in 10 s (it took minutes when the collapse was quadratic)
+ftt() { LC_ALL="$1" bash -c 'source "$1"; fm_title "$2"' _ "$SK/lanework/scripts/lib.sh" "$2"; }
+printf -- '---\nkind: card\ntitle: "  a\302\240b\342\200\203c\343\200\200d\034e \\u00a0 f\\u2003g\342\200\224h\t "\n---\n' > "$T/ft-hostile1.md"
+printf -- '---\nkind: card\ntitle: a\302\240#b  \342\200\257 c\n---\n' > "$T/ft-hostile2.md"
+for lc in C en_US.UTF-8; do
+  [ "$(ftt $lc "$T/ft-hostile1.md")" = $'a b c d e f g\342\200\224h' ] && [ "$(ftt $lc "$T/ft-hostile2.md")" = 'a #b c' ] \
+    || { echo "fm_title under LC_ALL=$lc: [$(ftt $lc "$T/ft-hostile1.md" | od -c)] [$(ftt $lc "$T/ft-hostile2.md" | od -c)]"; exit 1; }
+done
+{ printf -- '---\nkind: card\ntitle: "'; perl -e 'print "ab  " x 2250'; printf '"\n---\n'; } > "$T/ft-long.md"
+for lc in C en_US.UTF-8; do
+  out=$(perl -e 'alarm 10; exec @ARGV' env LC_ALL=$lc bash -c 'source "$1"; fm_title "$2"' _ "$SK/lanework/scripts/lib.sh" "$T/ft-long.md") \
+    && [ "$out" = "$(perl -e 'print join(" ", ("ab") x 2250)')" ] || { echo "fm_title on a 9000-character title under LC_ALL=$lc: not read whole within 10 s"; exit 1; }
+done
+ok "fm_title: a title holding Unicode and control whitespace reads the same under LC_ALL=C and UTF-8, as read-board.sh reads it; a 9000-character title reads in under 10 s in both"
 # read-board.sh without its parser: python3 off the path, heal-board.py missing: one stderr line naming it, nothing on stdout, exit 2 (not 127 or a traceback)
 RBN="$T/rb-nopy"; mkdir -p "$RBN/bin"
 for t in dirname sed awk tr cat perl grep basename; do ln -s "$(command -v $t)" "$RBN/bin/$t"; done
