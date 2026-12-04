@@ -2,13 +2,10 @@
 schema: 1
 kind: card
 title: "An answer stamped with a capitalised kind is not seen as the owner's"
-order: 12288
+order: 150528
 labels: [{text: "watch", kind: {type: "skill", text: "Skill"}}, {text: "work", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:09:08Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "plugin audit"}}
-modified: {at: 2026-12-04T01:00:12Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-04T01:30:10Z
+modified: {at: 2026-12-04T06:58:28Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
 ---
 This card makes the watch and the waiting-clear lint read a comment's `kind` as the app does, ignoring case and surrounding blanks, so an answer stamped `Human` counts as the owner's.
 
