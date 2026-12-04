@@ -2865,11 +2865,11 @@ if command -v fswatch >/dev/null; then
     [ "$tw_m1" = "$tw_m2" ] || continue
     tw_n=$(grep -c '^CHANGED Twice.lanework/lane/cccc0000-0000-4000-8000-000000000001/index.md$' "$WT" || true)
     if [ "$tw_n" = 2 ]; then tw_pass=1; break; fi
-    tw_fold=$((tw_fold+1))
+    tw_fold=$((tw_fold+1)); cp "$WT" "$WT.fold"; tw_fn=$tw_n
     [ "$tw_fold" -lt 2 ] || { echo "two same-second same-size writes not both reported (failed on both tries, $tw_n CHANGED lines on the last):"; cat "$WT"; exit 1; }
   done
   if [ "$tw_pass" = 1 ]; then ok "watch-boards: a second same-size write in the same second is reported (two CHANGED lines)"
-  elif [ "$tw_fold" -gt 0 ]; then echo "a same-second attempt showed 1 CHANGED line and no later attempt landed in one second to confirm or clear it:"; cat "$WT"; exit 1
+  elif [ "$tw_fold" -gt 0 ]; then echo "a same-second attempt showed $tw_fn CHANGED lines, not 2, and no later attempt landed in one second to confirm or clear it:"; cat "$WT.fold"; exit 1
   else echo "skip - watch-boards two-write case: no attempt of 3 landed both writes in one whole second (proved nothing, not a pass)"; fi
   if "$SK/watch/scripts/watch-boards.sh" "$T/snap2" "$P" "$P/" 2>/dev/null; then exit 1; fi; ok "watch-boards refuses two boards with one folder name"
   [ ! -e "$T/snap.skills" ] || { echo "no --skills, yet a .skills state file appeared"; exit 1; }; ok "watch-boards: without --skills no .skills state file is written"
@@ -2878,8 +2878,8 @@ if command -v fswatch >/dev/null; then
   # scratch skills copy + scratch board, outside the repo; polling a bounded wait, never a fixed sleep
   S2="$T/skills-copy"; PB="$T/Probe.lanework"; W2="$T/watch-skills.log"; mkdir -p "$PB"; cp -R "$SK" "$S2"; printf -- '---\nkind: board\n---\n# Probe\n' > "$PB/index.md"
   wait_for() { local i; for i in $(seq 1 100); do grep -q -- "$2" "$1" 2>/dev/null && return 0; sleep 0.1; done; return 1; }
-  # probe: a new board file the watcher must report; retried, because fswatch may still be starting
-  pn=0; probe() { local t; for t in 1 2 3 4 5 6 7 8; do pn=$((pn+1)); printf 'x\n' > "$PB/probe-$pn.md"; wait_for "$W2" "^CHANGED Probe.lanework/probe-$pn.md$" && return 0; done; echo "watcher never reported a probe file:"; cat "$W2"; exit 1; }
+  # probe [<board> [<log>]]: a new board file the watcher must report (default $PB, $W2); retried, because fswatch may still be starting
+  pn=0; probe() { local b="${1:-$PB}" l="${2:-$W2}" t; for t in 1 2 3 4 5 6 7 8; do pn=$((pn+1)); printf 'x\n' > "$b/probe-$pn.md"; wait_for "$l" "^CHANGED ${b##*/}/probe-$pn.md$" && return 0; done; echo "watcher never reported a probe file:"; cat "$l"; exit 1; }
   stop_watch() { pkill -P "$WP" 2>/dev/null || true; kill "$WP" 2>/dev/null || true; wait "$WP" 2>/dev/null || true; }
   nchanged() { grep -c '^SKILLS CHANGED$' "$W2" || true; }
   : > "$W2"; "$SK/watch/scripts/watch-boards.sh" --skills "$S2" "$T/snap3" "$PB" > "$W2" 2>&1 & WP=$!
@@ -2932,7 +2932,7 @@ if command -v fswatch >/dev/null; then
   I9="$T/Item9.lanework"; W9="$T/watch-item9.log"; mkdir -p "$I9/lane"
   printf -- '---\nkind: board\n---\n# Item9\n' > "$I9/index.md"; printf -- '---\nkind: lane\n---\nLane.\n' > "$I9/lane/index.md"; printf 'Guide.\n' > "$I9/CLAUDE.md"
   : > "$W9"; "$SK/watch/scripts/watch-boards.sh" "$T/snap-item9" "$I9" > "$W9" 2>&1 & WP=$!
-  sleep 2
+  probe "$I9" "$W9"   # fswatch is live
   for i9 in index.md lane/index.md CLAUDE.md; do
     printf '\nan edit\n' >> "$I9/$i9"
     wait_for "$W9" "^CHANGED Item9.lanework/$i9\$" || { stop_watch; echo "item 9: an edit to $i9 was not reported:"; cat "$W9"; exit 1; }
