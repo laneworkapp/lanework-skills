@@ -18,7 +18,8 @@ then `converted N, skipped M` (`would convert N, skipped M` under --dry-run). A 
 carrying `ask`, and an old question to a named handle that nothing points at are left alone and not printed.
 Exit 0: the run completed (nothing to do included). Exit 1: refused or an error, nothing written on a refusal. Usage errors exit 2.
 Refusals: not a board (no index.md); the board's guide line is below lanework/scripts/lib.sh ASK_KEY_ONLY_GUIDE (read through lib.sh
-key_only_asks, so the number lives there; no guide file passes, a guide file with no readable number is refused; no override: open the board once in the current app); the board is in a
+key_only_asks, so the number lives there; no guide file passes, a guide file with no readable number is refused; no override: open the board once in the current app);
+lib.sh cannot be read (a broken install: its own message, no word of the app); the board is in a
 git repo and a comment it would rewrite has uncommitted changes (--force overrides). A dry run never refuses: it prints its plan and notes
 the guide or the dirty files on stderr and exits 0.
 """
@@ -479,18 +480,21 @@ LIB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "lane
 
 
 def below_gate(board):
-    """(guide number, gate) when the board's guide is below the ask-key gate, else None; asks lib.sh so the number is not copied here.
-    A lib.sh that cannot be read counts as below the gate with no numbers: nothing is written on a gate that cannot be checked."""
+    """None when the board passes the ask-key gate, else which fault: ("lib",) lib.sh cannot be read or sourced (or the shell cannot start),
+    ("nonum", gate) the guide has no readable number, ("below", number, gate) the board is below the gate. Asks lib.sh so the number is not copied
+    here. A gate that cannot be checked writes nothing."""
     sh = ('. "$1" || exit 3; if key_only_asks "$2"; then exit 0; fi; '
-          'printf "%s %s" "$(guide_version "$2")" "$ASK_KEY_ONLY_GUIDE"; exit 1')
+          'printf "%s\\n%s" "$(guide_version "$2")" "$ASK_KEY_ONLY_GUIDE"; exit 1')
     try:
         r = subprocess.run(["bash", "-c", sh, "_", LIB, board], capture_output=True, text=True)
     except OSError:
-        return ("?", "?")
+        return ("lib",)
     if r.returncode == 0:
         return None
-    parts = r.stdout.split()
-    return (parts[0], parts[1]) if r.returncode == 1 and len(parts) == 2 else ("?", "?")
+    parts = r.stdout.split("\n")
+    if r.returncode != 1 or len(parts) != 2 or not parts[1].isdigit():
+        return ("lib",)
+    return ("below", parts[0], parts[1]) if parts[0].isdigit() else ("nonum", parts[1])
 
 
 def main(argv):
@@ -523,8 +527,14 @@ def main(argv):
 
     gate = below_gate(board)
     if gate:
-        msg = ("migrate-asks.py: this board's guide line is %s, below %s, the first with the `ask` key (older builds draw no buttons for it): "
-               "open the board once in the current Lanework app, which rewrites the guide" % gate)
+        if gate[0] == "lib":
+            msg = "migrate-asks.py: cannot read lanework/scripts/lib.sh (skills are installed side by side): %s" % os.path.normpath(LIB)
+        elif gate[0] == "nonum":
+            msg = ("migrate-asks.py: this board's guide has no readable version number, so the gate (%s, the first with the `ask` key) cannot be checked: "
+                   "open the board once in the current Lanework app, which rewrites the guide" % gate[1])
+        else:
+            msg = ("migrate-asks.py: this board's guide line is %s, below %s, the first with the `ask` key (older builds draw no buttons for it): "
+                   "open the board once in the current Lanework app, which rewrites the guide" % gate[1:])
         if not dry:
             print(msg + "; nothing written", file=sys.stderr)
             return 1
