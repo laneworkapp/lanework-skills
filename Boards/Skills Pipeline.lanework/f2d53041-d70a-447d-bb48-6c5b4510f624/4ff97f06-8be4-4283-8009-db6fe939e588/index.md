@@ -2,12 +2,12 @@
 schema: 1
 kind: card
 title: "read-board reads a duplicated title or order first-wins where the app reads last"
-order: 2048
+order: 29696
 labels:
   - {text: "lanework", kind: {type: "skill", text: "Skill"}}
   - {text: "watch", kind: {type: "skill", text: "Skill"}}
 created:  {at: 2026-12-04T07:49:31Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T12:03:16Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-04T12:07:20Z}
 ---
 `read-board.sh` and `arm-pass.sh` read a duplicated `title`, `cite-as` or `order` key from its last occurrence, the one the healer says the app reads, and still agree with each other.
 
