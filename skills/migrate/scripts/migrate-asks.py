@@ -483,7 +483,7 @@ def below_gate(board):
     """None when the board passes the ask-key gate, else which fault: ("lib",) lib.sh cannot be read or sourced (or the shell cannot start),
     ("nonum", gate) the guide has no readable number, ("below", number, gate) the board is below the gate. Asks lib.sh so the number is not copied
     here. A gate that cannot be checked writes nothing."""
-    sh = ('. "$1" || exit 3; if key_only_asks "$2"; then exit 0; fi; '
+    sh = ('. "$1" || exit 3; type key_only_asks >/dev/null 2>&1 || exit 3; if key_only_asks "$2"; then exit 0; fi; '
           'printf "%s\\n%s" "$(guide_version "$2")" "$ASK_KEY_ONLY_GUIDE"; exit 1')
     try:
         r = subprocess.run(["bash", "-c", sh, "_", LIB, board], capture_output=True, text=True)
@@ -492,9 +492,9 @@ def below_gate(board):
     if r.returncode == 0:
         return None
     parts = r.stdout.split("\n")
-    if r.returncode != 1 or len(parts) != 2 or not parts[1].isdigit():
+    if r.returncode != 1 or not parts[-1].isdigit():
         return ("lib",)
-    return ("below", parts[0], parts[1]) if parts[0].isdigit() else ("nonum", parts[1])
+    return ("below", parts[0], parts[1]) if len(parts) == 2 and parts[0].isdigit() else ("nonum", parts[-1])
 
 
 def main(argv):
