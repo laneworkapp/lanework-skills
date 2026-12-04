@@ -428,6 +428,66 @@ for loc in C en_US.UTF-8; do
   done
 done
 ok "lib.sh: fm_value, lane_by_title and frontmatter_of read a card and a lane with a leading byte-order mark as the unmarked files (frontmatter_of byte for byte), under LC_ALL=C and a UTF-8 locale"
+# a title read the way YAML reads it (lib.sh scalar_text): four lanes, and a card in each, titled single-quoted, with escapes, and plain with a
+# quote at its end, are named by file-card.sh, move-card.sh and lane_by_title (both locales) and printed by read-board.sh by their real titles
+SB="$T/Scalar Pipeline.lanework"; cp -R "$P" "$SB"; echo "Body." > "$T/sc-body.md"
+SQT=("'It''s single'" '"Caf\u00e9"' '"Odd \"lane\" \\ x"' 'Plain "end"')
+SRT=("It's single" $'Caf\xc3\xa9' 'Odd "lane" \ x' 'Plain "end"')
+for i in 0 1 2 3; do
+  SL="$SB/e7000000-0000-4000-8000-00000000000$i"; mkdir -p "$SL/e7c0000$i-0000-4000-8000-000000000001"
+  printf -- '---\nschema: 1\nkind: lane\ntitle: %s\norder: 900%s\ncreated:  %s\nmodified: %s\n---\nLane.\n' "${SQT[$i]}" "$i" "$STAMP" "$STAMP" > "$SL/index.md"
+  printf -- '---\nschema: 1\nkind: card\ntitle: %s\norder: 1024\ncreated:  %s\nmodified: %s\n---\nBody.\n' "${SQT[$i]}" "$STAMP" "$STAMP" > "$SL/e7c0000$i-0000-4000-8000-000000000001/index.md"
+done
+validate "$SB" > "$T/sc.val" || { echo "the scalar board fails validation:"; cat "$T/sc.val"; exit 1; }
+for loc in C en_US.UTF-8; do
+  GOTL=$(LC_ALL=$loc bomlib lane_by_title "$SB" Ideas) || GOTL="(status $?)"
+  [ "$GOTL" = "$(dirname "$(lane_of "$SB" Ideas)")" ] || { echo "lane_by_title Ideas under $loc: got [$GOTL]"; exit 1; }
+  for i in 0 1 2 3; do
+    GOTL=$(LC_ALL=$loc bomlib lane_by_title "$SB" "${SRT[$i]}") || GOTL="(status $?)"
+    [ "$GOTL" = "$SB/e7000000-0000-4000-8000-00000000000$i" ] || { echo "lane_by_title [${SRT[$i]}] under $loc: got [$GOTL]"; exit 1; }
+  done
+done
+for i in 0 1 2 3; do
+  RC=0; GOT=$("$SK/work/scripts/file-card.sh" "$SB" "${SRT[$i]}" "Filed $i" --body "$T/sc-body.md" --model smoke 2>"$T/sc.err") || RC=$?
+  [ "$RC" = 0 ] && [ "$(dirname "$GOT")" = "$SB/e7000000-0000-4000-8000-00000000000$i" ] || { echo "file-card.sh into [${SRT[$i]}]: rc $RC, got [$GOT]"; cat "$T/sc.err"; exit 1; }
+  j=$(( (i + 1) % 4 )); RC=0
+  "$SK/work/scripts/move-card.sh" "$SB" "e7c0000$i-0000-4000-8000-000000000001" "${SRT[$j]}" --model smoke >/dev/null 2>"$T/sc.err" || RC=$?
+  [ "$RC" = 0 ] && [ -d "$SB/e7000000-0000-4000-8000-00000000000$j/e7c0000$i-0000-4000-8000-000000000001" ] || { echo "move-card.sh into [${SRT[$j]}]: rc $RC"; cat "$T/sc.err"; exit 1; }
+done
+validate "$SB" > "$T/sc.val" || { echo "the scalar board fails validation:"; cat "$T/sc.val"; exit 1; }
+# a \x or \U escape, which heal-board.py's parser refuses: read-board.sh's line-read fallback decodes it too
+mkdir -p "$SB/e7000000-0000-4000-8000-000000000000/e7c00009-0000-4000-8000-000000000001"
+printf -- '---\nschema: 1\nkind: card\ntitle: "A\\x42C \\U00000044"\norder: 2048\ncreated:  %s\nmodified: %s\n---\nBody.\n' "$STAMP" "$STAMP" > "$SB/e7000000-0000-4000-8000-000000000000/e7c00009-0000-4000-8000-000000000001/index.md"
+RB=$("$SK/lanework/scripts/read-board.sh" "$SB")
+for i in 0 1 2 3; do
+  grep -qxF "== ${SRT[$i]} (order 900$i)" <<<"$RB" && grep -qF " ${SRT[$i]}  [e7c0000$i]" <<<"$RB" || { echo "read-board.sh: lane or card [${SRT[$i]}] not printed by its real title:"; echo "$RB"; exit 1; }
+done
+grep -qF " ABC D  [e7c00009]" <<<"$RB" || { echo "read-board.sh fallback: want ABC D:"; echo "$RB"; exit 1; }
+ok "lib.sh scalar_text: lanes and cards titled 'It''s single', \"Caf\\u00e9\", \"Odd \\\"lane\\\" \\\\ x\" and Plain \"end\" are found by their real titles (file-card.sh, move-card.sh, lane_by_title under LC_ALL=C and a UTF-8 locale) and printed decoded by read-board.sh, its fallback too"
+# scalar_text on its own: each form, a trailing comment, an unknown escape left as written, a decoded break or tab as one space
+while IFS=$'\t' read -r raw want; do
+  GOT=$(bomlib scalar_text "$raw")
+  [ "$GOT" = "$want" ] || { echo "scalar_text [$raw]: want [$want], got [$GOT]"; exit 1; }
+done <<'EOF'
+"plain double"	plain double
+plain value  # a note	plain value
+"q" # a note	q
+'a''b' # a note	a'b
+"\u00e9\x41\/\"\\"	éA/"\
+"a\tb\nc\r\nd"	a b c d
+"keep \q as written"	keep \q as written
+"\U0001F600"	😀
+"\uD83D\uDE00"	😀
+EOF
+ok "lib.sh scalar_text: double, single and plain forms, a trailing # comment, \\x \\u \\U escapes and a surrogate pair, an unknown escape left as written, a decoded break or tab one space"
+# a title holding one backslash prints it once, through frontier.sh and as card_ref link text (escaped once)
+FB="$T/Scalar Plan.lanework"; FL="$FB/e7100000-0000-4000-8000-000000000001"; FC="$FL/e7100000-0000-4000-8000-000000000002"; mkdir -p "$FC"
+printf -- '---\nschema: 1\nkind: board\ntitle: "Scalar Plan"\nid: e7100000-0000-4000-8000-000000000000\n---\n' > "$FB/index.md"
+printf -- '---\nschema: 1\nkind: lane\ntitle: "Frontier"\norder: 1024\n---\n' > "$FL/index.md"
+printf -- '---\nschema: 1\nkind: card\ntitle: "back \\\\ slash"\norder: 1024\n---\nBody.\n' > "$FC/index.md"
+FO=$("$PS/frontier.sh" "$FB" 2>/dev/null); GOT=$(bomlib card_ref "$FC/index.md")
+grep -q '^back \\ slash  \[e7100000\]' <<<"$FO" && [ "$GOT" = 'back \\ slash' ] || { echo "a backslash title: frontier.sh [$FO], card_ref [$GOT]"; exit 1; }
+ok "frontier.sh prints a title's one backslash once; card_ref escapes it once as link text"
 }
 
 sec_heal_board() {
