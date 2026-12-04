@@ -15,10 +15,10 @@ A migrated question shows **no answer buttons in an app build that still reads t
 
 ## Flow
 
-1. **Find boards**: `lanework/references/finding.md`, or the one the user names. Run `scripts/migrate-asks.py <board> --dry-run` on each; a board with a `convert` line needs migrating. None → report that, stop.
+1. **Find boards**: `lanework/references/finding.md`, or the one the user names. Run `scripts/migrate-asks.py <board> --dry-run` on each; a board with a `convert` line needs migrating. None → report that, stop. A dry run's stderr note that applying would refuse (the board's guide is below the key's gate) → the board must be opened once in the current Lanework app first; say so, stop.
 2. **Show** each board's dry run: the `convert` and `skip` lines, the count. Say the warning above. Wait for the go.
 3. **Apply**: `scripts/migrate-asks.py <board>`. A board with several clones is migrated once, in one clone, and committed there; the others pull it.
-4. **Refused** (uncommitted changes to a comment it would rewrite): tell the user to commit or stash them. `--force` only on their word.
+4. **Refused**: uncommitted changes to a comment it would rewrite → tell the user to commit or stash them; `--force` only on their word. The board's guide below the key's gate (the line names both numbers) → no flag overrides it; the user opens the board once in the current app, then re-run.
 5. **Write blocked** by the harness → stop. Give the user the exact command line, `python3 <this skill's folder>/scripts/migrate-asks.py "<board>"`, to run themselves.
 6. **Validate** each migrated board: `lanework/references/writes.md` (validate), and `lanework/references/founding.md` § Validate when it has no `.schema/`. Failures → report them, change nothing more.
 7. **Report**: per board, converted and skipped counts; every `skip` line with its path (a hand fix). **Never commit**: the commit is the user's. Name the changed paths for `git add`.

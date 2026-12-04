@@ -17,8 +17,10 @@ Output: the board as given (`board <path>`), then one line per comment converted
 then `converted N, skipped M` (`would convert N, skipped M` under --dry-run). A comment that is no question, one already
 carrying `ask`, and an old question to a named handle that nothing points at are left alone and not printed.
 Exit 0: the run completed (nothing to do included). Exit 1: refused or an error, nothing written on a refusal. Usage errors exit 2.
-Refusals: not a board (no index.md); the board is in a git repo and a comment it would rewrite has uncommitted changes (--force
-overrides). A dry run never refuses: it notes the dirty files on stderr and exits 0.
+Refusals: not a board (no index.md); the board's guide line is below lanework/scripts/lib.sh ASK_KEY_ONLY_GUIDE (read through lib.sh
+key_only_asks, so the number lives there; no readable stamp passes; no override: open the board once in the current app); the board is in a
+git repo and a comment it would rewrite has uncommitted changes (--force overrides). A dry run never refuses: it prints its plan and notes
+the guide or the dirty files on stderr and exits 0.
 """
 import json
 import os
@@ -405,6 +407,24 @@ def write_atomic(path, data):
         raise
 
 
+LIB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "lanework", "scripts", "lib.sh")
+
+
+def below_gate(board):
+    """(guide number, gate) when the board's guide is below the ask-key gate, else None; asks lib.sh so the number is not copied here.
+    A lib.sh that cannot be read counts as below the gate with no numbers: nothing is written on a gate that cannot be checked."""
+    sh = ('. "$1" || exit 3; if key_only_asks "$2"; then exit 0; fi; '
+          'printf "%s %s" "$(guide_version "$2")" "$ASK_KEY_ONLY_GUIDE"; exit 1')
+    try:
+        r = subprocess.run(["bash", "-c", sh, "_", LIB, board], capture_output=True, text=True)
+    except OSError:
+        return ("?", "?")
+    if r.returncode == 0:
+        return None
+    parts = r.stdout.split()
+    return (parts[0], parts[1]) if r.returncode == 1 and len(parts) == 2 else ("?", "?")
+
+
 def main(argv):
     args = argv[1:]
     dry = force = False
@@ -427,6 +447,15 @@ def main(argv):
     if not os.path.isfile(os.path.join(board, "index.md")):
         print("migrate-asks.py: not a board: %s" % board, file=sys.stderr)
         return 1
+
+    gate = below_gate(board)
+    if gate:
+        msg = ("migrate-asks.py: this board's guide line is %s, below %s, the first with the `ask` key (older builds draw no buttons for it): "
+               "open the board once in the current Lanework app, which rewrites the guide" % gate)
+        if not dry:
+            print(msg + "; nothing written", file=sys.stderr)
+            return 1
+        print(msg + "; applying would refuse", file=sys.stderr)
 
     plan, skips, errors = [], [], 0
     waits = {}

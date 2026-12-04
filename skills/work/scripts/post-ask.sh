@@ -19,7 +19,8 @@
 # frontmatter is rewritten: `waiting: {for: <handle or [list]>, since: <the ask's created.at>, comment: <the ask's uuid>}` (replacing
 # any earlier `waiting`) and `modified` whole with the caller's `by`. Staged outside the board, then `mv`. Prints the ask's uuid.
 # Exit 2, nothing written: no model (--model, else CLAUDE_MODEL), no --body, no --for, a bad flag or handle, `anyone` beside a handle, no card or several.
-# Exit 1, nothing written: not a board, not a lowercase uuid, a card that starts with a UTF-8 byte-order mark (lib.sh bom_free; a marked comment is read through), the key refused (reason codes on stdout) or the comment failing lint-ask.sh,
+# Exit 1, nothing written: two or more --for on a board whose guide line is below lib.sh WAITING_LIST_GUIDE (older builds read a list as no one and
+# never clear it: ask one handle, or anyone), not a board, not a lowercase uuid, a card that starts with a UTF-8 byte-order mark (lib.sh bom_free; a marked comment is read through), the key refused (reason codes on stdout) or the comment failing lint-ask.sh,
 # the newest comment over 30 s ahead of the clock, post-comment.sh refused. Exit 3, nothing
 # written but the Lease lost record: post-comment.sh found this session's lease on the card lost
 # (lanework/references/writes.md § Lease); `waiting` untouched. Exit 1 after the ask landed: the card
@@ -56,6 +57,7 @@ UUID_RE='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 [ -f "$BOARD/index.md" ] || { echo "post-ask.sh: not a board: $BOARD" >&2; exit 1; }
 [[ "$CID" =~ $UUID_RE ]] || { echo "post-ask.sh: not a lowercase card uuid: $CID" >&2; exit 1; }
 [ -r "$BODY" ] || { echo "post-ask.sh: cannot read --body $BODY" >&2; exit 1; }
+[ "${#FORS[@]}" -lt 2 ] || waiting_lists_ok "$BOARD" || { echo "post-ask.sh: this board's guide line is $(guide_version "$BOARD"), below $WAITING_LIST_GUIDE, which reads a waiting list as no one: ask one handle, or anyone; nothing written" >&2; exit 1; }
 card() {
   local m n; m=$(ls "$BOARD"/*/"$CID"/index.md 2>/dev/null || true); n=$(printf '%s' "$m" | grep -c . || true)
   [ "$n" -eq 1 ] || { echo "post-ask.sh: $n cards $CID on the board; need exactly one" >&2; exit 2; }

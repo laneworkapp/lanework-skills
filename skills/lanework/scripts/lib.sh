@@ -139,6 +139,11 @@ ASK_KEY_ONLY_GUIDE=130
 # app has opened gets today's guide on its first open, and readers count a comment as a question by its key alone).
 key_only_asks() { local v; v=$(guide_version "$1" || true); [ -z "$v" ] || [ "$v" -ge "$ASK_KEY_ONLY_GUIDE" ]; }
 
+# WAITING_LIST_GUIDE: the guide version from which a card's `waiting.for` may be a list; an older build reads a list as no one and never clears it.
+# waiting_lists_ok <board>: true at or above it; no readable stamp reads as current, key_only_asks' reading. post-ask.sh refuses several --for below it.
+WAITING_LIST_GUIDE=105
+waiting_lists_ok() { local v; v=$(guide_version "$1" || true); [ -z "$v" ] || [ "$v" -ge "$WAITING_LIST_GUIDE" ]; }
+
 # relations_enabled <board>: true when the board's guide line is new enough to have relations (guide § Relations) and its .schema a relation.json.
 # Below it, or with no readable stamp, a relation fails the board's own validator: a script writes none there. cite_enabled's shape.
 relations_enabled() { local v; v=$(guide_version "$1" || true); [ -n "$v" ] && [ "$v" -ge 111 ]; }

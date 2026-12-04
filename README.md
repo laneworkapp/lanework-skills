@@ -33,12 +33,12 @@ Every script that writes to a board also leaves a small signature file in it, so
 | skill | files | `SKILL.md` words | words an agent reads |
 |---|---|---|---|
 | `lanework` | 10 | 382 | 6,124 |
-| `work` | 16 | 544 | 8,905 |
+| `work` | 16 | 544 | 8,936 |
 | `watch` | 4 | 182 | 2,453 |
 | `discovery` | 14 | 510 | 3,044 |
 | `plan` | 9 | 467 | 2,926 |
 | `merge` | 2 | 379 | 2,547 |
-| `migrate` | 2 | 429 | 1,402 |
+| `migrate` | 2 | 492 | 1,556 |
 | `heal` | 2 | 311 | 905 |
 | `import` | 2 | 406 | 880 |
 
@@ -74,13 +74,13 @@ Measured with `wc -w` on 2026-10-10 (`plan` on 2026-11-23, `import` on 2026-11-2
 | `references/team.md` | 532 |
 | `references/tiers.md` | 97 |
 | `references/traps.md` | 445 |
-| `references/writing.md` | 2,270 |
+| `references/writing.md` | 2,301 |
 | `templates/ask.md` | 338 |
 | `templates/farmed-prompt.md` | 247 |
 | `templates/fixer-phase1-report.md` | 236 |
 | `templates/fixer-phase2-report.md` | 136 |
 | `templates/review-verdict.md` | 328 |
-| **total** | **8,905** |
+| **total** | **8,936** |
 
 #### `watch`
 
@@ -139,9 +139,9 @@ Measured with `wc -w` on 2026-10-10 (`plan` on 2026-11-23, `import` on 2026-11-2
 
 | file | words |
 |---|---|
-| `SKILL.md` | 429 |
-| `references/rules.md` | 973 |
-| **total** | **1,402** |
+| `SKILL.md` | 492 |
+| `references/rules.md` | 1,064 |
+| **total** | **1,556** |
 
 #### `heal`
 

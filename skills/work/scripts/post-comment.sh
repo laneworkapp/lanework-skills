@@ -5,7 +5,8 @@
 # staged outside the board, card found by its `<uuid>/index.md` (exactly one) just before the `mv`.
 # Prints the new comment uuid (an ask's `waiting.comment` needs it). An ask goes one second after
 # its record: post-ask.sh waits for the clock; by hand, --ahead 1. --ahead is capped at 30 s (under lint-stamps.sh's 60 s slack).
-# Refuses (exit 1, nothing written) when a comment already on the card carries the same second (a
+# Refuses (exit 1, nothing written) with --ask on a board whose guide line is below lib.sh ASK_KEY_ONLY_GUIDE (one line naming the board's number
+# and the gate's: older builds draw no buttons for the key; no readable stamp passes), when a comment already on the card carries the same second (a
 # check, not a lock: posters started together can still collide), the comment fails lint-ask.sh (a malformed key or a question's
 # prose; below lib.sh ASK_KEY_ONLY_GUIDE a key-less body opening with a handle is an old-form question, linted as one), or, with no
 # --ask, at the gate, the body is a look-alike (lint-ask.sh: a leading handle, or option lines that read as a question).
@@ -50,6 +51,7 @@ UUID_RE='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 [ -z "$REPLY" ] || [[ "$REPLY" =~ $UUID_RE ]] || { echo "post-comment.sh: --in-reply-to is not a lowercase comment uuid: $REPLY" >&2; exit 1; }
 [ -r "$BODY" ] || { echo "post-comment.sh: cannot read --body $BODY" >&2; exit 1; }
 [ -z "$ASKK" ] || { [ -r "$ASKK" ] && [ "$(head -1 "$ASKK")" = "ask:" ]; } || { echo "post-comment.sh: --ask is not an ask block: $ASKK" >&2; exit 1; }
+[ -z "$ASKK" ] || key_only_asks "$BOARD" || { echo "post-comment.sh: --ask needs a board whose guide line is $ASK_KEY_ONLY_GUIDE or later; this board's is $(guide_version "$BOARD"): open the board once in the current Lanework app; nothing written" >&2; exit 1; }
 [ "$(head -1 "$BODY")" != "---" ] || { echo "post-comment.sh: --body is a bare body: no frontmatter" >&2; exit 1; }
 # card: the card folder, found by its index.md; exit 2 unless exactly one matches
 card() {

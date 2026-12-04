@@ -2774,6 +2774,32 @@ P5=$("$SK/work/scripts/post-ask.sh" "$PO" "$PCARD" --body "$T/po5.md" --for ann 
   || { echo "post-ask below the gate: a line 1 that already addresses the handle gets no second one"; exit 1; }
 ok "post-ask.sh below the gate refuses what v0.12.0 refused (line 1 not addressing the handle, the handle on line 2, a CRLF body) writing nothing; a line 1 that already addresses it is written as is, with or without --option"
 
+# the guide's version gates are refusals: --ask below the ask-key gate (lib.sh ASK_KEY_ONLY_GUIDE), and two or more --for below the list gate (WAITING_LIST_GUIDE)
+gbd() { rm -rf "$1"; "$SK/lanework/scripts/found-board.sh" "$1" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=x --var verified=x --model smoke >/dev/null
+  printf 'Idea body\n' > "$T/gb-card.md"; "$SK/work/scripts/file-card.sh" "$1" Ideas "Gate card" --body "$T/gb-card.md" --model smoke 2>/dev/null | xargs -n1 basename; }
+printf 'Which store do we use?\n' > "$T/gate-q.md"; python3 -I -B "$SK/work/scripts/ask-key.py" emit --for anyone --option "A: Keep" --option "B: Move" --recap > "$T/gate-k.yml"
+for g in 129 130 none; do GB="$T/GateAsk$g.lanework"; GU=$(gbd "$GB"); [ "$g" = none ] || mkguide "$GB" "$g"; G0=$(sum "$GB"); rc=0
+  "$PC" "$GB" "$GU" --body "$T/gate-q.md" --ask "$T/gate-k.yml" --model smoke >"$T/gate-out.txt" 2>"$T/gate-err.txt" || rc=$?
+  if [ "$g" = 129 ]; then
+    [ "$rc" = 1 ] && [ -z "$(cat "$T/gate-out.txt")" ] && [ "$G0" = "$(sum "$GB")" ] && [ "$(grep -c . "$T/gate-err.txt")" = 1 ] && grep -q '129' "$T/gate-err.txt" && grep -q "$(sed -n 's/^ASK_KEY_ONLY_GUIDE=\([0-9][0-9]*\)$/\1/p' "$SK/lanework/scripts/lib.sh")" "$T/gate-err.txt" \
+      || { echo "post-comment --ask on a v129 board: want exit 1, one line naming 129 and the gate, nothing written (rc $rc)"; cat "$T/gate-out.txt" "$T/gate-err.txt"; exit 1; }
+  else
+    [ "$rc" = 0 ] && grep -qx 'ask:' "$GB"/*/"$GU"/comments/"$(cat "$T/gate-out.txt")"/index.md || { echo "post-comment --ask on a $g board: want the key written (rc $rc)"; cat "$T/gate-out.txt" "$T/gate-err.txt"; exit 1; }
+  fi
+done
+ok "post-comment.sh --ask refuses below ASK_KEY_ONLY_GUIDE (v129: exit 1, nothing written, one line naming 129 and the gate) and writes the key at the gate and with no guide stamp"
+gl() { local rc=0; "$SK/work/scripts/post-ask.sh" "$@" --body "$T/gate-q.md" --model smoke --option "A: x" --option "B: y" >"$T/gate-out.txt" 2>"$T/gate-err.txt" || rc=$?; echo "$rc"; }
+for g in 100 104 105 110 129 130 none; do GB="$T/GateList$g.lanework"; GU=$(gbd "$GB"); [ "$g" = none ] || mkguide "$GB" "$g"; G0=$(sum "$GB")
+  rc=$(gl "$GB" "$GU" --for kim --for bob)
+  if [ "$g" != none ] && [ "$g" -lt 105 ]; then
+    [ "$rc" = 1 ] && [ "$G0" = "$(sum "$GB")" ] && grep -q 'one handle, or anyone' "$T/gate-err.txt" || { echo "post-ask --for kim --for bob on a v$g board: want exit 1 and nothing written (rc $rc)"; cat "$T/gate-out.txt" "$T/gate-err.txt"; exit 1; }
+    rc=$(gl "$GB" "$GU" --for kim); [ "$rc" = 0 ] && grep -q '^waiting: {for: kim, ' "$GB"/*/"$GU"/index.md || { echo "post-ask --for kim on a v$g board: want it posted (rc $rc)"; cat "$T/gate-err.txt"; exit 1; }
+  else
+    [ "$rc" = 0 ] && grep -q '^waiting: {for: \[kim, bob\], ' "$GB"/*/"$GU"/index.md || { echo "post-ask --for kim --for bob on a v$g board: want the list written (rc $rc)"; cat "$T/gate-out.txt" "$T/gate-err.txt"; exit 1; }
+  fi
+done
+ok "post-ask.sh with two --for handles refuses below WAITING_LIST_GUIDE (v100 and v104: exit 1, nothing written, 'one handle, or anyone'; one --for still posts) and writes the list at v105, v110, v129, v130 and with no guide stamp"
+
 # post-comment: the stamp stays near the clock, the card is found by its index.md, the same-second check is a check
 S6=$(sum "$PB")
 for a in 31 3600 -5 abc ""; do rc=0; "$PC" "$PB" "$PCARD" --body "$T/pc.md" --model smoke --ahead "$a" >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 2 ] || { echo "--ahead '$a': want exit 2, got $rc"; exit 1; }; done
@@ -3799,6 +3825,18 @@ for L in $BOM_LOCALES; do
   for s in "$MB"/Migrate.lanework/*/*/index.md.saved; do cmp -s "$s" "${s%.saved}" || { echo "migrate-asks.py wrote a marked card ($L): ${s%.saved}"; exit 1; }; done
 done
 ok "migrate-asks.py reads a card's waiting through a byte-order mark: every waiting case still becomes its after.md, the marked card untouched (C and UTF-8)"
+# the guide's ask-key gate (lib.sh ASK_KEY_ONLY_GUIDE) is a refusal: below it exit 1 and nothing written, the dry run still prints its plan and notes it; at it, and with no stamp (the cases above), it converts
+for g in 129 130; do GM="$T/mg/Gate$g.lanework"; mg_build "$GM" "$T/mg/Gate${g}odd.lanework"; mkguide "$GM" "$g"; G0=$(mg_digest "$GM")
+  rc=0; "$MA" "$GM" >"$T/mg/g.out" 2>"$T/mg/g.err" || rc=$?
+  if [ "$g" = 129 ]; then
+    [ "$rc" = 1 ] && [ "$G0" = "$(mg_digest "$GM")" ] && [ ! -s "$T/mg/g.out" ] && [ "$(grep -c . "$T/mg/g.err")" = 1 ] && grep -q '129' "$T/mg/g.err" || { echo "migrate on a v129 board: want exit 1, nothing written, one stderr line naming 129 (rc $rc)"; cat "$T/mg/g.out" "$T/mg/g.err"; exit 1; }
+    rc=0; "$MA" "$GM" --dry-run >"$T/mg/g.out" 2>"$T/mg/g.err" || rc=$?
+    [ "$rc" = 0 ] && [ "$G0" = "$(mg_digest "$GM")" ] && grep -q '^would convert [1-9]' "$T/mg/g.out" && grep -q 'applying would refuse' "$T/mg/g.err" && grep -q '129' "$T/mg/g.err" || { echo "migrate --dry-run on a v129 board: want exit 0, the plan, a note on stderr (rc $rc)"; cat "$T/mg/g.out" "$T/mg/g.err"; exit 1; }
+  else
+    [ "$rc" = 0 ] && grep -q '^converted [1-9]' "$T/mg/g.out" && [ "$G0" != "$(mg_digest "$GM")" ] || { echo "migrate on a v130 board: want it converted (rc $rc)"; cat "$T/mg/g.out" "$T/mg/g.err"; exit 1; }
+  fi
+done
+ok "migrate-asks.py refuses a board whose guide is below ASK_KEY_ONLY_GUIDE (v129: exit 1, nothing written, one stderr line naming 129; --dry-run exits 0 with its plan and a note) and converts at the gate (v130)"
 }
 
 sec_lane_actors() {
