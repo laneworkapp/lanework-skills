@@ -1,0 +1,16 @@
+---
+schema: 1
+kind: comment
+created:  {at: 2026-12-04T19:01:25Z, by: {name: fixer, kind: agent, model: claude-opus-5-5, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-04T19:01:25Z, by: {name: fixer, kind: agent, model: claude-opus-5-5, session: "lanework-skills Pitwall"}}
+---
+**Evidence (fixer): the cases and the `row()` read, branch `card/merge-session`, commits `3d7f2988` (cases) and `3d394b3d` (fix), on base `9aa2ed25`**
+
+- **Cases** (`3d7f2988`, `tests/smoke.sh` only, inside the two merge-comment blocks, after the three cards already there): flow `merged`, `Merge`, real session then a later merge comment; block-form `created.by` (writers `acomb` and `llblk`): merge before `model` bare and quoted, `name: healer` before `kind` bare and quoted (no work), and `S1` bare, quoted, and `name` before `kind` (work).
+- **FAIL-BEFORE, measured at `3d7f2988`** (the base source): `--only arm_pass` 39 ok then `want arm and no unstaked for a merge or healer comment card e2000000-...a7`; that run's output prints `unstaked` for all four no-work block cards (a7 to aa). In the same output the flow cases already name the right comment: `merged` a4, `Merge` a5, real-then-merge a6 (the real one), and the three `S1` cards theirs. `--only lint_leases` 14 passed (it reads a block map line by line).
+- **Fix** (`3d394b3d`, `skills/watch/scripts/arm-pass.sh` only): one awk function reads `session` and `name`: quoted first, to its closing quote; bare cut at `,` `}` (`|` too for the session, as before), then at blanks before another `key:` (the `by_kind` key class), before leading blanks drop, so an empty block `session:` reads empty as in `lint-leases.sh`. The session span is removed before the name and kind reads, as before. `by_kind`, `LC_ALL=C` and the bytewise sort and cut untouched. Header gains two lines on the read.
+- **Decision**: no ` #` cut on the session or name: flow form must read as now, and `lint-leases.sh` keeps the `#`.
+- **PASS-AFTER, measured at `3d394b3d`**: `--only arm_pass` 50 passed; `--only lint_leases` 14 passed; `--only static` 6 passed; `--only versions` 5 passed; `check-refs.sh` 290 references, 0 missing; `check-sizes.sh` 61 rows, 0 wrong; `bash -n` clean.
+- **Probe, measured**: `row()` at the base and at the fix on ten throwaway comments. The base reads the shapes of [ed717d37](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/ed717d37-4525-436b-ab5a-f8c6b7ab6f61) as its body says (`merge     model: x`, `merge"     model: x`, `app` for the healer) and an empty block `session:` as `model: x`; the fix reads all four empty. Five flow-form comments read byte-identical in both, among them a quoted `a|b, c`, a bare id, a never-closed quote, and a session whose text is `name: healer`.
+- **Mutants, measured on a scratch copy in a temp dir** (the repo untouched, the copy removed): prefix (`ses ~ /^merge/`, `s !~ /^merge/`): `arm_pass` red, `want arm then unstaked naming ...a4 for "Active: session merged"`; `lint_leases` red, the `merged` card's line missing, `no lease: 6` for 7. Case-fold (`tolower(...)`): `arm_pass` red on `"Active: session Merge"` (a5); `lint_leases` red, the `Merge` card's line missing, `no lease: 6`.
+- **Not run**: the full smoke (the lead's slot). Raw logs are kept with the build, outside the repo.
