@@ -42,7 +42,7 @@ Every script that writes to a board also leaves a small signature file in it, so
 | `heal` | 2 | 311 | 905 |
 | `import` | 2 | 406 | 880 |
 
-Measured with `wc -w` on 2026-10-10 (`plan` on 2026-11-23, `import` on 2026-11-26, `lanework` and `watch` on 2026-11-28, `merge` on 2026-11-29, `migrate`, `work` and `discovery` on 2026-12-02), over the Markdown an agent reads: `SKILL.md`, references, and the templates it fills in. Scripts, and the templates only a script reads (the lane sets and board bodies passed to `found-board.sh`), are left out: they never enter context.
+Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, and the templates it fills in. `tests/check-sizes.sh` checks every row against the files on each smoke run. Scripts, and the templates only a script reads (the lane sets and board bodies passed to `found-board.sh`), are left out: they never enter context.
 
 #### `lanework`
 
