@@ -2577,7 +2577,7 @@ if [ "$(id -u)" = 0 ]; then echo "skip: running as root, mode 000 stays readable
 fi
 # a board path starting with - is a path, not a find option; a path that vanished between find and the read check is a moved card, not an error
 UW="$T/UnrAsk.lanework"; cp -R "$UB" "$UW"; mkdir -p "$UW/$(basename "$UL")/$(basename "$UC")/comments/e2000000-0000-4000-8000-000000000001"
-printf -- '---\nschema: 1\nkind: comment\ncreated: {at: 2026-11-02T00:00:00Z, by: {name: claude, kind: agent, model: smoke}}\n---\n@anyone Which route?\n' > "$UW/$(basename "$UL")/$(basename "$UC")/comments/e2000000-0000-4000-8000-000000000001/index.md"
+printf -- '---\nschema: 1\nkind: comment\ncreated: {at: 2026-11-02T00:00:00Z, by: {name: claude, kind: agent, model: smoke}}\nask:\n  for: anyone\n  options:\n    - {label: A, text: "x"}\n    - {label: B, text: "y"}\n---\nWhich route?\n' > "$UW/$(basename "$UL")/$(basename "$UC")/comments/e2000000-0000-4000-8000-000000000001/index.md"
 # a board with findings, under a plain name and under one starting with -: same exit code, same number of lines
 cp -R "$UW" "$T/-dashask.lanework"; cp -R "$USB" "$T/-dashstamps.lanework"
 for pair in "$WL:UnrAsk.lanework:-dashask.lanework" "$LS:UnrStamps.lanework:-dashstamps.lanework"; do
