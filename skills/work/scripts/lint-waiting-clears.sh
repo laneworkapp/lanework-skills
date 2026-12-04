@@ -60,7 +60,7 @@ comment_row() {
       at = ""
       if (match(cr, /(^|[ {,])at:[ \t]*["\x27]?[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z/)) { s = substr(cr, RSTART, RLENGTH); match(s, /[0-9]{4}-.*$/); at = substr(s, RSTART); sub(/\.[0-9]+Z$/, "Z", at) }
       kind = "human"
-      if (cr ~ /(^|[ {,])by:/) { kind = "other"; if (match(cr, /kind:[ \t]*["\x27]?[ \t]*[A-Za-z]+/)) { kind = substr(cr, RSTART, RLENGTH); sub(/^kind:[ \t]*["\x27]?[ \t]*/, "", kind); kind = tolower(kind); if (kind != "agent" && kind != "human") kind = "other" } }
+      if (cr ~ /(^|[ {,])by:/) { kind = "other"; if (match(cr, /kind:[ \t]*/)) { kind = substr(cr, RSTART + RLENGTH); if (kind ~ /^"/) { sub(/^"/, "", kind); sub(/".*/, "", kind) } else if (kind ~ /^\x27/) { sub(/^\x27/, "", kind); sub(/\x27.*/, "", kind) } else { sub(/[,}].*/, "", kind); sub(/[ \t]+[A-Za-z_-]+:.*/, "", kind) }; gsub(/^[ \t]+|[ \t]+$/, "", kind); kind = tolower(kind); if (kind != "agent" && kind != "human") kind = "other" } }
       if (keyonly) ask = 0
       if (haskey) ask = 1
       printf "%s\t%s\t%s\t%d\t%d\t%s\n", at, kind, irt, ask + 0, (q && g) + 0, id

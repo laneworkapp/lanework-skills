@@ -2407,7 +2407,20 @@ for kv in '"Human"' '" human "' 'HUMAN' "'Human'"; do
 done
 wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WASK"; wl_com 1 ${WH}1 10:30:00 robot ${WA}1 'A: Yes.\n'
 wl_expect 1 "NO-QUOTE ${WC}1 ${WA}1\nQUOTED 0, NO-QUOTE 1"
-ok "lint-waiting-clears reads a comment's kind as the app does: Human, ' human ', HUMAN and 'Human' answer the ask (silent); robot does not (NO-QUOTE)"
+for kv in $'"\thuman"' $'\thuman'; do
+  wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WASK"; wl_com 1 ${WH}1 10:30:00 "$kv" ${WA}1 'A: Yes.\n'
+  wl_silent
+done
+for kv in human '"Human"'; do   # block-form created.by, kind before session
+  wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WASK"; wl_com 1 ${WH}1 10:30:00 robot ${WA}1 'A: Yes.\n'
+  printf -- '---\nschema: 1\nkind: comment\nin-reply-to: %s\ncreated:\n  at: 2026-11-17T10:30:00Z\n  by:\n    name: kim\n    kind: %s\n    session: s1\n---\nA: Yes.\n' "${WA}1" "$kv" > "$WLANE/${WC}1/comments/${WH}1/index.md"
+  wl_silent
+done
+for kv in human-bot human2 '"human x"'; do
+  wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WASK"; wl_com 1 ${WH}1 10:30:00 "$kv" ${WA}1 'A: Yes.\n'
+  wl_expect 1 "NO-QUOTE ${WC}1 ${WA}1\nQUOTED 0, NO-QUOTE 1"
+done
+ok "lint-waiting-clears reads a comment's kind as the app does: Human, ' human ', HUMAN 'Human', a tab-led human and block-form by with kind before session answer the ask (silent); robot, human-bot, human2 and 'human x' do not (NO-QUOTE)"
 wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WASK"; wl_com 1 ${WA}2 11:00:00 agent - "$WASK"
 wl_expect 1 "NO-QUOTE ${WC}1 ${WA}2\nQUOTED 0, NO-QUOTE 1"
 ok "lint-waiting-clears: two asks, the newer unanswered and unmarked with no record, names the newer ask's uuid only"
@@ -3264,7 +3277,16 @@ for kv in robot agent; do
   printf -- '---\nschema: 1\nkind: comment\nin-reply-to: %s\ncreated:  {at: %s, by: {name: Bob, kind: %s}}\n---\nA.\n' "$KQ" "$NOWS" "$kv" > "$KLANE/$KC/comments/$KR/index.md"
   out=$("$AP" "$KB"); grep -q "^unmarked	$KN	$KC	" <<<"$out" && ! grep -q "^comment	$KN	$KC	" <<<"$out" || { echo "arm-pass.sh, answer stamped kind: $kv: want unmarked and no comment:"; echo "$out"; exit 1; }
 done
-ok "arm-pass.sh reads a comment's kind as the app does: Human, ' human ', HUMAN, 'Human' and a tab-led human are the owner's (comment, no unmarked); robot and agent are not (unmarked)"
+# block-form created.by with kind not last (the value ends at its own end), and a value that only starts with human
+for kv in human '"Human"'; do
+  printf -- '---\nschema: 1\nkind: comment\nin-reply-to: %s\ncreated:\n  at: %s\n  by:\n    name: Bob\n    kind: %s\n    session: s1\n---\nA.\n' "$KQ" "$NOWS" "$kv" > "$KLANE/$KC/comments/$KR/index.md"
+  out=$("$AP" "$KB"); grep -q "^comment	$KN	$KC	" <<<"$out" && ! grep -q "^unmarked	$KN	$KC	" <<<"$out" || { echo "arm-pass.sh, block-form by, kind: $kv before session: want comment and no unmarked:"; echo "$out"; exit 1; }
+done
+for kv in human-bot human2 '"human x"'; do
+  printf -- '---\nschema: 1\nkind: comment\nin-reply-to: %s\ncreated:  {at: %s, by: {name: Bob, kind: %s}}\n---\nA.\n' "$KQ" "$NOWS" "$kv" > "$KLANE/$KC/comments/$KR/index.md"
+  out=$("$AP" "$KB"); grep -q "^unmarked	$KN	$KC	" <<<"$out" && ! grep -q "^comment	$KN	$KC	" <<<"$out" || { echo "arm-pass.sh, answer stamped kind: $kv: want unmarked and no comment:"; echo "$out"; exit 1; }
+done
+ok "arm-pass.sh reads a comment's kind as the app does: Human, ' human ', HUMAN, 'Human' and a tab-led human, block-form by with kind before session are the owner's (comment, no unmarked); robot, agent, human-bot, human2 and 'human x' are not (unmarked)"
 }
 
 sec_start_card() {

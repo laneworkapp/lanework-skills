@@ -71,7 +71,7 @@ row() {
   LW_KEYONLY="$KEYONLY" awk '
     function flush() { if (key == "created") { at = ""; if (match(blk, /at: *["\x27]?[^,}"\x27 ]+/)) { at = substr(blk, RSTART, RLENGTH); sub(/at: *["\x27]?/, "", at); sub(/\.[0-9]+Z$/, "Z", at) }
       uat = ""; if (match(blk, /at: *["\x27]?[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9](\.[0-9]+)?Z/)) { uat = substr(blk, RSTART, RLENGTH); sub(/at: *["\x27]?/, "", uat); sub(/\.[0-9]+Z$/, "Z", uat) }
-      kd = ""; if (match(blk, /kind: *("[^"]*"|\x27[^\x27]*\x27|[^,}]*)/)) { kd = substr(blk, RSTART, RLENGTH); sub(/^kind: */, "", kd); gsub(/^["\x27]|["\x27]$/, "", kd); gsub(/^[ \t]+|[ \t]+$/, "", kd); kd = tolower(kd) }
+      kd = ""; if (match(blk, /kind:[ \t]*/)) { kd = substr(blk, RSTART + RLENGTH); if (kd ~ /^"/) { sub(/^"/, "", kd); sub(/".*/, "", kd) } else if (kd ~ /^\x27/) { sub(/^\x27/, "", kd); sub(/\x27.*/, "", kd) } else { sub(/[,}].*/, "", kd); sub(/[ \t]+[A-Za-z_-]+:.*/, "", kd) }; gsub(/^[ \t]+|[ \t]+$/, "", kd); kd = tolower(kd) }
       who = (blk !~ /by:/ || kd == "human") ? "owner" : (blk ~ /name: *["\x27]?board["\x27]?[ ,}]/ ? "board" : "agent")
       if (match(blk, /session: *("[^"]*"|\x27[^\x27]*\x27|[^,}|]*)/)) { ses = substr(blk, RSTART, RLENGTH); sub(/^session: */, "", ses); gsub(/^["\x27]|["\x27]$/, "", ses); sub(/[ \t]+$/, "", ses); gsub(/\|/, "/", ses) }
       b2 = blk; sub(/session: *("[^"]*"|\x27[^\x27]*\x27|[^,}|]*)/, "", b2); nm = ""
