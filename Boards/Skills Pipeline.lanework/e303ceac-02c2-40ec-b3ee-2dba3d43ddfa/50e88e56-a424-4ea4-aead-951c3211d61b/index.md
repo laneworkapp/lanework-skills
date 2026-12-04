@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "Migrate skips a precomposed non-ASCII label it counted exactly, and the rules row for the skip omits a condition"
-order: 33792
+order: 169984
 labels: [{text: "migrate", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T12:00:06Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T13:02:13Z}
+modified: {at: 2026-12-04T16:14:14Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 `migrate-asks.py` skips a comment over a non-ASCII label only when its own count of that label can really differ from the old app's grapheme count, and the `rules.md` row for the skip states both of its conditions.
 
@@ -29,7 +29,7 @@ The card's proposed trigger is also too narrow. It names Cf, Sk, So and regional
 
 ## Proposal
 
-- `doubtful_label()` also requires a new helper, `inexact(label)`: true when a non-ASCII code point is in category Cc, Cf, Co, Cs, Cn, Sk or So, is a virama (`unicodedata.combining(c) == 9`), is in a Hangul jamo block (U+1100 to U+11FF, U+A960 to U+A97F, U+D7B0 to U+D7FF), or is one of the extenders `extends()` accepts (from [the joiner card](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/5e6e84ab-3a38-4097-a3ae-9ef8cee4c2d8)) that `label_len()` now discounts. Anything else, precomposed letters and digits included, is counted exactly, so a long precomposed label is simply not an option, as in the old app.
+- `doubtful_label()` also requires a new helper, `inexact(label)`: true when a non-ASCII code point is in category Cc, Cf, Co, Cs, Cn, Sk or So, is a virama (`unicodedata.combining(c) == 9`), is in a Hangul jamo block (U+1100 to U+11FF, U+A960 to U+A97F, U+D7B0 to U+D7FF), is one of the 14 prepend letters of category Lo that join the character after them (U+0D4E, U+111C2, U+111C3, U+113D1, U+1193F, U+11941, U+11A84 to U+11A89, U+11D46, U+11F02; added 2026-12-04 from the review, measured with Swift), or is one of the extenders `extends()` accepts (from [the joiner card](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/5e6e84ab-3a38-4097-a3ae-9ef8cee4c2d8)) that `label_len()` now discounts. Anything else, precomposed letters and digits included, is counted exactly, so a long precomposed label is simply not an option, as in the old app.
 - The `rules.md` row says: read as a question, at least two option-shaped lines count (options plus doubtful ones), and one of the doubtful labels is non-ASCII, over 24 by this script's count, and holds a character that groups with a neighbour (so the count may differ). A single such line with no option converts as a no-options ask.
 - Built in one pass with the joiner card: they edit the same functions and share `extends()`.
 
@@ -40,7 +40,7 @@ The card's proposed trigger is also too narrow. It names Cf, Sk, So and regional
 - `README.md`: the § Sizes rows for `migrate`'s `rules.md` and the `migrate` total, re-measured (one pass with the joiner card, so one edit).
 - `tests/fixtures/migrate/label_precomposed_long/`: the repro above; converts with B and C, the Résumé line stays in the body.
 - `tests/fixtures/migrate/label_one_doubtful/`: a lone doubtful line; converts as a no-options ask, the line stays.
-- `tests/fixtures/migrate/label_hangul_long/`, `label_conjunct_long/`, `label_flags_long/`: each a doubtful label over 24 plus one real option, with a `skip` file holding `may have counted differently`; they must keep skipping. `label_zwj` already covers the Cf and So case.
+- `tests/fixtures/migrate/label_hangul_long/`, `label_conjunct_long/`, `label_flags_long/`: each a doubtful label over 24 plus one real option, with a `skip` file holding `may have counted differently`; they must keep skipping. `label_zwj` already covers the Cf and So case. `label_prepend_long/` (added 2026-12-04): `A` followed by twelve pairs of U+0D4E and U+0D15, plus two real options, with the same `skip` file; it must skip.
 
 ## Verification
 

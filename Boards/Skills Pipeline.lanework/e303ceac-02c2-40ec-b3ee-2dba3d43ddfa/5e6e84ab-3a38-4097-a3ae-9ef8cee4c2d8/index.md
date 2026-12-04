@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "The migrate joiner test misses grapheme extenders that are not combining marks, so some labels convert with the wrong option count"
-order: 32768
+order: 168960
 labels: [{text: "migrate", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T12:00:05Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T13:02:13Z}
+modified: {at: 2026-12-04T16:14:11Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 `migrate-asks.py` reads a label whose second code point is any grapheme extender as the old app did, so a tagged or half-width-marked first letter is no longer counted as an option.
 
