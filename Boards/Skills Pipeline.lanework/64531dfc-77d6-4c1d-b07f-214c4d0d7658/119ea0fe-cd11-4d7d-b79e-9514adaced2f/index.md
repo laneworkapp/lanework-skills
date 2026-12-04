@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "The item 9 watch smoke case waits a fixed 2 s, so a slow-starting watcher gives a false failure"
-order: 9216
+order: 29696
 labels: [{text: "watch", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T09:04:33Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T09:04:33Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-04T10:59:19Z}
 ---
 The smoke case for the watch's edited-sheet rule waits a fixed two seconds for the watcher instead of proving it is live, so a slow start gives a false failure.
 

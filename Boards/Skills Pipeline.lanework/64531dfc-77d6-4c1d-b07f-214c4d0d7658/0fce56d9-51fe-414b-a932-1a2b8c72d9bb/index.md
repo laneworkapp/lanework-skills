@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "Answer kind read as not the owner's in block-form comment and digit-key shapes, and with Unicode spaces"
-order: 6144
+order: 26624
 labels: [{text: "watch", kind: {type: "skill", text: "Skill"}}, {text: "work", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T06:58:28Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T06:58:28Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-04T10:59:19Z}
 ---
 Two scripts read a comment author's `kind` differently from the app in a few hand-written shapes, so an answer by a person is treated as not theirs.
 

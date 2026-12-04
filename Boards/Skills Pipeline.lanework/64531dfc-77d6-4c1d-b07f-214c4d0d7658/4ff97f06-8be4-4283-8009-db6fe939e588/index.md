@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "read-board reads a duplicated title or order first-wins where the app reads last"
-order: 8192
+order: 28672
 labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T07:49:31Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T07:49:31Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-04T10:59:19Z}
 ---
 `read-board.sh` reads a duplicated `title` or `order` key from its first occurrence, where the app reads the last.
 

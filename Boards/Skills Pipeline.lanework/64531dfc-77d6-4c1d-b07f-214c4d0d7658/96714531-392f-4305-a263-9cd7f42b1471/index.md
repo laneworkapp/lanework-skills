@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "The merge-comment smoke cases pass on a prefix match and skip the real-then-merge order"
-order: 15360
+order: 35840
 labels: [{text: "watch", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T10:56:41Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T10:56:41Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-04T10:59:19Z}
 ---
 The smoke cases for the merge-comment exception do not pin the exact match on the session, so a change to a prefix match would pass.
 

@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "migrate-asks refuses with a guide line of ? and the wrong remedy when lib.sh cannot be read"
-order: 11264
+order: 31744
 labels: [{text: "migrate", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T10:01:58Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T10:01:58Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-04T10:59:19Z}
 ---
 `migrate-asks.py` blames the board and sends the reader to the app when the real fault is that `lib.sh` cannot be read.
 

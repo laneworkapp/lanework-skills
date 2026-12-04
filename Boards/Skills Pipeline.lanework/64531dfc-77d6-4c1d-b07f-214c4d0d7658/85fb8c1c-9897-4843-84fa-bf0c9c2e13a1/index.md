@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "The committed board validator has no ask rules, so the merge test cannot fail on ask shape"
-order: 5120
+order: 25600
 labels: [{text: "merge", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T06:07:37Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T06:07:37Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-04T10:59:19Z}
 ---
 The board validator copy that the merge test uses has no rules for the `ask` key, so the test's "board validates" check cannot fail on a malformed question.
 

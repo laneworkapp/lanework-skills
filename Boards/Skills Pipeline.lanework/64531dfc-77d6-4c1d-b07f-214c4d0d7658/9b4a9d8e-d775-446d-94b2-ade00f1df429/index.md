@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "Watch rules do not say whether item 2 or item 9 wins when an out-of-scope lane's own body is edited"
-order: 10240
+order: 30720
 labels: [{text: "watch", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T09:04:33Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T09:04:33Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-04T10:59:19Z}
 ---
 The watch's event rules do not say which of two items wins when the owner edits the body of a lane that is out of scope.
 

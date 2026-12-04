@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "The watch smoke failure prints the wrong attempt's log and a count it did not measure"
-order: 1024
+order: 21504
 labels: [{text: "watch", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T04:25:40Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T04:25:40Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-04T10:59:19Z}
 ---
 The watch smoke case's new failure branch prints the wrong attempt's log and states a count it did not measure.
 

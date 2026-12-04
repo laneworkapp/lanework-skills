@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "Heal passes and the read disagree on a plain title with a space before a number sign"
-order: 3072
+order: 23552
 labels: [{text: "heal", kind: {type: "skill", text: "Skill"}}, {text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T05:17:28Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T05:17:28Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-04T10:59:19Z}
 ---
 A plain title that contains a space before a number sign is read three different ways by the scripts that touch it, and two of them point the reader in opposite directions.
 

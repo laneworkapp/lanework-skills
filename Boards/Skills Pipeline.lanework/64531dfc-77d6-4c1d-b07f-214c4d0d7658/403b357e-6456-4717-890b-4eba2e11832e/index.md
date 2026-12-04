@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "read-board.sh fails silently without python3 or heal-board.py"
-order: 7168
+order: 27648
 labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T07:49:30Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T07:49:30Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-04T10:59:19Z}
 ---
 `read-board.sh` fails without saying what is wrong when `python3` or `heal-board.py` is missing.
 

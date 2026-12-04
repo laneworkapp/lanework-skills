@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "The merge case no-driver control stopped once in a parallel smoke run and passed alone"
-order: 14336
+order: 34816
 labels: [{text: "repo", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T10:02:01Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T10:02:01Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-04T10:59:19Z}
 ---
 Find out why the no-driver control in the merge case stopped once, and make it steady.
 

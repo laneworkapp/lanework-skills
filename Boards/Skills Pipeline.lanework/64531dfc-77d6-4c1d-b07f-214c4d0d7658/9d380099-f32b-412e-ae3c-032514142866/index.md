@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "A guide with no readable number, or unreadable guide files, reads as current"
-order: 13312
+order: 33792
 labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T10:02:00Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T10:02:00Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-04T10:59:19Z}
 ---
 A guide that exists but has no readable version now reads as the current guide, wider than the intended "no guide file".
 

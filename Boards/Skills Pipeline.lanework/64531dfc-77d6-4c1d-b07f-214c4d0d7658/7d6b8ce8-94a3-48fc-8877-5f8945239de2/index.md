@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "The README date list still dates the heal word counts to 2026-10-10"
-order: 4096
+order: 24576
 labels: [{text: "heal", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T05:17:29Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T05:17:29Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-04T10:59:19Z}
 ---
 The README still dates the heal word counts to the day they were measured before they changed.
 
