@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "label-card leaves stale and duplicate label entries on the card"
-order: 17408
+order: 175104
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:09:12Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "plugin audit"}}
-modified: {at: 2026-12-04T00:57:25Z}
+modified: {at: 2026-12-04T18:19:02Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 This card makes a labels write re-stamp and fold the card's existing entries, as the guide and the app's own labels writer do, and stops `label-card.sh` relaying out keys it did not touch.
 
