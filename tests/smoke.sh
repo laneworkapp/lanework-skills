@@ -4003,7 +4003,12 @@ ok "heal-descriptors dry run says 'above the body' for a lane body that opens wi
 mkcm() { local d="$T/Heal Comment $1.lanework"; "$SK/lanework/scripts/found-board.sh" "$d" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Heal --var verified=make --model smoke >/dev/null; CF=$(lane_file "$d" Proposed); sed -i '' '$d' "$CF"; sed -i '' -E "$2" "$CF"; grep -qE '^(title|order): .* # ' "$CF" || { echo "fixture lacks the comment: $1"; exit 1; }; validate "$d" >/dev/null; }
 for c in 'quoted|s/^title: "Proposed"$/title: "Proposed"   # gate/' 'plain|s/^title: "Proposed"$/title: Proposed # gate/' 'order|s/^order: ([0-9]+)$/order: \1 # x/'; do
   mkcm "${c%%|*}" "${c#*|}"; d="$T/Heal Comment ${c%%|*}.lanework"; L0=$(grep -E '^(title|order):' "$CF")
+  if [ "${c%%|*}" = order ]; then sed -i '' '$d' "$(lane_file "$d" Done)"; fi      # an unread order only moves Proposed after Done, so Done is emptied too and the order is asserted
   O=$("$HD" "$d"); grep -q '^lane Proposed: fill-body ' <<<"$O" || { echo "${c%%|*}: want 'lane Proposed: fill-body':"; echo "$O"; exit 1; }
+  if [ "${c%%|*}" = order ]; then
+    LP=$(grep -n '^lane Proposed:' <<<"$O" | head -1 | cut -d: -f1); LD=$(grep -n '^lane Done:' <<<"$O" | head -1 | cut -d: -f1)
+    [ -n "$LP" ] && [ -n "$LD" ] && [ "$LP" -lt "$LD" ] || { echo "order: want lane Proposed before lane Done (lines '$LP', '$LD'):"; echo "$O"; exit 1; }
+  fi
   "$HD" "$d" --apply --name fixer --model test >/dev/null; validate "$d" >/dev/null
   [ "$L0" = "$(grep -E '^(title|order):' "$CF")" ] || { echo "${c%%|*}: the title or order line changed"; exit 1; }
 done
