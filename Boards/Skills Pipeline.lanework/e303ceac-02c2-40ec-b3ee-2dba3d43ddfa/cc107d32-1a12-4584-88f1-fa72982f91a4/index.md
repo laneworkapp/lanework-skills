@@ -2,13 +2,10 @@
 schema: 1
 kind: card
 title: "read-board truncates a folded title and prints a wrong id for a title with a tab"
-order: 7168
+order: 153600
 labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:09:04Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "plugin audit"}}
-modified: {at: 2026-12-04T00:59:53Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-04T01:29:52Z
+modified: {at: 2026-12-04T07:49:14Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
 ---
 This card makes `read-board.sh` print a folded title whole and keep the right id for a title that holds a tab.
 

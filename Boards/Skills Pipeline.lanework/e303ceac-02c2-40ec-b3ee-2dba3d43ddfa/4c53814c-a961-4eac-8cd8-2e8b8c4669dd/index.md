@@ -2,13 +2,10 @@
 schema: 1
 kind: card
 title: "read-board breaks order ties by title, not by folder name"
-order: 6144
+order: 152576
 labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:09:04Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "plugin audit"}}
-modified: {at: 2026-12-04T00:59:49Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-04T01:29:48Z
+modified: {at: 2026-12-04T07:49:12Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
 ---
 This card makes `read-board.sh` break `order` ties by folder name, as the guide, the app and `arm-pass.sh` already do.
 

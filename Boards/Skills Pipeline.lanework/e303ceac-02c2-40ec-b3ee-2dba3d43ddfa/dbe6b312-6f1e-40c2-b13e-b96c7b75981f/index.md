@@ -2,13 +2,10 @@
 schema: 1
 kind: card
 title: "read-board is too slow on a large board"
-order: 5120
+order: 151552
 labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:09:05Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "plugin audit"}}
-modified: {at: 2026-12-04T00:59:45Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-04T01:29:44Z
+modified: {at: 2026-12-04T07:49:09Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
 ---
 This card makes `read-board.sh` read a large board in about a second by doing the whole walk in one Python pass, and it carries the two other read-board faults with it.
 
