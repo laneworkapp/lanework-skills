@@ -4102,6 +4102,20 @@ rc=0; "$MA" "$GN" >"$T/mg/g.out" 2>"$T/mg/g.err" || rc=$?
 rc=0; "$MA" "$GN" --dry-run >"$T/mg/g.out" 2>"$T/mg/g.err" || rc=$?
 [ "$rc" = 0 ] && [ "$G0" = "$(mg_digest "$GN")" ] && grep -q '^would convert [1-9]' "$T/mg/g.out" && grep -q 'no readable version number' "$T/mg/g.err" && grep -q 'applying would refuse' "$T/mg/g.err" && ! grep -q '?' "$T/mg/g.err" \
   || { echo "migrate --dry-run on a guide with no number: want exit 0, the plan, a note (rc $rc)"; cat "$T/mg/g.out" "$T/mg/g.err"; exit 1; }
+# a guide stamped twice on its first line is no broken install (the app remedy), and a lib.sh that sources but lacks key_only_asks is no board below the gate (the install remedy)
+GD="$T/mg/GateTwice.lanework"; mg_build "$GD" "$T/mg/GateTwiceodd.lanework"; mkguide "$GD" 130; printf '<!-- lanework-agent-guide v129 lanework-agent-guide v129 -->\n\nBody.\n' > "$GD/CLAUDE.md"; G0=$(mg_digest "$GD")
+rc=0; "$MA" "$GD" >"$T/mg/g.out" 2>"$T/mg/g.err" || rc=$?
+[ "$rc" = 1 ] && [ "$G0" = "$(mg_digest "$GD")" ] && grep -q 'no readable version number' "$T/mg/g.err" && ! grep -q 'cannot read\|?' "$T/mg/g.err" \
+  || { echo "migrate on a guide stamped twice: want exit 1, nothing written, no readable version number, not a lib.sh refusal (rc $rc)"; cat "$T/mg/g.out" "$T/mg/g.err"; exit 1; }
+rc=0; "$MA" "$GD" --dry-run >"$T/mg/g.out" 2>"$T/mg/g.err" || rc=$?
+[ "$rc" = 0 ] && grep -q '^would convert [1-9]' "$T/mg/g.out" && grep -q 'no readable version number' "$T/mg/g.err" && ! grep -q 'cannot read' "$T/mg/g.err" \
+  || { echo "migrate --dry-run on a guide stamped twice: want exit 0, the plan, the no-number note (rc $rc)"; cat "$T/mg/g.out" "$T/mg/g.err"; exit 1; }
+OLD="$T/mg/oldlib"; mkdir -p "$OLD/migrate/scripts" "$OLD/work/scripts" "$OLD/lanework/scripts"; cp "$MA" "$OLD/migrate/scripts/"; cp "$SK/work/scripts/ask-key.py" "$OLD/work/scripts/"
+printf 'ASK_KEY_ONLY_GUIDE=130\nguide_version() { return 1; }\n' > "$OLD/lanework/scripts/lib.sh"
+GO="$T/mg/GateOldLib.lanework"; mg_build "$GO" "$T/mg/GateOldLibodd.lanework"; mkguide "$GO" 130; G0=$(mg_digest "$GO")
+rc=0; python3 -B "$OLD/migrate/scripts/migrate-asks.py" "$GO" >"$T/mg/g.out" 2>"$T/mg/g.err" || rc=$?
+[ "$rc" = 1 ] && [ "$G0" = "$(mg_digest "$GO")" ] && grep -q 'lib\.sh' "$T/mg/g.err" && ! grep -qi 'guide line\|Lanework app' "$T/mg/g.err" \
+  || { echo "migrate with a lib.sh lacking key_only_asks: want exit 1, nothing written, lib.sh named, no gate line or app remedy (rc $rc)"; cat "$T/mg/g.out" "$T/mg/g.err"; exit 1; }
 ok "migrate-asks.py tells the gate's faults apart: no lib.sh beside it refuses naming lib.sh and no app remedy; a guide with no readable number says so without a '?'; each leaves the board untouched, and --dry-run keeps its plan, exit 0 and a would-refuse note"
 }
 
