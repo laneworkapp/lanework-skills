@@ -6,7 +6,7 @@
 #        lease.sh check   <board> <card-uuid> --model m [--name n]     prints held | lost | never-held
 #        lease.sh release <board> <card-uuid> --model m [--name n] [--force]
 #        lease.sh list    <board>        one line per leased card, tab-separated: uuid, holder "name (session)",
-#                                        "N min left" | "N min lapsed" | "-" (unreadable until), live | lapsed | voided, title
+#                                        "N min left" | "N min lapsed" | "-" (unreadable until), live | lapsed | voided, title (lib.sh fm_title: one line, no tab)
 #        lease.sh _timer  <board> <card-uuid> <session> <claude-pid>      internal: started detached by stake, check, renew
 # The holder is CLAUDE_CODE_SESSION_ID (never a flag); stake needs CLAUDE_PID, the session's process, which the timer
 # outlives by at most one poll. Exit: exit 0 ok (check: held); exit 1 refused (held by another, backed off, nothing to renew; stake, renew, release or a check's renewal on a card that starts with a UTF-8 byte-order mark: read through, never written, lib.sh bom_free); exit 2 usage / no model (--model, else CLAUDE_MODEL) / no session id /
@@ -268,7 +268,7 @@ list() {
   for f in "$BOARD"/*/*/index.md; do
     [ "$(fm_value "$f" kind)" = card ] || continue
     read_claim "$f"; [ -n "$CL_TEXT" ] || continue
-    status_of; t=$(scalar_text "$(fm_value "$f" title)")
+    status_of; t=$(fm_title "$f")
     if [ -z "$UE" ]; then mins="-"
     elif [ "$UE" -gt "$NOWE" ]; then mins="$(( (UE - NOWE) / 60 )) min left"
     else mins="$(( (NOWE - UE) / 60 )) min lapsed"; fi

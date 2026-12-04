@@ -221,11 +221,30 @@ relation_targets() {
 }
 
 # cite_of <index.md>: the card's `cite-as`, quotes stripped; empty when it has none.
+# fm_title <file>: a title as one line, for a listing or link text. The `title:` value plus every following line that starts with a space or
+# tab (a folded continuation), up to the next key or the closing ---, joined by one space; scalar_text decodes it; then every whitespace run
+# (a tab, a decoded break, a joined line) is one space, ends trimmed: read-board.sh's rule. CRLF read (a CR dropped per line), a leading mark
+# read through. One awk per call. fm_value stays the one-line reader for every other key, lane lookup and the citation-prefix scans.
+fm_title() {
+  local t
+  t=$(LC_ALL=C awk "$BOM_AWK"'
+    { sub(/\r$/, "") }
+    NR==1 && $0=="---" { fm=1; next }
+    fm && $0=="---" { exit }
+    got { if ($0 ~ /^[ \t]/) { sub(/^[ \t]+/, ""); v = v " " $0; next } exit }
+    fm { n = index($0, ":"); if (n && substr($0, 1, n-1) == "title") { v = substr($0, n+1); sub(/^[ \t]+/, "", v); got=1 } }
+    END { if (got) print v }
+  ' "$1")
+  t=$(scalar_text "$t"); t=${t//[[:space:]]/ }
+  while [[ "$t" == *"  "* ]]; do t=${t//  / }; done
+  t=${t# }; printf '%s' "${t% }"
+}
+
 cite_of() { fm_value "$1" cite-as | sed -E "s/[[:space:]]+\$//; s/^[\"']//; s/[\"']\$//"; }
 
-# card_ref <index.md>: what to write between the brackets of a link to the card: its citation, else its title (scalar_text), escaped as link text.
+# card_ref <index.md>: what to write between the brackets of a link to the card: its citation, else its title (fm_title), escaped as link text.
 card_ref() {
-  local c; c=$(cite_of "$1"); [ -n "$c" ] || c=$(scalar_text "$(fm_value "$1" title)")
+  local c; c=$(cite_of "$1"); [ -n "$c" ] || c=$(fm_title "$1")
   printf '%s' "$c" | perl -pe 's/([\\\[\]])/\\$1/g'
 }
 
