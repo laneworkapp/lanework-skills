@@ -2,11 +2,10 @@
 schema: 1
 kind: card
 title: "The committed board validator has no ask rules, so the merge test cannot fail on ask shape"
-order: 25600
+order: 2048
 labels: [{text: "merge", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T06:07:37Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-waiting: {for: anyone, since: 2026-12-04T12:11:48Z, comment: 88c18479-48e6-45a1-af97-4aa21a75345a}
-modified: {at: 2026-12-04T12:11:49Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-04T12:16:01Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 The Skills Pipeline board's committed validator, healer and guide are the versions the skills target, and the merge test proves its validator has the `ask` rules before it relies on it.
 
@@ -54,7 +53,11 @@ Repro for the gap, on a scratch copy of the repo at `HEAD` (`git worktree` or `g
 
 ## Recommendation
 
-Build: the commit closes a real local-versus-CI difference at no code cost, and the probe keeps the merge test's validation step honest; no open call, since the earlier `.schema` commit sets the precedent for committing app-written files.
+Build: the commit closes a real local-versus-CI difference at no code cost, and the probe keeps the merge test's validation step honest; the one open call, the guides, is ruled below.
+
+## Open calls
+
+- ~~**Whether the two app-written guides are committed with the tools.** Options: *A*: commit the validator, healer, catalog and ignore file, and leave both guides out. *B*: commit all six files, guides included.~~ **ruled 2026-12-04: B. All six files are committed, guides included, after a check that neither guide carries a home path.**
 
 ## Source
 
