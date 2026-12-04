@@ -34,7 +34,7 @@ Every script that writes to a board also leaves a small signature file in it, so
 |---|---|---|---|
 | `lanework` | 10 | 382 | 6,124 |
 | `work` | 16 | 544 | 8,882 |
-| `watch` | 4 | 182 | 2,346 |
+| `watch` | 4 | 182 | 2,453 |
 | `discovery` | 14 | 510 | 3,044 |
 | `plan` | 9 | 467 | 2,926 |
 | `merge` | 2 | 379 | 2,547 |
@@ -87,10 +87,10 @@ Measured with `wc -w` on 2026-10-10 (`plan` on 2026-11-23, `import` on 2026-11-2
 | file | words |
 |---|---|
 | `SKILL.md` | 182 |
-| `references/arming.md` | 987 |
-| `references/events.md` | 556 |
+| `references/arming.md` | 993 |
+| `references/events.md` | 657 |
 | `references/responding.md` | 621 |
-| **total** | **2,346** |
+| **total** | **2,453** |
 
 #### `discovery`
 

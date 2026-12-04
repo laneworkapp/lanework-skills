@@ -2872,6 +2872,19 @@ if command -v fswatch >/dev/null; then
   rc=0; out=$("$SK/watch/scripts/watch-boards.sh" --skills 2>&1) || rc=$?
   [ "$rc" = 2 ] && grep -q 'usage: watch-boards.sh \[--skills' <<<"$out" || { echo "bad usage text: $out"; exit 1; }
   ok "watch-boards --skills: a root with no watch/SKILL.md is refused with exit 2, and the usage text prints"
+  # events.md item 9: an edit to the board sheet, a lane body or the guide prints one CHANGED line with the path the rule names
+  # (documents existing behavior: the rule's inputs stay what it says); polling a bounded wait, one edit at a time
+  I9="$T/Item9.lanework"; W9="$T/watch-item9.log"; mkdir -p "$I9/lane"
+  printf -- '---\nkind: board\n---\n# Item9\n' > "$I9/index.md"; printf -- '---\nkind: lane\n---\nLane.\n' > "$I9/lane/index.md"; printf 'Guide.\n' > "$I9/CLAUDE.md"
+  : > "$W9"; "$SK/watch/scripts/watch-boards.sh" "$T/snap-item9" "$I9" > "$W9" 2>&1 & WP=$!
+  sleep 2
+  for i9 in index.md lane/index.md CLAUDE.md; do
+    printf '\nan edit\n' >> "$I9/$i9"
+    wait_for "$W9" "^CHANGED Item9.lanework/$i9\$" || { stop_watch; echo "item 9: an edit to $i9 was not reported:"; cat "$W9"; exit 1; }
+    sleep 1; [ "$(grep -c "^CHANGED Item9.lanework/$i9\$" "$W9" || true)" = 1 ] || { stop_watch; echo "item 9: an edit to $i9 not reported exactly once:"; cat "$W9"; exit 1; }
+  done
+  stop_watch
+  ok "watch-boards: an edit to the board index.md, a lane index.md and CLAUDE.md each prints one CHANGED line (events.md item 9)"
 else
   echo "skip - fswatch not installed"
 fi
