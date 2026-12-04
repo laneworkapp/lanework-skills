@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "The committed board validator has no ask rules, so the merge test cannot fail on ask shape"
-order: 2048
+order: 30720
 labels: [{text: "merge", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T06:07:37Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T12:16:01Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-04T12:20:07Z}
 ---
 The Skills Pipeline board's committed validator, healer and guide are the versions the skills target, and the merge test proves its validator has the `ask` rules before it relies on it.
 
