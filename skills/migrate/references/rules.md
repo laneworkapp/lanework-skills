@@ -26,7 +26,7 @@ The single source for what `scripts/migrate-asks.py` does. Python 3, standard li
 | exactly one option | read as no options; the option line stays |
 | two labels equal ignoring case | untouched, `skip` line |
 | the key built would be malformed (`ask_problems` from `work/scripts/ask-key.py`: blank or all-space text, a label over 24 characters, and so on) | untouched, `skip` line naming the codes |
-| read as a question, and an option-shaped line has a non-ASCII label over 24 by this script's count (the app counted graphemes, so it may have been an option) | untouched, `skip` line: "an option label the old app may have counted differently" |
+| read as a question, at least two option-shaped lines (options plus doubtful ones), and a doubtful one: a non-ASCII label over 24 by this script's count holding a character that groups with a neighbour (Cc, Cf, Co, Cs, Cn, Sk, So, a virama, a Hangul jamo, or one that joins the character before it), so the app's grapheme count may differ | untouched, `skip` line: "an option label the old app may have counted differently". A lone doubtful line with no option converts as a no-options ask; a long precomposed label counts exactly and is simply no option |
 | already has an `ask` key, or no question | untouched, no output |
 
 - **`for`**: every mention that opens line 1, contiguous (only spaces or tabs between them), lower-cased, repeats dropped. None, or `anyone` among them → `anyone`. One → scalar, several → list. `@kim, @sam` stops at the comma: `kim` only.

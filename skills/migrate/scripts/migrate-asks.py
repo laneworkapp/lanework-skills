@@ -141,10 +141,23 @@ def is_option_label(label):
     return label_len(label) <= MAX_LABEL and ":" not in label
 
 
+def inexact(label):
+    """True when this script's count of the label may differ from the old app's grapheme count: a non-ASCII code point in Cc, Cf, Co,
+    Cs, Cn, Sk or So, a virama, a Hangul jamo, or one extends() accepts. Precomposed letters and digits count exactly."""
+    for c in label:
+        if c.isascii():
+            continue
+        if (unicodedata.category(c) in ("Cc", "Cf", "Co", "Cs", "Cn", "Sk", "So") or unicodedata.combining(c) == 9
+                or "\u1100" <= c <= "\u11ff" or "\ua960" <= c <= "\ua97f" or "\ud7b0" <= c <= "\ud7ff" or extends(c)):
+            return True
+    return False
+
+
 def doubtful_label(label):
-    """A non-ASCII label that only fails on length by this script's count: the old app counted clusters, so it may have been an option."""
+    """A non-ASCII label that only fails on length by this script's count, and whose count may differ (inexact): the old app counted
+    clusters, so it may have been an option."""
     return (bool(label) and label[0].isascii() and label[0].isalpha() and not joins_first(label) and ":" not in label
-            and not label.isascii() and label_len(label) > MAX_LABEL)
+            and not label.isascii() and label_len(label) > MAX_LABEL and inexact(label))
 
 
 def parse_option(line):
