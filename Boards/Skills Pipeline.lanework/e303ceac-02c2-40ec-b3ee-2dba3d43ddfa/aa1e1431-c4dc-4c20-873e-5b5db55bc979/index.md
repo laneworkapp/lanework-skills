@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "arm-pass and fm_value readers mishandle folded and tabbed titles"
-order: 19456
+order: 181248
 labels: [{text: "watch", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:55:56Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T01:20:14Z}
+modified: {at: 2026-12-04T22:36:29Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 This card gives the scripts one title reader that joins a folded title and turns tabs into spaces, so `arm-pass.sh`, `lease.sh list` and link text print every title whole on one line.
 

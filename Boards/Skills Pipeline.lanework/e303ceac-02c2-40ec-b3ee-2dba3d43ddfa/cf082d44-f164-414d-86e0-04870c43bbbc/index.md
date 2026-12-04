@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "A lane whose title is written with escapes or single quotes cannot be named"
-order: 16384
+order: 178176
 labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:09:03Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "plugin audit"}}
-modified: {at: 2026-12-04T00:57:25Z}
+modified: {at: 2026-12-04T22:36:18Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 This card makes the scripts read a title the way YAML does, so a lane or card titled with escapes, single quotes or a quote at its end is found and printed by its real title.
 
