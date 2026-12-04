@@ -44,7 +44,7 @@ T0=2026-01-01T00:00:00Z; TA=2026-01-02T00:00:00Z; TB=2026-01-03T00:00:00Z; TA2=2
 BY0='{name: owner, kind: human}'; BYA='{name: alice, kind: human}'; BYB='{name: bob, kind: human}'
 TXT='kind: {type: text, text: Text, icon: {glyph: tag}}'
 PRI='kind: {type: priority, text: Priority, icon: {glyph: flag}}'
-for n in T1 Y1 K1 AT1 L1 S1 M1 M2 TR1 TR2 TT AA D1 KC AT R1 RL RT RNA RNB RR RTO LC AK AKC; do eval "$n=$(uuid)"; done
+for n in T1 Y1 K1 AT1 L1 S1 M1 M2 TR1 TR2 TT AA D1 KC AT R1 RL RT RNA RNB RR RTO LC AK AKC AK2 AK2C; do eval "$n=$(uuid)"; done
 # two differing leases (lease.sh's block form, real-length session ids): Q6, the later `modified` side's `claimed` wins whole
 LSA=$(uuid); LSB=$(uuid)
 leaseof() { printf 'claimed:\n  by: {name: claude, kind: agent, model: test, session: "%s"}\n  until: %s' "$1" "$2"; }
@@ -88,6 +88,8 @@ askcomment() { # <card dir> <id> <at> <by> <body>
 }
 card "$O" "$IDEAS" "$AK" "AK base" "$T0" "$BY0" "AK base body."
 askcomment "$O/$BN/$IDEAS/$AK" "$AKC" "$T0" "$BY0" "AK base question."
+card "$O" "$IDEAS" "$AK2" "AK2 base" "$T0" "$BY0" "AK2 base body."
+askcomment "$O/$BN/$IDEAS/$AK2" "$AK2C" "$T0" "$BY0" "AK2 base question."
 relation "$O/$BN/$IDEAS/$R1" "$RL" "$T0" "$BY0" "R1 base relation."
 relation "$O/$BN/$IDEAS/$R1" "$RT" "$T0" "$BY0" "R1 base trashed relation." .trash/
 relation "$O/$BN/$IDEAS/$R1" "$RR" "$T0" "$BY0" "R1 rel relation."
@@ -894,6 +896,7 @@ card "$A" "$IDEAS" "$Y1" "Y1 base" "$TA" "$BYA" "Y1 body TOKEN_A_Y1."
 comment "$A/$BN/$IDEAS/$K1" "$KC" "$TA" "$BYA" "K1 comment TOKEN_A_K1."
 printf 'A-bytes' > "$A/$BN/$IDEAS/$AT1/attachments/$AT/blob.png"
 ASKC=1 askcomment "$A/$BN/$IDEAS/$AK" "$AKC" "$TA" "$BYA" "AK question TOKEN_A_AK."
+ASKC=1 askcomment "$A/$BN/$IDEAS/$AK2" "$AK2C" "$TA" "$BYA" "AK2 question TOKEN_A_AK2."
 relation "$A/$BN/$IDEAS/$R1" "$RL" "$TA" "$BYA" "R1 relation TOKEN_A_RL."
 relation "$A/$BN/$IDEAS/$R1" "$RT" "$TA" "$BYA" "R1 trashed relation TOKEN_A_RT." .trash/
 relation "$A/$BN/$IDEAS/$R1" "$RNA" "$TA" "$BYA" "R1 new relation TOKEN_A_RNA."
@@ -922,6 +925,7 @@ card "$B" "$IDEAS" "$Y1" "Y1 base" "$TB" "$BYB" "Y1 body TOKEN_B_Y1."
 comment "$B/$BN/$IDEAS/$K1" "$KC" "$TB" "$BYB" "K1 comment TOKEN_B_K1."
 printf 'B-bytes' > "$B/$BN/$IDEAS/$AT1/attachments/$AT/blob.png"
 ASKFOR='[bob, carol]' askcomment "$B/$BN/$IDEAS/$AK" "$AKC" "$TB" "$BYB" "AK base question."
+ASKFOR='[bob, carol]' askcomment "$B/$BN/$IDEAS/$AK2" "$AK2C" "$TA" "$BYB" "AK2 question TOKEN_B_AK2."
 relation "$B/$BN/$IDEAS/$R1" "$RL" "$TB" "$BYB" "R1 relation TOKEN_B_RL."
 relation "$B/$BN/$IDEAS/$R1" "$RT" "$TB" "$BYB" "R1 trashed relation TOKEN_B_RT." .trash/
 relation "$B/$BN/$IDEAS/$R1" "$RNB" "$TB" "$BYB" "R1 new relation TOKEN_B_RNB."
@@ -1009,8 +1013,19 @@ grep -qF "Relation ${RTO:0:8}: to: kept \"lanework://04b8692e-adef-4b77-959d-ca3
 AKF="$D/$IDEAS/$AK/comments/$AKC/index.md"
 grep -q '^  for: \[bob, carol\]$' "$AKF" && ! grep -q 'label: C' "$AKF" && grep -q TOKEN_A_AK "$AKF" || fail "ask: the later key must stay whole, the earlier side's body kept"
 AKM=$({ grep -l 'session: "merge"' "$D/$IDEAS/$AK"/comments/*/index.md || true; } | head -1)
-[ -n "$AKM" ] && grep -qF 'The ask: kept the later key; the earlier is below.' "$AKM" && grep -qF '    - {label: C, text: "Both."}' "$AKM" && grep -q '^  for: anyone$' "$AKM" \
+[ -n "$AKM" ] && grep -qF "Comment ${AKC:0:8}: kept the later ask ($TB, bob); the earlier ($TA, alice) is below." "$AKM" && grep -qF '    - {label: C, text: "Both."}' "$AKM" && grep -q '^  for: anyone$' "$AKM" \
   || fail "ask: the earlier key is not in the merge comment"
+# equal stamps on an `ask`: ours stays whole, theirs is the key in the merge comment (in a rebase, ours is B)
+OURS=A; [ "$MODE" = rebase ] && OURS=B
+if [ "$OURS" = A ]; then KEPT=alice; LOST=bob; else KEPT=bob; LOST=alice; fi
+AK2F="$D/$IDEAS/$AK2/comments/$AK2C/index.md"
+if [ "$OURS" = A ]; then grep -q '^  for: anyone$' "$AK2F" && grep -q 'label: C' "$AK2F" && grep -q TOKEN_A_AK2 "$AK2F"
+else grep -q '^  for: \[bob, carol\]$' "$AK2F" && ! grep -q 'label: C' "$AK2F" && grep -q TOKEN_B_AK2 "$AK2F"; fi || fail "ask, equal stamps: ours must stay whole"
+AK2M=$({ grep -l 'session: "merge"' "$D/$IDEAS/$AK2"/comments/*/index.md || true; } | head -1)
+[ -n "$AK2M" ] && grep -qF "Comment ${AK2C:0:8}: kept the later ask ($TA, $KEPT); the earlier ($TA, $LOST) is below." "$AK2M" \
+  || fail "ask, equal stamps: the line must name both stamps, ours kept ($KEPT) and theirs ($LOST) quoted"
+if [ "$OURS" = A ]; then grep -q '^  for: \[bob, carol\]$' "$AK2M" && ! grep -q 'label: C' "$AK2M"; else grep -q '^  for: anyone$' "$AK2M" && grep -qF '    - {label: C, text: "Both."}' "$AK2M"; fi \
+  || fail "ask, equal stamps: theirs is not the key in the merge comment"
 L=$(sed -n '/^labels:/,/^created:/p' "$D/$IDEAS/$L1/index.md"); for x in '"x"' '"y"' '"z"' '"Low"'; do grep -qF "$x" <<<"$L" || fail "labels: $x missing: $L"; done
 if grep -q High <<<"$L"; then fail "priority: earlier value kept: $L"; fi
 grep -qF '{text: "y", rank: 2, kind:' <<<"$L" || fail "labels: a whole-number float not written as the heal writes it (2, not 2.0): $L"
@@ -1025,7 +1040,7 @@ grep -q "$OURS-bytes" "$D/$IDEAS/$AT1/attachments/$AT/blob.png" || fail "attachm
 [ -f "$D/$IDEAS/$AT1/attachments/$AT/blob.theirs.png" ] || fail "attachment: theirs beside it"
 cat "$D/notes.txt" "$D/notes.theirs.txt" | tr '\n' ' ' | grep -q "NOTES_$OURS NOTES_" || fail "unclassified file: ours kept, theirs beside it"
 # one merge comment per card that lost something, none elsewhere
-want=" $T1 $Y1 $K1 $AT1 $AA $D1 $R1 $AK "
+want=" $T1 $Y1 $K1 $AT1 $AA $D1 $R1 $AK $AK2 "
 for c in $(cd "$D" && ls -d */*/ .trash/*/ 2>/dev/null | sed 's#/$##'); do
   id=${c##*/}; is_uuid=$(echo "$id" | grep -c '^[0-9a-f-]\{36\}$' || true); [ "$is_uuid" = 1 ] || continue
   n=$({ grep -l 'session: "merge"' "$D/$c"/comments/*/index.md 2>/dev/null || true; } | wc -l | tr -d ' ')
