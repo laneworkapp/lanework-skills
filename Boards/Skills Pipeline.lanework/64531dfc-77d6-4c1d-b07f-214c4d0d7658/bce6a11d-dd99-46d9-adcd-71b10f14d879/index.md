@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "Dead none guards remain in two smoke loops"
-order: 4096
+order: 39936
 labels: [{text: "repo", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T10:02:00Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T10:02:00Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-04T10:59:43Z}
 ---
 Remove the `none` guards left in two smoke loops that no longer have a `none` value.
 

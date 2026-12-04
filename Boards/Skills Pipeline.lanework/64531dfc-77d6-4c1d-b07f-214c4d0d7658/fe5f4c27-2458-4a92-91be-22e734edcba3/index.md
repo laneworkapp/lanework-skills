@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "Watch item 9 does not link the lease release, names the guide without the board prefix, and leaves the report count unclear"
-order: 3072
+order: 38912
 labels: [{text: "watch", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T09:04:34Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T09:04:34Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-04T10:59:43Z}
 ---
 Three wording gaps in the watch's rule for an edited sheet, lane body or guide leave a reader to guess.
 

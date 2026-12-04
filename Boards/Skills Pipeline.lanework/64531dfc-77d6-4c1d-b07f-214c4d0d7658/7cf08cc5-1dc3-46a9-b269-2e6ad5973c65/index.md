@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "read-board prints a block-scalar title with its indicator"
-order: 2048
+order: 37888
 labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T07:49:31Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-04T07:49:31Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+modified: {at: 2026-12-04T10:59:43Z}
 ---
 Print a block-scalar title the way the app reads it, without its indicator.
 
