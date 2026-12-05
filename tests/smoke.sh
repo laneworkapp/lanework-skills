@@ -367,12 +367,14 @@ ok "smoke runner: --list names every section once, in order; --only with an unkn
 SC="$T/scope"; mkdir -p "$SC"
 sed -E 's#^(skills/work/scripts/move-card\.sh[[:space:]].*) start_card#\1#' "$ROOT/tests/scope.sh" > "$SC/drop.sh"
 grep -vE '^skills/lanework/scripts/found-board\.sh[[:space:]]' "$ROOT/tests/scope.sh" > "$SC/norow.sh"
-! cmp -s "$SC/drop.sh" "$ROOT/tests/scope.sh" && ! cmp -s "$SC/norow.sh" "$ROOT/tests/scope.sh" || { echo "scope map control: a row to drop is gone"; exit 1; }
-for c in "drop:skills/work/scripts/move-card.sh: row lacks start_card" "norow:skills/lanework/scripts/found-board.sh: a script no row matches"; do
+sed -E 's#^(skills/plan/templates/lanes\.md[[:space:]].*) plan #\1 #' "$ROOT/tests/scope.sh" > "$SC/named.sh"   # a template a script names
+! cmp -s "$SC/drop.sh" "$ROOT/tests/scope.sh" && ! cmp -s "$SC/norow.sh" "$ROOT/tests/scope.sh" && ! cmp -s "$SC/named.sh" "$ROOT/tests/scope.sh" || { echo "scope map control: a row to drop is gone"; exit 1; }
+for c in "drop:skills/work/scripts/move-card.sh: row lacks start_card" "norow:skills/lanework/scripts/found-board.sh: a script no row matches" \
+  "named:skills/plan/templates/lanes.md: row lacks plan, a section of skills/plan/scripts/found-plan-board.sh, which names it"; do
   rc=0; out=$("$ROOT/tests/scope.sh" --check "$SC/${c%%:*}.sh" 2>&1) || rc=$?
   [ "$rc" = 1 ] && grep -qF "scope: ${c#*:}" <<<"$out" || { echo "scope --check on a map with a gap (${c%%:*}): want exit 1 naming '${c#*:}' (rc $rc): $out"; exit 1; }
 done
-ok "scope map: clean; a section dropped from a script's row, or a script's row removed, fails naming it"
+ok "scope map: clean; a section dropped from a script's row or from a template's a script names, or a script's row removed, fails naming it"
 SR="$SC/repo"; python3 -B - "$ROOT" "$SR" <<'EOF'
 import os, shutil, subprocess, sys
 src, dst = sys.argv[1:]
@@ -7378,7 +7380,7 @@ touch "$RL/go-two"; wait "$F" || true
 rc=0; wait "$RA" || rc=$?; wait "$RB" || rc=$((rc + $?)); [ "$rc" = 0 ] || { echo "run lock: a run failed:"; cat "$RLOG"; exit 1; }
 rl_turns 2; one=$(sed -n -E 's/^([ab]): smoke: section .*/\1/p' "$RLOG" | head -1); two=$([ "$one" = a ] && echo b || echo a)
 grep -q "^$one: smoke: run lock $L: its holder, pid $F, is gone: taken over$" "$RLOG" || { echo "run lock: $one did not take over the gone holder:"; cat "$RLOG"; exit 1; }
-w=$(grep -n "^$two: smoke: waiting for the run lock $L: held by pid $(rl_pid "$one") (sections: versions)$" "$RLOG" | cut -d: -f1)
+w=$(grep -n "^$two: smoke: waiting for the run lock $L: held by pid $(rl_pid "$one") (sections: versions), started " "$RLOG" | cut -d: -f1)
 p=$(grep -n "^$two: smoke: pid " "$RLOG" | cut -d: -f1)
 [ -n "$w" ] && [ "$p" -lt "$w" ] || { echo "run lock: $two's pid line, then a wait line naming $one's pid, want both:"; cat "$RLOG"; exit 1; }
 [ ! -e "$L" ] || { echo "run lock: left behind after both runs: $(cat "$L")"; exit 1; }
@@ -7417,6 +7419,13 @@ for k in held unread; do
 done
 touch "$RL/go-kill"; wait "$F" || true
 ok "run lock: a waiter killed leaves the lock as it was; an unreadable lock is waited on, never taken over; --list and a usage error take none"
+
+# 4b. a holder that took the lock in one time zone, a run in another: the run waits for it (ps prints start times in its TZ)
+L="$RL/tz/lock"; mkdir -p "$RL/tz"; TZ=Pacific/Auckland rl_fake tz "$L"; F=$RF; : > "$RLOG"
+TZ=UTC rl_run tz "$L" & RW=$!; rl_until "^tz: smoke: (waiting for the run lock|run lock) $L: "
+grep -q "^tz: smoke: waiting for the run lock $L: held by pid $F " "$RLOG" || { kill "$(rl_pid tz)" 2>/dev/null || true; echo "run lock: a run in another time zone did not wait for a live holder:"; cat "$RLOG"; exit 1; }
+touch "$RL/go-tz"; wait "$F" || true; wait "$RW" || { echo "run lock: the run in another zone failed:"; cat "$RLOG"; exit 1; }
+ok "run lock: a run in another time zone waits for a live holder"
 
 # 5. a lock that cannot be made stops the run, naming the path, before any section
 L="$RL/no/such/dir/lock"; : > "$RLOG"; rc=0; rl_run h "$L" || rc=$?
@@ -7491,7 +7500,8 @@ fi
 # the holder's pid, that pid's start time and its sections, and no fd: a timer or stand-in a killed run leaves holds nothing. Alive =
 # the pid runs, with that start time (pid reuse), and its command names smoke.sh. A dead holder is taken over. Every read and write
 # of the lock is one lock_op call under flock on <lock>.guard, held for that call alone: a take-over, a take and a release are one
-# step each, and the file is renamed into place whole. An unreadable lock is never taken over: the run waits, naming it
+# step each, and the file is renamed into place whole. An unreadable lock is never taken over: the run waits, naming it. ps must
+# see every process: where it cannot (a sandbox), a live holder reads as gone and the run stops at its own pid ('is not running')
 SMOKE_LOCK=${SMOKE_LOCK:-/tmp/lanework-smoke.lock}; LOCKED=""
 # lock_op take <lock> <pid> <sections> | release <lock> <pid>. take: exit 0 taken (stdout: a take-over note, or nothing), 10 held by
 # a live run, 11 unreadable (stdout: the line to wait on), 1 the lock cannot be made (stdout: why). release: only a lock this pid holds
@@ -7500,7 +7510,7 @@ import fcntl, os, re, subprocess, sys
 op, path, pid = sys.argv[1:4]
 def ps(p, field):
     r = subprocess.run(["ps", "-ww", "-p", p, "-o", field + "="], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                       universal_newlines=True, env=dict(os.environ, LC_ALL="C"))
+                       universal_newlines=True, env=dict(os.environ, LC_ALL="C", TZ="UTC0"))   # one zone: start times compare across callers
     return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
 def read():
     try:
@@ -7520,7 +7530,7 @@ try:
     if cur is not None:
         cmd, start = ps(cur["pid"], "command"), ps(cur["pid"], "lstart")
         if cmd and start == cur["started"] and re.search(r"smoke\.sh(\s|$)", cmd):
-            print("held by pid %s (sections: %s)" % (cur["pid"], cur["sections"])); sys.exit(10)
+            print("held by pid %s (sections: %s), started %s UTC; stuck: kill %s" % (cur["pid"], cur["sections"], start, cur["pid"])); sys.exit(10)
         why = "gone" if not cmd else "a new process (pid reused)" if start != cur["started"] else "no smoke run"
         note = "run lock %s: its holder, pid %s, is %s: taken over" % (path, cur["pid"], why)
     tmp = "%s.%s.tmp" % (path, pid)
