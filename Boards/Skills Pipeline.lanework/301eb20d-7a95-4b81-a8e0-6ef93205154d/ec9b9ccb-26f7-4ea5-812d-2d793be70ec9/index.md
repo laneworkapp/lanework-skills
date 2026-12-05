@@ -2,14 +2,13 @@
 schema: 1
 kind: card
 title: "lint-leases and arm-pass read session and name differently in a few hand-written shapes"
-order: 22528
+order: 1024
 labels:
   - {text: "work", kind: {type: "skill", text: "Skill"}}
   - {text: "watch", kind: {type: "skill", text: "Skill"}}
   - {text: "lanework", kind: {type: "skill", text: "Skill"}}
 created:  {at: 2026-12-04T23:52:39Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-waiting: {for: anyone, since: 2026-12-05T15:47:29Z, comment: 057f486f-ff2d-4551-95df-e979e40e0859}
-modified: {at: 2026-12-05T15:47:29Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "board watch"}}
+modified: {at: 2026-12-05T15:48:17Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "board watch"}}
 ---
 `lint-leases.sh` and `arm-pass.sh` read a comment's `created.by.session` and `name` through one reader in `lib.sh`, as YAML reads them, so both reach the same verdict on every comment.
 
@@ -62,7 +61,7 @@ Every shape an existing writer produces (`by_of`, the merge skill's comment, the
 
 Not chosen: porting `row()`'s read into the lint (two copies is how they parted, and `row()` is itself wrong against YAML); a Python reader (`row()` runs once per comment). `lease.sh`'s read of `claimed.by` is another key, written by one script, and stays.
 
-The `kind: agent` test depends on the open call below. Under A, both scripts take the value from `by_kind`, handing it the block with the `session` and `name` entries cut out. Today block `kind: agent # c` counts in `arm-pass.sh` and not in the lint; YAML says it counts.
+The `kind: agent` test is part of this card (ruled below). Both scripts take the value from `by_kind`, handing it the block with the `session` and `name` entries cut out. Today block `kind: agent # c` counts in `arm-pass.sh` and not in the lint; YAML says it counts.
 
 ## Files
 
@@ -85,7 +84,7 @@ The `kind: agent` test depends on the open call below. Under A, both scripts tak
 
 - Every row of the shared table gets the same value and verdict from both scripts, equal to the "after" column.
 - Neither script holds its own pattern for `session` or `name`.
-- Under open call A, no row of `kind` shapes gets a different verdict from the two scripts.
+- No row of `kind` shapes gets a different verdict from the two scripts.
 
 ## Risks
 
@@ -98,7 +97,7 @@ The `kind: agent` test depends on the open call below. Under A, both scripts tak
 
 ## Open calls
 
-- Does the `kind: agent` test move into this card? **A (recommended):** fold it in here; the done-when "same verdict" cannot hold without it. **B:** move it into the `by_kind` card, which builds first. **C:** a card of its own.
+- ~~Does the `kind: agent` test move into this card? **A (recommended):** fold it in here; the done-when "same verdict" cannot hold without it. **B:** move it into the `by_kind` card, which builds first. **C:** a card of its own.~~ **ruled 2026-12-05: A, fold it in here; both scripts take the value from `by_kind`.**
 
 ## Recommendation
 
