@@ -18,6 +18,7 @@
 # `cp -R "$SK" <dest>` makes <dest> a copy of skills/; a variable or `$(...)` inside a path is `*`; a directory is every file under it;
 # all of skills/ (bare `$SK`, `$SK/$n`) is a sweep, not a read. The functions of smoke.sh: bash sources its definitions (the text
 # before SECTIONS=) and lists them; a sec_ function ends at the last `}` in column 0 before the next top-level function.
+# Limit: the check reads paths as text; a path built another way is not seen. Held by the full run on main and at release.
 # exit: 0 printed / map clean, 1 gaps or a git error, 2 usage
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -115,6 +116,8 @@ def refs(text, vals, aliases):
         for p in expand(m.group(1), m.group(2) or "", vals):
             p = re.sub(r'\$\{[^}]*\}?|\$\w+|\$$', "*", p).rstrip('\\"\',.:/')
             if p not in ("", "skills", "skills/*", "*"): pats.add(p)
+    for m in re.finditer(r'(?<![\w.-])([a-z-]+/(?:(?:scripts|templates|references)/[A-Za-z0-9_.-]+|SKILL\.md))', text):
+        if os.path.isfile(os.path.join(root, "skills", m.group(1))): pats.add("skills/" + m.group(1))   # a literal word, wherever it sits
     return pats
 
 JOIN = re.compile(r'"\s*,\s*"')   # os.path.join("a", "b") reads as "a/b"
@@ -278,8 +281,8 @@ skills/discovery/templates/record.md                      braces cite_as compact
 skills/discovery/templates/ruling.md                      braces cite_as compact_form discovery filing_defaults founding label_kinds lane_actors lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature usage_guard watch
 skills/discovery/templates/topic-card.md                  braces cite_as compact_form discovery filing_defaults founding label_kinds lane_actors lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature usage_guard watch
 skills/heal/SKILL.md                                      founding label_kinds lane_actors merge signature usage_guard watch
-skills/heal/references/descriptors.md                     founding heal_descriptors label_kinds lane_actors lint_ask merge signature usage_guard watch
-skills/heal/scripts/heal-descriptors.py                   heal_descriptors label_kinds lane_actors lint_ask signature usage_guard
+skills/heal/references/descriptors.md                     braces founding heal_descriptors label_kinds lane_actors lint_ask merge signature usage_guard watch
+skills/heal/scripts/heal-descriptors.py                   braces heal_descriptors label_kinds lane_actors lint_ask signature usage_guard
 skills/import/SKILL.md                                    founding label_kinds lane_actors merge signature usage_guard watch
 skills/import/references/mapping.md                       founding label_kinds lane_actors merge signature usage_guard watch
 skills/import/scripts/obsidian-kanban-to-lanework-csv.py  import label_kinds signature usage_guard
@@ -297,8 +300,8 @@ skills/lanework/scripts/heal-board.py                     full
 skills/lanework/scripts/lease.sh                          arm_pass board_writes braces cite_as commit_board compact_form discovery filing_defaults founding headers label_kinds lane_actors lease lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature start_card usage_guard watch
 skills/lanework/scripts/read-board.sh                     arm_pass cite_as founding label_kinds lease signature usage_guard
 skills/lanework/scripts/sign-board.py                     full
-skills/lanework/templates/datapoint-lanes.md              founding heal_descriptors label_kinds lane_actors lint_ask signature usage_guard
-skills/lanework/templates/design-loop-lanes.md            founding heal_descriptors label_kinds lane_actors lint_ask signature usage_guard
+skills/lanework/templates/datapoint-lanes.md              braces founding heal_descriptors label_kinds lane_actors lint_ask signature usage_guard
+skills/lanework/templates/design-loop-lanes.md            braces founding heal_descriptors label_kinds lane_actors lint_ask signature usage_guard
 skills/lanework/templates/index.md                        founding label_kinds lane_actors signature
 skills/lanework/templates/label-kinds.md                  full
 skills/lanework/templates/pipeline-index.md               arm_pass board_writes braces compact_form discovery founding headers heal_board heal_descriptors label_kinds lane_actors lease lint_ask lint_leases lint_stamps lint_waiting merge migrate post_comment signature start_card usage_guard watch

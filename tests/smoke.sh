@@ -368,9 +368,11 @@ SC="$T/scope"; mkdir -p "$SC"
 sed -E 's#^(skills/work/scripts/move-card\.sh[[:space:]].*) start_card#\1#' "$ROOT/tests/scope.sh" > "$SC/drop.sh"
 grep -vE '^skills/lanework/scripts/found-board\.sh[[:space:]]' "$ROOT/tests/scope.sh" > "$SC/norow.sh"
 sed -E 's#^(skills/plan/templates/lanes\.md[[:space:]].*) plan #\1 #' "$ROOT/tests/scope.sh" > "$SC/named.sh"   # a template a script names
-! cmp -s "$SC/drop.sh" "$ROOT/tests/scope.sh" && ! cmp -s "$SC/norow.sh" "$ROOT/tests/scope.sh" && ! cmp -s "$SC/named.sh" "$ROOT/tests/scope.sh" || { echo "scope map control: a row to drop is gone"; exit 1; }
+sed -E 's#^(skills/heal/scripts/heal-descriptors\.py[[:space:]]+)braces #\1#' "$ROOT/tests/scope.sh" > "$SC/braces.sh"   # a literal path word in braces
+! cmp -s "$SC/drop.sh" "$ROOT/tests/scope.sh" && ! cmp -s "$SC/norow.sh" "$ROOT/tests/scope.sh" && ! cmp -s "$SC/named.sh" "$ROOT/tests/scope.sh" && ! cmp -s "$SC/braces.sh" "$ROOT/tests/scope.sh" || { echo "scope map control: a row to drop is gone"; exit 1; }
 for c in "drop:skills/work/scripts/move-card.sh: row lacks start_card" "norow:skills/lanework/scripts/found-board.sh: a script no row matches" \
-  "named:skills/plan/templates/lanes.md: row lacks plan, a section of skills/plan/scripts/found-plan-board.sh, which names it"; do
+  "named:skills/plan/templates/lanes.md: row lacks plan, a section of skills/plan/scripts/found-plan-board.sh, which names it" \
+  "braces:skills/heal/scripts/heal-descriptors.py: row lacks braces, which runs or reads it"; do
   rc=0; out=$("$ROOT/tests/scope.sh" --check "$SC/${c%%:*}.sh" 2>&1) || rc=$?
   [ "$rc" = 1 ] && grep -qF "scope: ${c#*:}" <<<"$out" || { echo "scope --check on a map with a gap (${c%%:*}): want exit 1 naming '${c#*:}' (rc $rc): $out"; exit 1; }
 done
