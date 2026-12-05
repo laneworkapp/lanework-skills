@@ -5,7 +5,8 @@ title: "Stop running the full smoke suite on every card: one run at a time, scop
 order: 15360
 labels: [{text: "repo", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-05T16:25:31Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
-modified: {at: 2026-12-05T16:25:31Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
+waiting: {for: anyone, since: 2026-12-05T16:25:47Z, comment: 4b03a82d-9b08-4335-b3dd-807add84bc57}
+modified: {at: 2026-12-05T16:25:49Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
 ---
 Every card runs the whole of `tests/smoke.sh` before it lands. The suite has 34 named sections and `--only` already runs any of them alone, but nothing says when a partial run is enough, and nothing stops two full runs overlapping.
 
