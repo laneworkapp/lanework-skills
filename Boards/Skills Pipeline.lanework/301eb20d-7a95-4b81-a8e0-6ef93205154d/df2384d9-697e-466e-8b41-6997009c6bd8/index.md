@@ -2,11 +2,10 @@
 schema: 1
 kind: card
 title: "The stderr notes in move-card and label-card land on stdout when stderr is a broken pipe"
-order: 15360
+order: 4096
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T14:58:10Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-waiting: {for: anyone, since: 2026-12-05T12:36:17Z, comment: a7b4ed73-53d3-49e6-93c1-54830acfaba1}
-modified: {at: 2026-12-05T12:36:18Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-05T12:37:11Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 The stderr notes in `move-card.sh` and `label-card.sh` stop changing what the scripts print on stdout, what they exit with and what they write, whatever state stderr is in.
 
@@ -97,7 +96,7 @@ Build: a small fix, measured in both directions, with one function for the const
 
 ## Open calls
 
-- Scope. **A (recommended)**: route all seven notes in the two scripts through the function. **B**: fix only the three guarded notes here, and file the four bare ones as their own card in Issues.
+- ~~Scope. **A (recommended)**: route all seven notes in the two scripts through the function. **B**: fix only the three guarded notes here, and file the four bare ones as their own card in Issues.~~ **ruled 2026-12-05: A, fix all seven notes in this card.**
 
 ## Source
 
