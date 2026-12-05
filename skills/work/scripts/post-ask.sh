@@ -23,7 +23,7 @@
 # Exit 1, nothing written: two or more --for on a board whose guide line is below lib.sh WAITING_LIST_GUIDE or has no readable number (older builds
 # read a list as no one and never clear it: ask one handle, or anyone; lib.sh guide_gate), not a board, not a lowercase uuid, a card that starts with a UTF-8 byte-order mark (lib.sh bom_free; a marked comment is read through), a card with a carriage return anywhere,
 # body included (lib.sh cr_free), a card whose first line is not exactly `---` (no frontmatter), a card whose closing fence (the first later
-# line reading `---`, trailing blanks aside) is missing or not exactly `---`, the key refused (reason codes on stdout) or the comment failing lint-ask.sh,
+# line that starts with `---`) is missing or not exactly `---`, the key refused (reason codes on stdout) or the comment failing lint-ask.sh,
 # the newest comment over 30 s ahead of the clock, post-comment.sh refused. Exit 3, nothing
 # written but the Lease lost record: post-comment.sh found this session's lease on the card lost
 # (lanework/references/writes.md § Lease); `waiting` untouched. Exit 1 after the ask landed: the card
@@ -71,10 +71,10 @@ card() {
 CARD=$(card)
 bom_free "$CARD/index.md" || exit 1   # `waiting` is written to the card: a marked card is refused before anything lands (lib.sh bom_free)
 # nor may a card the restamp cannot rewrite get an ask: a CR anywhere (lib.sh cr_free), line 1 not `---`, then the closing fence, which is
-# the first later line reading `---` (trailing blanks allowed here, as the validator reads it) and must be exactly `---` for the restamp
+# the first later line that starts with `---`, whatever follows, and must be exactly `---`: the restamp ends the frontmatter at no other
 cr_free "$CARD/index.md" || exit 1
 [ "$(head -1 "$CARD/index.md")" = "---" ] || { echo "post-ask.sh: $CARD/index.md has no frontmatter; nothing written" >&2; exit 1; }
-LC_ALL=C awk 'NR > 1 && /^---[ \t]*$/ { ok = ($0 == "---"); exit } END { exit !ok }' "$CARD/index.md" || { echo "post-ask.sh: $CARD/index.md: the closing frontmatter fence is missing or not exactly ---; nothing written" >&2; exit 1; }
+LC_ALL=C awk 'NR > 1 && /^---/ { ok = ($0 == "---"); exit } END { exit !ok }' "$CARD/index.md" || { echo "post-ask.sh: $CARD/index.md: the closing frontmatter fence is missing or not exactly ---; nothing written" >&2; exit 1; }
 
 KA=(); for h in "${FORS[@]}"; do KA+=(--for "$h"); done
 for o in ${OPTS[@]+"${OPTS[@]}"}; do KA+=(--option "$o"); done
