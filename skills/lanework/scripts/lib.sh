@@ -360,6 +360,11 @@ sign_board() {
   else python3 -I "$LIB_DIR/sign-board.py" "$1" >/dev/null 2>&1 || true; fi
 }
 
+# side_note <text>: one stderr line that never changes the exit or stdout. Both parts are needed: trap '' PIPE keeps a broken pipe
+# from killing the shell; exec ... || exit 0 keeps the text off stdout when stderr is closed or unwritable (bash 3.2 keeps a failed
+# write buffered and flushes it to the subshell's stdout). A `{ ...; } 2>/dev/null` around it would send the note to /dev/null.
+side_note() { ( trap '' PIPE; exec 1>&2 || exit 0; echo "$1" ) || true; }
+
 uuid() { uuidgen | tr 'A-Z' 'a-z'; }
 now_utc() { date -u ${1:+-v+${1}S} +%FT%TZ; }   # now_utc [seconds-ahead]
 

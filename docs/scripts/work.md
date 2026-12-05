@@ -185,6 +185,7 @@ label-card.sh <board> <card-index-or-dir> <label>... \
 - A `single` kind allows one value on a card. The script never overwrites the owner's value, so it refuses instead.
 - If the board has no `.schema/bin/lanework-validate.py`, the card is not checked and a note is printed.
 - If `lease.sh` is missing, a note is printed and the lease check is skipped. A session that never held the lease is let through.
+- A `note:` line that cannot be written (standard error closed, or a pipe whose reader has gone) is dropped. It changes neither the output nor the exit code.
 - The check for a changed card happens just before the write. A very small gap remains, and no lock is shared with the app or other writers.
 
 ## `lint-ask.sh`
@@ -370,6 +371,7 @@ move-card.sh <board> <card-uuid-or-prefix> <lane-title> \
 - A lease is never released here. If `lease.sh` is missing, a note is printed and the check is skipped.
 - When a session id is set, the session never held a lease on the card, and the destination is a working lane (`Active` or `Working`), the move still happens, but a note says the card went in unstaked and points to `start-card.sh`.
 - A deprecated-key warning the card already carried before the move is left as written, with a note that names `lanework/scripts/heal-board.py`, and the exit is still `0`.
+- A `note:` line that cannot be written (standard error closed, or a pipe whose reader has gone) is dropped. It changes neither the output nor the exit code.
 
 ## `post-ask.sh`
 

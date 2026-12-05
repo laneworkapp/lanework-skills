@@ -242,6 +242,7 @@ A library of shell helpers that the other scripts load with `. lib.sh`. It is so
 | `priority_of` | `<card index.md>` | The `<text>` and `<rank>` of one card's priority, tab-separated, or nothing when it has none. For a whole board, call `priorities_of` once instead. |
 | `deprecated_new` | `<before> <after>` | The `DEPRECATED` lines in the validator output `<after>` that `<before>` lacks, so a write script fails only on what it added. |
 | `sign_board` | `<board>` | Runs `sign-board.py` on the board. Call it once, after the write has landed. It never fails its caller and prints nothing. It returns at once on a board with no `.gitignore`. |
+| `side_note` | `<text>` | Prints one line on standard error. A line that cannot be written is dropped and changes neither the output nor the exit. |
 
 - `LEASE_LOST_PREFIX` holds the fixed opening text of the "Lease lost" record.
 - `SHOW_NAME_AWK` holds `show_name` as an awk function, for splicing in front of an awk program.

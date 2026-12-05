@@ -3914,6 +3914,11 @@ r8=0; O8=$(AS S-st "$SMC" "$SB" "$M8" Active --model smoke 2>&-) || r8=$?
 [ "$r7" = 0 ] && [ "$r8" = 0 ] && [ "$O7" = "$(dirname "$(scf "$M7")")" ] && [ "$O8" = "$(dirname "$(scf "$M8")")" ] && [ "$(sclane "$M7")" = Active ] \
   || { echo "12: stderr closed: never-held rc $r7 stdout '$O7', held rc $r8 stdout '$O8'"; exit 1; }
 ok "move-card.sh with stderr closed: a never-held move into Active exits 0 with its new path on stdout, as a held move does"
+# 12b. the move note with stderr a pipe whose reader has gone (fd 9): stdout the new path alone
+M9=$(scard Approved "Note, dead pipe"); rm -f "$T/sc-fifo"; mkfifo "$T/sc-fifo"; exec 8<>"$T/sc-fifo" 9>"$T/sc-fifo" 8>&-
+r9=0; O9=$(AS S-st "$SMC" "$SB" "$M9" Active --model smoke 2>&9) || r9=$?; exec 9>&-
+[ "$r9" = 0 ] && [ "$O9" = "$(dirname "$(scf "$M9")")" ] && [ "$(sclane "$M9")" = Active ] || { echo "12b: stderr a dead pipe: rc $r9 stdout '$O9'"; exit 1; }
+ok "move-card.sh with stderr a pipe with no reader: a never-held move into Active exits 0 with its new path alone on stdout"
 
 # 13-16 on a staged copy of the skills: move-card.sh and post-comment.sh behind stand-ins that, on a marker in SG, hold the first call
 # until SG/go (marking SG/in-<name>), or make a named folder read-only and fail. scbg starts start-card.sh from the copy in the
@@ -5234,6 +5239,45 @@ rc=0; rko=$("$SK/work/scripts/label-card.sh" "$RKB" "$RKI/$RK6" closed --model s
 rc=0; rko=$("$SK/work/scripts/move-card.sh" "$RKB" "$RK7" Active --model smoke 2>&-) || rc=$?
 [ "$rc" -eq 0 ] && [ "$rko" = "$RKA/$RK7" ] && [ -f "$RKA/$RK7/index.md" ] && [ ! -e "$RKI/$RK7" ] || { echo "move-card.sh on a retired-key card with stderr closed: want exit 0, the new path, the card in Active (rc $rc, out '$rko')"; exit 1; }
 ok "move-card.sh and label-card.sh on a retired-key card with stderr closed: exit 0, the new path on stdout, the move and the label landed (the note never changes the exit)"
+# a note that cannot be written (lib.sh side_note): stderr a pipe whose reader has gone (fd 9: a FIFO, its read end closed), or closed:
+# stdout the card path alone, exit 0, the write landed. Every failing run is listed before the section stops
+rm -f "$T/sn-fifo"; mkfifo "$T/sn-fifo"; exec 8<>"$T/sn-fifo" 9>"$T/sn-fifo" 8>&-
+SNF=""; SNS="$T/sn-skills"; rm -rf "$SNS"; cp -R "$SK" "$SNS"; rm "$SNS/lanework/scripts/lease.sh"
+SNB="$T/sn-noval.lanework"; bom_pipeline "$SNB"; [ ! -e "$SNB/.schema" ] || { echo "fixture: sn-noval has a .schema"; exit 1; }
+sncard() { bfirst "$SK/work/scripts/file-card.sh" "$1" Ideas "$2" --body "$T/bom-body.md" --model smoke 2>/dev/null; }
+# sn_run <dead|closed|open> <move|label> <skills> <board> <card uuid>: the script (move: into Shaping; label: adds "noted") with that stderr
+# and a session id only on the copy without lease.sh; SNRC its exit, SNO its stdout, SNL 1 when the write landed
+sn_run() { local m=$1 w=$2 k=$3 b=$4 c=$5 d cmd sess=()
+  d=$(dirname "$(ls "$b"/*/"$c"/index.md)"); [ "$k" = "$SK" ] || sess=(CLAUDE_CODE_SESSION_ID=S-sn)
+  if [ "$w" = move ]; then cmd=("$k/work/scripts/move-card.sh" "$b" "$c" Shaping); else cmd=("$k/work/scripts/label-card.sh" "$b" "$d" noted); fi
+  SNRC=0
+  case $m in
+    dead)   SNO=$(env ${sess[@]+"${sess[@]}"} "${cmd[@]}" --model smoke 2>&9) || SNRC=$? ;;
+    closed) SNO=$(env ${sess[@]+"${sess[@]}"} "${cmd[@]}" --model smoke 2>&-) || SNRC=$? ;;
+    open)   SNO=$(env ${sess[@]+"${sess[@]}"} "${cmd[@]}" --model smoke 2>"$T/sn-err") || SNRC=$? ;;
+  esac
+  SNL=0; SNP=$(dirname "$(ls "$b"/*/"$c"/index.md)")
+  if [ "$w" = move ]; then [ "$SNP" != "$(lanedir "$b" Shaping)/$c" ] || SNL=1; else ! grep -q noted "$SNP/index.md" || SNL=1; fi; }
+sn_want() { { [ "$SNRC" = 0 ] && [ "$SNO" = "$SNP" ] && [ "$SNL" = 1 ]; } || SNF="$SNF$1: exit $SNRC, landed $SNL, stdout: $SNO"$'\n'; }
+n=0
+for w in move label; do
+  n=$((n+1)); c=abcd0000-0000-4000-8000-0000000000d$n; rk_card $c; sn_run dead $w "$SK" "$RKB" $c; sn_want "$w, retired-key note, dead pipe"
+  for m in dead closed; do
+    sn_run $m $w "$SK" "$SNB" "$(sncard "$SNB" "noval $w $m")"; sn_want "$w, no-validator note, $m"
+    sn_run $m $w "$SNS" "$RKB" "$(sncard "$RKB" "nolease $w $m")"; sn_want "$w, no-lease.sh note, $m"
+  done
+done
+exec 9>&-
+[ -z "$SNF" ] || { echo "a note that could not be written changed stdout, the exit or the write:"; printf '%s' "$SNF"; exit 1; }
+ok "move-card.sh and label-card.sh with stderr a pipe with no reader (retired-key, no-validator and no-lease.sh notes) or closed (no-validator, no-lease.sh): stdout the path alone, exit 0, the write landed"
+for w in move label; do
+  sn_run open $w "$SK" "$SNB" "$(sncard "$SNB" "noval $w open")"; sn_want "$w, no-validator note, open"
+  [ "$(cat "$T/sn-err")" = "$w-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated" ] || SNF="$SNF$w, no-validator note not on stderr: $(cat "$T/sn-err")"$'\n'
+  sn_run open $w "$SNS" "$RKB" "$(sncard "$RKB" "nolease $w open")"; sn_want "$w, no-lease.sh note, open"
+  [ "$(cat "$T/sn-err")" = "$w-card.sh: note: no lanework/scripts/lease.sh beside work; the lease is not checked" ] || SNF="$SNF$w, no-lease.sh note not on stderr: $(cat "$T/sn-err")"$'\n'
+done
+[ -z "$SNF" ] || { echo "the notes with stderr open:"; printf '%s' "$SNF"; exit 1; }
+ok "move-card.sh and label-card.sh with stderr open: the no-validator and no-lease.sh notes on stderr, text unchanged"
 }
 
 sec_commit_board() {

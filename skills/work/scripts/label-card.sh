@@ -50,7 +50,7 @@ CID=$(basename "$(dirname "$F")")
 
 LEASE="$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lease.sh"
 if [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] && [ ! -f "$LEASE" ]; then
-  echo "label-card.sh: note: no lanework/scripts/lease.sh beside work; the lease is not checked" >&2
+  side_note "label-card.sh: note: no lanework/scripts/lease.sh beside work; the lease is not checked"
 elif [ -n "${CLAUDE_CODE_SESSION_ID:-}" ]; then
   rc=0; "$LEASE" check "$BOARD" "$CID" --model "$MODEL" --name "$NAME" >/dev/null || rc=$?
   case $rc in
@@ -81,9 +81,9 @@ if [ -f "$VAL" ]; then
   cp "$STAGE/index.md" "$VB/lane/$CID/index.md"; rc=0; OUT=$(python3 -I "$VAL" --schema "$BOARD/.schema" "$VB/lane/$CID/index.md" 2>&1) || rc=$?
   NEW=$(deprecated_new "$BEFORE" "$OUT")
   if [ "$rc" -ne 0 ] || [ -n "$NEW" ]; then printf '%s\n' "$OUT" >&2; echo "label-card.sh: the staged card fails the board's validator; nothing written" >&2; exit 1; fi
-  ! grep -q '^DEPRECATED ' <<<"$OUT" || ( trap '' PIPE; echo "label-card.sh: note: ${CID:0:8} carries DEPRECATED keys it already had, left as written; heal apart with lanework/scripts/heal-board.py" >&2 ) || true   # the note never changes the exit
+  ! grep -q '^DEPRECATED ' <<<"$OUT" || side_note "label-card.sh: note: ${CID:0:8} carries DEPRECATED keys it already had, left as written; heal apart with lanework/scripts/heal-board.py"
 else
-  echo "label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated" >&2
+  side_note "label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated"
 fi
 
 if [ -n "${LABEL_CARD_TEST_HOLD:-}" ]; then   # tests only: say "held", wait for "release"

@@ -97,7 +97,7 @@ fi
 
 LEASE="$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lease.sh"; UNSTAKED=""
 if [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] && [ ! -f "$LEASE" ]; then
-  echo "move-card.sh: note: no lanework/scripts/lease.sh beside work; the lease is not checked" >&2
+  side_note "move-card.sh: note: no lanework/scripts/lease.sh beside work; the lease is not checked"
 elif [ -n "${CLAUDE_CODE_SESSION_ID:-}" ]; then
   rc=0; "$LEASE" check "$BOARD" "$CID" --model "$MODEL" --name "$NAME" >/dev/null || rc=$?
   case $rc in
@@ -138,16 +138,15 @@ if [ -n "$COMMENT" ]; then
 fi
 mv "$STAGE/index.md" "$CARD/index.md"
 mv "$CARD" "$DEST/$CID"
-# the note never changes the exit or stdout: a subshell ignoring SIGPIPE, its failure ignored, so a closed or broken stderr costs only
-# the note (a `{ ...; } 2>/dev/null` around it would send the note itself to /dev/null)
-[ -z "$UNSTAKED" ] || ( trap '' PIPE; echo "move-card.sh: note: ${CID:0:8} went into $LANE_TITLE unstaked: this session holds no lease on it (never-held); start a card with work/scripts/start-card.sh" >&2 ) || true
+# side_note (lib.sh): a note that cannot be written is dropped, exit and stdout unchanged
+[ -z "$UNSTAKED" ] || side_note "move-card.sh: note: ${CID:0:8} went into $LANE_TITLE unstaked: this session holds no lease on it (never-held); start a card with work/scripts/start-card.sh"
 if [ -f "$VAL" ]; then
   rc=0; OUT=$(python3 -I "$VAL" "$DEST/$CID/index.md" 2>&1) || rc=$?
   NEW=$(deprecated_new "$BEFORE" "$OUT")
   if [ "$rc" -ne 0 ] || [ -n "$NEW" ]; then printf '%s\n' "$OUT" >&2; echo "move-card.sh: the card fails the board's validator: $DEST/$CID" >&2; exit 1; fi
-  ! grep -q '^DEPRECATED ' <<<"$OUT" || ( trap '' PIPE; echo "move-card.sh: note: ${CID:0:8} carries DEPRECATED keys it already had, left as written; heal apart with lanework/scripts/heal-board.py" >&2 ) || true   # the note never changes the exit
+  ! grep -q '^DEPRECATED ' <<<"$OUT" || side_note "move-card.sh: note: ${CID:0:8} carries DEPRECATED keys it already had, left as written; heal apart with lanework/scripts/heal-board.py"
 else
-  echo "move-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated" >&2
+  side_note "move-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated"
 fi
 sign_board "$BOARD"
 printf '%s\n' "$DEST/$CID"
