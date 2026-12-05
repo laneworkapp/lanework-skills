@@ -1419,6 +1419,32 @@ for L in $BOM_LOCALES; do
     || { echo "settle-question.sh with a marked keyed ask ($L): want exit 1, no owner answer, nothing written (rc $rc)"; cat "$T/bom-err"; exit 1; }
 done
 ok "settle-question.sh reads a keyed ask comment through a byte-order mark at the gate: no owner answer, nothing written (C and UTF-8)"
+# settle-question.sh refuses a CR in the card it would rewrite, at both of its card checks
+CRD="$T/crlf-discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$CRD" --model smoke >/dev/null; mkguide "$CRD" 130
+CRQ=$("$SK/discovery/scripts/file-question.sh" "$CRD" "Pricing" --round 1 --body "$T/q1.md" --model smoke 2>/dev/null | head -1 | sed 's#.*/##' || true)
+CRA=$(basename "$(dirname "$(ls -d "$CRD"/*/"$CRQ")")")
+crlf() { perl -pi -e 's/\n/\r\n/' "$@"; }
+crs() { "${2:-$SK}/discovery/scripts/settle-question.sh" "$1" "$CRQ" --ruling "$T/r1.md" --record "$T/rec.md" --model smoke >/dev/null 2>"$T/cr-err"; }
+for lanes in lf crlf; do
+  V="$T/crlf-settle-$lanes.lanework"; cp -R "$CRD" "$V"; crlf "$V/$CRA/$CRQ/index.md"
+  [ $lanes = lf ] || crlf "$V/index.md" "$V"/*/index.md
+  s0=$(sum "$V"); rc=0; crs "$V" || rc=$?
+  { [ "$rc" = 1 ] && grep -q 'carriage return' "$T/cr-err" && grep -qF "$CRQ" "$T/cr-err" && [ "$(sum "$V")" = "$s0" ]; } \
+    || { echo "settle-question.sh on a CRLF card (lanes $lanes): want exit 1 naming it, every file byte-identical (rc $rc)"; cat "$T/cr-err"; exit 1; }
+done
+ok "settle-question.sh on a CRLF card, with LF and with CRLF lanes: exit 1 naming the file, every file byte-identical"
+# the card turns CRLF while the run is under way (a stand-in for the lint rewrites it): the check just before the write refuses it
+SKCR="$T/skills-crlf-lint"; cp -R "$SK" "$SKCR"; V="$T/crlf-settle-late.lanework"; cp -R "$CRD" "$V"
+printf '#!/bin/bash\nperl -pi -e '"'"'s/\\n/\\r\\n/'"'"' "%s"\n' "$V/$CRA/$CRQ/index.md" > "$SKCR/work/scripts/lint-waiting-clears.sh"
+cp "$V/$CRA/$CRQ/index.md" "$T/cr-late"; crlf "$T/cr-late"; rc=0; crs "$V" "$SKCR" || rc=$?
+{ [ "$rc" = 1 ] && grep -q 'carriage return' "$T/cr-err" && cmp -s "$V/$CRA/$CRQ/index.md" "$T/cr-late"; } \
+  || { echo "settle-question.sh, a card turned CRLF mid-run: want exit 1 and the card unmoved, as it was left (rc $rc)"; cat "$T/cr-err"; exit 1; }
+ok "settle-question.sh checks the card for a CR again just before the write: a card turned CRLF mid-run is neither written nor moved"
+V="$T/crlf-settle-lanes.lanework"; cp -R "$CRD" "$V"; crlf "$V/index.md" "$V"/*/index.md; s0=$(cat "$V/index.md" "$V"/*/index.md | shasum); rc=0; crs "$V" || rc=$?
+CRF=$(ls "$V"/*/"$CRQ"/index.md)
+{ [ "$rc" = 0 ] && grep -q '^## Ruling' "$CRF" && ! grep -q $'\r' "$CRF" && [ "$(cat "$V/index.md" "$V"/*/index.md | shasum)" = "$s0" ]; } \
+  || { echo "settle-question.sh, an LF card on CRLF lanes: want it settled with no CR, lanes untouched (rc $rc)"; cat "$T/cr-err"; exit 1; }
+ok "settle-question.sh with an LF card on a CRLF board index and CRLF lanes settles it, writes no CR and leaves the CRLF files byte-identical"
 }
 
 sec_plan() {
@@ -1692,6 +1718,26 @@ done
 out=$(BRS C "$BPP" 2>/dev/null) && grep -q '^unblocked ' <<<"$out" && ! grep -q '^claimed:' "$(ls "$BPP"/*/"$BT1"/index.md)" \
   || { echo "resolve-ticket.sh unmarked: want it resolved and the second ticket unblocked: $out"; exit 1; }
 ok "claim-ticket.sh and resolve-ticket.sh refuse a ticket that starts with a byte-order mark (the one resolved, or one it would unblock) by name, nothing written (C and UTF-8); unmarked, the resolve lands"
+# resolve-ticket.sh refuses a CR in any index.md it would rewrite (the ticket, a Blocked ticket it would unblock), before the first write
+CRP="$T/crlf-plan.lanework"; "$PS/found-plan-board.sh" "$CRP" --model smoke >/dev/null; mkguide "$CRP" 116; printf 'Do it.\n' > "$T/cr-t.md"; printf '**2026-10-10**: Done.\n' > "$T/cr-res.md"
+CP1=$(bfirst "$PS/file-ticket.sh" "$CRP" "First" --type task --body "$T/cr-t.md" --model smoke)
+CP2=$(bfirst "$PS/file-ticket.sh" "$CRP" "Second" --type task --body "$T/cr-t.md" --depends "lanework://$(sed -n 's/^id: //p' "$CRP/index.md")/$CP1" --model smoke)
+mv "$(ls -d "$CRP"/*/"$CP1")" "$(dirname "$(lane_of "$CRP" Working)")/"
+CPW=$(basename "$(dirname "$(lane_of "$CRP" Working)")"); CPB=$(basename "$(dirname "$(lane_of "$CRP" Blocked)")")
+crlf() { perl -pi -e 's/\n/\r\n/' "$@"; }
+for who in "$CP1" "$CP2"; do for lanes in lf crlf; do
+  V="$T/crlf-plan-${who:0:8}-$lanes.lanework"; cp -R "$CRP" "$V"; crlf "$V"/*/"$who"/index.md
+  [ $lanes = lf ] || crlf "$V/index.md" "$V"/*/index.md
+  s0=$(sum "$V"); cp "$V/$CPW/$CP1/index.md" "$T/cr-ticket.before"; rc=0; "$PS/resolve-ticket.sh" "$V" "$CP1" --resolution "$T/cr-res.md" --model smoke >/dev/null 2>"$T/cr-err" || rc=$?
+  { [ "$rc" = 1 ] && grep -q 'carriage return' "$T/cr-err" && grep -qF "$who" "$T/cr-err" && [ "$(sum "$V")" = "$s0" ] && cmp -s "$V/$CPW/$CP1/index.md" "$T/cr-ticket.before" && [ -f "$V/$CPB/$CP2/index.md" ]; } \
+    || { echo "resolve-ticket.sh, CR in ${who:0:8} (lanes $lanes): want exit 1 naming it, every file byte-identical (rc $rc)"; cat "$T/cr-err"; exit 1; }
+done; done
+ok "resolve-ticket.sh on a CRLF ticket, and on an LF ticket with a CRLF Blocked ticket it would unblock, with LF and with CRLF lanes: exit 1 naming the file, every file byte-identical, both tickets where they were"
+V="$T/crlf-plan-lanes.lanework"; cp -R "$CRP" "$V"; crlf "$V/index.md" "$V"/*/index.md; s0=$(cat "$V/index.md" "$V"/*/index.md | shasum)
+rc=0; out=$("$PS/resolve-ticket.sh" "$V" "$CP1" --resolution "$T/cr-res.md" --model smoke 2>"$T/cr-err") || rc=$?
+{ [ "$rc" = 0 ] && grep -q '^unblocked ' <<<"$out" && [ -z "$(grep -l $'\r' "$V"/*/*/index.md || true)" ] && [ "$(cat "$V/index.md" "$V"/*/index.md | shasum)" = "$s0" ]; } \
+  || { echo "resolve-ticket.sh, LF tickets on CRLF lanes: want it resolved and unblocked, no CR in a ticket, lanes untouched (rc $rc): $out"; cat "$T/cr-err"; exit 1; }
+ok "resolve-ticket.sh with LF tickets on a CRLF board index and CRLF lanes resolves and unblocks, writes no CR into a ticket and leaves the CRLF files byte-identical"
 }
 
 sec_braces() {
@@ -3423,7 +3469,7 @@ RLN=$("$RBS" "$RLB" | grep -E "  \[${RL5:0:8}\]\$" | sed -E 's/^ +[0-9.]+ +//; s
 [ "$RLN" = "7: 2027" ] && [ "$RLP" = 2027 ] || { echo "non-string last title and cite-as: read-board.sh [$RLN] (want '7: 2027'), arm-pass.sh [$RLP] (want 2027)"; exit 1; }
 ok "read-board.sh and arm-pass.sh: a card whose last title and last cite-as are numbers print the last title (2027), read-board.sh with the last cite-as (7)"
 # coverage for arm-pass.sh's other two order reads: a lane written with two order lines sorts by the last in both scripts; two Approved cards whose duplicated order flips the pick
-RLAL=$(dirname "$(lane_of "$RLB" Approved)"); perl -pi -e 's/^order: 4096$/order: 9000\norder: 100/' "$RLAL/index.md"
+RLAL=$(dirname "$(lane_of "$RLB" Approved)"); perl -pi -e 's/^order: .*/order: 9000\norder: 100/' "$RLAL/index.md"
 rlcard "$RLAL/a1b00001-0000-4000-8000-000000000001" $'title: P1\norder: 1\norder: 100'; rlcard "$RLAL/a1b00002-0000-4000-8000-000000000002" $'title: P2\norder: 50'
 validate "$RLB" >/dev/null || { echo "the duplicate lane and pick fixture does not validate"; exit 1; }
 RLL=$("$RBS" "$RLB" | grep '^== ' | sed -E 's/ \(order.*//; s/^== //' | tr '\n' '|'); RLX=$("$SK/watch/scripts/arm-pass.sh" "$RLB" | awk -F'\t' '$1 == "arm" { printf "%s/%s|", $4, $5 }')
@@ -3766,6 +3812,41 @@ for loc in en_US.UTF-8 C; do
 done
 rm -rf "${AKL:?}/$AKB"
 ok "arm-pass.sh (lib.sh by_kind), under LC_ALL=C and en_US.UTF-8, a non-UTF-8 byte in an earlier lane's comment body or session stops nothing (exit 0, the later unmarked row): block-form kind: human # me and human<tab># me, a v2: key after kind (name before or after), a no-break space in the quotes, a leading ideographic and a trailing narrow no-break space are the owner's (comment, no unmarked), as are a quoted or dotted next key, a quoted kind key and subkind before kind; human#me, half a no-break space, kind:human with no blank (flow and block) and kind: human x:y are not (unmarked)"
+# one line-end and key rule in lib.sh fm_value, fm_last, fm_title and read-board.sh: a CR before a LF dropped, blanks before the colon, a key in quotes
+CRB="$T/Readers Pipeline.lanework"; "$SK/lanework/scripts/found-board.sh" "$CRB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Readers --var verified=make --model smoke >/dev/null
+CRS=$(dirname "$(lane_of "$CRB" Shaping)")
+crcard() { mkdir -p "$CRS/$1"; printf -- '---\nschema: 1\nkind: card\n%s\ncreated:  {at: 2026-10-01T00:00:00Z}\nmodified: {at: 2026-10-01T00:00:00Z}\n---\nBody.\n' "$2" > "$CRS/$1/index.md"; }
+CR1=c2000001-0000-4000-8000-000000000001; CR2=c2000002-0000-4000-8000-000000000002; CR3=c2000003-0000-4000-8000-000000000003; CR4=c2000004-0000-4000-8000-000000000004; CR5=c2000005-0000-4000-8000-000000000005
+crcard $CR1 $'title: Crlf\norder: 500\norder: 100'; perl -pi -e 's/\n/\r\n/' "$CRS/$CR1/index.md"
+crcard $CR2 $'title: A\ntitle : B\norder: 200'; crcard $CR3 $'title: Spaced order\norder : 30'
+crcard $CR4 $'"title": Quoted\n"order": 40'; crcard $CR5 $'\'title\': Single\n\'order\': 60'
+validate "$CRB" >/dev/null || { echo "the readers fixture board does not validate"; exit 1; }
+# crsame <card> <order> <title>: read-board.sh, arm-pass.sh and the lib.sh readers print that order and title
+crsame() { local f="$CRS/$1/index.md" rb ap
+  rb=$("$RBS" "$CRB" | grep -E "  \[${1:0:8}\]\$" | sed -E 's/^ +//; s/ +/|/; s/  \[[0-9a-f]{8}\]$//'); ap=$("$SK/watch/scripts/arm-pass.sh" "$CRB" | awk -F'\t' -v c="$1" '$3 == c { print $5; exit }')
+  [ "$rb" = "$2|$3" ] && [ "$ap" = "$3" ] && [ "$(rlv fm_title "$f")" = "$3" ] && [ "$(rlv fm_last "$f" order)" = "$2" ] \
+    || { echo "card ${1:0:8}: want [$2|$3]; read-board.sh [$rb], arm-pass.sh title [$ap], fm_title [$(rlv fm_title "$f")], fm_last order [$(rlv fm_last "$f" order)]"; exit 1; }; }
+crsame $CR1 100 Crlf; ok "a CRLF card with two order lines and a CRLF title read the same in read-board.sh, arm-pass.sh, fm_title and fm_last"
+crsame $CR2 200 B; ok "title : B after title: A reads B in read-board.sh, arm-pass.sh and fm_title"
+crsame $CR3 30 "Spaced order"; [ "$(rlv fm_value "$CRS/$CR3/index.md" order)" = 30 ] || { echo "fm_value on order : 30: [$(rlv fm_value "$CRS/$CR3/index.md" order)]"; exit 1; }
+ok "order : N reads as N in read-board.sh, fm_value and fm_last"
+crsame $CR4 40 Quoted; crsame $CR5 60 Single; [ "$(rlv fm_value "$CRS/$CR4/index.md" title)" = Quoted ] && [ "$(rlv fm_value "$CRS/$CR5/index.md" order)" = 60 ] || { echo "fm_value on a quoted key"; exit 1; }
+ok "a key in double or single quotes reads as the bare key in read-board.sh, arm-pass.sh and the lib.sh readers"
+CRO=$("$SK/watch/scripts/arm-pass.sh" "$CRB" | awk -F'\t' '$1 == "arm" && $4 == "Shaping" { printf "%s ", substr($3, 1, 8) }')
+[ "$CRO" = "c2000003 c2000004 c2000005 c2000001 c2000002 " ] && [ "$CRO" = "$("$RBS" "$CRB" | sed -n '/^== Shaping/,/^== /p' | grep -oE '\[[0-9a-f]{8}\]' | tr -d '[]' | tr '\n' ' ')" ] \
+  || { echo "arm-pass.sh and read-board.sh card order across the key shapes: arm-pass.sh [$CRO]"; exit 1; }
+ok "arm-pass.sh lists the CRLF, spaced-key and quoted-key cards in read-board.sh's order"
+# the Python mirror of fm_value: a card its parser cannot read (the frontmatter never closes)
+CR6=c2000006-0000-4000-8000-000000000006; mkdir -p "$CRS/$CR6"; printf -- '---\r\nschema: 1\r\nkind: card\r\n"title" : Mirror\r\norder : 70\r\n' > "$CRS/$CR6/index.md"
+python3 -B - "$SK/lanework/scripts/heal-board.py" "$CRS/$CR6/index.md" <<'PY' || { echo "the mirror case's card parses: it does not reach the Python fm_value"; exit 1; }
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("hb", sys.argv[1]); hb = importlib.util.module_from_spec(spec); spec.loader.exec_module(hb)
+try: hb.Doc(sys.argv[2])
+except Exception: sys.exit(0)
+sys.exit(1)
+PY
+crsame $CR6 70 Mirror
+ok "read-board.sh's Python fm_value, on a card its parser cannot read (CRLF, a quoted and a spaced key), prints what the lib.sh readers print"
 }
 
 sec_start_card() {
@@ -5349,6 +5430,14 @@ cp "$LBI/$(lbid f8)/index.md" "$T/lb-was.md"; rc=0; "$LC" "$LB" "$LBI/$(lbid f8)
 [ -z "$LBF" ] || { echo "label-card.sh on commented lists and unreadable matches:"; printf '%s' "$LBF"; exit 1; }
 ok "label-card.sh keeps every comment of a labels list (the key line's on that line, the rest in order under it, a block however short; quoted # text untouched): the board validates, heal finds nothing"
 ok "label-card.sh refuses an add matching only an entry the app cannot read (kindless, bare string, string kind, value:), the whole call, naming it and heal-board.py; a readable match, a lane default and the healed card stay silent no-ops"
+# a CRLF lane is a lane: move-card.sh moves an LF card into it and rewrites the card only
+CRM="$T/CrlfLane.lanework"; cp -R "$P" "$CRM"; rm -rf "${CRM:?}/.schema"; cp -R "$VAL" "$CRM/.schema"; mkguide "$CRM" 118
+CRMC=$(basename "$("$FC" "$CRM" Ideas "Into CRLF" --body "$T/fc.md" --model smoke)"); CRML=$(lane_of "$CRM" Approved); CRMD=$(dirname "$CRML")
+perl -pi -e 's/\n/\r\n/' "$CRML"; cp "$CRML" "$T/cr-lane.before"
+rc=0; "$MC" "$CRM" "$CRMC" Approved --model smoke >/dev/null 2>"$T/cr-err" || rc=$?
+{ [ "$rc" = 0 ] && [ -f "$CRMD/$CRMC/index.md" ] && ! grep -q $'\r' "$CRMD/$CRMC/index.md" && cmp -s "$CRML" "$T/cr-lane.before"; } \
+  || { echo "move-card.sh into a CRLF lane: want the card moved with no CR and the lane byte-identical (rc $rc)"; cat "$T/cr-err"; exit 1; }
+ok "move-card.sh into a CRLF lane moves the card, writes no CR into it and leaves the lane file byte-identical"
 }
 
 sec_commit_board() {
@@ -5947,6 +6036,25 @@ PQO=$("$SK/discovery/scripts/file-question.sh" "$NP" "Why is CITEPENDING left in
 PTO=$("$PS/file-ticket.sh" "$NPP" "CITEPENDING in a title" --type grilling --body "$T/ct.md" --model smoke 2>&1) || { echo "file-ticket.sh refused a CITEPENDING title: $PTO"; exit 1; }
 grep -qx 'cite-as: Q1' "$NP"/*/"$(cc "$PQO")"/index.md && grep -qx 'cite-as: T1' "$NPP"/*/"$(cc "$PTO")"/index.md || { echo "CITEPENDING-titled cards not stamped Q1 and T1"; exit 1; }
 ok "a question and a ticket whose title holds CITEPENDING are filed and stamped Q1 and T1 on a gated board"
+# cite-as read as read-board.sh reads it: a CRLF card, two cite-as lines (the last), a spaced and quoted key
+CR="$T/CiteR Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$CR" --model smoke >/dev/null; mkguide "$CR" 117
+crl() { bash -c 'source "$1"; "$2" "$3" ${4:+"$4"}' _ "$SK/lanework/scripts/lib.sh" "$@"; }
+# crc <uuid> <cite lines>: a card in the first lane; crcheck <uuid> <citation> <next>: cite_of, card_ref, read-board.sh and next_cite
+CRL=$(dirname "$(lane_of "$CR" Asked)")
+crc() { mkdir -p "$CRL/$1"; printf -- '---\nschema: 1\nkind: card\n%s\ntitle: "Cited"\norder: 1024\ncreated:  {at: 2026-10-01T00:00:00Z}\nmodified: {at: 2026-10-01T00:00:00Z}\n---\nBody.\n' "$2" > "$CRL/$1/index.md"; }
+crcheck() { local f="$CRL/$1/index.md" rb
+  rb=$("$SK/lanework/scripts/read-board.sh" "$CR" | grep -E "  \[${1:0:8}\]\$" | sed -E 's/^ +[0-9.]+ +//; s/  \[[0-9a-f]{8}\]$//')
+  [ "$rb" = "$2: Cited" ] && [ "$(crl cite_of "$f")" = "$2" ] && [ "$(crl card_ref "$f")" = "$2" ] && [ "$(crl next_cite "$CR" Q)" = "$3" ] \
+    || { echo "card ${1:0:8}: want citation $2, next $3; read-board.sh [$rb], cite_of [$(crl cite_of "$f")], card_ref [$(crl card_ref "$f")], next_cite [$(crl next_cite "$CR" Q)]"; exit 1; }; }
+crc c3000001-0000-4000-8000-000000000001 'cite-as: Q1'; perl -pi -e 's/\n/\r\n/' "$CRL/c3000001-0000-4000-8000-000000000001/index.md"
+crcheck c3000001-0000-4000-8000-000000000001 Q1 Q2; ok "a CRLF card's cite-as reads through cite_of and card_ref as read-board.sh reads it, and next_cite does not mint it again"
+crc c3000002-0000-4000-8000-000000000002 $'cite-as: Q2\ncite-as: Q7'
+crcheck c3000002-0000-4000-8000-000000000002 Q7 Q8; ok "two cite-as lines: cite_of, card_ref and read-board.sh read the last, next_cite returns one past it"
+crc c3000003-0000-4000-8000-000000000003 'cite-as : Q9'
+crcheck c3000003-0000-4000-8000-000000000003 Q9 Q10
+crc c3000004-0000-4000-8000-000000000004 '"cite-as": Q11'
+crcheck c3000004-0000-4000-8000-000000000004 Q11 Q12; ok "a spaced cite-as key and a quoted one read as cite-as in cite_of, card_ref, read-board.sh and next_cite"
+validate "$CR" >/dev/null || { echo "the cite-as readers fixture board does not validate"; exit 1; }
 }
 
 sec_heal_descriptors() {
