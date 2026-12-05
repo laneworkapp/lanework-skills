@@ -3992,6 +3992,7 @@ bb 'merge|claude|0' N 'name: claude' 'kind: agent' 'session:' '  merge'
 bf '|claude|0' N '{name: claude, kind: agent, model: x, session: [a, b]}'
 bf '|claude|0' N '{name: claude, kind: agent, model: x, session: {a: b}}'
 bf 'session: s1}}||1' W '&b {name: claude, kind: agent, model: x, session: s1}'
+bf 'session: "merge"}}||1' W '&b {name: claude, kind: agent, model: x, session: "merge"}'   # a departure: YAML reads merge, the exception
 brow '||0' N "created: &a {at: $RBA, by: {name: claude, kind: agent, model: x, session: s1}}"
 # garbled stamps are judged from the block as written: work when it holds a session key and its kind is not human. An unclosed quote on
 # name, model, kind, a single-quoted name, a \" before a comma; block: a quote closed by a later line, a key one deeper, by one deeper than
