@@ -1,0 +1,3 @@
+scope: skills/work/scripts/move-card.sh: row lacks start_card, which runs or reads it
+scope: skills/work/scripts/move-card.sh: row lacks start_card, a section of skills/work/scripts/start-card.sh, which runs it
+rc=1

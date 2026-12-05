@@ -1,0 +1,24 @@
+cc9910f9
+(working tree: TZ case added, lock_op unchanged)
+smoke: pid 93919, scratch <tmpdir>
+smoke: section static
+ok 1 - syntax check on every script, by its shebang
+ok 2 - no skill folder or plugin.json entry is named pitlane, pitwall or dispatch
+ok 3 - no script under test pipes its output into head or grep -q/-m in smoke
+ok 4 - nothing under tests/ kills or waits on a process by pattern (pkill or pgrep with -f, or by name); pkill -P is allowed
+ok 5 - legacy folder name only in finding.md, which lists Boards/ first, in the table and the find loop, and sends a new board there
+ok 6 - smoke runner: --list names every section once, in order; --only with an unknown section name exits 2 before anything runs
+ok 7 - scope map: clean; a section dropped from a script's row, or a script's row removed, fails naming it
+ok 8 - scope.sh: a hunk inside one section names it, a helper line goes full, a script takes its row, a doc static alone, a script with no row full
+smoke: section run_lock
+ok 9 - run lock: two runs started together run one after the other; the second waits naming the first's pid and sections, after its own pid line
+ok 10 - run lock: a holder pid that is no smoke run, or is alive with another start time, is taken over
+ok 11 - run lock: three runs on a dead holder's lock: one takes it over, and no two overlap
+ok 12 - run lock: a waiter killed leaves the lock as it was; an unreadable lock is waited on, never taken over; --list and a usage error take none
+run lock: a run in another time zone did not wait for a live holder:
+tz: smoke: pid 24384, scratch <tmpdir>
+tz: smoke: run lock <tmpdir> its holder, pid 24307, is a new process (pid reused): taken over
+tz: smoke: section versions
+tz: smoke: failed in section versions
+smoke: failed in section run_lock
+rc=1

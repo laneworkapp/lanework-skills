@@ -2,10 +2,13 @@
 schema: 1
 kind: card
 title: "Stop running the full smoke suite on every card: one run at a time, scoped runs per card, the full run on main"
-order: 1024
+order: 12288
 labels: [{text: "repo", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-05T16:25:31Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
-modified: {at: 2026-12-05T16:28:56Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
+modified: {at: 2026-12-05T18:19:38Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "board watch"}}
+claimed:
+  by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
+  until: 2026-12-05T18:46:18Z
 ---
 Every card runs the whole of `tests/smoke.sh` before it lands. The suite has 34 named sections and `--only` already runs any of them alone, but nothing says when a partial run is enough, and nothing stops two full runs overlapping.
 
@@ -32,6 +35,10 @@ Every card runs the whole of `tests/smoke.sh` before it lands. The suite has 34 
 - A case that breaks only in a full run reaches `main` red. Held by: the push run on `main`, fix-forward, and the release stop.
 - A wrong map hides a failure. Held by: an unmapped file under `skills/` or `tests/` → full run, never no run. A smoke case in `static` fails when a script under `skills/` has no row in the map.
 - A stale lock blocks every run. Held by: the lock names its holder pid, and a dead holder is taken over.
+
+## Open calls
+
+- ~~The hosted workflow (`.github/workflows/smoke.yml`): **A (recommended)**: skip pushes that change only `Boards/` and cancel a branch's superseded runs. **B**: leave it as it is.~~ **ruled 2026-12-05: A, skip board-only pushes and cancel superseded runs.**
 
 ## Recommendation
 

@@ -1,0 +1,8 @@
+skills/plan/templates/lanes.md needs plan: yes
+skills/plan/templates/board.md needs plan: yes
+skills/discovery/templates/board.md needs discovery: yes
+skills/discovery/templates/lanes.md needs discovery: yes
+skills/import/scripts/trello-to-lanework-csv.py needs import: yes
+skills/lanework/templates/label-kinds.md needs heal_board: yes
+skills/lanework/references/board-kinds.md needs arm_pass watch: yes (both in the row; the NO was a zsh word-split in the loop)
+skills/lanework/templates/design-loop-lanes.md needs heal_descriptors: yes

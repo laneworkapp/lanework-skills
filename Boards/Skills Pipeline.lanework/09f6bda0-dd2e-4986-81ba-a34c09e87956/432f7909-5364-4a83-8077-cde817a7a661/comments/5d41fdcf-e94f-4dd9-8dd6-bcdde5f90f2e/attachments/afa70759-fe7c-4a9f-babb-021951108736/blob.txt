@@ -1,0 +1,18 @@
+fix-commitlock|bd09978d|60f692e3|full|0|0/0|
+   stderr: scope: full: tests/smoke.sh: lines -88,0 +89,2 outside every section
+fix-labels|1fb3f665|face3ebf|full|5|5/5|board_writes,start_card
+   stderr: scope: full: skills/lanework/scripts/lib.sh: a full row
+fix-merge|0bdfb386|e1185669|static,founding,braces,merge,label_kinds,usage_guard,signature|1|1/1|merge
+fix-nulltitle|0bdfb386|af9f0423|static,founding,braces,lint_ask,merge,lane_actors,label_kinds,heal_descriptors,usage_guard,signature|1|1/1|lane_actors
+fix-prose|0bdfb386|2029bd07|static,watch,migrate,lane_actors,label_kinds,usage_guard|0|0/0|
+fix-readers|0bdfb386|0a308072|full|18|18/18|arm_pass,board_writes,cite_as,discovery,lint_waiting,plan
+   stderr: scope: full: skills/lanework/scripts/lib.sh: a full row
+attach|6395c0b3|eda7717c|static,founding,discovery,plan,braces,lint_ask,lint_stamps,lint_leases,lint_waiting,lint_symlinks,post_comment,watch,start_card,lane_actors,label_kinds,compact_form,filing_defaults,board_writes,commit_board,headers,cite_as,lease,usage_guard,signature|3|3/3|post_comment
+m24e16790|69bbe896|c721a056|static,label_kinds,usage_guard,signature,import|0|0/0|
+dup-title|f791fa33|53f5a151|full|5|5/5|arm_pass
+   stderr: scope: full: skills/lanework/scripts/lib.sh: a full row
+lost-ask|c15f723f|c3757f0b|static,founding,braces,merge,label_kinds,usage_guard,signature|0|0/0|
+block-by|997e0e47|c15f723f|static,founding,lint_leases,watch,arm_pass,start_card,lane_actors,label_kinds,usage_guard,signature|2|2/2|arm_pass,lint_leases
+migrate-stamp|99d141e4|997e0e47|static,migrate,label_kinds,usage_guard|0|0/0|
+merge-probe|63fdcf42|f791fa33|static,merge|0|0/0|
+writing|bb206553|6ca7b54c|static,watch,label_kinds,lease,signature|0|0/0|

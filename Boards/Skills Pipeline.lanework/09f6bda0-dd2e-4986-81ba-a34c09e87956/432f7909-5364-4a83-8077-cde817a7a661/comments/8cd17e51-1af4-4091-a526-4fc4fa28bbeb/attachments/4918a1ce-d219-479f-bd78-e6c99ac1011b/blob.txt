@@ -1,0 +1,19 @@
+--- wait lines: 0
+--- section/passed order: a s b s a p b p 
+--- log
+b: smoke: pid 57037, scratch <scratch>
+a: smoke: pid 57034, scratch <scratch>
+a: smoke: section versions
+b: smoke: section versions
+b: ok 1 - no skill prescribes priority: or component: as a card key
+a: ok 1 - no skill prescribes priority: or component: as a card key
+a: ok 2 - no skill names a guide version; one stamp (lanework-agent-guide v130, lanework-schema v1), in CLAUDE.md
+b: ok 2 - no skill names a guide version; one stamp (lanework-agent-guide v130, lanework-schema v1), in CLAUDE.md
+a: ok 3 - the guide-version check flags a stamp or a version floor in .md, .sh, .py and .json files
+b: ok 3 - the guide-version check flags a stamp or a version floor in .md, .sh, .py and .json files
+a: ok 4 - the guide-version check does not flag schema v1, semvers, a one-digit range, a shell variable, or a numeric comparison such as -ge 117
+b: ok 4 - the guide-version check does not flag schema v1, semvers, a one-digit range, a shell variable, or a numeric comparison such as -ge 117
+a: ok 5 - the guide-version check does not flag the code of lib.sh, comments aside
+b: ok 5 - the guide-version check does not flag the code of lib.sh, comments aside
+a: smoke: 5 passed (sections: versions)
+b: smoke: 5 passed (sections: versions)
