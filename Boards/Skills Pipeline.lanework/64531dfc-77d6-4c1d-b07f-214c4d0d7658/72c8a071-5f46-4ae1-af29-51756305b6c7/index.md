@@ -5,8 +5,8 @@ title: "A heal that rewrites labels drops the comments inside the list"
 order: 26624
 labels: [{text: "heal", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-05T13:53:01Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-waiting: {for: anyone, since: 2026-12-05T16:11:44Z, comment: 179760f0-4eb0-4759-80f7-13471bc9d5e5}
-modified: {at: 2026-12-05T16:11:50Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+waiting: {for: anyone, since: 2026-12-05T17:17:18Z, comment: 5686244a-390b-46b4-89dc-62c52e497db0}
+modified: {at: 2026-12-05T17:17:19Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "board watch"}}
 ---
 A heal that rewrites a card's `labels` keeps the comments a person wrote there by quoting them in a record on the card first, the same in the app's healer and in `heal-board.py`.
 
