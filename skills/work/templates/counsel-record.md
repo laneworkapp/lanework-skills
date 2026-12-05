@@ -2,7 +2,7 @@
 
 Rules: `references/counsel.md`. A record (`references/writing.md` § The record): never mentions the human, no question in it.
 
-Post everything below the line as the comment body. Drop a label that has nothing, except **Open calls** and **Back if**: write `none`.
+A decision: post everything between the line and § Check as the comment body. Drop a label that has nothing, except **Open calls** and **Back if**: write `none`.
 
 ---
 
@@ -16,3 +16,12 @@ Post everything below the line as the comment body. Drop a label that has nothin
 - **Verify**: <the check that would fail if this were done wrong>
 - **Open calls**: <each owner-only choice, its options, the one recommended>
 - **Back if**: <concrete conditions that send the work back to counsel>
+
+## Check
+
+The answer to a proposal check (`references/counsel.md` § Check), the whole comment body. **Change** only when not ready, one point each; **Open calls** always.
+
+**CHECK: <ready | change>**
+
+- **Change**: <each point, and the section it is in>
+- **Open calls**: <added, dropped, or none>

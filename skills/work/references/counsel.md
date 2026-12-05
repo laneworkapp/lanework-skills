@@ -1,6 +1,6 @@
 # Counsel
 
-One agent per card on the **top** tier (`tiers.md`). Makes the card's key calls before any work is handed off, posts them, leaves. Lets the session (lead, watch, sweep) run on a cheaper model. Holds nothing: no lease, worktree, slot, merge or move; writes no code; never mentions the human.
+One agent per card and stage on the **top** tier (`tiers.md`). Makes the card's key calls before any work is handed off, posts them, leaves. Lets the session (lead, watch, sweep) run on a cheaper model. Holds nothing: no lease, worktree, slot, merge or move; writes no code; never mentions the human.
 
 ## When
 
@@ -26,7 +26,7 @@ Before the stake (`lead.md` § Dispatch; a watch: `watch/references/responding.m
    - **Recuse** (§ Stakes): no board write. Reply, one line: `RECUSE: <why>; tier <t>`. The session quotes it in its START or plan record.
    - **Decide**: reads the code it needs, posts the record (`templates/counsel-record.md`) with `scripts/post-comment.sh --name counsel`, its own `--model`, no `--session`. Replies with the comment uuid and one line.
      The record holds decisions and what must be delivered, not implementation detail: a wrong detail there cascades through every worker.
-3. The session acts on the record: tier, stance, split and order as written. Each open call → the session posts the ask (`writing.md` § When to ask); nothing is built past an open call (`sweep.md`: Approved, unruled).
+3. The session acts on the record: tier, stance, split and order as written. Each open call → the session posts the ask (`writing.md` § When to ask; at shaping, after § Check); nothing is built past an open call (`sweep.md`: Approved, unruled).
 
 ## Stakes
 
@@ -42,9 +42,19 @@ Recuse = tightly specified, one obvious way, cheap to undo.
 
 ## The record binds
 
-- The session, the fixer and the shaper follow it. They read it on the thread (`templates/farmed-prompt.md`).
+- The session, the fixer and the shaper (`shaper.md`) follow it. They read it on the thread (`templates/farmed-prompt.md`).
 - Depart only through counsel (§ Back) or the owner. An owner's ruling beats the record.
 - Review stance: the record may raise it to adversarial, never lower a trigger in `team.md` § Review stance.
+
+## Check
+
+A shaped proposal is checked before the owner's gate. No new role.
+
+- **When**: the shaper hands back (`shaper.md` § Hand back). Before posting any ask or moving the card, the session sends the proposal back to the same counsel agent, by name.
+- **Reads**: the body, against its own record and the proposal bar (the board sheet's sections, else `shaper.md` § Proposal).
+- **Returns**: a follow-up record on the thread, same stamp: `CHECK: ready`, or `CHECK: change` with each point and its section, plus any open call it adds or drops (shape: `templates/counsel-record.md` § Check).
+- **Rounds**: a change → the shaper, the same agent, by name; then a second check. Still not ready after round 2 → each open point becomes an open call on the card, asked by the session. No third round, as for review (`team.md` § Bounding review).
+- **No check**: counsel recused at shaping. A session on the top tier consults no one: it checks its shaper's proposal itself, same bar; a card it shaped itself → the owner's gate reads it first.
 
 ## Back
 
@@ -62,4 +72,5 @@ Answer = a follow-up record on the thread, same stamp. Scope or priority → sti
 
 - The recuse path reads the card and the sheets, nothing else.
 - Shut counsel down when its card closes (`lead.md` § Tear down).
+- A shape-stage counsel stops sooner, after its last check (§ Check); the build stage spawns a new one.
 - The final report counts consults and recusals with the other agents (`sweep.md` § Close).

@@ -27,7 +27,7 @@ Per board, after the authority chain:
 | **Malformed question** | any lane: `scripts/lint-ask.sh --board <board>` prints `malformed`: an `ask` key breaking the spec (no buttons in the app) | you: report it with its reason code; your own → post a corrected ask with `post-ask.sh`, never edit the posted one |
 | **Look-alike** | any lane: `lint-ask.sh --board` prints `look-alike`: no `ask` key, a body that reads like a question (a leading handle, or option lines) | report it (below the gate a key-less comment opening with a handle is an old-form ask, never reported); a board not yet migrated → offer `migrate/` |
 | **Active, stalled** | Active, its lease lapsed or none, no thread movement | resume, or report why stuck |
-| **Shaping to advance** | Shaping, below the board's proposal bar | farm: shape, in pick order (`lanework/references/reading.md` § Pick order) (label rule below); an open call → ask |
+| **Shaping to advance** | Shaping, below the board's proposal bar | farm: shape (`shaper.md`), in pick order (`lanework/references/reading.md` § Pick order) (label rule below); an open call → ask |
 | **At a human gate** | `gate` lanes (pipeline: Proposed, review) | report; move only as the `gate` key allows (`lanework/references/board-kinds.md`) |
 | **Holding** | Ideas (triage), Issues, Tasks | report; research or answer only (`lanework/references/board-kinds.md`) |
 | **Marked file** | any lane: an `index.md` starting with a UTF-8 byte-order mark (the app refuses it); `scripts/lint-stamps.sh <board>` lists it. Scripts read through it, write nothing to it | report it, file named; owner fix = save it without the mark |
@@ -51,7 +51,7 @@ Always before, or alongside, farming. Per board: what waits on the human (gates,
 - Execution leaves the main session. Synthesis, review of agent output, and every judgment-call board write stay.
 - The farming session stakes each card before farming it (`lanework/scripts/lease.sh`, rules in `lanework/references/writes.md` § Lease), and releases it in the card's closing write. The subagent never stakes.
 - Session below the top tier → counsel before each hand-off (`counsel.md`).
-- Tier: `tiers.md`. Prompt: `templates/farmed-prompt.md`.
+- Tier: `tiers.md`. Prompt: `templates/farmed-prompt.md`; shaping adds `shaper.md`.
 - Workflow-scale orchestration needs the user's explicit opt-in. A handful of Agent-tool subagents doesn't. Enough parallel work for a workflow → say so and ask.
 - Substantial coding (≥2 independent Approved cards, or review independence matters) → a build team, `team.md`. Below that, work the card directly.
 

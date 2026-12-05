@@ -1,18 +1,18 @@
 # Build team
 
-Who's on a coding campaign, how they talk, and how hard the reviewer pushes. When to field one: `sweep.md` § Farm. Each role's procedure: `lead.md`, `fixer.md`, `reviewer.md`.
+The roles a session spawns, how they talk, and how hard the reviewer pushes. When to field them: `sweep.md` § Farm. Each role's procedure: `lead.md`, `fixer.md`, `reviewer.md`, `shaper.md`.
 
 ## Roster
 
 | role | count | spawned by | lives until | writes code | heavy builds | worktree | stamps `by.name` | tier |
 |---|---|---|---|---|---|---|---|---|
 | **lead** | 1, the main session | the user | campaign end | no | no | **creates and removes all** | `claude` | the session's |
-| **counsel** | 1 per card, only under a lead below the top tier (`counsel.md`) | lead, before dispatch | its card closes | no | no | none | `counsel` | top (`tiers.md`) |
+| **counsel** | 1 per card and stage, only under a session below the top tier (`counsel.md`) | the session, before shaping or a hand-off | its card closes, or its proposal check at shaping | no | no | none | `counsel` | top (`tiers.md`) |
+| **shaper** | 1 per card the session farms for shaping | the session, after counsel when below the top tier | its proposal is checked | no | no | none | `shaper` | `tiers.md`, sonnet default, or the counsel record's |
 | **fixer** | 1 per card | lead, at dispatch | its card closes | yes | in a granted slot | works in its own | `fixer` | `tiers.md`, sonnet default, or the counsel record's |
 | **reviewer** | 1 per branch, kept across rounds | lead, on Phase-2 | its branch merges | no | no | none; adversarial: a scratch one at the merge-base | `reviewer` | § Review stance |
-| **proposal reviewer** | not defined yet | | | | | | | |
 
-Only the lead runs `git worktree`, stakes and releases leases, grants slots, merges, moves cards and mentions the human.
+Only the session (in a build, the lead) runs `git worktree`, stakes and releases leases, grants slots, merges, moves cards and mentions the human.
 
 ## Channels
 
@@ -20,7 +20,7 @@ Only the lead runs `git worktree`, stakes and releases leases, grants slots, mer
 |---|---|---|
 | Phase-1, Phase-2, slot grant / hold, shutdown | SendMessage, fixer ↔ lead | coordination; dies at teardown |
 | START, decisions, FAIL-BEFORE run, gate evidence, verdict | card thread, as records | durable: the next agent resumes from it |
-| a question only the owner can settle | → lead → an ask (`writing.md`) | one voice rings the bell |
+| a question only the owner can settle | → the session (in a build, the lead) → an ask (`writing.md`) | one voice rings the bell |
 
 ## Review stance
 

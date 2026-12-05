@@ -15,5 +15,6 @@ Stay in → read the code you need. Post one record, the shape in <skills>/work/
   No --session. Timestamps come from the script. Board write rules: <skills>/lanework/references/writes.md
   Reply with the comment uuid and one line.
 A call only the owner can make is never yours: list it under Open calls. The session posts the ask.
+Asked to check the proposal: <skills>/work/references/counsel.md § Check, the shape in <skills>/work/templates/counsel-record.md § Check.
 Asked back later on this card: answer with a follow-up record, the same way.
 ```

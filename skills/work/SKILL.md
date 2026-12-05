@@ -20,6 +20,7 @@ On a pipeline, agents **shape** Shaping cards into proposals that meet the board
 | picking a model tier | `references/tiers.md` |
 | key calls on a card when the session runs on a cheaper model | `references/counsel.md` |
 | who's on a build team, how they talk, review stance | `references/team.md` |
+| shaping one card into a proposal (shaper) | `references/shaper.md` |
 | a multi-card build campaign (lead) | `references/lead.md` |
 | fixing one card in a worktree (fixer) | `references/fixer.md` |
 | reviewing a card's branch (reviewer) | `references/reviewer.md` |

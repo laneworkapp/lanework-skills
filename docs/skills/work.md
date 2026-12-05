@@ -39,15 +39,23 @@ Anything only you can decide is an ask on the card, even while you are chatting 
 
 ### Sweeps and triage
 
-A sweep is one bounded pass over the boards you name, or over the project's boards and the ones in `~/` if you name none. It skips Done, the trash, and lanes marked out of scope. It sorts what it finds: unanswered questions, questions left without a waiting mark or with malformed options, approved cards not yet started or with an unruled open call, stalled Active cards, Shaping cards to advance, and what waits at your gates. The result is a triage report that links to each ask rather than restating it. If you only asked what is on the boards, the report is the whole answer.
+A sweep is one bounded pass over the boards you name, or over the project's boards and the ones in `~/` if you name none. It skips Done, the trash, and lanes marked out of scope. It sorts what it finds: unanswered questions, questions left without a waiting mark or with malformed options, approved cards not yet started or with an unruled open call, stalled Active cards, Shaping cards to advance (see [Shaping](#shaping)), and what waits at your gates. The result is a triage report that links to each ask rather than restating it. If you only asked what is on the boards, the report is the whole answer.
 
 When you ask it to work the board, the sweep then farms work out. The main session claims each card with a lease first, and when the session is on a cheaper model it asks counsel before handing the card off. Starting a card is one step: it takes the lease, moves the card to Active and posts the start note together. The agent picks the cheapest model tier that fits (haiku for mechanical work, sonnet for routine, opus for hard calls), and reviews what comes back. Anything found but not worked is filed as a card.
 
+### Shaping
+
+A card in Shaping that falls short of the board's proposal bar can be farmed to a shaper. The shaper checks the card's claims against the code, looks for other cards that overlap it, and writes the proposal into the card body. The board's instruction sheet decides the sections; if it names none, a default set applies, ending in one line that recommends building the card, folding it into another, or dropping it. The shaper settles what the repo's rules, counsel's record or the board already answer. It hands anything only you can decide back to the session, which asks you on the card. The shaper holds no lease, moves no card, posts no ask and writes no code. A session that shapes a card itself follows the same procedure.
+
 ### Counsel
 
-When the session runs on a cheaper model than your strongest one, it does not make a card's key calls alone. Before it shapes, builds or resumes a card, or hands off an action request, it consults counsel: one agent on your strongest model, one per card. Counsel reads the card, the board's instruction sheet, the lane description and the repo's guide. Then it does one of two things. It posts a record on the card with the approach, what to avoid, how to split the work and in what order, which model tier the worker should use, how hard the review should push, and how to check the result. Or, if the card is low stakes, it steps aside in one line and the session carries on.
+When the session runs on a cheaper model than your strongest one, it does not make a card's key calls alone. Before it shapes, builds or resumes a card, or hands off an action request, it consults counsel: one agent on your strongest model, for one card and one stage of it. Counsel reads the card, the board's instruction sheet, the lane description and the repo's guide. Then it does one of two things. It posts a record on the card with the approach, what to avoid, how to split the work and in what order, which model tier the worker should use, how hard the review should push, and how to check the result. Or, if the card is low stakes, it steps aside in one line and the session carries on.
 
-Counsel stays in when there is more than one defensible approach, when the change is hard to undo or outward facing, when it crosses cards, when it touches concurrency or security, or when the card asks for it. The workers must follow its record and depart from it only by going back to counsel or by your ruling. Counsel never holds a lease, writes code, moves cards or speaks to you. Any open call in its record becomes an ask to you on the card. It is skipped when the session already runs on your strongest model, and for replies, rulings, labels and inventories.
+Counsel stays in when there is more than one defensible approach, when the change is hard to undo or outward facing, when it crosses cards, when it touches concurrency or security, or when the card asks for it. The workers must follow its record and depart from it only by going back to counsel or by your ruling.
+
+Counsel also checks a shaped proposal before it reaches your gate. When the shaper hands back, the session returns the proposal to the same counsel before it posts any ask or moves the card. Counsel reads the body against its own record and the proposal bar, then records that it is ready or lists what to change. The shaper gets two checks at most; whatever is still not ready becomes an open call that you are asked about. There is no such check when counsel stepped aside. A session already on your strongest model checks its shaper's proposal itself, and if it shaped the card itself, you are the first to read it.
+
+Counsel never holds a lease, writes code, moves cards or speaks to you. Any open call in its record becomes an ask to you on the card. It is skipped when the session already runs on your strongest model, and for replies, rulings, labels and inventories.
 
 ### The build cycle
 
@@ -82,8 +90,9 @@ It writes cards, bodies, comments, labels and lane moves on your boards, and com
 | `skills/work/references/writing.md` | Records, asks, bodies, START comments, card links |
 | `skills/work/references/sweep.md` | Sweeps, triage, farming |
 | `skills/work/references/tiers.md` | Model tiers |
-| `skills/work/references/counsel.md` | When counsel is consulted, what it posts, when it steps aside |
-| `skills/work/references/team.md` | Build team roles, review stance |
+| `skills/work/references/counsel.md` | When counsel is consulted, what it posts, when it steps aside, checking a proposal |
+| `skills/work/references/shaper.md` | Shaping one card into a proposal |
+| `skills/work/references/team.md` | The roles a session spawns, review stance |
 | `skills/work/references/lead.md`, `fixer.md`, `reviewer.md` | Each role's procedure |
 | `skills/work/references/evidence.md` | Trusting a number or a green |
 | `skills/work/references/traps.md` | Commands that return a plausible answer to a different question |

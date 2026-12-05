@@ -15,4 +15,4 @@ Journal on the card's thread: your plan when you start, as a record: no START of
 Task: <the work, with its done-when>
 ```
 
-Shapers are the usual offenders: they end a long record with the question for the human. A shaping task's line therefore ends: "Any choice only the owner can make → a record of the options, then an ask (`work/references/writing.md` § When to ask). Never only in the body."
+A shaping task: the prompt also names `work/references/shaper.md` and the session's `--session` label; its § Open calls overrides the pasted Short form on who posts the ask.
