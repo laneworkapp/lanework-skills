@@ -5,8 +5,8 @@ title: "heal-board reads through a byte-order mark where the app's healer does n
 order: 14336
 labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:09:08Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "plugin audit"}}
-waiting: {for: anyone, since: 2026-12-04T16:37:33Z, comment: eefdb31b-0b00-4045-8079-30c450e7ca3f}
-modified: {at: 2026-12-04T16:37:34Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
+waiting: {for: anyone, since: 2026-12-05T15:47:25Z, comment: 99a2c8af-621a-4b8d-9d07-0f16a9e648b4}
+modified: {at: 2026-12-05T15:47:26Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "board watch"}}
 ---
 This card moves `heal-board.py` to heal v11: a leading byte-order mark on an `index.md` is read past and removed under rule H21 `bom-strip`, as both of the app's healers now do, and one wrong word in its `--apply` error is fixed.
 

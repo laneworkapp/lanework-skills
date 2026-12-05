@@ -8,8 +8,8 @@ labels:
   - {text: "watch", kind: {type: "skill", text: "Skill"}}
   - {text: "lanework", kind: {type: "skill", text: "Skill"}}
 created:  {at: 2026-12-04T23:52:39Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-waiting: {for: anyone, since: 2026-12-05T12:47:43Z, comment: 27af1210-b734-4db2-8864-68cd61199135}
-modified: {at: 2026-12-05T12:47:44Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+waiting: {for: anyone, since: 2026-12-05T15:47:29Z, comment: 057f486f-ff2d-4551-95df-e979e40e0859}
+modified: {at: 2026-12-05T15:47:29Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "board watch"}}
 ---
 `lint-leases.sh` and `arm-pass.sh` read a comment's `created.by.session` and `name` through one reader in `lib.sh`, as YAML reads them, so both reach the same verdict on every comment.
 
