@@ -5,7 +5,7 @@ title: "Cut the skill text: delete what scripts enforce, pin a guide floor, spli
 order: 1024
 labels: [{text: "repo", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-05T12:35:31Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
-modified: {at: 2026-12-05T22:19:07Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
+modified: {at: 2026-12-05T22:24:43Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
 ---
 The skill text an agent loads is 33,000 words across nine skills (`work` 10,060, `lanework` 7,325). Make it describe the wanted behavior in the most concise way, in structure and in copy style. Word count is a measure, not the target: no cut that removes copy with value. Owner's direction in chat, 2026-12-05.
 
@@ -52,12 +52,13 @@ The catalogue: [the record on this card](lanework://04b8692e-adef-4b77-959d-ca3e
 
 - **Style**: the pilot `work/references/writing.md` is the style for every skill file. ruled 2026-12-05: Apply.
 - **Guide floor**: 130. Every older-board branch goes. ruled 2026-12-05: Guide 130.
+  - The option read "Require the current guide". The app moved this board to guide 131 the same day, after the question was posted. The floor stays 130 in row 1, because the skills are stamped 130 and cannot require a guide they do not yet target. It rises to 131 with [the card that moves the skills to guide 131](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/80540138), if the owner wants the floor to follow the stamp.
 - **No word budget.** ruled 2026-12-05.
 
 ## Risks
 
 - **A rule lost in a cut.** Smoke cannot see it. The scenario set is the only guard, and it covers about ten rules of several hundred. Each row's diff is also read against the catalogue's "kept on purpose" list.
-- **The floor refuses boards that work today.** A board whose guide is below 130 gets a refusal from every writing script until an app build at 130 or later has opened it. This repo's boards are at 130. Users on an older app build are the ones affected, from the release that carries row 1.
+- **The floor refuses boards that work today.** A board whose guide is below 130 gets a refusal from every writing script until an app build at 130 or later has opened it. In this repo the Skills Pipeline board is at 131, and the two discovery boards are at 107 and 118 on disk, so they would be refused until the app opens them. Users on an older app build are affected the same way, from the release that carries row 1.
 - **Other cards edit the same files.** `lib.sh` and `writes.md` are touched by cards in flight. Each row rebases on what has landed and lands in one commit.
 - **Citations break when files split.** `tests/check-refs.sh` catches a cited file that no longer exists. It does not catch a citation to a section that moved.
 - **Release**: plugin users see none of this until a release. Row 1 is new behavior, so that release is a minor bump.
