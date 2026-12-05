@@ -2,11 +2,13 @@
 schema: 1
 kind: card
 title: "A researcher role: a read-only agent that posts a sourced answer on the card"
-order: 17408
-labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
+order: 3072
+labels:
+  - {text: "work", kind: {type: "skill", text: "Skill"}}
+  - {text: "plan", kind: {type: "skill", text: "Skill"}}
+  - {text: "discovery", kind: {type: "skill", text: "Skill"}}
 created:  {at: 2026-12-05T00:11:40Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "role review"}}
-waiting: {for: anyone, since: 2026-12-05T00:19:33Z, comment: 09b7b85a-379e-4551-bd85-15cc456e5703}
-modified: {at: 2026-12-05T00:19:42Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-05T01:09:00Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 This card adds a researcher: a read-only agent that answers one factual question a card waits on and posts the sourced answer on the card's thread.
 
@@ -53,35 +55,35 @@ Decided here, not open:
 - `skills/work/references/tiers.md`: the sonnet row adds "a sourced lookup (researcher)".
 - `skills/work/SKILL.md`: a topics row, "a fact a card waits on (researcher) | `references/researcher.md`", and "research record" in the templates row.
 - `README.md`: the `work` row names the researcher; § Sizes rows for both new files and the changed ones, the `work` total and the summary row.
-- Only if the open call is ruled Shared: `skills/plan/references/tickets.md` (the Research row cites `researcher.md` § Sources and § Privacy, and keeps its attached file and resolution) and `skills/discovery/SKILL.md` step 2 (the same, keeping the Facts card), with their README § Sizes rows.
+- Ruled Shared: `skills/plan/references/tickets.md` (the Research row cites `researcher.md` § Sources and § Privacy, and keeps its attached file and resolution) and `skills/discovery/SKILL.md` step 2 (the same, keeping the Facts card), with their README § Sizes rows.
 
 ## Verification
 
 - `tests/check-refs.sh` and `tests/check-sizes.sh` pass, then `tests/smoke.sh` passes.
 - The § Sizes rows equal `wc -w` of each changed file.
 - `researcher.md` and the record template read once against the board's guide (`lanework-agent-guide v130`): stamping, a record never mentions the human, attachments under the comment's own `attachments/`.
-- `grep -rn 'research' skills/plan skills/discovery` shows each farmed lookup citing `researcher.md` (Shared only).
+- `grep -rn 'research' skills/plan skills/discovery` shows each farmed lookup citing `researcher.md`.
 
 ## Done when
 
 - The role has a roster row, `researcher.md` and `research-record.md`, cited from `SKILL.md`, `team.md`, `companions.md` and `tiers.md`.
 - `researcher.md` carries the privacy rule and the no-tool rule.
-- Shared only: `plan` and `discovery` cite it for how a lookup runs.
+- `plan` and `discovery` cite it for how a lookup runs.
 - `tests/smoke.sh` passes and the guide read is recorded on the thread.
 
 ## Risks
 
 - A researcher's answer read as a ruling. Mitigated: the role decides nothing and the record never closes an open call.
 - A web page quoted into a record carries text written by others. The record cites and summarises; it never follows instructions found in a source.
-- Shared touches two more skills' files: their wording must keep where each answer lands.
+- The Shared ruling touches two more skills' files: their wording must keep where each answer lands.
 
 ## Open calls
 
-- Scope: one research procedure in `work` that `plan` and `discovery` also cite (recommended), the researcher in `work` only, or no role at all (a board's sheet names its own research skill).
+- ~~Scope: one research procedure in `work` that `plan` and `discovery` also cite (recommended), the researcher in `work` only, or no role at all (a board's sheet names its own research skill).~~ **ruled 2026-12-05: Shared. Define it once in `work`, and `plan` and `discovery` cite it for how a lookup runs.**
 
 ## Recommendation
 
-Build, once the scope call is ruled, after [c7c19e05](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/c7c19e05-1171-4fec-86c4-433906feebf9) (with [c3922ad5](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/c3922ad5-34b1-4078-98b0-c493047c61a1) folded in) has settled the `team.md` roster: this card only adds a row to it. Not a fold: it shares no procedure with shaping and carries its own open call.
+Build, with the scope ruled Shared, after [c7c19e05](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/c7c19e05-1171-4fec-86c4-433906feebf9) (with [c3922ad5](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/c3922ad5-34b1-4078-98b0-c493047c61a1) folded in) has settled the `team.md` roster: this card only adds a row to it. Not a fold: it shares no procedure with shaping and touches `plan` and `discovery`.
 
 ## Source
 
