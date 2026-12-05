@@ -48,13 +48,13 @@ Recuse = tightly specified, one obvious way, cheap to undo.
 
 ## Check
 
-A shaped proposal is checked before the owner's gate. No new role.
+A shaped proposal is checked before the owner's gate.
 
-- **When**: the shaper hands back (`shaper.md` § Hand back). Before posting any ask or moving the card, the session sends the proposal back to the same counsel agent, by name.
-- **Reads**: the body, against its own record and the proposal bar (the board sheet's sections, else `shaper.md` § Proposal).
-- **Returns**: a follow-up record on the thread, same stamp: `CHECK: ready`, or `CHECK: change` with each point and its section, plus any open call it adds or drops (shape: `templates/counsel-record.md` § Check).
-- **Rounds**: a change → the shaper, the same agent, by name; then a second check. Still not ready after round 2 → each open point becomes an open call on the card, asked by the session. No third round, as for review (`team.md` § Bounding review).
-- **No check**: counsel recused at shaping. A session on the top tier consults no one: it checks its shaper's proposal itself, same bar; a card it shaped itself → the owner's gate reads it first.
+- **When**: the shaper hands back (`shaper.md` § Hand back). Before any ask or move, the session sends it to the same counsel, by name.
+- **Reads**: the body against its record and the bar (the sheet's sections, else `shaper.md` § Proposal).
+- **Returns**: a follow-up record, same stamp: ready, or change point by point; open calls added or dropped (`templates/counsel-record.md` § Check).
+- **Rounds**: change → the same shaper, by name, then a second check. Not ready after round 2 → each open point is an open call, asked by the session. No third round, as for review (`team.md` § Bounding review).
+- **No check**: counsel recused at shaping. A top-tier session consults no one: it checks its shaper's proposal itself, same bar; one it shaped itself, the owner's gate reads first.
 
 ## Back
 

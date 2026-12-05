@@ -35,7 +35,7 @@ Every script that writes to a board also leaves a small signature file in it, so
 | skill | files | `SKILL.md` words | words an agent reads |
 |---|---|---|---|
 | `lanework` | 10 | 382 | 6,192 |
-| `work` | 20 | 576 | 10,793 |
+| `work` | 20 | 576 | 10,756 |
 | `watch` | 4 | 182 | 2,515 |
 | `discovery` | 14 | 510 | 3,044 |
 | `plan` | 9 | 467 | 2,926 |
@@ -68,7 +68,7 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 |---|---|
 | `SKILL.md` | 576 |
 | `references/companions.md` | 266 |
-| `references/counsel.md` | 772 |
+| `references/counsel.md` | 735 |
 | `references/evidence.md` | 419 |
 | `references/fixer.md` | 432 |
 | `references/lead.md` | 1,190 |
@@ -86,7 +86,7 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 | `templates/fixer-phase1-report.md` | 236 |
 | `templates/fixer-phase2-report.md` | 136 |
 | `templates/review-verdict.md` | 328 |
-| **total** | **10,793** |
+| **total** | **10,756** |
 
 #### `watch`
 
