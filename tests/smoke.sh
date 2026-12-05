@@ -3985,12 +3985,34 @@ bb '"merge|claude|1' W 'name: claude' 'kind: agent' 'session: "merge'
 bf '|claude|0' N '{name: claude, kind: agent, model: x, session: ~}'
 bb '|claude|0' N 'name: claude' 'kind: agent' 'session: null'
 bf '|claude|0' N '{name: claude, kind: agent, model: x, session: ""}'
-# the value on the line below its key; a list or a map is no session; an anchor before the by map: no map read (a limit: YAML reads s1)
+# the value on the line below its key; a list or a map is no session. An anchor before by: a bare value holding `: `, garbled, so the block
+# decides (work, as YAML reads it); an anchor before created: no map read (a limit: YAML reads s1)
 bb 's1|claude|0' W 'name: claude' 'kind: agent' 'session:' '  s1'
 bb 'merge|claude|0' N 'name: claude' 'kind: agent' 'session:' '  merge'
 bf '|claude|0' N '{name: claude, kind: agent, model: x, session: [a, b]}'
 bf '|claude|0' N '{name: claude, kind: agent, model: x, session: {a: b}}'
-bf '||0' N '&b {name: claude, kind: agent, model: x, session: s1}'
+bf 'session: s1}}||1' W '&b {name: claude, kind: agent, model: x, session: s1}'
+brow '||0' N "created: &a {at: $RBA, by: {name: claude, kind: agent, model: x, session: s1}}"
+# garbled stamps are judged from the block as written: work when it holds a session key and its kind is not human. An unclosed quote on
+# name, model, kind, a single-quoted name, a \" before a comma; block: a quote closed by a later line, a key one deeper, by one deeper than
+# at, an unclosed quote on at. No session key, or human: not work
+bf 'session: "s1"}}|"claude, kind: agent, model: x, session: "s1"|1' W '{name: "claude, kind: agent, model: x, session: "s1"}'
+bf 'session: "s1"}}|claude|1' W '{name: claude, kind: agent, model: "x, session: "s1"}'
+bf 'session: "s1"}}|claude|1' W '{name: claude, kind: "agent, model: x, session: "s1"}'
+bf "session: \"s1\"}}|'it''s, kind: agent, model: x, session: \"s1\"}}|1" W "{name: 'it''s, kind: agent, model: x, session: \"s1\"}"
+bf 'session: "s1"}}|"claude\\", kind: agent, model: x, session: "s1"|1' W '{name: "claude\", kind: agent, model: x, session: "s1"}'
+bb 's1|"claude\n    kind: agent\n    model: "x"|1' W 'name: "claude' 'kind: agent' 'model: "x"' 'session: s1'
+bb 's1|claude|1' W 'name: claude' ' kind: agent' 'session: s1'
+brow 'session: s1||1' W "created:"$'\n'"  at: $RBA"$'\n'"   by:"$'\n'"    name: claude"$'\n'"    kind: agent"$'\n'"    session: s1"
+brow 'session: s1}}||1' W "created: {at: \"$RBA, by: {name: claude, kind: agent, model: x, session: s1}}"
+bf '|"claude, kind: agent}}|1' N '{name: "claude, kind: agent}'
+bf 'session: s1}}|"kim, kind: human, session: s1}}|1' N '{name: "kim, kind: human, session: s1}'
+# by_of shapes: a trailing blank, a tab; by as a block sequence; block scalars (the indicator is the value: >- then merge counts, a limit)
+bf 'merge |claude|0' W '{name: claude, kind: agent, model: x, session: "merge "}'
+bf 'a\tb|claude|0' W $'{name: claude, kind: agent, model: x, session: "a\tb"}'
+brow '||0' N "created:"$'\n'"  at: $RBA"$'\n'"  by:"$'\n'"    - name: claude"$'\n'"      kind: agent"$'\n'"      session: s1"
+bb '||claude|0' W 'name: claude' 'kind: agent' 'session: |' '  s1'
+bb '>-|claude|0' W 'name: claude' 'kind: agent' 'session: >-' '  merge'
 # created written twice: both scripts hand the reader the last block (the verdict); the reader on both blocks reads the first (direct)
 brow 'merge|claude|0' W "created: {at: $RBA, by: {name: claude, kind: agent, model: x, session: merge}}"$'\n'"created: {at: $RBA, by: {name: claude, kind: agent, model: x, session: s1}}"
 brow 's1|claude|0' N "created: {at: $RBA, by: {name: claude, kind: agent, model: x, session: s1}}"$'\n'"created: {at: $RBA, by: {name: claude, kind: agent, model: x, session: merge}}"
