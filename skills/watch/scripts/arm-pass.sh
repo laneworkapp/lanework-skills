@@ -37,10 +37,11 @@
 # A comment signed `board` (the app's move receipt, a `moved:` key) counts for nothing: not a reply.
 # Exit 0 = swept. Exit 1 = `lease.sh list` failed or is missing (above). Exit 2 = usage or setup, nothing printed:
 # no argument, not a board, no board-kinds.md (when no lane titles are given).
-# Owner = no `by`, or `by.kind: human` (either quote; lib.sh by_kind: case, surrounding spaces, tabs and Unicode spaces ignored, a bare value cut at a ` #` comment or the next key, in any locale, as the app reads it).
+# Owner = no `by`, or `by.kind: human` (either quote; lib.sh by_kind: `kind` found, and a bare value ended, by one key rule: a key, a quoted one too, is followed by a colon, then a
+# blank or the end, so `kind:human` is no kind; case, surrounding spaces, tabs and Unicode spaces ignored, a ` #` comment cut, in any locale, as the app reads it).
 # `created.by.session` and `created.by.name` read one value each, the map in flow or block form, as lint-leases.sh reads them: quoted
 # -> to its closing quote; bare -> cut at `,`, `}` (and `|` for the session) or blanks before the next `key:`. CRLF files are read, and a leading UTF-8 byte-order mark is dropped from a comment and from a card's index.md (the has-waiting read): lib.sh nobom. Every comment's `created.at` orders the thread,
-# sorted by its stamp as written; the strict read (a UTC stamp `...Z`, fractions read to the second: an offset stamp is
+# sorted bytewise by its stamp as written (a comment with no stamp sorts after every stamped one, so `unstaked` can name it as the latest); the strict read (a UTC stamp `...Z`, fractions read to the second: an offset stamp is
 # unreadable, as in the lint) applies only where a stamp decides an ask, an owner answer to an ask, or a trial record.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lib.sh"

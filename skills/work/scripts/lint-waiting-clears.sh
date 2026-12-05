@@ -18,7 +18,7 @@
 # The key is read by its top-level `ask:` line alone (lint-ask.sh checks it); the `@` reading checks nothing else either.
 # A comment with no UTC stamp (none, or an offset) is no ask and orders nothing.
 # A leading UTF-8 byte-order mark on a card or comment is read through (lib.sh BOM_AWK).
-# Agent = a `created.by` with `kind: agent`; human = no `by`, or `kind: human` (lib.sh by_kind: case, surrounding spaces, tabs and Unicode spaces ignored, a bare value cut at a ` #` comment or the next key, in any locale, as the app reads it); any other kind, or a `by` with no kind (a shortcut), is neither an ask nor an answer.
+# Agent = a `created.by` with `kind: agent`; human = no `by`, or `kind: human` (lib.sh by_kind: `kind` found, and a bare value ended, by one key rule: a key, a quoted one too, is followed by a colon, then a blank or the end, so `kind:human` is no kind; case, surrounding spaces, tabs and Unicode spaces ignored, a ` #` comment cut, in any locale, as the app reads it); any other kind, or a `by` with no kind (a shortcut), is neither an ask nor an answer.
 # A quote is a `>` line with text after it, a Given line starts `**Given**:`; both count outside a code fence only.
 set -u
 . "$(dirname "$0")/../../lanework/scripts/lib.sh"

@@ -2577,7 +2577,11 @@ ok "lint-waiting-clears reads a comment's kind as the app does: Human, ' human '
 # lib.sh by_kind: a block-form ` # comment`, a digit key after the value, and Unicode spaces (as whole UTF-8 sequences) read alike in every locale
 BKY=('by:\n    name: kim\n    kind: human # me\n' 'by:\n    name: kim\n    kind: human\t# me\n' 'by:\n    kind: human\n    v2: x\n    name: kim\n' 'by:\n    name: kim\n    kind: human\n    v2: x\n'
   'by: {name: kim, kind: "human\302\240"}\n' 'by: {name: kim, kind: "\343\200\200human"}\n' 'by: {name: kim, kind: human\342\200\257}\n')
+# the key rule: a next key quoted or dotted, a quoted kind key, subkind before kind; no blank after the colon is no key
+BKY+=('by:\n    name: kim\n    kind: human\n    "q": y\n' 'by:\n    name: kim\n    kind: human\n    \047q\047: y\n' 'by:\n    name: kim\n    kind: human\n    .x: y\n'
+  'by:\n    name: kim\n    "kind": human\n' 'by:\n    name: kim\n    \047kind\047: human\n' 'by: {subkind: robot, kind: human}\n')
 BKN=('by:\n    name: kim\n    kind: human#me\n' 'by: {name: kim, kind: "human\302"}\n' 'by: {name: kim, kind: "human\240"}\n')   # no blank before #; half a no-break space either way
+BKN+=('by: {name: kim, kind:human}\n' 'by:\n    name: kim\n    kind:human\n' 'by: {name: kim, kind: human x:y}\n')
 bk_ans() { wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WASK"; mkdir -p "$WLANE/${WC}1/comments/${WH}1"
   printf -- "---\nschema: 1\nkind: comment\nin-reply-to: ${WA}1\ncreated:\n  at: 2026-11-17T10:30:00Z\n  $1---\nA: Yes.\n" > "$WLANE/${WC}1/comments/${WH}1/index.md"; }
 bk_lint() { local rc=0 out; out=$(LC_ALL=$1 "$WL" "$WB" 2>&1) || rc=$?; [ "$rc" -eq "$2" ] && [ "$out" = "$(printf "$3")" ] || { echo "lint-waiting-clears under LC_ALL=$1, answer [$4]: want exit $2 and [$(printf "$3")], got $rc and [$out]"; exit 1; }; }
@@ -2585,7 +2589,13 @@ for loc in C en_US.UTF-8; do
   for kv in "${BKY[@]}"; do bk_ans "$kv"; wl_card 9; wl_com 9 ${WA}9 12:00:00 agent - "$WASK"; bk_lint $loc 1 "NO-QUOTE ${WC}9 ${WA}9\nQUOTED 0, NO-QUOTE 1" "$kv"; done   # card 9: the sentinel
   for kv in "${BKN[@]}"; do bk_ans "$kv"; bk_lint $loc 1 "NO-QUOTE ${WC}1 ${WA}1\nQUOTED 0, NO-QUOTE 1" "$kv"; done
 done
-ok "lint-waiting-clears (lib.sh by_kind), under LC_ALL=C and en_US.UTF-8: block-form kind: human # me and human<tab># me, a v2: key after kind (name before or after), a no-break space in the quotes, a leading ideographic and a trailing narrow no-break space answer the ask; human#me and half a no-break space do not"
+ok "lint-waiting-clears (lib.sh by_kind), under LC_ALL=C and en_US.UTF-8: block-form kind: human # me and human<tab># me, a v2: key after kind (name before or after), a no-break space in the quotes, a leading ideographic and a trailing narrow no-break space, a quoted or dotted next key, a quoted kind key and subkind before kind answer the ask; human#me, half a no-break space, kind:human with no blank (flow and block) and kind: human x:y do not"
+# an ask whose by is written kind:agent (a key named kind:agent, so no kind) is no ask: only the sentinel is listed
+wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WASK"
+printf -- "---\nschema: 1\nkind: comment\ncreated: {at: 2026-11-17T10:00:00Z, by: {name: claude, kind:agent, model: x}}\n---\n@anyone Which route?\n" > "$WLANE/${WC}1/comments/${WA}1/index.md"
+wl_card 9; wl_com 9 ${WA}9 12:00:00 agent - "$WASK"
+for loc in C en_US.UTF-8; do bk_lint $loc 1 "NO-QUOTE ${WC}9 ${WA}9\nQUOTED 0, NO-QUOTE 1" 'an ask by kind:agent'; done
+ok "lint-waiting-clears, under LC_ALL=C and en_US.UTF-8: an ask whose by is written kind:agent is no ask"
 wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WASK"; wl_com 1 ${WA}2 11:00:00 agent - "$WASK"
 wl_expect 1 "NO-QUOTE ${WC}1 ${WA}2\nQUOTED 0, NO-QUOTE 1"
 ok "lint-waiting-clears: two asks, the newer unanswered and unmarked with no record, names the newer ask's uuid only"
@@ -3734,6 +3744,9 @@ ok "arm-pass.sh reads a comment's kind as the app does: Human, ' human ', HUMAN,
 AKY=('by:\n    name: Bob\n    kind: human # me\n' 'by:\n    name: Bob\n    kind: human\t# me\n' 'by:\n    kind: human\n    v2: x\n    name: Bob\n' 'by:\n    name: Bob\n    kind: human\n    v2: x\n'
   'by: {name: Bob, kind: "human\302\240"}\n' 'by: {name: Bob, kind: "\343\200\200human"}\n' 'by: {name: Bob, kind: human\342\200\257}\n')
 AKN=('by:\n    name: Bob\n    kind: human#me\n' 'by: {name: Bob, kind: "human\302"}\n' 'by: {name: Bob, kind: "human\240"}\n')
+AKY+=('by:\n    name: Bob\n    kind: human\n    "q": y\n' 'by:\n    name: Bob\n    kind: human\n    \047q\047: y\n' 'by:\n    name: Bob\n    kind: human\n    .x: y\n'
+  'by:\n    name: Bob\n    "kind": human\n' 'by:\n    name: Bob\n    \047kind\047: human\n' 'by: {subkind: robot, kind: human}\n')
+AKN+=('by: {name: Bob, kind:human}\n' 'by:\n    name: Bob\n    kind:human\n' 'by: {name: Bob, kind: human x:y}\n')
 # ak_arm <locale> <by lines> <want line kind> <unwanted line kind>
 ak_arm() { local out; printf -- "---\nschema: 1\nkind: comment\nin-reply-to: $KQ\ncreated:\n  at: $NOWS\n  $2---\nA.\n" > "$KLANE/$KC/comments/$KR/index.md"
   out=$(LC_ALL=$1 "$AP" "$KB"); grep -q "^$3	$KN	$KC	" <<<"$out" && ! grep -q "^$4	$KN	$KC	" <<<"$out" || { echo "arm-pass.sh under LC_ALL=$1, answer [$2]: want $3 and no $4:"; echo "$out"; exit 1; }; }
@@ -3752,7 +3765,7 @@ for loc in en_US.UTF-8 C; do
   [ "$rc" -eq 0 ] && grep -q "^unmarked	$KN	$KC	" <<<"$out" || { echo "arm-pass.sh under LC_ALL=$loc, a non-UTF-8 byte in an earlier lane's comments: want exit 0 and the later lane's unmarked row, got $rc:"; echo "$out"; exit 1; }
 done
 rm -rf "${AKL:?}/$AKB"
-ok "arm-pass.sh (lib.sh by_kind), under LC_ALL=C and en_US.UTF-8, a non-UTF-8 byte in an earlier lane's comment body or session stops nothing (exit 0, the later unmarked row): block-form kind: human # me and human<tab># me, a v2: key after kind (name before or after), a no-break space in the quotes, a leading ideographic and a trailing narrow no-break space are the owner's (comment, no unmarked); human#me and half a no-break space are not (unmarked)"
+ok "arm-pass.sh (lib.sh by_kind), under LC_ALL=C and en_US.UTF-8, a non-UTF-8 byte in an earlier lane's comment body or session stops nothing (exit 0, the later unmarked row): block-form kind: human # me and human<tab># me, a v2: key after kind (name before or after), a no-break space in the quotes, a leading ideographic and a trailing narrow no-break space are the owner's (comment, no unmarked), as are a quoted or dotted next key, a quoted kind key and subkind before kind; human#me, half a no-break space, kind:human with no blank (flow and block) and kind: human x:y are not (unmarked)"
 }
 
 sec_start_card() {

@@ -663,16 +663,19 @@ SHOW_NAME_AWK='function show_name(s,   o, i, c) {
 }
 '
 # BY_KIND_AWK: function by_kind(blk), spliced in front of an awk program run under LC_ALL=C (bytes, alike in every caller locale). blk = a
-# `created` block, its lines joined. Prints the `kind:` value after the first `kind:`, "" with none: quoted -> up to the closing quote; bare
-# -> cut at `,` or `}`, then at a blank before `#` (a YAML comment; `human#me` stays), then at the next ` key:` (letters, digits, `_`, `-`).
-# Trimmed of space, tab and Unicode White_Space (U+0085 U+00A0 U+1680 U+2000-200A U+2028 U+2029 U+202F U+205F U+3000) as whole UTF-8
+# `created` block, its lines joined. One key rule, finding `kind` and ending a bare value: a key is a quoted string or a run of non-blank
+# characters, then a colon, then a blank or the end of the block. So `kind:human` (no blank) is no kind and `x:y` stays inside a value.
+# Prints the value of the first `kind` key (bare or in either quote; at the start, or after a blank, `{` or `,`: not `subkind`), "" with
+# none: quoted -> up to the closing quote; bare -> cut at `,` or `}`, then at a blank before `#` (a YAML comment; `human#me` stays), then
+# at a blank before the next key. Two `kind` keys in one map: the first is read; the app does not load such a file, and the validator
+# fails it. Trimmed of space, tab and Unicode White_Space (U+0085 U+00A0 U+1680 U+2000-200A U+2028 U+2029 U+202F U+205F U+3000) as whole UTF-8
 # sequences (a lead byte never continues another: half a space is never cut), then lowercased. The app's isHuman reading; one list, here.
 BY_KIND_AWK='function by_kind(blk,   k, ws) {
-  if (!match(blk, /kind:[ \t]*/)) return ""
-  k = substr(blk, RSTART + RLENGTH)
-  if (k ~ /^"/) { sub(/^"/, "", k); sub(/".*/, "", k) }
-  else if (k ~ /^\x27/) { sub(/^\x27/, "", k); sub(/\x27.*/, "", k) }
-  else { sub(/[,}].*/, "", k); sub(/[ \t]#.*/, "", k); sub(/[ \t]+[A-Za-z0-9_-]+:.*/, "", k) }
+  if (!match(blk, /(^|[ \t{,])("kind"|\x27kind\x27|kind):([ \t]|$)/)) return ""
+  k = substr(blk, RSTART + index(substr(blk, RSTART, RLENGTH), ":"))   # from the blank after the colon
+  if (k ~ /^[ \t]*"/) { sub(/^[ \t]*"/, "", k); sub(/".*/, "", k) }
+  else if (k ~ /^[ \t]*\x27/) { sub(/^[ \t]*\x27/, "", k); sub(/\x27.*/, "", k) }
+  else { sub(/[,}].*/, "", k); sub(/[ \t]#.*/, "", k); sub(/[ \t]+("[^"]*"|\x27[^\x27]*\x27|[^ \t]+):([ \t].*)?$/, "", k) }
   ws = "([ \t]|\302\205|\302\240|\341\232\200|\342\200\200|\342\200\201|\342\200\202|\342\200\203|\342\200\204|\342\200\205|\342\200\206|\342\200\207|\342\200\210|\342\200\211|\342\200\212|\342\200\250|\342\200\251|\342\200\257|\342\201\237|\343\200\200)"
   sub("^" ws "+", "", k); sub(ws "+$", "", k)
   return tolower(k)
