@@ -594,8 +594,10 @@ def merge_doc(base, ours, theirs, kind, singles):
                 lost = lo if win == 'theirs' else lt
                 if lost and '\n'.join(lost) != '\n'.join(pick or []):
                     kept_e, lost_e = (et, eo) if win == 'theirs' else (eo, et)
-                    losses.append({'line': 'The comment: kept the later ask (%s); the earlier (%s) is below.' % (
-                        stamp_desc(kept_e), stamp_desc(lost_e)),
+                    # no winning key: the earlier side changed the question and the later one removed it, so nothing was "kept"
+                    line = 'The comment: kept the later ask (%s); the earlier (%s) is below.' if pick else \
+                           'The comment: the later edit (%s) removed the ask; the earlier ask (%s) is below.'
+                    losses.append({'line': line % (stamp_desc(kept_e), stamp_desc(lost_e)),
                                    'label': 'The earlier ask', 'text': '\n'.join(lost)})
             elif k in ('rel', 'to') and kind == 'relation' and lo and lt:
                 # what a relation states: the earlier value goes in the merge comment, as a title does
