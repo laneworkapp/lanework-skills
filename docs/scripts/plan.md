@@ -226,7 +226,7 @@ resolve-ticket.sh <board> <card-uuid> \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The ticket was resolved or ruled out. | The card in the destination lane with its resolution, any unblocked tickets moved to Frontier, and this session's lease released if it held one. |
-| `1` | Not a board, a uuid that is not lowercase, a missing destination lane, a card that is not on the board, the card in the wrong lane, the card moved during the run, a triple brace after restamping, the ticket (or a Blocked ticket this would unblock) starting with a byte order mark, another session's lease on the card, or the lease check failing. | Nothing. |
+| `1` | Not a board, a uuid that is not lowercase, a missing destination lane, a card that is not on the board, the card in the wrong lane, the card moved during the run, a triple brace after restamping, the ticket (or a Blocked ticket this would unblock) starting with a byte order mark or holding a carriage return (CRLF line endings), another session's lease on the card, or the lease check failing. | Nothing. |
 | `1` | This session's lease on the card was lost. | Nothing from this script, except the Lease lost record that `lease.sh` posted. |
 | `1` | The card was moved but releasing the lease failed. Release it by hand with `lease.sh release`. | The resolved card and any unblocked tickets; the lease is still held. |
 | `2` | A usage error: a missing positional argument or flag value, an unknown flag, no model, an empty `--name` or `--model`, a control character in a stamp value, a missing or unreadable resolution file, or an invalid `--to`. For an unknown flag, the usage line follows the message on stderr. | Nothing. |

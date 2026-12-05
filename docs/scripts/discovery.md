@@ -169,7 +169,7 @@ settle-question.sh <board> <card-uuid> \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The card was settled. | The card, rewritten and moved to the destination lane, and the record comment if one was given. |
-| `1` | No such lane or card, the card moved during the run, the card starts with a byte order mark, the waiting check could not run, the waiting check script is missing or not executable, the card is waiting (or had `waiting` cleared after a `Recap:` click) and no owner answer is on it, or a triple brace after restamping. | Nothing. |
+| `1` | No such lane or card, the card moved during the run, the card starts with a byte order mark or holds a carriage return (CRLF line endings), the waiting check could not run, the waiting check script is missing or not executable, the card is waiting (or had `waiting` cleared after a `Recap:` click) and no owner answer is on it, or a triple brace after restamping. | Nothing. |
 | `2` | A usage error: a missing positional argument or flag value, an unknown flag, no model, an empty `--name` or `--model`, a control character in a stamp value, a missing or unreadable ruling or record file, a record missing its `>` or `**Given**` line, or an invalid `--to`. For an unknown flag, the usage line follows the message on stderr. | Nothing. |
 
 - When the card has `waiting` set, the script runs the work skill's `lint-waiting-clears.sh` first and refuses unless an owner comment, or the record you pass, answers the ask. That script must be present and executable, so install the work skill beside discovery.

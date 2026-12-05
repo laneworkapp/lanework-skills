@@ -10,7 +10,9 @@
 # A card with a `priority` label ends its line with `  priority: <text> (<rank>)` (its lowest rank; `(-)` = no readable rank); a card with none
 # prints as before. Cards still print by `order`, never re-sorted by priority; apply the pick order (references/reading.md) from the ranks.
 # A key written twice in one frontmatter (`title`, `cite-as`, `order`, the board `id`) reads from its last occurrence, as the app does; the
-# fallback line read stays first-wins (no parse to say which is last). arm-pass.sh reads `order` the same way (lib.sh fm_last).
+# fallback line read stays first-wins (no parse to say which is last). lib.sh reads `title`, `cite-as` and `order` last too (fm_title,
+# cite_of, fm_last), and the fallback line read takes lib.sh's line and key rule (FM_KEY_AWK): a CR before a LF dropped, blanks before the
+# colon, a key in one pair of quotes.
 # One python3 pass for the whole board; priorities_of (lib.sh) runs once, joined by card folder name.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -34,10 +36,10 @@ def dec(b):
     return b.decode("utf-8", "surrogateescape")
 
 def fm_value(path, key):
-    """lib.sh fm_value: the raw text after `<key>:` on the first frontmatter line that starts with it, leading blanks dropped; '' if none."""
+    """lib.sh fm_value: the raw text after the colon on the first frontmatter line of that key (lib.sh FM_KEY_AWK), leading blanks dropped; '' if none."""
     try:
         with open(path, "rb") as f:
-            lines = f.read().split(b"\n")
+            lines = [l[:-1] if l.endswith(b"\r") else l for l in f.read().split(b"\n")]
     except OSError:
         return ""
     if lines[0].startswith(BOM):
@@ -49,7 +51,10 @@ def fm_value(path, key):
         if line == b"---":
             break
         n = line.find(b":")
-        if n > 0 and line[:n] == k:
+        name = line[:n].rstrip(b" \t")
+        if len(name) >= 2 and name[:1] in (b'"', b"'") and name.find(name[:1], 1) == len(name) - 1:
+            name = name[1:-1]
+        if n > 0 and name == k:
             return dec(line[n + 1:].lstrip(b" \t"))
     return ""
 

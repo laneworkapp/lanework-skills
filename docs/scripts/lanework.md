@@ -190,8 +190,8 @@ A library of shell helpers that the other scripts load with `. lib.sh`. It is so
 |---|---|---|
 | `flat_str` | `<s>` | The text on one line, with each line break (CRLF, CR or LF) turned into one space. |
 | `title_str` | `<s>` | The flattened text with backslashes and double quotes escaped, for use inside double quotes. |
-| `fm_value` | `<file> <key>` | The raw value of a top-level frontmatter key, from its first occurrence, or nothing. A leading byte-order mark is read through. |
-| `fm_last` | `<file> <key>` | The same, from the last occurrence when the key is written twice, as the app reads it. Only `order` is read this way by the scripts that use it. |
+| `fm_value` | `<file> <key>` | The raw value of a top-level frontmatter key, from its first occurrence, or nothing. A CRLF file is read, blanks before the colon are allowed, and a key in one pair of quotes is the same key (a quoted key holding an escape is not decoded). A leading byte-order mark is read through. |
+| `fm_last` | `<file> <key>` | The same, from the last occurrence when the key is written twice, as the app reads it. `order` and `cite-as` are read this way. |
 | `fm_title` | `<file>` | A card's or lane's title as one line, read from the last `title:` including folded continuation lines, with escapes decoded and every run of whitespace turned into one space. |
 | `scalar_text` | `<raw>` | The text of a one-line YAML scalar: quotes removed, escapes decoded, a trailing comment dropped, line breaks and tabs turned into spaces. |
 | `frontmatter_of` | `<file>` | The frontmatter block, both `---` lines included. |
@@ -199,6 +199,9 @@ A library of shell helpers that the other scripts load with `. lib.sh`. It is so
 | `has_bom` | `<file>` | Succeeds when the file starts with a byte-order mark. |
 | `bom_note` | `<file>` | Prints the one refusal message about a byte-order mark on standard error. |
 | `bom_free` | `<file>...` | The guard ahead of a script's first write: prints the refusal and returns 1 for the first file that starts with a byte-order mark, else returns 0. |
+| `has_cr` | `<file>` | Succeeds when the file holds a carriage return. |
+| `cr_note` | `<file>` | Prints the one refusal message about a carriage return on standard error. |
+| `cr_free` | `<file>...` | The same guard for a carriage return, used by `resolve-ticket.sh` and `settle-question.sh`, which would otherwise mix line ends. |
 | `uuid` | none | A new lowercase UUID. |
 | `now_utc` | `[seconds-ahead]` | The current UTC time as `YYYY-MM-DDTHH:MM:SSZ`, optionally shifted forward. |
 | `yaml_quote` | `<v>` | The value in double quotes, with backslashes and double quotes escaped. |
@@ -228,9 +231,9 @@ A library of shell helpers that the other scripts load with `. lib.sh`. It is so
 | `relation_file` | `<card-dir> <rel> <to> <at> <by>` | Writes a relation under the card's `relations/` folder and prints its new id. |
 | `relation_canon` | `<rel>` | A relation name in the form the app compares: lower case, with each `_` or space turned into `-`. |
 | `relation_targets` | `<card-dir> <rel>` | The `to` of each live relation of that kind on the card, one per line. |
-| `cite_of` | `<index.md>` | The card's `cite-as` value, or nothing. |
+| `cite_of` | `<index.md>` | The card's `cite-as` value, from its last occurrence, or nothing. |
 | `card_ref` | `<index.md>` | The citation, or else the title, escaped for use as link text. |
-| `next_cite` | `<board> <prefix>` | The next citation for a prefix such as `Q` or `ADR` (highest number seen, including trashed cards and old title prefixes, plus one). |
+| `next_cite` | `<board> <prefix>` | The next citation for a prefix such as `Q` or `ADR` (highest number seen, counting each card's last `cite-as`, including trashed cards and old title prefixes, plus one). |
 | `stamp_cite` | `<staged-fm> <board> <prefix>` | Replaces `cite-as: CITEPENDING` in a staged file with the next citation and prints it; returns 1 on failure. |
 | `merge_kinds` | `<list> <have> <new>` | Merges a repeated `--labels` list, skipping kinds already named. |
 | `require_model` | `<script> <usage>` | Sets `MODEL` from `--model` or `CLAUDE_MODEL`; exits 2 with the usage line if neither. |
@@ -268,7 +271,7 @@ read-board.sh <board>
 
 | Behavior | Detail |
 |---|---|
-| Reads | The board, lane and card `index.md` files (title, `order`, id, `cite-as` and `priority` labels only; not bodies or comments). When a key is written twice in one file, the last one is used, as the app does. A folded or escaped title is read whole and shown on one line. Folders starting with a dot, such as `.schema`, `.log` and `.trash`, are skipped. |
+| Reads | The board, lane and card `index.md` files (title, `order`, id, `cite-as` and `priority` labels only; not bodies or comments). When a key is written twice in one file, the last one is used, as the app does. CRLF line ends, blanks before a key's colon and a key in quotes are read. A folded or escaped title is read whole and shown on one line. Folders starting with a dot, such as `.schema`, `.log` and `.trash`, are skipped. |
 | Writes | Nothing. Read-only. |
 | Git | Not touched. |
 | Output | The board title and id on the first line, as `<title>  [<id>]`; then, for each lane in `order`, a heading `== <lane title> (order <n>)` followed by one line per card in `order`: the order, `<citation>: <title>` (or just the title when the card has no citation) and the first 8 characters of the card id in brackets. A card with a `priority` label ends its line with `  priority: <text> (<rank>)`, using its lowest rank, or `(-)` when no priority entry has a readable rank. A card with no priority prints as before. |

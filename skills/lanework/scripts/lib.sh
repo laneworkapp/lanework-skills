@@ -48,22 +48,40 @@ has_bom() { [ "$(head -c 3 "$1" 2>/dev/null)" = $'\xef\xbb\xbf' ]; }
 bom_note() { printf '%s: %s starts with a UTF-8 byte-order mark, which the app and the validator refuse: save it as UTF-8 without the mark, then run again; nothing written\n' "$(basename "$0")" "$1" >&2; }
 bom_free() { local f; for f in "$@"; do if has_bom "$f"; then bom_note "$f"; return 1; fi; done; }
 
-# fm_value <file> <key>: raw scalar of a top-level frontmatter key. Byte-wise (LC_ALL=C); a leading mark read through.
+# A CR anywhere in a file a script would restamp and append LF text to (resolve-ticket.sh, settle-question.sh) refuses it: the readers read a
+# CRLF file, but such a write would mix line ends. label-card.sh keeps its own check. has_cr, cr_note, cr_free: has_bom, bom_note, bom_free's
+# shapes, called where those are.
+has_cr() { LC_ALL=C grep -q $'\r' "$1" 2>/dev/null; }
+cr_note() { printf '%s: %s holds a carriage return (CRLF line endings), which this script does not rewrite: save it with LF line ends, then run again; nothing written\n' "$(basename "$0")" "$1" >&2; }
+cr_free() { local f; for f in "$@"; do if has_cr "$f"; then cr_note "$f"; return 1; fi; done; }
+
+# FM_KEY_AWK: the one line and key rule of fm_value, fm_last and fm_title, spliced after BOM_AWK (read-board.sh's Python fm_value mirrors
+# it). The CR before each LF is dropped, the `---` fences included (a CR elsewhere stays: the validator fails such a file). fm_key(line):
+# the text before the first colon, blanks before the colon and one pair of quotes round it dropped, so `title : x` and `"title": x` are
+# `title`; "" with no colon. A value is what follows the colon, so `key:value` reads as `key`. Accepted limit: a quoted key holding an
+# escape (or a colon) is not decoded, so it matches no key.
+FM_KEY_AWK='{ sub(/\r$/, "") }
+function fm_key(l,   n, k) { n = index(l, ":"); if (!n) return ""; k = substr(l, 1, n - 1); sub(/[ \t]+$/, "", k)
+  if (k ~ /^"[^"]*"$/ || k ~ /^\x27[^\x27]*\x27$/) k = substr(k, 2, length(k) - 2); return k }
+'
+
+# fm_value <file> <key>: raw scalar of a top-level frontmatter key, from its first line (FM_KEY_AWK). Byte-wise (LC_ALL=C); a leading mark read through.
 fm_value() {
-  LC_ALL=C awk -v key="$2" "$BOM_AWK"'
+  LC_ALL=C awk -v key="$2" "$BOM_AWK$FM_KEY_AWK"'
     NR==1 && $0=="---" { fm=1; next }
     fm && $0=="---" { exit }
-    fm { n = index($0, ":"); if (n && substr($0, 1, n-1) == key) { v = substr($0, n+1); sub(/^[ \t]+/, "", v); print v; exit } }
+    fm && fm_key($0) == key { v = substr($0, index($0, ":") + 1); sub(/^[ \t]+/, "", v); print v; exit }
   ' "$1"
 }
 
-# fm_last <file> <key>: fm_value for a key written twice: the raw scalar from the last matching line, as the app reads it ('' if none). Only
-# `order` reads this way (arm-pass.sh; read-board.sh agrees); fm_title has its own awk for the last `title:`; every other key stays first-wins in fm_value.
+# fm_last <file> <key>: fm_value for a key written twice: the raw scalar from the last matching line, as the app reads it ('' if none). `order`
+# (arm-pass.sh; read-board.sh agrees) and `cite-as` (cite_of, next_cite) read this way; fm_title has its own awk for the last `title:`;
+# every other read is fm_value, first-wins (next_order's `order`, lane lookup and next_cite's `title` included).
 fm_last() {
-  LC_ALL=C awk -v key="$2" "$BOM_AWK"'
+  LC_ALL=C awk -v key="$2" "$BOM_AWK$FM_KEY_AWK"'
     NR==1 && $0=="---" { fm=1; next }
     fm && $0=="---" { exit }
-    fm { n = index($0, ":"); if (n && substr($0, 1, n-1) == key) { v = substr($0, n+1); sub(/^[ \t]+/, "", v) } }
+    fm && fm_key($0) == key { v = substr($0, index($0, ":") + 1); sub(/^[ \t]+/, "", v) }
     END { print v }
   ' "$1"
 }
@@ -236,16 +254,15 @@ relation_targets() {
 # space, ends trimmed. Whitespace = Python's str.split set, as read-board.sh reads it, literal or decoded: tab, LF, VT, FF, CR, U+001C..U+001F,
 # space, U+0085, U+00A0, U+1680, U+2000..U+200A, U+2028, U+2029, U+202F, U+205F, U+3000. Matched as bytes, so every locale reads the same.
 # Linear in the title: awk (LC_ALL=C) folds space and tab runs (YAML blanks, so a ` #` comment still reads as one) and flags a title holding a
-# backslash or another whitespace byte; only a flagged title takes one perl pass after scalar_text. CRLF read (a CR dropped per line), a
-# leading mark read through. fm_value stays the one-line reader for every other key, lane lookup and the citation-prefix scans.
+# backslash or another whitespace byte; only a flagged title takes one perl pass after scalar_text. The line and key rule is FM_KEY_AWK's, a
+# leading mark read through. fm_value stays the one-line reader for lane lookup and the citation-prefix scans.
 fm_title() {
   local t
-  t=$(LC_ALL=C awk "$BOM_AWK"'
-    { sub(/\r$/, "") }
+  t=$(LC_ALL=C awk "$BOM_AWK$FM_KEY_AWK"'
     NR==1 && $0=="---" { fm=1; next }
     fm && $0=="---" { exit }
     got { if ($0 ~ /^[ \t]/) { sub(/^[ \t]+/, ""); v = v " " $0; next } got = 0 }
-    fm { n = index($0, ":"); if (n && substr($0, 1, n-1) == "title") { v = substr($0, n+1); sub(/^[ \t]+/, "", v); got = 1; seen = 1 } }
+    fm && fm_key($0) == "title" { v = substr($0, index($0, ":") + 1); sub(/^[ \t]+/, "", v); got = 1; seen = 1 }
     END { if (!seen) exit
       f = match(v, /[\\\013\014\015\034-\037]|\302[\205\240]|\341\232\200|\342\200[\200-\212\250\251\257]|\342\201\237|\343\200\200/) ? 1 : 0
       gsub(/[ \t]+/, " ", v); print f v }
@@ -256,8 +273,8 @@ fm_title() {
   esac
 }
 
-# cite_of <index.md>: the card's `cite-as`, quotes stripped; empty when it has none.
-cite_of() { fm_value "$1" cite-as | sed -E "s/[[:space:]]+\$//; s/^[\"']//; s/[\"']\$//"; }
+# cite_of <index.md>: the card's `cite-as`, from its last line (the app's reading), quotes stripped; empty when it has none.
+cite_of() { fm_last "$1" cite-as | sed -E "s/[[:space:]]+\$//; s/^[\"']//; s/[\"']\$//"; }
 
 # card_ref <index.md>: what to write between the brackets of a link to the card: its citation, else its title (fm_title), escaped as link text.
 card_ref() {
@@ -266,12 +283,12 @@ card_ref() {
 }
 
 # next_cite <board> <prefix>: the next citation for a prefix (`Q`, `T`, `ADR`, `PDR`): the highest trailing number over every card, `.trash/`
-# flat and in trashed lanes included, plus one. Counts a `cite-as: <prefix><n>` (any case, a trailing `# comment` ignored) and a legacy `<prefix><n>: ` title prefix. Call it as late as possible.
+# flat and in trashed lanes included, plus one. Counts a card's last `cite-as: <prefix><n>` (any case, a trailing `# comment` ignored) and a legacy `<prefix><n>: ` title prefix. Call it as late as possible.
 next_cite() {
   local f c t max=0 re_c="^$(printf '%s' "$2" | tr a-z A-Z)([0-9]+)\$" re_t="^$2([0-9]+): "
   for f in "$1"/*/*/index.md "$1"/.trash/*/index.md "$1"/.trash/*/*/index.md; do
     [ -f "$f" ] || continue
-    c=$(fm_value "$f" cite-as | sed -E "s/[[:space:]]+#.*\$//; s/[[:space:]]+\$//; s/^[\"']//; s/[\"']\$//" | tr a-z A-Z); t=$(scalar_text "$(fm_value "$f" title)")
+    c=$(fm_last "$f" cite-as | sed -E "s/[[:space:]]+#.*\$//; s/[[:space:]]+\$//; s/^[\"']//; s/[\"']\$//" | tr a-z A-Z); t=$(scalar_text "$(fm_value "$f" title)")
     if [[ "$c" =~ $re_c ]] && [ "$((10#${BASH_REMATCH[1]}))" -gt "$max" ]; then max=$((10#${BASH_REMATCH[1]})); fi   # 10#: a zero-padded number is decimal
     if [[ "$t" =~ $re_t ]] && [ "$((10#${BASH_REMATCH[1]}))" -gt "$max" ]; then max=$((10#${BASH_REMATCH[1]})); fi
   done
