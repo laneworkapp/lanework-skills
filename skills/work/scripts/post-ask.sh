@@ -140,7 +140,7 @@ N=$(newest)
 [ $((N - $(date -u +%s))) -le 30 ] || { echo "post-ask.sh: the card's newest comment is over 30 s ahead of the clock; restamp it first" >&2; exit 1; }
 while [ "$(date -u +%s)" -le "$N" ]; do sleep 0.1; done
 
-COID=$("$HERE/post-comment.sh" "$BOARD" "$CID" --body "$STAGE/body.md" ${KEYF:+--ask "$KEYF"} --model "$MODEL" --name "$NAME" ${SESSION:+--session "$SESSION"} ${REPLY:+--in-reply-to "$REPLY"}) \
+COID=$(LW_POST_ASK=1 "$HERE/post-comment.sh" "$BOARD" "$CID" --body "$STAGE/body.md" ${KEYF:+--ask "$KEYF"} --model "$MODEL" --name "$NAME" ${SESSION:+--session "$SESSION"} ${REPLY:+--in-reply-to "$REPLY"}) \
   || { rc=$?; if [ "$rc" -eq 3 ]; then echo "post-ask.sh: the lease on ${CID:0:8} is lost; nothing written, waiting untouched" >&2; exit 3; fi
        echo "post-ask.sh: post-comment.sh refused the ask; nothing written" >&2; exit 1; }
 

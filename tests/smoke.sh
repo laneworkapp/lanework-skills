@@ -2980,6 +2980,26 @@ for f in lookalike1 lookalike2; do rc=0; "$PC" "$PK" "$PCARD" --body "$T/$f.md" 
   [ "$rc" = 1 ] && grep -q 'post it with post-ask.sh' "$T/err.txt" || { echo "post-comment at the gate, $f: want exit 1, a look-alike"; cat "$T/err.txt"; exit 1; }; done
 [ "$SK0" = "$(sum "$PK")" ] || { echo "a refused look-alike wrote something"; exit 1; }
 ok "post-comment.sh on a board at the ask-key gate refuses a look-alike (a leading handle, or options under a ?), writing nothing: a question goes through post-ask.sh"
+# record warnings: warn-only, on stderr, after every refusal; a clean record, code, quotes, --attach and an ask through post-ask.sh print none
+words() { perl -e 'print join(" ", map { "w$_" } 1..$ARGV[0]), "\n"' "$1"; }
+pw() { local a=$1 rc=0; shift; "$PC" "$PB" "$PCARD" --model smoke --ahead "$a" "$@" >"$T/out.txt" 2>"$T/err.txt" || rc=$?
+  [ "$rc" = 0 ] && [ -f "$(ls "$PB"/*/"$PCARD"/comments/"$(cat "$T/out.txt")"/index.md)" ] || { echo "a record with warnings: want exit 0 and the comment written (rc $rc)"; cat "$T/err.txt"; exit 1; }; }
+{ words 41; printf '\nShort after.\n'; } > "$T/w1.md"; pw 15 --body "$T/w1.md"
+[ "$(grep -c 'warning:' "$T/err.txt")" = 1 ] && grep -qx 'post-comment.sh: warning: the first line runs 41 words: it is the conclusion, one sentence' "$T/err.txt" || { echo "long first line: want one warning"; cat "$T/err.txt"; exit 1; }
+{ printf 'Short conclusion.\n\n'; words 340; } > "$T/w2.md"; pw 16 --body "$T/w2.md"
+[ "$(grep -c 'warning:' "$T/err.txt")" = 1 ] && grep -qx 'post-comment.sh: warning: 342 words and nothing attached: attach bulky output with --attach, link what the thread already holds' "$T/err.txt" || { echo "long record: want one warning"; cat "$T/err.txt"; exit 1; }
+{ printf 'Attached the log.\n\n'; words 340; } > "$T/w2a.md"; printf 'log\n' > "$T/w2.log"; pw 17 --body "$T/w2a.md" --attach "$T/w2.log"
+! grep -q 'warning:' "$T/err.txt" || { echo "a long record with --attach: want no warning"; cat "$T/err.txt"; exit 1; }
+printf 'Done.\n\nStill open: ship it\n\nShould we ship this?  **\n' > "$T/w3.md"; pw 18 --body "$T/w3.md"
+[ "$(grep -c 'warning:' "$T/err.txt")" = 1 ] && grep -qx 'post-comment.sh: warning: line 5 asks a question: a record asks nothing, post it with post-ask.sh' "$T/err.txt" || { echo "a record that asks: want one warning naming line 5"; cat "$T/err.txt"; exit 1; }
+printf 'Clean record.\n\nWhat ran is below.\n' > "$T/w4.md"; pw 19 --body "$T/w4.md"
+[ ! -s "$T/err.txt" ] || { echo "a clean short record: want no stderr"; cat "$T/err.txt"; exit 1; }
+printf 'Clean record.\n\n```\nwhy is it so?\n```\n\nThe `why?` span is code.\n\n> quoted: why?\n' > "$T/w5.md"; pw 20 --body "$T/w5.md"
+! grep -q 'warning:' "$T/err.txt" || { echo "a ? in a fence, a code span or a quote: want no warning"; cat "$T/err.txt"; exit 1; }
+printf 'Which lane do we build?\n' > "$T/w6.md"; rc=0
+"$SK/work/scripts/post-ask.sh" "$PB" "$PCARD" --body "$T/w6.md" --model smoke --for anyone --option "A: Keep" --option "B: Move" >"$T/out.txt" 2>"$T/err.txt" || rc=$?
+[ "$rc" = 0 ] && ! grep -q 'warning:' "$T/err.txt" || { echo "post-ask with a ?: want no warning (rc $rc)"; cat "$T/err.txt"; exit 1; }
+ok "post-comment.sh warns, writing the comment and exiting 0, on a first line over 40 words, a record over 340 words with nothing attached, and a record with a line asking a question; it stays quiet on a clean record, a ? in a fence, a code span or a quote, a long record with --attach, and an ask posted by post-ask.sh"
 # post-ask at the gate refuses the v0.12.0 calling style (handles and options in the body, no --option): nothing written, the card byte-identical
 printf '@kim Which lane do we build?\n\nOptions:\n- A: Keep\n- B: Move\n- Recap: Explain this in plain terms first\n' > "$T/oldstyle.md"
 printf 'Which lane do we build?\n\nOptions:\n- A: Keep\n- B: Move\n' > "$T/oldopts.md"

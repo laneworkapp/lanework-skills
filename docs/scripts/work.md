@@ -473,6 +473,7 @@ post-comment.sh <board> <card-uuid> \
 | `3` | This session's lease was lost. | Nothing, except the Lease lost record. |
 
 - On a board whose guide is version 130 or later, a body with no `--ask` that opens with a handle, or that has option lines under a question, is refused as a look-alike: post it with `post-ask.sh`. Other comments that `lint-ask.sh` only warns about are posted, with the warnings printed.
+- A record (no `--ask`, and not posted by `post-ask.sh`) gets up to three warnings, one line each on stderr starting `post-comment.sh: warning: `, printed only after the body has passed every refusal. They never change the exit code or stop the write. Code fences are not read; the third check also skips `>` quote lines and inline code spans. They are: the first non-blank line runs over 40 words (it is the conclusion, one sentence); the body is over 340 words and has no `--attach` (attach bulky output, link what the thread already holds); a line ends with `?`, trailing space, `*`, `_`, `)` and `"` ignored (a record asks nothing; post it with `post-ask.sh`), reporting the first such line number in the body file.
 - The same-second check is a check, not a lock, so two posters started together can still collide; pass `--ahead 1` to step past a comment.
 - If `lease.sh` is missing, a note is printed and the check is skipped.
 - With `--release` and no lease held, a note is printed and the exit is still `0`.

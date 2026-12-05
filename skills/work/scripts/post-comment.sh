@@ -25,8 +25,13 @@
 # staged with the comment, same `mv`. A body link `](attach:<basename>)` (or `](<attach:...>)`, or a `[ref]: attach:<basename>` line;
 # not in code) -> `attachments/<uuid>/blob.<ext>`. Exit 2, nothing written: --attach with --ask, a FILE missing, unreadable, empty or
 # a directory, two FILEs with one basename, an `attach:` link naming no FILE. A FILE no link names is fine.
+# A record (no --ask, and not called by post-ask.sh, which sets LW_POST_ASK) draws up to three warnings, one stderr line each, `post-comment.sh: warning: `, after every
+# refusal and the lease check, never changing the exit or stopping the write. Fences are not read. The warnings: the first line over FIRST_LINE_WORDS words; the body over RECORD_WORDS words
+# with no --attach; the first line ending in `?` (quote lines and code spans not read; trailing space, `*`, `_`, `)`, `"` ignored), numbered as in the body file.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lib.sh"
+FIRST_LINE_WORDS=40   # a record's first line is its conclusion: warn above this many words
+RECORD_WORDS=340      # a record with nothing attached: warn above this many words
 USAGE="post-comment.sh <board> <card-uuid> --body F --model m [--name n] [--session s] [--in-reply-to u] [--ahead 0-30] [--release] [--ask K] [--attach FILE]..."
 [ $# -ge 2 ] || { echo "usage: $USAGE" >&2; exit 2; }
 BOARD="$1"; CID="$2"; shift 2
@@ -137,6 +142,23 @@ elif [ -n "${CLAUDE_CODE_SESSION_ID:-}" ]; then
   esac
 fi
 
+if [ -z "$ASKK" ] && [ -z "${LW_POST_ASK:-}" ]; then   # a record: warn only (post-ask.sh sets LW_POST_ASK, so a below-the-gate ask is no record)
+  perl -e '
+    my ($fw, $rw, $att) = @ARGV; my ($fence, $words, $first, $ask, $n) = ("", 0, undef, 0, 0);
+    while (my $l = <STDIN>) { $n++;
+      if ($fence ne "") { $fence = "" if $l =~ /^ {0,3}\Q$fence\E/; next }
+      if ($l =~ /^ {0,3}(`{3,}|~{3,})/) { $fence = $1; next }
+      my @w = split " ", $l; $words += @w;
+      $first = @w if !defined $first && @w;
+      next if $ask || $l =~ /^\s*>/;
+      (my $t = $l) =~ s/(`+)[^`]*?\1//g; $t =~ s/[\s*_)"]+$//;
+      $ask = $n if $t =~ /\?$/;
+    }
+    print "the first line runs $first words: it is the conclusion, one sentence\n" if defined $first && $first > $fw;
+    print "$words words and nothing attached: attach bulky output with --attach, link what the thread already holds\n" if $words > $rw && !$att;
+    print "line $ask asks a question: a record asks nothing, post it with post-ask.sh\n" if $ask;
+  ' "$FIRST_LINE_WORDS" "$RECORD_WORDS" "${#ATT[@]}" < "$BODY" | sed 's/^/post-comment.sh: warning: /' >&2 || true
+fi
 C=$(card)
 [ -d "$C/comments" ] || mkdir "$C/comments"; mv "$STAGE/$COID" "$C/comments/$COID"
 printf '%s\n' "$COID"
