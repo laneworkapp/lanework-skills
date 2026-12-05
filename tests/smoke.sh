@@ -4393,6 +4393,11 @@ mkcm null 's/^title: "Proposed"$/title: "Proposed"   # gate/'; d="$T/Heal Commen
 mkdir "$d/aaaaaaaa-0000-4000-8000-000000000002"; printf -- '---\nschema: 1\nkind: lane\ntitle: # only\norder: 9000\n---\nNot taken.\n' > "$d/aaaaaaaa-0000-4000-8000-000000000002/index.md"
 O=$("$HD" "$d"); ! grep -q '# only' <<<"$O" && grep -q '^lane Proposed: fill-body ' <<<"$O" || { echo "a title that is only a comment must read as null, not as a lane outside the set:"; echo "$O"; exit 1; }
 ok "heal-descriptors says once what it read from a plain title with a # comment (title line kept), and reads a title that is only a comment as null"
+# a plain title spelled ~, null, Null or NULL is null, a trailing # comment or not; quoted "null", Nullable and nULL stay text. The board does not validate, so no validate call
+NL="$T/Heal NullWords.lanework"; "$SK/lanework/scripts/found-board.sh" "$NL" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Heal --var verified=make --model smoke >/dev/null; sed -i '' '$d' "$(lane_file "$NL" Proposed)"
+n=0; for t in '~' null Null NULL 'null # x' '"null"' Nullable nULL; do n=$((n+1)); L="$NL/aaaaaaaa-0000-4000-8000-00000000001$n"; mkdir "$L"; printf -- '---\nschema: 1\nkind: lane\ntitle: %s\norder: 900%s\n---\nNot taken.\n' "$t" "$n" > "$L/index.md"; done
+O=$("$HD" "$NL"); grep -qxF 'lanes outside the set, left as written: null, Nullable, nULL' <<<"$O" && grep -q '^lane Proposed: fill-body ' <<<"$O" || { echo "a plain ~, null, Null or NULL title must read as null; quoted null, Nullable and nULL stay named:"; echo "$O"; exit 1; }
+ok "heal-descriptors reads a plain ~, null, Null or NULL title as null (comment or not), and keeps a quoted null, Nullable and nULL as text"
 W="$T/Heal Wrap.lanework"; cp -R "$T/Heal Sheet.lanework" "$W"; sed -i '' '/^- \*\*Agent lanes\*\*/d' "$W/index.md"
 perl -0pi -e 's/(\*\*Two human gates\*\*: triage out of Ideas,) and/$1\n  and/' "$W/index.md"
 "$HD" "$W" --apply --name fixer --model test >/dev/null; validate "$W" >/dev/null

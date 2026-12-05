@@ -322,7 +322,8 @@ class Document:
                     return q.group(1).replace("''", "'")
                 if v.startswith("#"):                          # a value that is only a comment is YAML null, as heal-board.py's heal_title reads it
                     return None
-                return re.sub(r"\s+#.*$", "", v).strip()       # a plain value ends at the first # that follows a blank
+                v = re.sub(r"\s+#.*$", "", v).strip()          # a plain value ends at the first # that follows a blank
+                return None if v in ("~", "null", "Null", "NULL") else v      # YAML's null words, the tuple in heal-board.py's heal_title
         return None
 
     def plain_title(self):
