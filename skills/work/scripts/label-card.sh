@@ -4,16 +4,19 @@
 # A label is `Text` (a free label) or `Text:kind` (stamped from the board's config.labels: `High:priority`).
 # `a: b` splits at the LAST colon, so a free label whose text holds one is `a: b:text`.
 # Runs union_labels --strict on a staged copy outside the board (the card's existing entries re-stamped from the board, case duplicates
-# folded, unreadable entries kept as written at the tail; `labels` in the compact form, no other key relaid out), restamps `modified` whole
+# folded, unreadable entries kept at the tail, value and order, not byte for byte: one line each, strings quoted, numbers plain; `labels` in the compact form, no other key relaid out), restamps `modified` whole
 # (guide § Stamping: every write to a card; `at` from the clock, the caller's `by`), validates with the board's
 # .schema validator (skipped with a note when the board has none; it runs on the card as read too: a DEPRECATED line the write introduced fails, one the card already carried is a note naming lanework/scripts/heal-board.py, lib.sh deprecated_new), then one `mv` in. The card must be unchanged
 # since it was read (compared just before the rename: a window of a few instructions remains between that compare and the
 # `mv`, and no lock is shared with the app or other writers; LABEL_CARD_TEST_HOLD=<dir> holds the script there until <dir>/release exists, for tests; no release after
 # about 20 s: "hold expired", exit 1, nothing written).
+# Comments of the old `labels` value are kept: the `labels:` line's on that line, the list's others directly under it in file order, the list then a block
+# whatever its length. A call that adds nothing writes nothing.
 # A card with CRLF line endings, or an index.md under an attachments/ or dot folder, is refused (exit 1). A label the card already has (text and kind, case aside) is a no-op: exit 0, nothing written.
 # Lease (lanework/references/writes.md § Lease): with CLAUDE_CODE_SESSION_ID set, `lease.sh check` first.
 # Exit 1, nothing written: not a board or card, a card that starts with a UTF-8 byte-order mark (lib.sh bom_free), CRLF line endings, an undefined kind, a value a closed kind does not list, a different
-# value of a `single` kind the card holds, the card changed meanwhile, the validator failed on the card as read or on the staged card, a test hold expired.
+# value of a `single` kind the card holds, a label the card holds only in a spelling that reads after normalizing (no `kind`, a bare string, a string `kind`:
+# the line names it and lanework/scripts/heal-board.py; one such label refuses the whole call), the card changed meanwhile, the validator failed on the card as read or on the staged card, a test hold expired.
 # Exit 2, nothing written: no model (--model, else CLAUDE_MODEL), no label, a bad flag. Exit 3: the lease is lost.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lib.sh"

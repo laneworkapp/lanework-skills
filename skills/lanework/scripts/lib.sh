@@ -398,15 +398,20 @@ EOF
 
 # union_labels [--strict] [--json] <staged-fm> <board> <entry>...: the one label model. Rewrites the staged file's `labels` as the app's setLabelEntries
 # does: each readable entry of the card re-stamped from the board's current config.labels (heal-board.py flattened), then each <entry> it lacks, stamped
-# the same way, entries of one kind and text (case-insensitive) folded to the first; an entry the reader cannot read (no `kind`, a bare string) stays as
-# written, at the tail (guide § Frontmatter, labels: re-stamp the whole list on a labels write). An extra value of a `single` kind already on the card
+# the same way, entries of one kind and text (case-insensitive) folded to the first; an entry the reader cannot read (no `kind`, a bare string) keeps its
+# value and its place among such entries, at the tail (guide § Frontmatter, labels: re-stamp the whole list on a labels write). Not byte for byte: keys in
+# order, a block entry folded to one line, strings quoted, a number in its plain form (007 -> 7). Comments are kept: the `labels:` line's stays there;
+# every other one of the list (a comment line, one trailing a line) goes directly under `labels:` in file order, and the list is then a block whatever
+# its length. An extra value of a `single` kind already on the card
 # stays (trimming it is the heal's H14). An entry is `Text` (a free label) or
 # `Text:kind` (the part after the last colon names the kind; `Text:text` for a free label whose text holds a colon); with --json each is one JSON value:
 # a string (a free label as is) or a label map. An entry is dropped when the card has the same text and kind (case-insensitive), or its own value of a
 # `single` kind; several of one `single` kind keep one (lowest rank, a ranked entry before an unranked, else the first). An undefined kind stays as
 # written, in a map. Nothing to add: the file is left untouched, nothing re-stamped (never on a read). --strict (a caller's own labels, not a lane's defaults): an undefined kind, a value a
-# closed kind does not list, or a different value of a `single` kind the card holds (or another entry names) is stderr and
-# exit 1, nothing written, the owner's value never overwritten. The heal's label model, loaded by path. Run it before compact_fm.
+# closed kind does not list, a different value of a `single` kind the card holds (or another entry names), or an <entry> the card holds only in a spelling
+# that reads after normalizing (the app draws none: the line names it and heal-board.py; a readable entry of that text and kind beside it: a no-op) is
+# stderr and exit 1, nothing written, the owner's value never overwritten. Without --strict that match is a silent skip. The heal's label model, loaded
+# by path. The filing scripts run compact_fm after it (run it first); label-card.sh runs no compact_fm: it relays out no other key.
 union_labels() {
   local flags=""
   while [ $# -gt 0 ]; do case "$1" in --strict) flags="${flags}s"; shift ;; --json) flags="${flags}j"; shift ;; *) break ;; esac; done
@@ -438,18 +443,58 @@ for a in args:
         die("%s: undefined kind %r on this board" % (a, kind.strip()))
     raw.append({"text": text.strip(), "kind": {"type": defs[t]["type"] if t in defs else "text"}})
 doc = hb.Doc(staged)
-own = doc.get("labels") if doc.has("labels") else []
+def uncomment(lines):   # the lines without their comments, and each comment as (line number, blanks before it, text)
+    code, notes, q, depth, start = [], [], None, 0, True
+    for n, line in enumerate(lines):
+        i, cut = 0, None
+        if not q and not depth:
+            start = True   # a quote opens only where a scalar starts
+        while i < len(line):
+            c, after = line[i], line[i + 1:i + 2]
+            if q:
+                if q == '"' and c == "\\":
+                    i += 1
+                elif c == q and q == "'" and after == "'":
+                    i += 1
+                elif c == q:
+                    q = None
+            elif c == "#" and (i == 0 or line[i - 1] in " \t"):
+                cut = i; break
+            elif c in "\"'" and start:
+                q, start = c, False
+            elif c in "[{" and (start or depth):
+                depth, start = depth + 1, True
+            elif c in "]}" and depth:
+                depth, start = depth - 1, False
+            elif (c == "," and depth) or (c == ":" and (depth or after in ("", " ", "\t"))):
+                start = True
+            elif c not in " \t" and not (c == "-" and start and after in ("", " ")):
+                start = False
+            i += 1
+        if cut is not None:
+            before = line[:cut].rstrip(" \t")
+            notes.append((n, line[len(before):cut], line[cut:].rstrip()))
+            line = before
+        code.append(line)
+    return code, notes
+span = doc.raw_lines("labels") or []
+code, notes = uncomment(span)
+own = hb.block([l for l in code if l.strip()], 0, 0)[0]["labels"] if span else []
 if own is None:
     own = []
 if not isinstance(own, list):
     die("%s: labels is not a list" % staged)
 def key(e):
     return (hb.canon(e["text"]), hb.canon(e["kind"]["type"]))
-have, single_have = set(), {}
+have, single_have, readable, hidden = set(), {}, set(), {}   # hidden: reads only after normalizing, so the app draws none
 for item in own:
     n = hb.normalize_entry(item)[0]
     if hb.entry_of(n):
         have.add(key(n))
+        if hb.entry_of(item):
+            readable.add(key(item))
+        else:
+            hidden.setdefault(key(n), n["text"])
         d = defs.get(hb.canon(n["kind"]["type"]))
         if d and d["single"]:
             single_have[hb.canon(n["kind"]["type"])] = n["text"]
@@ -462,6 +507,8 @@ for item in raw:
     d = defs.get(t)
     if strict and d and d["closed"] and hb.matched(n, d) is None:
         die("%s is not a value of the closed kind %s" % (n["text"], d["type"]))
+    if strict and k in hidden and k not in readable:
+        die("the card holds %s in a spelling the app does not read; nothing added; heal it with lanework/scripts/heal-board.py" % json.dumps(hidden[k], ensure_ascii=False))
     if k in have or k in seen:
         continue
     if d and d["single"] and t in single_have:
@@ -488,7 +535,14 @@ out, keys = [], set()
 for f in [hb.flattened(item, defs) for item in own if hb.entry_of(item)] + added:
     if key(f) not in keys:
         keys.add(key(f)); out.append(f)
-doc.set("labels", hb.emit_key("labels", out + [item for item in own if not hb.entry_of(item)]))
+out += [item for item in own if not hb.entry_of(item)]
+new = hb.emit_key("labels", out)
+inner = ["  " + text for n, _, text in notes if n > 0]
+if inner:   # entries are re-stamped, folded and reordered: the top of the list is the one stable place for a comment
+    new = ["labels:"] + inner + [l for x in out for l in hb.emit_item(x, 2)]
+if notes and notes[0][0] == 0 and not hb.key_comment(span):   # else Doc.set carries the key line's comment itself
+    new[0] += notes[0][1] + notes[0][2]
+doc.set("labels", new)
 with open(staged, "w", encoding="utf-8", newline="") as fh:
     fh.write(doc.text())
 EOF

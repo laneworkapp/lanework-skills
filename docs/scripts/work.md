@@ -163,7 +163,7 @@ label-card.sh <board> <card-index-or-dir> <label>... \
 | Behavior | Detail |
 |---|---|
 | Reads | The card, the board's `index.md` (for its label settings), and the board's validator. |
-| Writes | The card's `index.md`, replaced in one step, only when at least one label is new. The card's existing labels are stamped again from the board's current label settings, labels with the same text and kind that differ only in case are folded into one, and the new labels go after them in the order given. A label the script cannot read stays as written, at the end. The card's `modified` stamp is renewed. The change is built and validated on a copy outside the board first. |
+| Writes | The card's `index.md`, replaced in one step, only when at least one label is new. The card's existing labels are stamped again from the board's current label settings, labels with the same text and kind that differ only in case are folded into one, and the new labels go after them in the order given. A label the script cannot read goes to the end with its values and order kept, though not byte for byte: it is written on one line, with strings quoted and numbers in plain form (`007` becomes `7`). Comments in the label list are kept: one on the `labels:` line stays there, and the others move, in order, to lines directly under `labels:`, with the list then written one label per line. The card's `modified` stamp is renewed. The change is built and validated on a copy outside the board first. |
 | Git | Not touched. |
 | Output | The path of the card's folder. Nothing is printed when every label was already on the card. |
 | Requires | `python3`. |
@@ -172,7 +172,7 @@ label-card.sh <board> <card-index-or-dir> <label>... \
 |---|---|---|
 | `0` | The labels were added. | The updated card. |
 | `0` | Every label was already on the card, so nothing needed doing. | Nothing. |
-| `1` | Refused: not a board, not a card of that board, a card inside an `attachments` or dot folder, a card that starts with a byte-order mark, a card with Windows line endings, a label that is empty or names an undefined kind, a value a closed kind does not list, a different value of a `single` kind the card already holds, two values of one `single` kind in the same call, a brace in `--model`, `--name` or `--session`, or the lease check failed. | Nothing. |
+| `1` | Refused: not a board, not a card of that board, a card inside an `attachments` or dot folder, a card that starts with a byte-order mark, a card with Windows line endings, a label that is empty or names an undefined kind, a value a closed kind does not list, a different value of a `single` kind the card already holds, two values of one `single` kind in the same call, a label the card holds only in a spelling the app cannot read (the message names it and `lanework/scripts/heal-board.py`), a brace in `--model`, `--name` or `--session`, or the lease check failed. | Nothing. |
 | `1` | The card changed while the script was working, so it stopped before writing. Run it again. | Nothing. |
 | `1` | The test hold was not released within about 20 seconds (`hold expired`). Only possible with `LABEL_CARD_TEST_HOLD`. | Nothing. |
 | `1` | The board's validator rejected the card as it was before the change, or rejected the updated card. A deprecated key the card already had is only a note; one the change introduced is a failure. | Nothing. |
@@ -180,6 +180,7 @@ label-card.sh <board> <card-index-or-dir> <label>... \
 | `3` | This session's lease on the card was lost. | Only the Lease lost record, which `lease.sh` posts. The card is not changed. |
 
 - A label counts as already present when the card has the same text and kind, ignoring case.
+- When the only match is an entry the app cannot read, such as one with no `kind`, a bare string or a text `kind`, nothing is written and the exit is `1`, for the whole call. The app does not show such an entry. Heal the card with `lanework/scripts/heal-board.py`, then run the call again. A heal can itself drop comments inside the label list.
 - When nothing is new, the card is not touched at all, so stale or duplicate labels are tidied only on a call that adds something.
 - If the card already holds more than one value of a `single` kind, the extra values are left alone.
 - A `single` kind allows one value on a card. The script never overwrites the owner's value, so it refuses instead.

@@ -5278,6 +5278,64 @@ for w in move label; do
 done
 [ -z "$SNF" ] || { echo "the notes with stderr open:"; printf '%s' "$SNF"; exit 1; }
 ok "move-card.sh and label-card.sh with stderr open: the no-validator and no-lease.sh notes on stderr, text unchanged"
+# labels comments and the hidden match (lib.sh union_labels). LB: no .schema, so heal-board.py itself runs on it (nothing_to_heal)
+LB="$T/label-comments.lanework"; "$SK/lanework/scripts/found-board.sh" "$LB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" \
+  --var project=Acme --var verified=x --labels type --model smoke >/dev/null; LBI=$(lanedir "$LB" Ideas)
+# lb_card <lane dir> <card uuid> <labels lines>: a card holding the lines as written
+lb_card() { mkdir -p "$1/$2"; printf -- '---\nschema: 1\nkind: card\ntitle: "Repro"\norder: 1024\n%s\ncreated: {at: 2026-10-01T00:00:00Z}\nmodified: {at: 2026-10-01T00:00:00Z}\n---\nBody # not a label comment.\n' "$3" > "$1/$2/index.md"; }
+lbid() { echo "abcd0000-0000-4000-8000-0000000000$1"; }
+LBF=""
+# lb_kept <name> <card uuid> <key line> <comment>...: after an add of "newone": the key line as given, the comments the lines under it in
+# order, each once in the file, quoted " #" text still the label's, the board valid, nothing to heal
+lb_kept() { local what=$1 c=$2 key=$3 f="$LBI/$2/index.md" rc=0 x want="" got; shift 3
+  "$LC" "$LB" "$LBI/$c" newone --model smoke >/dev/null 2>&1 || rc=$?
+  for x in "$@"; do want="$want  $x"$'\n'; [ "$(grep -o -F -- "$x" "$f" | grep -c .)" = 1 ] || LBF="$LBF$what: '$x' not in the file once"$'\n'; done
+  got=$(awk '/^labels:/ { on = 1; next } on && /^  #/ { print; next } { on = 0 }' "$f")
+  { [ "$rc" = 0 ] && [ "$got" = "${want%$'\n'}" ] && grep -qxF -- "$key" "$f" && grep -qF newone "$f" && grep -qF 'issue #4' "$f" && nothing_to_heal "$LB"; } \
+    || LBF="$LBF$what: exit $rc, key line or comment lines wrong:"$'\n'"$(cat "$f")"$'\n'; }
+lb_card "$LBI" "$(lbid e1)" "labels:  # on the key
+  # between one
+  - {text: \"issue #4\", $TXT}  # trailing two
+# column zero three
+  - {text: it's, $TXT} # trailing four
+  # last five"
+lb_kept "block list" "$(lbid e1)" "labels:  # on the key" "# between one" "# trailing two" "# column zero three" "# trailing four" "# last five"
+lb_card "$LBI" "$(lbid e2)" "labels: [{text: \"issue #4\", $TXT},  # first line
+  # inside
+  {text: b, $TXT}]  # closing"
+lb_kept "flow list over lines" "$(lbid e2)" "labels:  # first line" "# inside" "# closing"
+lb_card "$LBI" "$(lbid e3)" "labels: [{text: \"issue #4\", $TXT}]  # on the line"
+rc=0; "$LC" "$LB" "$LBI/$(lbid e3)" newone --model smoke >/dev/null 2>&1 || rc=$?
+{ [ "$rc" = 0 ] && grep -qxF 'labels:  # on the line' "$LBI/$(lbid e3)/index.md" && [ "$(grep -c '#' "$LBI/$(lbid e3)/index.md")" = 3 ] && nothing_to_heal "$LB"; } \
+  || LBF="${LBF}flow list with a comment on the line: exit $rc:"$'\n'"$(cat "$LBI/$(lbid e3)/index.md")"$'\n'
+# lb_refused <name> <card uuid> <labels lines> <entry as written> <label>...: on the board with a validator: exit 1, byte for byte, the
+# message naming the entry and heal-board.py
+lb_refused() { local what=$1 c=$2 held=$4 rc=0; lb_card "$ULI" "$c" "$3"; cp "$ULI/$c/index.md" "$T/lb-was.md"; shift 4
+  "$LC" "$ULB" "$ULI/$c" "$@" --model smoke >/dev/null 2>"$T/lb-err" || rc=$?
+  { [ "$rc" = 1 ] && cmp -s "$T/lb-was.md" "$ULI/$c/index.md" && [ "$(grep -c -F "\"$held\"" "$T/lb-err")" = 1 ] && grep -F "\"$held\"" "$T/lb-err" | grep -qF 'lanework/scripts/heal-board.py'; } \
+    || LBF="$LBF$what: want exit 1, nothing written, '$held' and heal-board.py named; got $rc: $(cat "$T/lb-err")"$'\n'; }
+lb_refused "kindless entry, by case" "$(lbid f1)" 'labels: [{text: "Old"}]' Old old
+lb_refused "kindless entry, exact" "$(lbid f2)" 'labels: [{text: "Old"}]' Old Old
+lb_refused "bare string" "$(lbid f3)" 'labels: ["Old"]' Old old
+lb_refused "string kind" "$(lbid f4)" 'labels: [{text: "Old", kind: "text"}]' Old old
+lb_refused "value: for text:" "$(lbid f5)" 'labels: [{value: "Old"}]' Old old
+lb_refused "one new, one hidden" "$(lbid f6)" 'labels: [{text: "Old"}]' Old fresh old
+# a readable entry of the same text and kind beside the hidden one: still a no-op
+lb_card "$ULI" "$(lbid f7)" "labels: [{text: old, $TXT}, {text: \"Old\"}]"; cp "$ULI/$(lbid f7)/index.md" "$T/lb-was.md"
+rc=0; "$LC" "$ULB" "$ULI/$(lbid f7)" OLD --model smoke >/dev/null 2>&1 || rc=$?
+{ [ "$rc" = 0 ] && cmp -s "$T/lb-was.md" "$ULI/$(lbid f7)/index.md"; } || LBF="${LBF}readable beside hidden: want a no-op, got $rc"$'\n'
+# a lane-defaults union meeting a hidden match skips it silently
+lb_card "$LBI" "$(lbid f8)" 'labels: [{text: "Old"}]'; cp "$LBI/$(lbid f8)/index.md" "$T/lb-was.md"; setdef "$LB" Ideas '{labels: [old]}'
+rc=0; o=$( . "$SK/lanework/scripts/lib.sh"; union_lane_defaults "$LBI" "$LB" "$LBI/$(lbid f8)/index.md" 2>&1 ) || rc=$?; setdef "$LB" Ideas -
+{ [ "$rc" = 0 ] && [ -z "$o" ] && cmp -s "$T/lb-was.md" "$LBI/$(lbid f8)/index.md"; } || LBF="${LBF}lane defaults on a hidden match: want a silent skip, got $rc: $o"$'\n'
+# after the heal the same add is a no-op
+python3 -B "$SK/lanework/scripts/heal-board.py" "$LB" --apply --name smoke --model smoke >/dev/null || LBF="${LBF}heal --apply failed"$'\n'
+cp "$LBI/$(lbid f8)/index.md" "$T/lb-was.md"; rc=0; "$LC" "$LB" "$LBI/$(lbid f8)" old --model smoke >/dev/null 2>&1 || rc=$?
+{ [ "$rc" = 0 ] && cmp -s "$T/lb-was.md" "$LBI/$(lbid f8)/index.md" && [ "$(labels_of "$LB" "$(lbid f8)")" = "labels: [{text: Old, $TXT}]" ]; } \
+  || LBF="${LBF}after the heal: want a no-op, got $rc: $(cat "$LBI/$(lbid f8)/index.md")"$'\n'
+[ -z "$LBF" ] || { echo "label-card.sh on commented lists and unreadable matches:"; printf '%s' "$LBF"; exit 1; }
+ok "label-card.sh keeps every comment of a labels list (the key line's on that line, the rest in order under it, a block however short; quoted # text untouched): the board validates, heal finds nothing"
+ok "label-card.sh refuses an add matching only an entry the app cannot read (kindless, bare string, string kind, value:), the whole call, naming it and heal-board.py; a readable match, a lane default and the healed card stay silent no-ops"
 }
 
 sec_commit_board() {
