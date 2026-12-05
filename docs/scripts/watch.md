@@ -42,7 +42,7 @@ arm-pass.sh <board> [<agent lane title>...]
 - Lease state comes only from `lease.sh list`. A card is armed only if a lease lookup succeeded, so this script cannot cause a second session to be handed a card another session holds.
 - A question is a comment by an agent whose front matter has an `ask` key. On a board whose guide is older than version 130, a comment with no `ask` key whose first line starts with `@` also counts as a question.
 - A question answered by the owner counts only when the stamps can be read as UTC times ending in `Z`; a stamp with an offset cannot be compared.
-- A comment's session and name are read as YAML reads the `by` map, by the same reader `lint-leases.sh` uses, so the two scripts always agree on which comments count as a session's work. A session or name outside the `by` map does not count. A stamp that YAML could not read counts as work.
+- A comment's session and name are read as YAML reads the `by` map, by the same reader `lint-leases.sh` uses, so the two scripts always agree on which comments count as a session's work. A session or name outside the `by` map does not count. A stamp that YAML could not read counts as work when it writes a `session` key and is not a human's.
 - Owner comments are the ones with no `by`, or with a `by` of kind `human`. The `kind` key, bare or quoted, counts only with a blank (or the end) after its colon, and a bare value ends at the next key written the same way, so `kind:human` is no kind.
 
 ## `watch-boards.sh`

@@ -263,7 +263,7 @@ lint-leases.sh <board dir>... \
 - A start with no session is still a lease but is skipped for the two-STARTs check. A shaping start counts as a lease the same way, but is never one of the pair in that check.
 - A claim whose `until` time is unreadable, in the future, or more than 35 minutes ahead is never reported as lapsed.
 - A card is reported as worked without a lease when it sits in a working lane, has no `claimed` key and no `waiting` key (no question is out), and has an agent comment that carries a session. The latest such comment is named. Comments from a human, from an agent with no session, from the app itself (the board, the healer and shortcuts) and from the `merge` skill do not count. Fix it by starting the card with `start-card.sh`.
-- The session, name and kind of a comment are read as YAML reads the `by` map, by the same reader `arm-pass.sh` uses, so the two scripts always agree on which comments count. A session or name outside the `by` map does not count. A stamp that YAML could not read counts as work. Two sessions are told apart by their exact values, so `a|b` and `a/b` are two sessions.
+- The session, name and kind of a comment are read as YAML reads the `by` map, by the same reader `arm-pass.sh` uses, so the two scripts always agree on which comments count. A session or name outside the `by` map does not count. A stamp that YAML could not read counts as work when it writes a `session` key and is not a human's. Two sessions are told apart by their exact values, so `a|b` and `a/b` are two sessions.
 - Only the first pair of different-session STARTs on a card is reported.
 
 ## `lint-stamps.sh`

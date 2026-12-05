@@ -40,7 +40,8 @@
 # Owner = no `by`, or `by.kind: human` (either quote; lib.sh by_kind: `kind` found, and a bare value ended, by one key rule: a key, a quoted one too, is followed by a colon, then a
 # blank or the end, so `kind:human` is no kind; case, surrounding spaces, tabs and Unicode spaces ignored, a ` #` comment cut, in any locale, as the app reads it).
 # `created.by.session` and `created.by.name`: lib.sh by_read, the one reader lint-leases.sh shares (entries of `by` only, as YAML reads
-# them; a garbled map is never the app's, `board` or `merge`, so it counts as work); `kind` agent: by_kind of by_read's block, as for
+# them); the `unstaked` verdict: lib.sh by_work, the same call as the lint's (a garbled stamp: work when it writes a session key and is not
+# human, never `board`); `kind` agent: by_kind of by_read's block, as for
 # the owner. The author `board` = name exactly `board`. CRLF files are read, and a leading UTF-8 byte-order mark is dropped from a comment and from a card's index.md (the has-waiting read): lib.sh nobom. Every comment's `created.at` orders the thread,
 # sorted bytewise by its stamp as written (a comment with no stamp sorts after every stamped one, so `unstaked` can name it as the latest); the strict read (a UTC stamp `...Z`, fractions read to the second: an offset stamp is
 # unreadable, as in the lint) applies only where a stamp decides an ask, an owner answer to an ask, or a trial record.
@@ -80,7 +81,7 @@ row() {
       uat = ""; if (match(blk, /at: *["\x27]?[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9](\.[0-9]+)?Z/)) { uat = substr(blk, RSTART, RLENGTH); sub(/at: *["\x27]?/, "", uat); sub(/\.[0-9]+Z$/, "Z", uat) }
       by_read(nblk); kd = by_kind(by_rest); isag = (kd == "agent")
       who = (blk !~ /by:/ || kd == "human") ? "owner" : ((!by_bad && by_nm == "board") ? "board" : "agent")
-      ses = (isag && !by_app()) ? by_ses : ""; gsub(/%/, "%25", ses); gsub(/\|/, "%7C", ses); gsub(/\n/, "%0A", ses) } key = ""; nblk = "" }   # the field: no | or line end, one value one text
+      ses = by_work() ? by_ses : ""; gsub(/%/, "%25", ses); gsub(/\|/, "%7C", ses); gsub(/\n/, "%0A", ses) } key = ""; nblk = "" }   # the field: no | or line end, one value one text
     BEGIN { n = 0; keyonly = ENVIRON["LW_KEYONLY"] + 0 }
     { sub(/\r$/, "") }
     /^---[ \t]*$/ { n++; if (n == 2) { flush(); infm = 0 } next }

@@ -705,18 +705,23 @@ BY_KIND_AWK='function by_kind(blk,   k, ws) {
 # BY_READ_AWK: function by_read(blk), spliced like BY_KIND_AWK (after it, LC_ALL=C). blk = a comment's `created` block, its lines joined
 # by line ends (the `created:` line first; a leading line end allowed). The one reader of `created.by.session` and `created.by.name`,
 # as YAML reads the map: it walks `created`, then `by`, entry by entry, flow and block form, finding keys by KEY_TOK, KEY_END. Only
-# entries of `by` count: a `session` beside `by`, in a map under `by`, or under a `by` written as a bare name is no value. Limit, not a
-# YAML parser: an anchor or tag before a map (`created: &a {...}`, `by: !!map {...}`) reads as a scalar, so no `by` map: no session (no
-# writer makes it). Sets:
-#   by_ses, by_nm  the value; "" = no value (no entry, `~`, `null`, `""`, a map). Quoted: to the closing quote, `\\` `\"` (double) and
-#                  `''` (single) decoded, any other escape as written, a line end folded to a blank (a blank line to a line end). Bare:
+# entries of `by` count: a `session` beside `by`, in a map under `by`, or under a `by` written as a bare name is no value. Limits, not a
+# YAML parser: an anchor or tag before a map reads as a scalar (`created: &a {...}`: no `by` map, no session; `by: &b {...}`: a bare
+# value holding a key end, garbled); a block scalar's indicator is its value (`session: >-` then `merge` reads `>-`). No writer makes
+# either. Sets:
+#   by_ses, by_nm  the value; "" = no value (no entry, `~`, `null`, `""`, a list, a map). Quoted: to the closing quote, `\\` `\"` (double)
+#                  and `''` (single) decoded, any other escape as written, a line end folded to a blank (a blank line to a line end). Bare:
 #                  trimmed, cut at a blank then `#`, in flow form at `,` or `}`, and at the line end (a bare value over two lines: its first).
-#   by_bad         1 = garbled, judged inside `by` only: a bare value holding a key end (`fix: a`), a quote never closed, a key written
-#                  twice, text after a closing quote other than a blank, a comment, `,`, `}` or the line end. Then by_ses and by_nm hold
-#                  the text as written (a key written twice: each, joined by a line end), so two garbled values stay two.
+#   by_bad         1 = garbled, judged on every entry of `created` and of `by`: a bare value holding a key end (`fix: a`), a bare block
+#                  value followed by a deeper line that starts with a key, a quote never closed, a key written twice, text after a closing
+#                  quote other than a blank, a comment, `,`, `}` or the line end. Then the walk is not trusted: by_ses and by_nm hold the
+#                  text as written (a key written twice: each, joined by a line end); a session the walk lost is the line of the first
+#                  `session` key (the key rule) from the key on, never empty; by_rest is the whole block, nothing cut.
 #   by_rest        blk without by's session and name entries, line ends turned to blanks: what by_kind reads.
 # by_app(): 1 when the comment is the app's (name board, healer or shortcuts, any case) or the merge skill's (session exactly `merge`),
 # from clean values only: a garbled map is never either. Callers escape by_ses for their own records.
+# by_work(): the one verdict, a session's work. Clean: by_kind agent, a session, not by_app. Garbled: a session key written, and by_kind
+# of the whole block not human.
 BY_READ_AWK='
 function br_ln(   e) { e = index(substr(br_s, br_p), "\n"); return e ? substr(br_s, br_p, e - 1) : substr(br_s, br_p) }
 function br_nl(   e) { e = index(substr(br_s, br_p), "\n"); br_p = e ? br_p + e : br_n + 1 }   # the start of the next line
@@ -746,7 +751,7 @@ function br_skip(stop,   d, c, q) {   # past a flow collection (stop 0, at its o
 function br_scalar(flow,   st, c, q, v, i, k, e) {   # sets br_v (the value), br_raw (as written), br_g (garbled)
   st = br_p; c = substr(br_s, br_p, 1)
   if (c == "\"" || c == "\x27") {
-    q = c; v = ""; i = br_p + 1
+    br_q = 1; q = c; v = ""; i = br_p + 1
     while (i <= br_n) { c = substr(br_s, i, 1)
       if (q == "\"" && c == "\\" && i < br_n) { c = substr(br_s, i + 1, 1); v = v ((c == "\\" || c == "\"") ? c : "\\" c); i += 2; continue }
       if (c == q) { if (q == "\x27" && substr(br_s, i + 1, 1) == q) { v = v q; i += 2; continue } break }
@@ -763,7 +768,7 @@ function br_scalar(flow,   st, c, q, v, i, k, e) {   # sets br_v (the value), br
     while (e <= br_n && substr(br_s, e, 1) !~ (flow ? "[,}\n]" : "\n")) e++   # text after the closing quote: garbled
     br_raw = substr(br_s, st, e - st); sub(/[ \t]+$/, "", br_raw); br_v = br_raw; br_g = 1; br_p = e; return
   }
-  e = br_p
+  br_q = 0; e = br_p
   while (e <= br_n) { c = substr(br_s, e, 1)
     if (c == "\n" || (flow && (c == "," || c == "}")) || (c == "#" && e > br_p && substr(br_s, e - 1, 1) ~ /[ \t]/)) break
     e++ }
@@ -801,6 +806,12 @@ function br_entry(k, t, es, ee) {   # an entry of by
   if (k == "session") { if (br_ns++) { by_bad = 1; br_sr = br_sr "\n" br_raw } else { br_sv = br_v; br_sr = br_raw } }
   else { if (br_nn++) { by_bad = 1; br_nr = br_nr "\n" br_raw } else { br_nv = br_v; br_nr = br_raw } }
 }
+function br_judge(lvl, k, t) {   # the garbled list, on every entry of created and by: a garbled value, a key written twice
+  if (lvl < 0 || lvl > 1) return
+  if (t == "scalar" && br_g) by_bad = 1
+  if ((br_id, lvl, k) in br_seen) by_bad = 1
+  br_seen[br_id, lvl, k] = 1
+}
 function br_lvl(lvl, k) { return (lvl < 0 && k == "created") ? 0 : (lvl == 0 && k == "by") ? 1 : 9 }
 function br_fmap(lvl,   c, k, es, t) {   # a flow map, br_p past its {
   while (1) {
@@ -811,11 +822,11 @@ function br_fmap(lvl,   c, k, es, t) {   # a flow map, br_p past its {
     es = br_p; k = br_key()
     if (k == "\001") { br_skip(1); continue }
     t = br_val(br_lvl(lvl, k), 1, 0)
-    if (lvl == 1) br_entry(k, t, es, br_p)
+    br_judge(lvl, k, t); if (lvl == 1) br_entry(k, t, es, br_p)
     br_sp(); c = substr(br_s, br_p, 1); if (br_p <= br_n && c != "," && c != "}") br_skip(1)
   }
 }
-function br_bmap(lvl, ind,   ls, i, c, k, nl, t) {   # a block map whose entries sit at indent ind, br_p at a line start
+function br_bmap(lvl, ind,   ls, i, c, k, nl, t, sc, e) {   # a block map whose entries sit at indent ind, br_p at a line start
   while (br_p <= br_n) {
     ls = br_p; i = br_ind(ls); c = substr(br_s, ls + i, 1)
     if (c == "\n" || c == "#" || c == "") { br_nl(); continue }
@@ -825,21 +836,35 @@ function br_bmap(lvl, ind,   ls, i, c, k, nl, t) {   # a block map whose entries
     if (k == "\001") { br_nl(); continue }
     nl = br_lvl(lvl, k); t = br_val(nl, 0, ind)
     if (t != "bmap" && t != "none") br_nl()
-    while (br_p <= br_n) { i = br_ind(br_p); c = substr(br_s, br_p + i, 1); if (c != "\n" && c != "" && i <= ind) break; br_nl() }   # deeper lines belong to the entry
+    br_judge(lvl, k, t); sc = (t == "scalar" && !br_q)
+    while (br_p <= br_n) { i = br_ind(br_p); c = substr(br_s, br_p + i, 1); if (c != "\n" && c != "" && i <= ind) break   # deeper lines belong to the entry
+      if (sc && c != "\n" && c != "#" && lvl >= 0 && lvl <= 1) { e = br_p; br_p += i; if (br_key() != "\001") by_bad = 1; br_p = e }   # a bare value, then a deeper key
+      br_nl() }
     if (lvl == 1) br_entry(k, t, ls, br_p)
     if (nl == 0) return   # the created entry read: done
   }
 }
 function by_read(blk,   a, n, i, p, o) {
+  br_id++
   br_s = blk; br_n = length(blk); br_p = 1; br_cut = ""; br_ns = br_nn = 0; br_sv = br_sr = br_nv = br_nr = ""; by_bad = 0
   while (br_p <= br_n && substr(br_s, br_p, 1) == "\n") br_p++
   br_bmap(-1, 0)
   by_ses = by_bad ? br_sr : br_sv; by_nm = by_bad ? br_nr : br_nv
+  if (by_bad) {   # garbled: the block as written decides; nothing cut, the session never empty when a session key is written
+    by_rest = blk; gsub(/\n/, " ", by_rest)
+    if (by_ses == "" && match(blk, /(^|[ \t{,\n])("session"|\x27session\x27|session)'"$KEY_END"'/)) {
+      o = substr(blk, RSTART); sub(/^[ \t{,\n]/, "", o); sub(/\n.*/, "", o); sub(/[ \t]+$/, "", o); by_ses = o }
+    return }
   n = split(br_cut, a, " "); o = ""; p = 1
   for (i = 1; i < n; i += 2) { o = o substr(blk, p, a[i] - p); p = a[i + 1] }
   o = o substr(blk, p); gsub(/\n/, " ", o); by_rest = o
 }
 function by_app() { return !by_bad && (tolower(by_nm) ~ /^(board|healer|shortcuts)$/ || by_ses == "merge") }
+function by_work(   k) {   # the one verdict: this comment is a session s work
+  k = by_kind(by_rest)
+  if (by_bad) return by_ses != "" && k != "human"
+  return k == "agent" && by_ses != "" && !by_app()
+}
 '
 
 # board_index_files <dir> <outfile>: writes every readable index.md under <dir> (not .dot or attachments folders), NUL-separated, to <outfile>

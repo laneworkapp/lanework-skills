@@ -16,8 +16,9 @@
 #       and no `waiting` (an ask out), and an agent comment carrying a session: `created.by.kind` agent, a non-empty `created.by.session`,
 #       a name other than the app's board, healer and shortcuts, and a session other than `merge` (the merge skill's comment). Its latest such comment is named, whatever its first line. A human's,
 #       a sessionless agent's and the app's comments count for nothing. The whole board counts, as for lapsed. Fix: work/scripts/start-card.sh)
-#       Session and name: lib.sh by_read, the one reader arm-pass.sh shares (entries of `by` only, as YAML reads them; a garbled map is never
-#       the app's or `merge`, so it counts as work); kind: by_kind of by_read's block. Two sessions pair as two only when their values differ.
+#       Session and name: lib.sh by_read, the one reader arm-pass.sh shares (entries of `by` only, as YAML reads them); the verdict: lib.sh
+#       by_work, the same call in both (a garbled stamp: work when it writes a session key and is not human). Two sessions pair as two only
+#       when their values differ.
 #       Read byte-wise (LC_ALL=C), in every caller locale.
 # A card is leased when it has a START (a session-less one too), or a lease-lost record, created at or after --since
 # (default: always). --first keeps the n leased cards with the earliest such comment, for the tally and the lost and
@@ -85,7 +86,7 @@ function emit(   rel, n, p, card, t, s, a, u, k, wk) {
     k = "OTHER"
     if (first ~ startre) { f2 = tolower(first); k = (f2 ~ shapere) ? "SHAPE" : "START" }
     if (lost != "" && index(first, lost) == 1) k = "LOST"
-    wk = (by_kind(t) == "agent" && !by_app()) ? 1 : 0
+    wk = by_work()   # lib.sh: the one verdict
     printf "C\t%s\t%s\t%s\t%s\t%s\t%d\n", card, p[4], a, s, k, wk
   }
 }
