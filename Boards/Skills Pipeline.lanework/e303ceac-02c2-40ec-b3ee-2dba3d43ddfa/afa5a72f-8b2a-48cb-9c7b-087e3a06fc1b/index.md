@@ -2,13 +2,10 @@
 schema: 1
 kind: card
 title: "Counsel: the top model makes each card's key calls, the lead runs on a cheaper one"
-order: 40960
+order: 189440
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}, {text: "watch", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T23:18:47Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "counsel design"}}
-modified: {at: 2026-12-04T23:42:19Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "counsel build"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "fba9a872-a619-4f77-a44c-f3e1fbfb38ac"}
-  until: 2026-12-05T00:12:17Z
+modified: {at: 2026-12-05T04:38:41Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "counsel build"}}
 ---
 ## What this is
 
