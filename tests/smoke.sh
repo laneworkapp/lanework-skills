@@ -5,7 +5,7 @@
 #   names them. A section is a function sec_<name>, one row in SECTIONS at the end, run in a subshell of its own; a board it
 #   reads from another section comes from a `needs fixture_<name>` line at its head. No argument: every section, last line `smoke: <n> passed`.
 #   One run at a time: a run waits for the run lock (/tmp/lanework-smoke.lock, SMOKE_LOCK overrides) after its pid line, naming the
-#   holder's pid and sections.
+#   holder's pid and sections. tests/scope.sh <base> names the sections a branch's changes need, as --only takes them.
 # The validator is borrowed from the Skills Pipeline board's app-installed .schema/.
 set -euo pipefail
 # the session running smoke is no session of the cases: the card-writing scripts check a lease only under a session id, set per case
@@ -360,6 +360,46 @@ rc=0; SO=$("$ROOT/tests/smoke.sh" --only static,no_such_section "$T/only-scratch
 [ "$rc" = 2 ] && [ ! -e "$T/only-scratch" ] && grep -q 'unknown section: no_such_section' <<<"$SO" && ! grep -q '^smoke: pid' <<<"$SO" \
   || { echo "smoke --only with an unknown name: want exit 2 naming it, before the pid line or a scratch dir (rc $rc): $SO"; exit 1; }
 ok "smoke runner: --list names every section once, in order; --only with an unknown section name exits 2 before anything runs"
+
+# the scope map (tests/scope.sh): clean against the sections and the scripts; a row with one section dropped, or a script's row gone,
+# fails naming it. Then, in a scratch repo of the tracked files (of the boards, only the validator's .schema), one commit per case
+"$ROOT/tests/scope.sh" --check || { echo "tests/scope.sh --check: the map has gaps, named above"; exit 1; }
+SC="$T/scope"; mkdir -p "$SC"
+sed -E 's#^(skills/work/scripts/move-card\.sh[[:space:]].*) start_card#\1#' "$ROOT/tests/scope.sh" > "$SC/drop.sh"
+grep -vE '^skills/lanework/scripts/found-board\.sh[[:space:]]' "$ROOT/tests/scope.sh" > "$SC/norow.sh"
+! cmp -s "$SC/drop.sh" "$ROOT/tests/scope.sh" && ! cmp -s "$SC/norow.sh" "$ROOT/tests/scope.sh" || { echo "scope map control: a row to drop is gone"; exit 1; }
+for c in "drop:skills/work/scripts/move-card.sh: row lacks start_card" "norow:skills/lanework/scripts/found-board.sh: a script no row matches"; do
+  rc=0; out=$("$ROOT/tests/scope.sh" --check "$SC/${c%%:*}.sh" 2>&1) || rc=$?
+  [ "$rc" = 1 ] && grep -qF "scope: ${c#*:}" <<<"$out" || { echo "scope --check on a map with a gap (${c%%:*}): want exit 1 naming '${c#*:}' (rc $rc): $out"; exit 1; }
+done
+ok "scope map: clean; a section dropped from a script's row, or a script's row removed, fails naming it"
+SR="$SC/repo"; python3 -B - "$ROOT" "$SR" <<'EOF'
+import os, shutil, subprocess, sys
+src, dst = sys.argv[1:]
+for f in subprocess.check_output(["git", "-C", src, "ls-files", "-z", "--cached", "--others", "--exclude-standard"]).decode().split("\0"):
+    if f and os.path.isfile(os.path.join(src, f)) and (not f.startswith("Boards/") or f.startswith("Boards/Skills Pipeline.lanework/.schema/")):
+        os.makedirs(os.path.dirname(os.path.join(dst, f)), exist_ok=True); shutil.copy2(os.path.join(src, f), os.path.join(dst, f))
+EOF
+sg() { git -C "$SR" -c commit.gpgsign=false -c user.name=smoke -c user.email=smoke@example.invalid "$@"; }
+sg init -q; sg add -A; sg commit -qm base; sg branch -q base
+row=$(sed -n -E 's#^skills/work/scripts/move-card\.sh[[:space:]]+##p' "$SR/tests/scope.sh")
+mcw=""; for s in $SECTIONS; do case " static $row " in *" $s "*) mcw="$mcw,$s" ;; esac; done; mcw=${mcw#,}
+for c in "section|static,versions" "helper|full" "script|$mcw" "doc|static" "newscript|full"; do k=${c%%|*}; sg checkout -q -b "$k" base
+  case $k in
+    section) sed -i '' '/^sec_versions() {$/a\
+: scoped
+' "$SR/tests/smoke.sh" ;;
+    helper) sed -i '' 's/^ok() { local n;/ok() { local n; :;/' "$SR/tests/smoke.sh" ;;
+    script) echo '# x' >> "$SR/skills/work/scripts/move-card.sh" ;;
+    doc) echo x >> "$SR/docs/install.md" ;;
+    newscript) printf '#!/bin/bash\nexit 2\n' > "$SR/skills/work/scripts/zz-new.sh" ;;
+  esac
+  sg add -A; sg commit -qm "$k"
+  got=$("$SR/tests/scope.sh" base "$k" 2>"$SC/$k.err") || { echo "scope.sh base $k failed:"; cat "$SC/$k.err"; exit 1; }
+  [ "$got" = "${c#*|}" ] || { echo "scope.sh, a change to a $k: want ${c#*|}, got $got"; cat "$SC/$k.err"; exit 1; }
+  sg checkout -q base
+done
+ok "scope.sh: a hunk inside one section names it, a helper line goes full, a script takes its row, a doc static alone, a script with no row full"
 }
 
 sec_founding() {
