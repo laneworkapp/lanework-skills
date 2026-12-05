@@ -7,7 +7,7 @@ The roles a session spawns, how they talk, and how hard the reviewer pushes. Whe
 | role | count | spawned by | lives until | writes code | heavy builds | worktree | stamps `by.name` | tier |
 |---|---|---|---|---|---|---|---|---|
 | **lead** | 1, the main session | the user | campaign end | no | no | **creates and removes all** | `claude` | the session's |
-| **counsel** | 1 per card and stage, only under a session below the top tier (`counsel.md`) | the session, before shaping or a hand-off | its card closes, or its proposal check at shaping | no | no | none | `counsel` | top (`tiers.md`) |
+| **counsel** | 1 per card and stage, only under a session below the top tier (`counsel.md`) | the session, before shaping or a hand-off, or for a check (`counsel.md` § Check) | its card closes, or its proposal check at shaping | no | no | none | `counsel` | top (`tiers.md`) |
 | **shaper** | 1 per card the session farms for shaping | the session, after counsel when below the top tier | its proposal is checked, or its hand-back where there is no check | no | no | none | `shaper` | `tiers.md`, sonnet default, or the counsel record's |
 | **fixer** | 1 per card | lead, at dispatch | its card closes | yes | in a granted slot | works in its own | `fixer` | `tiers.md`, sonnet default, or the counsel record's |
 | **reviewer** | 1 per branch, kept across rounds | lead, on Phase-2 | its branch merges | no | no | none; adversarial: a scratch one at the merge-base | `reviewer` | § Review stance |
