@@ -1,0 +1,29 @@
+# Review walk: fix-labels at face3ebf
+
+Both cards on one branch: [stderr notes](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/df2384d9-697e-466e-8b41-6997009c6bd8) (commit `0b6b0a9f`) and [labels comments and hidden match](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/7e683652-0daa-4ca2-9f89-c48021fd694f) (commit `face3ebf`). Merge-base `1fb3f665` (main moved by board-only commits since the fixer's `0bdfb386`).
+
+- **Context**: both card bodies and whole threads read, counsel records, the A ruling, fixer plans and build records. The linked sibling cards are each other; the order (notes card first) was kept. No duplication.
+- **Correctness vs done-when**:
+  - Notes card: all seven `note:` lines in the two scripts call `side_note` (grep: 4 in `move-card.sh`, 3 in `label-card.sh`, none bare or in the old form). Texts unchanged. Dead pipe, closed and open stderr each asserted by the new smoke cases.
+  - Labels card: the repro's comments are kept; the hidden match exits 1 naming the entry and `heal-board.py`. Own runs on a throwaway board with a copied `.schema`: a block list with a key-line comment, a trailing comment, a column-0 comment and a second trailing comment, then four adds (`one`, `two`, `Three`, `three`): exit 0 each, every comment once, under `labels:` in order, the last add a case no-op; the board's validator exit 0; the board's heal v10 and `heal-board.py --ignore-board-copy` both 0 repairs.
+  - Wording: `writes.md`, the `label-card.sh` header, both docs pages and the `compact_fm` comment updated as the card's Files list.
+- **Project conduct**: separate commits per card, no board writes in them, no `.DS_Store`; `check-refs` and `check-sizes` clean (own run); `heal-board.py` untouched; no guide-version stamp moved. No "assume Y" shapes.
+- **Both paths**: strict (`label-card.sh`, `file-card.sh --label`) and non-strict (`union_lane_defaults`, from `file-card.sh`, `file-ticket.sh`, `file-question.sh`, `file-record.sh`) both reach the new reader. Non-strict silent skip asserted by a smoke case. The new reader on lists with no comment gives the same value as the old `doc.get`: 2,065 of 2,065 cards with `labels` across this repo's boards, the app repo's boards, the marketing and templates repos and the test fixtures (read-only), 0 differences, 0 with comments. Positive control in the same instrument: a synthetic card with a multi-line quoted text and a trailing comment shows a difference (old: parse error; new: the value).
+- **Fail-before**: OWN RUN, agrees with both fixer records. Scratch at the merge-base with the branch `smoke.sh`: `start_card` 12b red (note then path on stdout, rc 0); `board_writes` red on the same 10 note paths (retired-key note on stdout in both scripts; bare notes exit 141 dead or 1 closed). Scratch with card 1's scripts and the branch smoke: `board_writes` red on 5 lost comments, the multi-line flow list exit 1, and 6 refusal cases exit 0. Scratch restored afterwards.
+- **Test adequacy**: cases sit in `sec_board_writes` beside the retired-key cases and in `sec_start_card` as 12b beside case 12; failures collected and listed before the section stops, like neighbours. E2: dropping `exec 1>&2 || exit 0` fails the closed and dead cases (measured on `/bin/bash` 3.2: `noexit` leaks under `2>&-`, `noexec` leaks under a dead pipe). Dropping `trap '' PIPE` passes every case: see Notes.
+- **Blast radius**: 8 files, all in the two cards' Files lists plus `docs/scripts/lanework.md` (`side_note` row, announced in the fixer's plan). No unexplained churn.
+- **Population**: own green run `--only label_kinds,filing_defaults,board_writes`: 68 passed over those 3 sections, check-sizes 67 rows 0 wrong. Fixer's `board_writes,start_card` 54 passed not re-run. Not run by anyone: `discovery`, `plan`, `compact_form`, `heal_board`, which also reach `union_labels` through the filing scripts; the lead's full smoke covers them.
+
+**Hypotheses**, written after the card and diff, before weighing the build records. 9 of 11 held as no-defect; 2 found something (notes 1 and 2).
+
+1. The new scanner reads a value differently from `doc.get` on a list with no comment: refuted, 2,065 of 2,065 equal.
+2. A key-line comment is written twice (scanner and `key_comment` both carry it): refuted for a one-line flow list, a block `labels: # c`, a multi-line flow list's first line, and a quoted `"a # b"` beside a real comment.
+3. Repeated adds stack comment copies: refuted, four adds, each comment once.
+4. The block form with comments trips H17 or the validator: refuted, 0 repairs from both healers, validator exit 0.
+5. A column-0 comment run after the last entry is pulled into `labels` or lost: refuted, `Doc` splits it out as its own span; fixer record agrees.
+6. A column-0 `- ` list (entries at indent 0) breaks: refuted, the comment kept, entries re-indented.
+7. An apostrophe in a plain scalar (`it's # c`) opens a quote and swallows the comment: refuted.
+8. A `#` line inside a multi-line double-quoted text is cut as a comment: refuted, and it now parses where the merge-base raised.
+9. An unquoted ` #` inside a flow entry (`{text: a #b, ...}`) is read differently by the new scanner and `heal-board.py`'s Flow: held. Branch: a raw Python traceback (`heal_board.ParseError`), exit 1, nothing written. Merge-base on the one-line form: the card rewritten with garbage after `labels:` (no validator) or refused by the validator. The board's validator itself rejects the card as unparseable YAML, so the branch is no worse; the message is. Note 1.
+10. A hidden match slips through when a readable entry of another kind shares the text: refuted, keys include the kind.
+11. Both guard parts of `side_note` are needed, as its comment says: half held. `|| exit 0` is needed; `trap '' PIPE` is not (the subshell dies of SIGPIPE, `|| true` absorbs it, nothing leaks). Note 2.
