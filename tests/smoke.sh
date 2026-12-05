@@ -4,6 +4,8 @@
 #   --list prints the section names, one per line. --only runs those sections, in file order, after the prelude; its last line
 #   names them. A section is a function sec_<name>, one row in SECTIONS at the end, run in a subshell of its own; a board it
 #   reads from another section comes from a `needs fixture_<name>` line at its head. No argument: every section, last line `smoke: <n> passed`.
+#   One run at a time: a run waits for the run lock (/tmp/lanework-smoke.lock, SMOKE_LOCK overrides) after its pid line, naming the
+#   holder's pid and sections.
 # The validator is borrowed from the Skills Pipeline board's app-installed .schema/.
 set -euo pipefail
 # the session running smoke is no session of the cases: the card-writing scripts check a lease only under a session id, set per case
@@ -7311,6 +7313,78 @@ done
 ok "import: both converters match their expected CSV, pass the contract check, never reach the network, stay inside the vault and refuse a folder that holds anything"
 }
 
+sec_run_lock() {
+# run lock (the runner tail): nested runs of the real runner on the cheap `versions` section, each under its own SMOKE_LOCK in the
+# scratch dir, never the machine lock. A fake holder is a script named tests/smoke.sh that waits for a file. Every run's lines go to
+# one log, each prefixed with the run's tag, so the log's order is the runs' order
+RL="$T/run-lock"; mkdir -p "$RL/fake/tests"; RS="$ROOT/tests/smoke.sh"; RLOG="$RL/log"; : > "$RLOG"
+printf '#!/bin/bash\nwhile [ ! -e "$1" ]; do sleep 0.2; done\n' > "$RL/fake/tests/smoke.sh"; chmod +x "$RL/fake/tests/smoke.sh"
+RLP=""; trap 'for p in $RLP; do kill "$p" 2>/dev/null || true; done' EXIT   # the fakes and sleeps this section starts, by pid
+rl_run() { local t=$1 l=$2; shift 2; SMOKE_LOCK="$l" "$RS" --only versions "$RL/scratch-$t" "$@" 2>&1 | awk -v t="$t" '{ print t ": " $0; fflush() }' >> "$RLOG"; }
+rl_fake() { "$RL/fake/tests/smoke.sh" "$RL/go-$1" & RF=$!; RLP="$RLP $RF"; lock_op take "$2" "$RF" "fake $1" >/dev/null; }   # a live holder of lock $2
+rl_until() { local i=0; until grep -qE "$1" "$RLOG"; do i=$((i + 1)); [ "$i" -lt 600 ] || { echo "run lock: no line /$1/ in 120 s:"; cat "$RLOG"; exit 1; }; sleep 0.2; done; }
+rl_pid() { sed -n "s/^$1: smoke: pid \([0-9]*\),.*/\1/p" "$RLOG"; }
+# rl_turns <n>: the section and passed lines alternate, each pair from one run, n pairs: no two runs ever overlap
+rl_turns() { local got; got=$(sed -n -E 's/^([a-z0-9]+): smoke: section .*/\1 s/p; s/^([a-z0-9]+): smoke: [0-9]+ passed.*/\1 p/p' "$RLOG" | tr '\n' ' ')
+  awk -v n="$1" '{ for (i = 1; i <= NF; i += 4) if ($(i+1) != "s" || $(i+3) != "p" || $i != $(i+2)) exit 1; exit (NF != 4 * n) }' <<<"$got" \
+    || { echo "run lock: want $1 runs one after another, got: $got"; cat "$RLOG"; exit 1; }; }
+
+# 1. two runs started together on a lock a live holder keeps: both wait, naming it; once it is gone, one takes it over and the other
+# waits for that one, naming its pid, and starts its section only after the first's last line. The lock is gone after both
+L="$RL/two/lock"; mkdir -p "$RL/two"; rl_fake two "$L"; F=$RF
+rl_run a "$L" & RA=$!; rl_run b "$L" & RB=$!
+rl_until "^a: smoke: waiting for the run lock $L: held by pid $F \(sections: fake two\)"; rl_until "^b: smoke: waiting for the run lock $L: held by pid $F "
+touch "$RL/go-two"; wait "$F" || true
+rc=0; wait "$RA" || rc=$?; wait "$RB" || rc=$((rc + $?)); [ "$rc" = 0 ] || { echo "run lock: a run failed:"; cat "$RLOG"; exit 1; }
+rl_turns 2; one=$(sed -n -E 's/^([ab]): smoke: section .*/\1/p' "$RLOG" | head -1); two=$([ "$one" = a ] && echo b || echo a)
+grep -q "^$one: smoke: run lock $L: its holder, pid $F, is gone: taken over$" "$RLOG" || { echo "run lock: $one did not take over the gone holder:"; cat "$RLOG"; exit 1; }
+w=$(grep -n "^$two: smoke: waiting for the run lock $L: held by pid $(rl_pid "$one") (sections: versions)$" "$RLOG" | cut -d: -f1)
+p=$(grep -n "^$two: smoke: pid " "$RLOG" | cut -d: -f1)
+[ -n "$w" ] && [ "$p" -lt "$w" ] || { echo "run lock: $two's pid line, then a wait line naming $one's pid, want both:"; cat "$RLOG"; exit 1; }
+[ ! -e "$L" ] || { echo "run lock: left behind after both runs: $(cat "$L")"; exit 1; }
+ok "run lock: two runs started together run one after the other; the second waits naming the first's pid and sections, after its own pid line"
+
+# 2. a holder that is a live process but no smoke run, and one whose pid is alive with another start time (reused), are taken over
+L="$RL/other/lock"; mkdir -p "$RL/other"; sleep 300 & S=$!; RLP="$RLP $S"; lock_op take "$L" "$S" all >/dev/null; : > "$RLOG"
+rl_run c "$L" || { echo "run lock: a run on a lock held by a sleep failed:"; cat "$RLOG"; exit 1; }
+grep -q "^c: smoke: run lock $L: its holder, pid $S, is no smoke run: taken over$" "$RLOG" || { echo "run lock: no take-over of a sleep:"; cat "$RLOG"; exit 1; }
+printf 'pid %s\nstarted Thu Jan  1 00:00:00 1970\nsections all\n' "$$" > "$L"; : > "$RLOG"
+rl_run d "$L" && grep -q "^d: smoke: run lock $L: its holder, pid $$, is a new process (pid reused): taken over$" "$RLOG" \
+  || { echo "run lock: no take-over of a reused pid:"; cat "$RLOG"; exit 1; }
+[ ! -e "$L" ] || { echo "run lock: left behind: $(cat "$L")"; exit 1; }
+ok "run lock: a holder pid that is no smoke run, or is alive with another start time, is taken over"
+
+# 3. three runs on a dead holder's lock: one takes it over, the three never overlap
+L="$RL/three/lock"; mkdir -p "$RL/three"; sleep 0 & D=$!; wait "$D"; printf 'pid %s\nstarted Thu Jan  1 00:00:00 1970\nsections all\n' "$D" > "$L"; : > "$RLOG"
+rl_run e "$L" & R1=$!; rl_run f "$L" & R2=$!; rl_run g "$L" & R3=$!
+rc=0; for p in "$R1" "$R2" "$R3"; do wait "$p" || rc=$?; done; [ "$rc" = 0 ] || { echo "run lock: a run failed:"; cat "$RLOG"; exit 1; }
+rl_turns 3; [ "$(grep -c ": taken over$" "$RLOG")" = 1 ] || { echo "run lock: want one take-over:"; cat "$RLOG"; exit 1; }
+ok "run lock: three runs on a dead holder's lock: one takes it over, and no two overlap"
+
+# 4. a waiter killed leaves the lock as it was, on a live holder and on an unreadable lock (never taken over); --list and a usage
+# error take no lock
+L="$RL/kill/lock"; mkdir -p "$RL/kill"; rl_fake kill "$L"; F=$RF; cp "$L" "$RL/kill.before"
+for ex in "--list" "--only no_such_section"; do
+  rc=0; SMOKE_LOCK="$L" perl -e 'alarm 60; exec @ARGV' "$RS" $ex "$RL/never" >/dev/null 2>&1 || rc=$?
+  [ "$rc" = 0 ] || [ "$rc" = 2 ] || { echo "run lock: smoke $ex on a held lock exits $rc, want 0 or 2 at once"; exit 1; }
+done
+for k in held unread; do
+  [ "$k" = held ] || { L="$RL/unread/lock"; mkdir -p "$RL/unread"; : > "$L"; cp "$L" "$RL/kill.before"; }
+  : > "$RLOG"; rl_run "$k" "$L" & RW=$!
+  if [ "$k" = held ]; then rl_until "^held: smoke: waiting for the run lock $L: held by pid $F "; else rl_until "^unread: smoke: waiting for the run lock $L: $L is unreadable, never taken over"; fi
+  kill "$(rl_pid "$k")"; wait "$RW" || true
+  cmp -s "$L" "$RL/kill.before" && ! grep -q "^$k: smoke: section" "$RLOG" || { echo "run lock: the lock changed or a section ran after the waiter was killed ($k):"; cat "$RLOG"; exit 1; }
+done
+touch "$RL/go-kill"; wait "$F" || true
+ok "run lock: a waiter killed leaves the lock as it was; an unreadable lock is waited on, never taken over; --list and a usage error take none"
+
+# 5. a lock that cannot be made stops the run, naming the path, before any section
+L="$RL/no/such/dir/lock"; : > "$RLOG"; rc=0; rl_run h "$L" || rc=$?
+[ "$rc" != 0 ] && grep -q "^h: smoke: cannot take the run lock $L: " "$RLOG" && ! grep -q '^h: smoke: section' "$RLOG" \
+  || { echo "run lock: an uncreatable lock (rc $rc), want a stop naming it before any section:"; cat "$RLOG"; exit 1; }
+ok "run lock: a lock path that cannot be made stops the run non-zero, naming it, before any section"
+}
+
 # the sections, in run order: one row each. --list prints them; --only runs the named ones in this order, after the prelude
 SECTIONS='
 static
@@ -7346,6 +7420,7 @@ usage_guard
 plugin
 signature
 import
+run_lock
 '
 usage() { echo "smoke: $1" >&2; echo "usage: tests/smoke.sh [--list | --only <section>[,<section>...]] [<scratch dir>]" >&2; exit 2; }
 SCRATCH=""; LISTING=""; ONLY=""; ONLYSET=""
@@ -7371,6 +7446,63 @@ if [ -n "$ONLYSET" ]; then
   RUN=""; for n in $SECTIONS; do case ",$ONLY," in *",$n,"*) RUN="$RUN $n" ;; esac; done
   [ -n "$RUN" ] || usage "--only names no section: $ONLY"
 fi
+# the run lock: one run that runs a section at a time on the machine (--list and a usage error take none). A file at one fixed path
+# under /tmp, never TMPDIR (sessions differ in TMPDIR); SMOKE_LOCK overrides it (the run_lock cases, never the machine lock). It holds
+# the holder's pid, that pid's start time and its sections, and no fd: a timer or stand-in a killed run leaves holds nothing. Alive =
+# the pid runs, with that start time (pid reuse), and its command names smoke.sh. A dead holder is taken over. Every read and write
+# of the lock is one lock_op call under flock on <lock>.guard, held for that call alone: a take-over, a take and a release are one
+# step each, and the file is renamed into place whole. An unreadable lock is never taken over: the run waits, naming it
+SMOKE_LOCK=${SMOKE_LOCK:-/tmp/lanework-smoke.lock}; LOCKED=""
+# lock_op take <lock> <pid> <sections> | release <lock> <pid>. take: exit 0 taken (stdout: a take-over note, or nothing), 10 held by
+# a live run, 11 unreadable (stdout: the line to wait on), 1 the lock cannot be made (stdout: why). release: only a lock this pid holds
+lock_op() { python3 -B - "$@" <<'PY'
+import fcntl, os, re, subprocess, sys
+op, path, pid = sys.argv[1:4]
+def ps(p, field):
+    r = subprocess.run(["ps", "-ww", "-p", p, "-o", field + "="], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                       universal_newlines=True, env=dict(os.environ, LC_ALL="C"))
+    return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
+def read():
+    try:
+        with open(path) as f: t = f.read()
+    except FileNotFoundError: return None
+    d = dict(l.split(" ", 1) for l in t.splitlines() if " " in l)
+    return d if d.get("pid", "").isdigit() and d.get("started") and d.get("sections") else {}
+try:
+    g = os.open(path + ".guard", os.O_RDWR | os.O_CREAT, 0o666); fcntl.flock(g, fcntl.LOCK_EX)
+    cur, me = read(), ps(pid, "lstart")
+    if op == "release":
+        if cur and me and cur["pid"] == pid and cur["started"] == me: os.unlink(path)
+        sys.exit(0)
+    if not me: print("pid %s is not running" % pid); sys.exit(1)
+    if cur == {}: print("%s is unreadable, never taken over: remove it by hand once no smoke run is alive" % path); sys.exit(11)
+    note = ""
+    if cur is not None:
+        cmd, start = ps(cur["pid"], "command"), ps(cur["pid"], "lstart")
+        if cmd and start == cur["started"] and re.search(r"smoke\.sh(\s|$)", cmd):
+            print("held by pid %s (sections: %s)" % (cur["pid"], cur["sections"])); sys.exit(10)
+        why = "gone" if not cmd else "a new process (pid reused)" if start != cur["started"] else "no smoke run"
+        note = "run lock %s: its holder, pid %s, is %s: taken over" % (path, cur["pid"], why)
+    tmp = "%s.%s.tmp" % (path, pid)
+    with open(tmp, "w") as f: f.write("pid %s\nstarted %s\nsections %s\n" % (pid, me, sys.argv[4]))
+    os.rename(tmp, path)
+    if note: print(note)
+except OSError as e:
+    print("%s: %s" % (e.filename or path, e.strerror)); sys.exit(1)
+PY
+}
+# lock_wait: take the lock, or say once per holder what the run waits for and try again each second. A kill while waiting leaves
+# the lock as it was (LOCKED unset: run_cleanup releases nothing); a lock that cannot be made stops the run, never an unlocked run
+lock_wait() { local out rc said=""
+  while :; do
+    rc=0; out=$(lock_op take "$SMOKE_LOCK" "$$" "${1:-all}") || rc=$?
+    case $rc in
+      0) LOCKED=1; [ -z "$out" ] || echo "smoke: $out" >&2; return 0 ;;
+      10|11) [ "$out" = "$said" ] || { echo "smoke: waiting for the run lock $SMOKE_LOCK: $out" >&2; said=$out; }; sleep 1 ;;
+      *) echo "smoke: cannot take the run lock $SMOKE_LOCK: ${out:-lock_op exit $rc}" >&2; exit 1 ;;
+    esac
+  done
+}
 start_run
 # each section in a subshell of its own: nothing it assigns, defines, traps or changes reaches the next. It runs in the background so
 # the parent takes a kill of the run's pid at once (a foreground subshell would hold the parent's trap until the section ends); the
@@ -7384,8 +7516,9 @@ run_sweep() { local p; standins_stop; for p in $(timers_left); do kill "$p" 2>/d
 run_cleanup() { local r=$? p
   if [ "$r" != 0 ] && [ -n "$SECNAME" ]; then echo "smoke: failed in section $SECNAME" >&2; fi
   if [ -n "$SECPID" ] && kill -0 "$SECPID" 2>/dev/null; then kill "$SECPID" 2>/dev/null || true; wait "$SECPID" 2>/dev/null || true; fi
-  run_sweep; exit "$r"; }
+  run_sweep; [ -z "$LOCKED" ] || lock_op release "$SMOKE_LOCK" "$$" || true; exit "$r"; }
 trap run_cleanup EXIT; trap 'exit 143' TERM; trap 'exit 130' INT; trap 'exit 129' HUP
+if [ -n "$ONLYSET" ]; then lock_wait "$(echo $RUN | sed 's/ /, /g')"; else lock_wait all; fi
 for n in $RUN; do
   SECNAME=$n; echo "smoke: section $n" >&2
   ( trap 'exit 143' TERM; trap 'exit 129' HUP
