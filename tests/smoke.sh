@@ -86,6 +86,8 @@ WBLOCK='waiting:\n  for: [rzen, bobsmith, carol, dave]\n  since: 2026-10-10T00:0
 RECAP='- Recap: Explain this in plain terms first'
 # fm_parses <file>: the frontmatter parses as YAML (a mapping)
 fm_parses() { python3 -c 'import sys, yaml; d = yaml.safe_load(open(sys.argv[1]).read().split("---\n")[1]); sys.exit(not isinstance(d, dict))' "$1" 2>/dev/null; }
+# waitfor <condition> [seconds, default 20]: poll every 0.1 s until it holds, bounded by wall time (a count of polls stretches under load)
+waitfor() { local wf_end=$((SECONDS + ${2:-20})); while :; do if eval "$1"; then return 0; fi; [ $SECONDS -lt $wf_end ] || return 1; sleep 0.1; done; }
 lane_of() { grep -l "^title: \"$2\"$" "$1"/*/index.md; }
 sum() { find "$1" -type f -print0 | sort -z | xargs -0 shasum | shasum; }
 layout_board() {
@@ -5435,9 +5437,13 @@ ok "commit-board.sh commits a symlink as the link (mode 120000), not its target"
 h3=$(g rev-parse HEAD); echo j2 > "$G/work/$CP"
 # the lock: held by a live pid, the second invocation waits; held by a dead pid, it is reclaimed
 LK="$(cd "$G/work" && cd "$(gx rev-parse --git-common-dir)" && pwd -P)/lanework-commit-board.lock"
-sleep 30 & HP=$!; mkdir "$LK"; echo "$HP" > "$LK/pid"
+sleep 60 & HP=$!; mkdir "$LK"; echo "$HP" > "$LK/pid"
 ( cb "B: after the lock" "$CP" > "$T/cb-wait.txt" 2>&1; echo "exit $?" >> "$T/cb-wait.txt" ) & WP=$!
-sleep 2; [ "$(g rev-parse HEAD)" = "$h3" ] && grep -q "$HP" "$T/cb-wait.txt" || { kill "$HP" "$WP" 2>/dev/null; echo "commit-board did not wait on a live lock:"; cat "$T/cb-wait.txt"; exit 1; }
+# poll for the wait line (load only delays it), then settle: the window in which a wrong commit would show before the negative checks
+t0=$SECONDS
+cbw_fail() { kill "$HP" "$WP" 2>/dev/null; echo "commit-board did not wait on a live lock ($1, after $((SECONDS - t0)) s):"; cat "$T/cb-wait.txt"; exit 1; }
+waitfor 'grep -qF "held by pid $HP (" "$T/cb-wait.txt" 2>/dev/null' || cbw_fail "no wait line"
+sleep 1; [ "$(g rev-parse HEAD)" = "$h3" ] && kill -0 "$WP" 2>/dev/null && ! grep -q '^exit ' "$T/cb-wait.txt" || cbw_fail "it went on past the wait line"
 kill "$HP"; wait "$HP" 2>/dev/null || true; perl -e 'alarm 20; exec @ARGV' bash -c "while kill -0 $WP 2>/dev/null; do sleep 0.2; done" || { echo "commit-board hung after the holder died"; exit 1; }
 grep -q '^exit 0$' "$T/cb-wait.txt" && [ "$(g log -1 --format=%s)" = "B: after the lock" ] && [ ! -e "$LK" ] || { echo "commit-board after a lock:"; cat "$T/cb-wait.txt"; exit 1; }
 sh -c 'exit 0' & DPID=$!; wait "$DPID"; mkdir "$LK"; echo "$DPID" > "$LK/pid"; echo l > "$G/work/$CP"
@@ -5899,8 +5905,6 @@ mem() { printf '%s' "$LT/lanework-lease/$1/$(printf '%s' "$(cd "$LB" && pwd -P)"
 mpid() { sed -n 's/^pid=//p' "$(mem "$1" "$2")"; }
 alive() { kill -0 "$1" 2>/dev/null; }
 records() { { grep -l -F -- "$2" "$(dirname "$(lcf "$1")")"/comments/*/index.md 2>/dev/null || true; } | grep -c . || true; }
-# waitfor <condition> [seconds, default 20]: poll every 0.1 s until it holds, bounded by wall time (a count of polls stretches under load)
-waitfor() { local wf_end=$((SECONDS + ${2:-20})); while :; do if eval "$1"; then return 0; fi; [ $SECONDS -lt $wf_end ] || return 1; sleep 0.1; done; }
 # SID1: a session id of real length (a uuid): its by passes 120 characters, so claimed keeps the 3-line block form
 SID1=$(uuidgen | tr A-Z a-z)
 # a git repo to stake from: the loss record names its branch, directory and touched files
