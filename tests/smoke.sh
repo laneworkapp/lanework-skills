@@ -3079,6 +3079,38 @@ GR="$T/GateRepeatTwo.lanework"; GU=$(gbd "$GR"); mkguide "$GR" 130; rc=$(gl "$GR
 [ "$rc" = 0 ] && grep -q '^waiting: {for: \[kim, lee\], ' "$GR"/*/"$GU"/index.md \
   || { echo "post-ask --for kim --for lee --for Kim on a v130 board: want [kim, lee] (rc $rc)"; cat "$T/gate-out.txt" "$T/gate-err.txt"; exit 1; }
 ok "post-ask.sh counts a repeated --for handle once: kim kim and kim Kim post at v100 and v130 as one handle (waiting and ask key not a list), anyone anyone posts one anyone, kim lee Kim writes [kim, lee]"
+# post-ask.sh refuses a card it cannot restamp before anything lands: a CR anywhere in it (lib.sh cr_free), a first line that is not ---,
+# a closing fence missing or not exactly ---. Each: exit 1, no comment folder, the board byte-identical, the message on stderr.
+FB=""   # every failing shape is named before the exit
+fence_case() { # fence_case <label> <guide> <message on stderr> <perl program over the whole card text>
+  local b="$T/Fence.lanework" u c s0 rc=0 n
+  u=$(gbd "$b"); mkguide "$b" "$2"; c=$(ls "$b"/*/"$u"/index.md); perl -0pi -e "$4" "$c"; s0=$(sum "$b"); cp "$c" "$T/fence-card.md"
+  rc=$(gl "$b" "$u" --for anyone)
+  n=$({ ls "$(dirname "$c")/comments" 2>/dev/null || true; } | wc -l | tr -d ' ')
+  [ "$rc" = 1 ] && [ "$n" = 0 ] && cmp -s "$c" "$T/fence-card.md" && [ "$s0" = "$(sum "$b")" ] && grep -qF -- "$3" "$T/gate-err.txt" && return 0
+  echo "post-ask, $1: want exit 1 '$3', nothing written; got rc $rc, $n comment(s), card $(cmp -s "$c" "$T/fence-card.md" && echo unchanged || echo written), waiting lines $(grep -c '^waiting:' "$c" || true), stderr: $(cat "$T/gate-err.txt")"; FB=1
+}
+CRM='holds a carriage return'; NFM='has no frontmatter; nothing written'; CFM='closing frontmatter fence is missing or not exactly ---; nothing written'
+CLOSE='s/\A(---\n.*?\n)---\n/$1--- \n/s'; NOMOD='s/^modified:.*\n//m; '
+fence_case "a CRLF card at the key gate" 130 "$CRM" 's/\n/\r\n/g'
+fence_case "a CRLF card below the gate" 129 "$CRM" 's/\n/\r\n/g'
+fence_case "LF frontmatter, a CR in the body" 130 "$CRM" '$_ .= "A line.\r\n"'
+fence_case "a blank first line" 130 "$NFM" 's/\A/\n/'
+fence_case "no frontmatter" 130 "$NFM" '$_ = "Just a body.\n"'
+fence_case "a first line --- with a trailing blank" 130 "$NFM" 's/\A---\n/--- \n/'
+fence_case "a closing --- with a trailing blank, no modified key" 130 "$CFM" "$NOMOD$CLOSE"
+fence_case "a closing --- with a trailing blank, with modified" 130 "$CFM" "$CLOSE"
+fence_case "a closing --- with a trailing blank, body lines waiting: and modified:" 130 "$CFM" "$NOMOD$CLOSE"'; $_ .= "waiting: on the vendor\n  an indented line\nmodified: last week\n\n---\n"'
+fence_case "no closing fence, with modified" 130 "$CFM" 's/\A(---\n.*?\n)---\n/$1/s'
+fence_case "no closing fence, no modified key" 129 "$CFM" "$NOMOD"'s/\A(---\n.*?\n)---\n/$1/s'
+[ -z "$FB" ] || exit 1
+ok "post-ask.sh refuses a card with a carriage return anywhere (at and below the gate), a first line that is not ---, and a closing fence that is missing or has a trailing blank: exit 1, no comment, the board byte-identical, each cause named"
+FL="$T/FenceLF.lanework"; FU=$(gbd "$FL"); mkguide "$FL" 130; FC=$(ls "$FL"/*/"$FU"/index.md); printf '\nwaiting: a body line\n\n---\nmodified: another\n' >> "$FC"; cp "$FC" "$T/fence-card.md"
+rc=$(gl "$FL" "$FU" --for anyone); FQ=$(cat "$T/gate-out.txt")
+[ "$rc" = 0 ] && grep -q "^waiting: {for: anyone, since: [^,]*, comment: $FQ}\$" "$FC" && [ -f "$(dirname "$FC")/comments/$FQ/index.md" ] \
+  && [ "$(grep -v "comment: $FQ}\$" "$FC" | sed -e '1,/^---$/!b' -e '/^modified:/d')" = "$(sed -e '1,/^---$/!b' -e '/^modified:/d' "$T/fence-card.md")" ] \
+  || { echo "post-ask on an LF card: want the question posted, waiting set, nothing else but modified changed (rc $rc)"; cat "$T/gate-err.txt"; diff "$T/fence-card.md" "$FC" || true; exit 1; }
+ok "post-ask.sh on an LF card with exact fences posts and sets waiting, only waiting and modified changing (body lines waiting:, --- and modified: kept)"
 
 # post-comment: the stamp stays near the clock, the card is found by its index.md, the same-second check is a check
 S6=$(sum "$PB")
