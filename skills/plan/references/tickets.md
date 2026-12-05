@@ -9,7 +9,7 @@ Ticket = one question whose resolution is a decision, sized to one session. Card
 | type | mode | when | resolves by |
 |---|---|---|---|
 | Grilling | HITL, default | a call only the owner can make | ask on the ticket card (`discovery/references/rounds.md` § Ask, § Answers); resolution = owner's words |
-| Research | AFK | a fact outside the repo the decision waits on | subagent (tier: `work/references/tiers.md`), its prompt naming `work/references/researcher.md` § Sources and § Privacy; findings attached as a file; resolution = cited fact |
+| Research | AFK | a fact outside the repo the decision waits on | subagent (tier: `work/references/tiers.md`), its prompt giving the question in generic terms and naming `work/references/researcher.md` § Sources and § Privacy; findings attached as a file; resolution = cited fact |
 | Prototype | HITL | "how should it look or behave" is the question | cheap rough artifact (outline, stub, mock) attached; owner reacts; resolution = owner's words |
 | Task | AFK or HITL | manual work blocks a decision: sign up, provision, move data | agent does it, or a checklist ask; resolution = what was done + resulting facts |
 

@@ -35,10 +35,10 @@ Every script that writes to a board also leaves a small signature file in it, so
 | skill | files | `SKILL.md` words | words an agent reads |
 |---|---|---|---|
 | `lanework` | 10 | 382 | 6,192 |
-| `work` | 22 | 589 | 11,102 |
+| `work` | 22 | 589 | 11,172 |
 | `watch` | 4 | 182 | 2,515 |
-| `discovery` | 14 | 519 | 3,055 |
-| `plan` | 9 | 467 | 2,935 |
+| `discovery` | 14 | 526 | 3,062 |
+| `plan` | 9 | 467 | 2,942 |
 | `merge` | 2 | 379 | 2,647 |
 | `migrate` | 2 | 526 | 1,852 |
 | `heal` | 2 | 311 | 905 |
@@ -72,7 +72,7 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 | `references/evidence.md` | 419 |
 | `references/fixer.md` | 432 |
 | `references/lead.md` | 1,190 |
-| `references/researcher.md` | 504 |
+| `references/researcher.md` | 574 |
 | `references/reviewer.md` | 415 |
 | `references/shaper.md` | 413 |
 | `references/sweep.md` | 1,077 |
@@ -88,7 +88,7 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 | `templates/fixer-phase2-report.md` | 136 |
 | `templates/research-record.md` | 88 |
 | `templates/review-verdict.md` | 328 |
-| **total** | **11,102** |
+| **total** | **11,172** |
 
 #### `watch`
 
@@ -104,7 +104,7 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 
 | file | words |
 |---|---|
-| `SKILL.md` | 519 |
+| `SKILL.md` | 526 |
 | `references/board.md` | 353 |
 | `references/conduct.md` | 166 |
 | `references/corners.md` | 171 |
@@ -118,7 +118,7 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 | `templates/record.md` | 91 |
 | `templates/ruling.md` | 86 |
 | `templates/topic-card.md` | 66 |
-| **total** | **3,055** |
+| **total** | **3,062** |
 
 #### `plan`
 
@@ -128,12 +128,12 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 | `references/board.md` | 344 |
 | `references/map.md` | 316 |
 | `references/sessions.md` | 427 |
-| `references/tickets.md` | 658 |
+| `references/tickets.md` | 665 |
 | `templates/lanes.md` | 421 |
 | `templates/map-card.md` | 101 |
 | `templates/resolution.md` | 144 |
 | `templates/ticket-card.md` | 57 |
-| **total** | **2,935** |
+| **total** | **2,942** |
 
 #### `merge`
 

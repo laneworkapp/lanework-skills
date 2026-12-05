@@ -29,7 +29,7 @@ Builds on **lanework**: read `lanework/references/authority.md` before any write
 ## Flow
 
 1. **Board**: find or found → `references/board.md`.
-2. **Frame**: read code, docs, the Decisions lane (accepted cards first), any existing `docs/adr/` or `docs/pdr/`, `CONTEXT.md`, prior cards on the topic. Facts are the agent's job, never the owner's: subagent, its prompt naming `work/references/researcher.md` § Sources and § Privacy → Facts card. Write the Topic card and the first map (every visible decision, per `references/corners.md`).
+2. **Frame**: read code, docs, the Decisions lane (accepted cards first), any existing `docs/adr/` or `docs/pdr/`, `CONTEXT.md`, prior cards on the topic. Facts are the agent's job, never the owner's: subagent, its prompt giving the question in generic terms and naming `work/references/researcher.md` § Sources and § Privacy → Facts card. Write the Topic card and the first map (every visible decision, per `references/corners.md`).
 3. **Ask** the frontier → `references/rounds.md`.
 4. **Take answers** → `references/rounds.md`.
 5. **Close the round** → `references/rounds.md`, then back to 3.
