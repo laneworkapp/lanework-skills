@@ -3933,6 +3933,102 @@ crsame $CR6 70 Mirror
 ok "read-board.sh's Python fm_value, on a card its parser cannot read (CRLF, a quoted and a spaced key), prints what the lib.sh readers print"
 }
 
+sec_by_read() {
+# lib.sh by_read: one table of created.by shapes (expected values written from the YAML reading), three checks a row: the reader called
+# directly (session|name|garbled, shown through show_name; empty = no value), arm-pass.sh's unstaked line and lint-leases.sh's worked
+# without a lease line (W: both print one, N: neither); the scripts under LC_ALL=C and en_US.UTF-8. Every card sits in Active, no lease.
+RB="$T/ByRead Pipeline.lanework"
+"$SK/lanework/scripts/found-board.sh" "$RB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=ByRead --var verified=make --model smoke >/dev/null
+RBL=$(dirname "$(lane_of "$RB" Active)"); RBN=0; RBA=2026-10-01T00:00:00Z; : > "$T/br.rows"; mkdir -p "$T/br.blk"
+# brow <want, direct> <W|N> <the created lines>: a card in Active with one comment, created written as given
+brow() { local id; RBN=$((RBN + 1)); id=$(printf 'b0000000-0000-4000-8000-%012d' "$RBN"); mkdir -p "$RBL/$id/comments/c${id#b}"
+  printf -- '---\nschema: 1\nkind: card\ntitle: "Row %s"\norder: %s\ncreated:  {at: %s}\nmodified: {at: %s}\n---\nBody.\n' "$RBN" "$RBN" "$RBA" "$RBA" > "$RBL/$id/index.md"
+  printf -- '---\nschema: 1\nkind: comment\n%s\n---\nBuilding.\n' "$3" > "$RBL/$id/comments/c${id#b}/index.md"
+  printf '%s' "$3" > "$T/br.blk/$RBN"; printf '%s\t%s\t%s\t%s\n' "$RBN" "$id" "$2" "$1" >> "$T/br.rows"; }
+bf() { brow "$1" "$2" "created: {at: $RBA, by: $3}"; }   # flow
+bb() { local w=$1 v=$2 l b="created:"$'\n'"  at: $RBA"$'\n'"  by:"; shift 2; for l in "$@"; do b="$b"$'\n'"    $l"; done; brow "$w" "$v" "$b"; }   # block
+bf 'merge|claude|0' N '{name: claude, kind: agent, model: x, session: "merge" }'
+bf 'merge"|claude|0' W '{name: claude, kind: agent, model: x, session: merge"}'
+bb 'merge|claude|0' N 'name: claude' 'kind: agent' 'session: "merge"   ' '' '  '
+bb 'merge|claude|0' N 'name: claude' 'kind: agent' 'session: "merge" # c'
+bb 'merge|claude|0' N 'name: claude' 'kind: agent' 'session: merge # c'
+bf 'merge x:y|claude|0' W '{name: claude, kind: agent, model: x, session: merge x:y}'
+bb 'merge x:y|claude|0' W 'name: claude' 'kind: agent' 'session: merge x:y'
+bb 'fix: a|claude|1' W 'name: claude' 'kind: agent' 'session: fix: a'
+bf 'merge|x|claude|0' W '{name: claude, kind: agent, model: x, session: merge|x}'
+bf 'me"rge|claude|0' W '{name: claude, kind: agent, model: x, session: "me\"rge"}'
+bf "it's|claude|0" W "{name: claude, kind: agent, model: x, session: 'it''s'}"
+bf 'a|b|claude|0' W '{name: claude, kind: agent, model: x, session: "a|b"}'
+bb 'ab cd|claude|0' W 'name: claude' 'kind: agent' 'session: "ab' '  cd"'
+bb 'ab|claude|0' W 'name: claude' 'kind: agent' 'session: ab' '  cd'
+bf 's1|a session: merge|0' W '{name: "a session: merge", kind: agent, session: s1}'
+bf 's1|claude|0' W '{name: claude, kind: agent, model: x, "session": "s1"}'
+bf '|claude|0' N '{name: claude, kind: agent, model: x, session:abc}'
+bf 's1|healer|0' N '{name: "healer" , kind: agent, session: s1}'
+bf 's1|board|0' N '{kind: agent, session: s1, name: "board" ,}'
+bf 's1|healer"|0' W '{name: healer", kind: agent, session: s1}'
+bb 's1|board|0' N 'kind: agent' 'session: s1' 'name: board'
+bb 's1|healer|0' N 'name: healer # c' 'kind: agent' 'session: s1'
+bb 's1|board|0' N 'name: board # c' 'kind: agent' 'session: s1'
+bf 's1|healer|0' N '{"name": healer, kind: agent, session: s1}'
+# text after a closing quote; session beside by, in a map under by, by as a bare name; the many-line stamp; a byte that is not UTF-8
+bf '"merge" x|claude|1' W '{name: claude, kind: agent, model: x, session: "merge" x}'
+brow '|claude|0' N "created: {at: $RBA, session: s1, by: {name: claude, kind: agent, model: x}}"
+bf '|claude|0' N '{name: claude, kind: agent, model: x, via: {session: s1}}'
+brow '||0' N "created:"$'\n'"  at: $RBA"$'\n'"  by: claude"$'\n'"  kind: agent"$'\n'"  session: s1"
+bb 'S-block|claude|0' W 'name: claude' 'kind: agent' 'model: x' 'session: S-block'
+bf $'s\351|claude|0' W $'{name: claude, kind: agent, model: x, session: "s\351"}'
+# a key written twice, both orders; a quote never closed; no value: ~, null, ""
+bf 'merge\ns1|claude|1' W '{name: claude, kind: agent, model: x, session: merge, session: s1}'
+bf 's1\nmerge|claude|1' W '{name: claude, kind: agent, model: x, session: s1, session: merge}'
+bb '"merge|claude|1' W 'name: claude' 'kind: agent' 'session: "merge'
+bf '|claude|0' N '{name: claude, kind: agent, model: x, session: ~}'
+bb '|claude|0' N 'name: claude' 'kind: agent' 'session: null'
+bf '|claude|0' N '{name: claude, kind: agent, model: x, session: ""}'
+# kind, from by_kind: a block comment after agent, no blank after the colon, a name holding kind:, a capital
+bb 's1|claude|0' W 'name: claude' 'kind: agent # c' 'session: s1'
+bf 's1|claude|0' N '{name: claude, kind:agent, session: s1}'
+bf 's1|x kind: human|0' W '{name: "x kind: human", kind: agent, model: x, session: s1}'
+bf 's1|claude|0' W '{name: claude, kind: Agent, session: s1}'
+bf 's1|kim|0' N '{name: kim, kind: human, session: s1}'
+# the writers: by_of (an escaped quote), the merge skill's two comments, the app's owner comment and move receipt
+bf 'a"b|claude|0' W '{name: claude, kind: agent, model: claude-x, session: "a\"b"}'
+bf 'merge|claude|0' N '{name: claude, kind: agent, model: m, session: "merge"}'
+bf 'merge|merge|0' N '{name: merge, kind: agent, session: "merge"}'
+bf '|Rouslan Z|0' N '{name: "Rouslan Z", kind: "human"}'
+bf '|board|0' N '{name: board, kind: agent}'
+# the reader called directly, under LC_ALL=C as every caller splices it
+while IFS=$'\t' read -r n id verdict want; do
+  got=$(LW_BLK=$(cat "$T/br.blk/$n") bash -c '. "$1"; LC_ALL=C awk "$SHOW_NAME_AWK$BY_KIND_AWK${BY_READ_AWK:-}"'"'"'BEGIN { by_read(ENVIRON["LW_BLK"]); printf "%s|%s|%d", show_name(by_ses), show_name(by_nm), by_bad }'"'"' 2>&1' _ "$SK/lanework/scripts/lib.sh") || true
+  [ "$got" = "$want" ] || { echo "lib.sh by_read, row $n: want [$want], got [$got]:"; cat "$T/br.blk/$n"; echo; exit 1; }
+done < "$T/br.rows"
+ok "lib.sh by_read reads session, name and the garbled mark of $RBN created.by shapes as the YAML reading of the by map gives them"
+for L in C en_US.UTF-8; do
+  ao=$(LC_ALL=$L "$SK/watch/scripts/arm-pass.sh" "$RB") || { echo "arm-pass.sh on the by_read board ($L) failed"; exit 1; }
+  rc=0; lo=$(LC_ALL=$L "$SK/work/scripts/lint-leases.sh" "$RB" 2>/dev/null) || rc=$?; [ "$rc" -le 1 ] || { echo "lint-leases.sh on the by_read board ($L): exit $rc"; exit 1; }
+  while IFS=$'\t' read -r n id verdict want; do
+    a=N; ! grep -q "^unstaked	[^	]*	$id	" <<<"$ao" || a=W
+    l=N; ! grep -q "/$id: worked without a lease c${id#b} $RBA\$" <<<"$lo" || l=W
+    [ "$a$l" = "$verdict$verdict" ] || { echo "by_read row $n ($L): want $verdict from both, arm-pass.sh $a, lint-leases.sh $l:"; cat "$T/br.blk/$n"; echo; exit 1; }
+  done < "$T/br.rows"
+done
+ok "arm-pass.sh (unstaked) and lint-leases.sh (worked without a lease) give each of the $RBN shapes the YAML verdict, the same from both, under LC_ALL=C and en_US.UTF-8"
+# two sessions that differ only in | against /: two STARTs in the lint
+RBP=b1000000-0000-4000-8000-000000000001; mkdir -p "$RBL/$RBP/comments/c1000000-0000-4000-8000-000000000001" "$RBL/$RBP/comments/c1000000-0000-4000-8000-000000000002"
+printf -- '---\nschema: 1\nkind: card\ntitle: "Pair"\norder: 9000\ncreated:  {at: %s}\nmodified: {at: %s}\n---\nBody.\n' "$RBA" "$RBA" > "$RBL/$RBP/index.md"
+printf -- '---\nschema: 1\nkind: comment\ncreated:  {at: 2026-10-01T00:00:00Z, by: {name: claude, kind: agent, model: x, session: "a|b"}}\n---\n**START: one**\n' > "$RBL/$RBP/comments/c1000000-0000-4000-8000-000000000001/index.md"
+printf -- '---\nschema: 1\nkind: comment\ncreated:  {at: 2026-10-01T00:01:00Z, by: {name: claude, kind: agent, model: x, session: "a/b"}}\n---\n**START: two**\n' > "$RBL/$RBP/comments/c1000000-0000-4000-8000-000000000002/index.md"
+rc=0; lo=$("$SK/work/scripts/lint-leases.sh" "$RB" 2>/dev/null) || rc=$?
+grep -qx "$RB/$(basename "$RBL")/$RBP: two STARTs c1000000-0000-4000-8000-000000000001 c1000000-0000-4000-8000-000000000002 60s apart" <<<"$lo" || { echo "lint-leases.sh: sessions a|b and a/b must pair as two STARTs (rc $rc):"; echo "$lo"; exit 1; }
+ok "lint-leases.sh pairs a START from session a|b and one from a/b as two STARTs"
+# neither script holds its own pattern for session, name or kind: agent (code lines; comment lines aside)
+for f in "$SK/watch/scripts/arm-pass.sh" "$SK/work/scripts/lint-leases.sh"; do
+  hits=$(grep -nE "session[\"'\\]?[ \\t]*:|\"(session|name)\"|name[ \\t*]*:|kind:.*agent" "$f" | grep -vE '^[0-9]+:[[:space:]]*#' || true)
+  [ -z "$hits" ] || { echo "${f##*/} reads session, name or kind: agent with its own pattern:"; echo "$hits"; exit 1; }
+done
+ok "arm-pass.sh and lint-leases.sh hold no pattern of their own for session, name or kind: agent: both read them through lib.sh"
+}
+
 sec_start_card() {
 # work: start-card.sh stakes the lease, moves the card into Active and posts the START in one call; move-card.sh notes a never-held
 # move into a working lane; lint-leases.sh and arm-pass.sh on the same board across held, never-held and lost leases. A copy of the
@@ -7490,6 +7586,7 @@ lint_symlinks
 post_comment
 watch
 arm_pass
+by_read
 start_card
 merge
 migrate
