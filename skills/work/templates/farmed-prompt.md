@@ -16,3 +16,5 @@ Task: <the work, with its done-when>
 ```
 
 A shaping task: the prompt also names `work/references/shaper.md` and the session's `--session` label.
+
+A research task: the prompt also names `work/references/researcher.md` and the question, in generic terms (its § Privacy). No `--session` label. Its one record replaces the plan-and-journal line.

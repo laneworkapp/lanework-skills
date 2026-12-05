@@ -1,6 +1,6 @@
 # Build team
 
-The roles a session spawns, how they talk, and how hard the reviewer pushes. When to field them: `sweep.md` § Farm. Each role's procedure: `lead.md`, `fixer.md`, `reviewer.md`, `shaper.md`.
+The roles a session spawns, how they talk, and how hard the reviewer pushes. When to field them: `sweep.md` § Farm. Each role's procedure: `lead.md`, `fixer.md`, `reviewer.md`, `shaper.md`, `researcher.md`.
 
 ## Roster
 
@@ -11,6 +11,7 @@ The roles a session spawns, how they talk, and how hard the reviewer pushes. Whe
 | **shaper** | 1 per card the session farms for shaping | the session, after counsel when below the top tier | its proposal is checked, or its hand-back where there is no check | no | no | none | `shaper` | `tiers.md`, sonnet default, or the counsel record's |
 | **fixer** | 1 per card | lead, at dispatch | its card closes | yes | in a granted slot | works in its own | `fixer` | `tiers.md`, sonnet default, or the counsel record's |
 | **reviewer** | 1 per branch, kept across rounds | lead, on Phase-2 | its branch merges | no | no | none; adversarial: a scratch one at the merge-base | `reviewer` | § Review stance |
+| **researcher** | 1 per question | the session, for a fact a card waits on (`researcher.md` § When) | its record posts | no | no | none | `researcher` | `tiers.md`, sonnet default, or the counsel record's |
 
 Only the session (in a build, the lead) runs `git worktree`, stakes and releases leases, grants slots, merges, moves cards and mentions the human.
 

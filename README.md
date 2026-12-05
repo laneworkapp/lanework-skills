@@ -9,7 +9,7 @@ The [documentation](docs/README.md) has a page for each skill, an [install guide
 | skill | what it's for |
 |---|---|
 | `lanework` | the base the others build on: what a board is, reading one, picking the next card by priority, the write rules every board shares, the card lease that marks a card one session is working, healing a damaged board, the default lane sets, and founding a new board with a catalog of common label kinds (priority, component, type, size, platform, round, release, epic) to pick from |
-| `work` | working a board: writing cards and comments, questions to the owner posted with their answers as an `ask` key the app draws as buttons, and checked so a malformed one never lands, sweeps and triage, starting a card and its lease in one step, farming work to model-tiered subagents, a lead/fixer/reviewer build cycle, and a counsel so the session itself can run on a cheaper model: an advisor on your strongest model whose decisions on each card's key calls are posted on the card and bind the work |
+| `work` | working a board: writing cards and comments, questions to the owner posted with their answers as an `ask` key the app draws as buttons, and checked so a malformed one never lands, sweeps and triage, starting a card and its lease in one step, farming work to model-tiered subagents, a researcher that posts a sourced answer to a fact a card waits on, a lead/fixer/reviewer build cycle, and a counsel so the session itself can run on a cheaper model: an advisor on your strongest model whose decisions on each card's key calls are posted on the card and bind the work |
 | `watch` | a standing watch on one or more boards, responding to changes as they arrive. At start-up it catches up on what happened while no watch ran: comments left unanswered, cards waiting in agent lanes, cards another session holds and leases that have lapsed. It stakes a card before it works one. After its conversation is compacted it re-reads the boards instead of trusting its summary |
 | `discovery` | a guided examination of a project's problem and domain space, run in rounds on a discovery board: questions as cards, rulings in the owner's words, plus the glossary and the ADRs and PDRs the rulings produce, filed as cards in a Decisions lane beside the questions |
 | `plan` | planning an idea too big for one session on a plan board: name the destination, chart the open decisions as ticket cards, then resolve one ticket per session until nothing is left to decide. It produces decisions, not deliverables, and files work cards only when you say so |
@@ -35,10 +35,10 @@ Every script that writes to a board also leaves a small signature file in it, so
 | skill | files | `SKILL.md` words | words an agent reads |
 |---|---|---|---|
 | `lanework` | 10 | 382 | 6,192 |
-| `work` | 20 | 576 | 10,421 |
+| `work` | 22 | 589 | 11,102 |
 | `watch` | 4 | 182 | 2,515 |
-| `discovery` | 14 | 510 | 3,046 |
-| `plan` | 9 | 467 | 2,926 |
+| `discovery` | 14 | 519 | 3,055 |
+| `plan` | 9 | 467 | 2,935 |
 | `merge` | 2 | 379 | 2,647 |
 | `migrate` | 2 | 526 | 1,852 |
 | `heal` | 2 | 311 | 905 |
@@ -66,27 +66,29 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 
 | file | words |
 |---|---|
-| `SKILL.md` | 576 |
-| `references/companions.md` | 266 |
-| `references/counsel.md` | 826 |
+| `SKILL.md` | 589 |
+| `references/companions.md` | 267 |
+| `references/counsel.md` | 829 |
 | `references/evidence.md` | 419 |
 | `references/fixer.md` | 432 |
 | `references/lead.md` | 1,190 |
+| `references/researcher.md` | 504 |
 | `references/reviewer.md` | 415 |
 | `references/shaper.md` | 413 |
 | `references/sweep.md` | 1,077 |
-| `references/team.md` | 642 |
-| `references/tiers.md` | 141 |
+| `references/team.md` | 683 |
+| `references/tiers.md` | 145 |
 | `references/traps.md` | 445 |
 | `references/writing.md` | 1,864 |
 | `templates/ask.md` | 338 |
 | `templates/counsel-prompt.md` | 255 |
 | `templates/counsel-record.md` | 196 |
-| `templates/farmed-prompt.md` | 226 |
+| `templates/farmed-prompt.md` | 253 |
 | `templates/fixer-phase1-report.md` | 236 |
 | `templates/fixer-phase2-report.md` | 136 |
+| `templates/research-record.md` | 88 |
 | `templates/review-verdict.md` | 328 |
-| **total** | **10,421** |
+| **total** | **11,102** |
 
 #### `watch`
 
@@ -102,7 +104,7 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 
 | file | words |
 |---|---|
-| `SKILL.md` | 510 |
+| `SKILL.md` | 519 |
 | `references/board.md` | 353 |
 | `references/conduct.md` | 166 |
 | `references/corners.md` | 171 |
@@ -116,7 +118,7 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 | `templates/record.md` | 91 |
 | `templates/ruling.md` | 86 |
 | `templates/topic-card.md` | 66 |
-| **total** | **3,046** |
+| **total** | **3,055** |
 
 #### `plan`
 
@@ -126,12 +128,12 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 | `references/board.md` | 344 |
 | `references/map.md` | 316 |
 | `references/sessions.md` | 427 |
-| `references/tickets.md` | 649 |
+| `references/tickets.md` | 658 |
 | `templates/lanes.md` | 421 |
 | `templates/map-card.md` | 101 |
 | `templates/resolution.md` | 144 |
 | `templates/ticket-card.md` | 57 |
-| **total** | **2,926** |
+| **total** | **2,935** |
 
 #### `merge`
 

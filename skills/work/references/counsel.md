@@ -12,7 +12,7 @@ Session below the top tier → consult before:
 No consult:
 
 - the session is on the top tier: it makes the calls itself
-- a reply, a ruling fold, a lane exit, a label, an inventory, an archive sweep
+- a reply, a ruling fold, a lane exit, a label, an inventory, an archive sweep, a lookup (`references/researcher.md`)
 - the thread already holds a counsel record for this stage of the card
 
 Low stakes is never the session's reason to skip: recusal is counsel's call.

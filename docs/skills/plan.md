@@ -36,6 +36,8 @@ A ticket (`T1`, `T2`, and so on) is one question whose resolution is a decision,
 | Prototype | You | A cheap rough artifact is attached and you react to it. |
 | Task | The agent, or you via a checklist | Manual work that blocks a decision, such as signing up or provisioning. |
 
+A research lookup cites its sources with the date each was read, and the agent is instructed to send nothing that identifies you or your project (an instruction, not a technical control).
+
 ### Charting: `/lanework:plan <idea>`
 
 One session, and it resolves no ticket that needs you. Research tickets are the exception: subagents resolve them in step 5.

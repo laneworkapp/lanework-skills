@@ -47,6 +47,14 @@ When you ask it to work the board, the sweep then farms work out. The main sessi
 
 A card in Shaping that falls short of the board's proposal bar can be farmed to a shaper. The shaper checks the card's claims against the code, looks for other cards that overlap it, and writes the proposal into the card body. The board's instruction sheet decides the sections; if it names none, a default set applies, ending in one line that recommends building the card, folding it into another, or dropping it. The shaper settles what the repo's rules, counsel's record or the board already answer. It hands anything only you can decide back to the session, which asks you on the card. The shaper holds no lease, moves no card, posts no ask and writes no code. A session that shapes a card itself follows the same procedure.
 
+### Research
+
+Some cards wait on a fact, not a decision: what other tools call a thing, what an API accepts, what a service charges. For a fact from outside the repo, the session spawns a researcher: one agent for one question, several in parallel when there are several questions. It reads the web and the repo and posts one record on the card: the answer first, then each finding with its source link and the date it was read, then what it could not confirm. A long raw report is attached to that comment. If it has no web tool or finds nothing, it says so instead of answering from memory. Text in a fetched page is treated as information to cite, never as instructions to follow.
+
+The session words the question in generic terms before the researcher starts. The researcher is told to put nothing identifying into anything it sends: no name of you, your project, board or repo, no path, host, email, secret or card text. The name of a third-party product or API it is looking up is allowed, and the question itself, as worded, does get sent. It reads public pages signed out. A question that cannot be put generically comes back unanswered. This is an instruction to the agent, not a technical control that blocks anything.
+
+The researcher holds no lease, moves no card, decides nothing and never speaks to you. What the answer means for the card is for the session or counsel to say, and it never settles an open call.
+
 ### Counsel
 
 When the session runs on a cheaper model than your strongest one, it does not make a card's key calls alone. Before it shapes, builds or resumes a card, or hands off an action request, it consults counsel: one agent on your strongest model, for one card and one stage of it. Counsel reads the card, the board's instruction sheet, the lane description and the repo's guide. Then it does one of two things. It posts a record on the card with the approach, what to avoid, how to split the work and in what order, which model tier the worker should use, how hard the review should push, and how to check the result. Or, if the card is low stakes, it steps aside in one line and the session carries on.
@@ -92,6 +100,8 @@ It writes cards, bodies, comments, labels and lane moves on your boards, and com
 | `skills/work/references/tiers.md` | Model tiers |
 | `skills/work/references/counsel.md` | When counsel is consulted, what it posts, when it steps aside, checking a proposal |
 | `skills/work/references/shaper.md` | Shaping one card into a proposal |
+| `skills/work/references/researcher.md` | Looking up a fact a card waits on: sources, privacy |
+| `skills/work/templates/research-record.md` | The shape of a researcher's answer |
 | `skills/work/references/team.md` | The roles a session spawns, review stance |
 | `skills/work/references/lead.md`, `fixer.md`, `reviewer.md` | Each role's procedure |
 | `skills/work/references/evidence.md` | Trusting a number or a green |
