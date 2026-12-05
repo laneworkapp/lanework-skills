@@ -1421,7 +1421,7 @@ done
 ok "settle-question.sh reads a keyed ask comment through a byte-order mark at the gate: no owner answer, nothing written (C and UTF-8)"
 # settle-question.sh refuses a CR in the card it would rewrite, at both of its card checks
 CRD="$T/crlf-discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$CRD" --model smoke >/dev/null; mkguide "$CRD" 130
-CRQ=$("$SK/discovery/scripts/file-question.sh" "$CRD" "Pricing" --round 1 --body "$T/q1.md" --model smoke 2>/dev/null | head -1 | sed 's#.*/##' || true)
+CRQ=$(bfirst "$SK/discovery/scripts/file-question.sh" "$CRD" "Pricing" --round 1 --body "$T/q1.md" --model smoke 2>/dev/null)
 CRA=$(basename "$(dirname "$(ls -d "$CRD"/*/"$CRQ")")")
 crlf() { perl -pi -e 's/\n/\r\n/' "$@"; }
 crs() { "${2:-$SK}/discovery/scripts/settle-question.sh" "$1" "$CRQ" --ruling "$T/r1.md" --record "$T/rec.md" --model smoke >/dev/null 2>"$T/cr-err"; }
@@ -3823,7 +3823,7 @@ crcard $CR4 $'"title": Quoted\n"order": 40'; crcard $CR5 $'\'title\': Single\n\'
 validate "$CRB" >/dev/null || { echo "the readers fixture board does not validate"; exit 1; }
 # crsame <card> <order> <title>: read-board.sh, arm-pass.sh and the lib.sh readers print that order and title
 crsame() { local f="$CRS/$1/index.md" rb ap
-  rb=$("$RBS" "$CRB" | grep -E "  \[${1:0:8}\]\$" | sed -E 's/^ +//; s/ +/|/; s/  \[[0-9a-f]{8}\]$//'); ap=$("$SK/watch/scripts/arm-pass.sh" "$CRB" | awk -F'\t' -v c="$1" '$3 == c { print $5; exit }')
+  rb=$("$RBS" "$CRB" | grep -E "  \[${1:0:8}\]\$" | sed -E 's/^ +//; s/ +/|/; s/  \[[0-9a-f]{8}\]$//'); ap=$("$SK/watch/scripts/arm-pass.sh" "$CRB" | awk -F'\t' -v c="$1" '$3 == c { print $5 }')   # awk reads to the end: an early exit would break the pipe
   [ "$rb" = "$2|$3" ] && [ "$ap" = "$3" ] && [ "$(rlv fm_title "$f")" = "$3" ] && [ "$(rlv fm_last "$f" order)" = "$2" ] \
     || { echo "card ${1:0:8}: want [$2|$3]; read-board.sh [$rb], arm-pass.sh title [$ap], fm_title [$(rlv fm_title "$f")], fm_last order [$(rlv fm_last "$f" order)]"; exit 1; }; }
 crsame $CR1 100 Crlf; ok "a CRLF card with two order lines and a CRLF title read the same in read-board.sh, arm-pass.sh, fm_title and fm_last"
