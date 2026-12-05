@@ -1,6 +1,6 @@
 #!/bin/bash
 # post-comment.sh: post one comment with a stamp taken from the clock.
-# usage: post-comment.sh <board> <card-uuid> --body F --model m [--name n] [--session s] [--in-reply-to u] [--ahead 0-30] [--release] [--ask K]
+# usage: post-comment.sh <board> <card-uuid> --body F --model m [--name n] [--session s] [--in-reply-to u] [--ahead 0-30] [--release] [--ask K] [--attach FILE]...
 # F = a bare body, no frontmatter. K = an `ask` block, the lines `ask-key.py emit` printed (post-ask.sh passes it; a question is posted with post-ask.sh). Writes the comment (created, modified, by from `now_utc <ahead>`),
 # staged outside the board, card found by its `<uuid>/index.md` (exactly one) just before the `mv`.
 # Prints the new comment uuid (an ask's `waiting.comment` needs it). An ask goes one second after
@@ -21,12 +21,16 @@
 # landed (its uuid printed): the release failed; release by hand.
 # Posting never restamps the card (a check that renews a lapsed lease does, through lease.sh). A card that starts with a UTF-8 byte-order
 # mark: a comment lands under it as ever; with --release, exit 1 before anything is written (lib.sh bom_free).
+# --attach FILE (repeatable): copied to <comment>/attachments/<uuid>/blob[.<ext>] + index.md (title, extension, the comment's stamps),
+# staged with the comment, same `mv`. A body link `](attach:<basename>)` (or `](<attach:...>)`, or a `[ref]: attach:<basename>` line;
+# not in code) -> `attachments/<uuid>/blob.<ext>`. Exit 2, nothing written: --attach with --ask, a FILE missing, unreadable, empty or
+# a directory, two FILEs with one basename, an `attach:` link naming no FILE. A FILE no link names is fine.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lib.sh"
-USAGE="post-comment.sh <board> <card-uuid> --body F --model m [--name n] [--session s] [--in-reply-to u] [--ahead 0-30] [--release] [--ask K]"
+USAGE="post-comment.sh <board> <card-uuid> --body F --model m [--name n] [--session s] [--in-reply-to u] [--ahead 0-30] [--release] [--ask K] [--attach FILE]..."
 [ $# -ge 2 ] || { echo "usage: $USAGE" >&2; exit 2; }
 BOARD="$1"; CID="$2"; shift 2
-MODEL=""; NAME="claude"; SESSION=""; BODY=""; REPLY=""; AHEAD=0; RELEASE=""; ASKK=""
+MODEL=""; NAME="claude"; SESSION=""; BODY=""; REPLY=""; AHEAD=0; RELEASE=""; ASKK=""; ATT=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --body)        need_value "$@"; BODY="$2"; shift 2 ;;
@@ -36,6 +40,7 @@ while [ $# -gt 0 ]; do
     --in-reply-to) need_value "$@"; REPLY="$2"; shift 2 ;;
     --release)     RELEASE=1; shift ;;
     --ask)         need_value "$@"; ASKK="$2"; shift 2 ;;
+    --attach)      need_value "$@"; ATT+=("$2"); shift 2 ;;
     --ahead)       [ $# -ge 2 ] || { echo "post-comment.sh: --ahead needs a value" >&2; exit 2; }; AHEAD="$2"; shift 2 ;;
     *) echo "post-comment.sh: unknown argument: $1" >&2; exit 2 ;;
   esac
@@ -53,6 +58,41 @@ UUID_RE='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 [ -z "$ASKK" ] || { [ -r "$ASKK" ] && [ "$(head -1 "$ASKK")" = "ask:" ]; } || { echo "post-comment.sh: --ask is not an ask block: $ASKK" >&2; exit 1; }
 [ -z "$ASKK" ] || key_only_asks "$BOARD" || { echo "post-comment.sh: --ask needs a board whose guide line is $ASK_KEY_ONLY_GUIDE or later; this board's $(guide_words "$BOARD"): open the board once in the current Lanework app; nothing written" >&2; exit 1; }
 [ "$(head -1 "$BODY")" != "---" ] || { echo "post-comment.sh: --body is a bare body: no frontmatter" >&2; exit 1; }
+# attachments: each FILE checked, given a uuid and a blob name; the body's attach: links rewritten into the stage (perl, bytes kept)
+STAGE=$(mktemp -d "${TMPDIR:-/tmp}/work-comment.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
+att_refuse() { echo "post-comment.sh: $1; nothing written" >&2; exit 2; }
+[ ${#ATT[@]} -eq 0 ] || [ -z "$ASKK" ] || att_refuse "--attach with --ask: an ask stays short; post the evidence as a record with --attach first, then the ask"
+AU=(); AB=(); AT=(); AE=(); : > "$STAGE/att.map"
+for f in ${ATT[@]+"${ATT[@]}"}; do
+  [ ! -d "$f" ] || att_refuse "--attach $f is a directory: attach its files one by one, or an archive of it"
+  [ -f "$f" ] || att_refuse "--attach $f: no such file"
+  [ -r "$f" ] || att_refuse "--attach $f: cannot read it"
+  [ -s "$f" ] || att_refuse "--attach $f is empty: attach a file with content, or leave it out"
+  b=$(basename "$f")
+  for o in ${AB[@]+"${AB[@]}"}; do [ "$o" != "$b" ] || att_refuse "two --attach files named $b: rename one, so each attach:$b link names one file"; done
+  if [[ $b =~ ^(.+)\.([A-Za-z0-9_+-]+)$ ]]; then t=${BASH_REMATCH[1]}; e=${BASH_REMATCH[2]}; else t=$b; e=""; fi
+  u=$(uuid); AU+=("$u"); AB+=("$b"); AT+=("$t"); AE+=("$e")
+  printf '%s\0attachments/%s/blob%s\0' "$b" "$u" "${e:+.$e}" >> "$STAGE/att.map"
+done
+MISS=$(perl -e '
+  my ($map, $out) = @ARGV; my (%p, %miss, @miss);
+  { local $/ = "\0"; open my $m, "<", $map or die "$map: $!"; my @f = map { chomp; $_ } <$m>; %p = @f; }
+  open my $o, ">", $out or die "$out: $!";
+  my $to = sub { my $n = shift; return $p{$n} if exists $p{$n}; push @miss, $n unless $miss{$n}++; return "attach:$n" };
+  my $fence = "";
+  while (my $l = <STDIN>) {
+    if ($fence ne "") { $fence = "" if $l =~ /^ {0,3}\Q$fence\E/; print $o $l; next }
+    if ($l =~ /^ {0,3}(`{3,}|~{3,})/) { $fence = $1; print $o $l; next }
+    my @s = split /(`+[^`]*?`+)/, $l;
+    for (my $i = 0; $i < @s; $i += 2) {
+      $s[$i] =~ s{(\]\(\s*)(?:<attach:([^>\n]+)>|attach:([^)\s]+))}{$1 . $to->(defined $2 ? $2 : $3)}ge;
+      $s[$i] =~ s{^( {0,3}\[[^\]]+\]:[ \t]*)(?:<attach:([^>\n]+)>|attach:(\S+))}{$1 . $to->(defined $2 ? $2 : $3)}e if $i == 0;
+    }
+    print $o join "", @s;
+  }
+  print "$_\n" for @miss;
+' "$STAGE/att.map" "$STAGE/body.md" < "$BODY") || { echo "post-comment.sh: could not read the body's attach: links; nothing written" >&2; exit 1; }
+[ -z "$MISS" ] || att_refuse "the body links attach:${MISS%%$'\n'*} but no --attach file is named that: add --attach <its path>, or fix the link"
 # card: the card folder, found by its index.md; exit 2 unless exactly one matches
 card() {
   local m n; m=$(ls "$BOARD"/*/"$CID"/index.md 2>/dev/null || true); n=$(printf '%s' "$m" | grep -c . || true)
@@ -67,9 +107,16 @@ NOW=$(now_utc "$AHEAD"); BY=$(by_of "$NAME" "$MODEL" "$SESSION")
 if grep -qs -E "^created:.*[{,][[:space:]]*at:[[:space:]]*[\"']?$NOW|^[[:space:]]+at:[[:space:]]*[\"']?$NOW" "$CARD"/comments/*/index.md; then
   echo "post-comment.sh: a comment on this card already has $NOW; one distinct second per comment: pass --ahead 1" >&2; exit 1
 fi
-STAGE=$(mktemp -d "${TMPDIR:-/tmp}/work-comment.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
 COID=$(uuid); mkdir -p "$STAGE/$COID"
-comment_file "$STAGE/$COID/index.md" "$NOW" "$BY" "$REPLY" "$ASKK" < "$BODY"
+comment_file "$STAGE/$COID/index.md" "$NOW" "$BY" "$REPLY" "$ASKK" < "$STAGE/body.md"
+for ((i = 0; i < ${#AU[@]}; i++)); do
+  d="$STAGE/$COID/attachments/${AU[$i]}"; mkdir -p "$d"
+  cp "${ATT[$i]}" "$d/blob${AE[$i]:+.${AE[$i]}}" || { echo "post-comment.sh: could not copy --attach ${ATT[$i]}; nothing written" >&2; exit 1; }
+  { printf '%s\n' '---' 'schema: 1' 'kind: attachment'
+    printf 'title: "%s"\n' "$(title_str "${AT[$i]}")"
+    [ -z "${AE[$i]}" ] || printf 'extension: %s\n' "$(yaml_scalar "${AE[$i]}")"
+    printf 'created:  {at: %s, by: %s}\nmodified: {at: %s, by: %s}\n---\n' "$NOW" "$BY" "$NOW" "$BY"; } > "$d/index.md"
+done
 stamp_lines_ok "$STAGE/$COID/index.md" created modified || { echo "post-comment.sh: a brace in the stamp (--model, --name or --session); nothing written" >&2; exit 1; }
 LO=$("$(dirname "${BASH_SOURCE[0]}")/lint-ask.sh" ${ASKK:+--writing} "$STAGE/$COID/index.md" "$BOARD") || { printf '%s\n' "$LO" >&2; echo "post-comment.sh: the comment fails lint-ask.sh; nothing written" >&2; exit 1; }
 if [ -z "$ASKK" ] && grep -q '^warning: look-alike' <<<"$LO"; then

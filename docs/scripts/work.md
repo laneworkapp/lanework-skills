@@ -432,7 +432,8 @@ post-comment.sh <board> <card-uuid> \
   [--in-reply-to u] \
   [--ahead 0-30] \
   [--release] \
-  [--ask K]
+  [--ask K] \
+  [--attach FILE]...
 ```
 
 | Input | Required | Default | Meaning |
@@ -447,12 +448,13 @@ post-comment.sh <board> <card-uuid> \
 | `--ahead 0-30` | No | `0` | Stamp the comment this many seconds in the future, 0 to 30. |
 | `--release` | No | | After the comment lands, release this session's lease on the card, only if the check found it held. |
 | `--ask K` | No | | A file holding an `ask` block, the lines `ask-key.py emit` prints. `post-ask.sh` passes it for you; to ask a question, use `post-ask.sh` rather than this flag. The file's first line must be `ask:`. The board's guide must be version 130 or later. |
+| `--attach FILE` | No | | A file to attach to the comment. Repeat it for several files. It cannot be combined with `--ask`: post the evidence as a record first, then ask. In the body, a link target `attach:<file name>`, as in `[the full walk](attach:review-r1.md)`, is rewritten to the attachment's path. Links inside code are left as written. |
 | `CLAUDE_CODE_SESSION_ID` (environment) | No | | When set, runs `lease.sh check` just before writing. It is not taken from `--session`. |
 
 | Behavior | Detail |
 |---|---|
-| Reads | The card, the card's existing comments (to avoid a duplicate second), the board's guide (for the lint), and the lease state when a session id is set. |
-| Writes | A new `comments/<uuid>/index.md` under the card, built outside the board and moved in, with the `ask` block in its frontmatter when `--ask` is given. The card's own frontmatter is not changed, unless the lease check renews a lapsed lease of this session. With `--release`, the lease is released through `lease.sh`. |
+| Reads | The card, the card's existing comments (to avoid a duplicate second), the board's guide (for the lint), each `--attach` file, and the lease state when a session id is set. |
+| Writes | A new `comments/<uuid>/index.md` under the card, built outside the board and moved in, with the `ask` block in its frontmatter when `--ask` is given. Each `--attach` file is copied into the comment's own folder as `attachments/<new uuid>/blob.<extension>`, or `blob` when the file has no extension, beside an `index.md` holding its `title` (the file name without its extension), its `extension`, and the comment's own stamps. The attachments arrive in the same move as the comment. The card's own frontmatter is not changed, unless the lease check renews a lapsed lease of this session. With `--release`, the lease is released through `lease.sh`. |
 | Git | Not touched. |
 | Output | The new comment's UUID. |
 
@@ -463,6 +465,7 @@ post-comment.sh <board> <card-uuid> \
 | `1` | `--release` on a card that starts with a byte-order mark, refused before anything is written. | Nothing. |
 | `1` | The comment landed but the release failed. Release the lease by hand. | The new comment. The lease is still held. |
 | `2` | Usage error: fewer than two arguments, no model, no body, a bad flag, a flag with no value, a bad `--ahead` (not whole seconds, or over 30), an empty or control-character value in `--model`, `--name` or `--session`, or no card or several with that UUID. | Nothing. |
+| `2` | An `--attach` refusal: `--attach` with `--ask`, a file that is missing, unreadable, empty or a directory, two files with the same name, or a body link `attach:<name>` that no `--attach` file matches. One line says what to do. | Nothing. |
 | `3` | This session's lease was lost. | Nothing, except the Lease lost record. |
 
 - On a board whose guide is version 130 or later, a body with no `--ask` that opens with a handle, or that has option lines under a question, is refused as a look-alike: post it with `post-ask.sh`. Other comments that `lint-ask.sh` only warns about are posted, with the warnings printed.

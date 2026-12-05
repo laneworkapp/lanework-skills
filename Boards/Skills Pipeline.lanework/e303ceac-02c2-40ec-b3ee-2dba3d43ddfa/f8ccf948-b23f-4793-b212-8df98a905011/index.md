@@ -2,13 +2,13 @@
 schema: 1
 kind: card
 title: "A researcher role: a read-only agent that posts a sourced answer on the card"
-order: 3072
+order: 192512
 labels:
   - {text: "work", kind: {type: "skill", text: "Skill"}}
   - {text: "plan", kind: {type: "skill", text: "Skill"}}
   - {text: "discovery", kind: {type: "skill", text: "Skill"}}
 created:  {at: 2026-12-05T00:11:40Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "role review"}}
-modified: {at: 2026-12-05T01:09:00Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-05T15:31:50Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 This card adds a researcher: a read-only agent that answers one factual question a card waits on and posts the sourced answer on the card's thread.
 

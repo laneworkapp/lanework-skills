@@ -3000,6 +3000,49 @@ for L in $BOM_LOCALES; do
     || { echo "post-comment.sh under a marked card ($L): want the comment to land"; exit 1; }
 done
 ok "post-comment.sh lands a comment under a card that starts with a byte-order mark, and refuses --release (a write to the card) by name first, nothing written (C and UTF-8)"
+# post-comment.sh --attach: each file lands as <comment>/attachments/<uuid>/blob[.<ext>] with its index.md, in the comment's own mv;
+# an attach:<basename> link in the body is rewritten to the relative path; a link in code is left alone
+AB="$T/Attach.lanework"; AC=$(gbd "$AB"); AD="$T/attach-src"; rm -rf "$AD"; mkdir -p "$AD/a" "$AD/b"
+printf 'line 1\nline 2\n' > "$AD/review-r1.md"; printf 'raw output\n' > "$AD/LOG"
+printf 'Done: see [the full walk](attach:review-r1.md).\n\nIn code it stays: `[x](attach:review-r1.md)`.\n' > "$T/att-body.md"
+AO=$("$PC" "$AB" "$AC" --body "$T/att-body.md" --model smoke --attach "$AD/review-r1.md" --attach "$AD/LOG") || { echo "post-comment --attach failed"; exit 1; }
+[[ "$AO" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]] || { echo "post-comment --attach: stdout must be the comment uuid alone, got: $AO"; exit 1; }
+ACD=$(dirname "$(ls "$AB"/*/"$AC"/comments/"$AO"/index.md)"); ACF="$ACD/index.md"
+[ "$(ls "$ACD/attachments" | wc -l | tr -d ' ')" = 2 ] || { echo "post-comment --attach: want two attachment folders"; ls -R "$ACD"; exit 1; }
+AST=$(grep '^created:' "$ACF"); AMS=$(grep '^modified:' "$ACF"); AMD=""; ANX=""
+for d in "$ACD"/attachments/*; do
+  [[ "$(basename "$d")" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]] || { echo "attachment folder is not a lowercase uuid: $d"; exit 1; }
+  if [ -f "$d/blob.md" ]; then AMD=$d; else ANX=$d; fi
+  [ "$(grep '^created:' "$d/index.md")" = "$AST" ] && [ "$(grep '^modified:' "$d/index.md")" = "$AMS" ] || { echo "attachment stamps differ from the comment's"; cat "$d/index.md"; exit 1; }
+done
+[ -n "$AMD" ] && [ -n "$ANX" ] && cmp -s "$AMD/blob.md" "$AD/review-r1.md" && cmp -s "$ANX/blob" "$AD/LOG" && [ "$(ls "$AMD" | tr '\n' ' ')" = "blob.md index.md " ] && [ "$(ls "$ANX" | tr '\n' ' ')" = "blob index.md " ] \
+  || { echo "post-comment --attach: want blob.md and blob (no extension), byte-identical, each beside an index.md"; ls -R "$ACD"; exit 1; }
+[ "$(sed -n '1,/^title:/p' "$AMD/index.md")" = "$(printf -- '---\nschema: 1\nkind: attachment\ntitle: "review-r1"')" ] && grep -qx 'extension: md' "$AMD/index.md" \
+  && grep -qx 'title: "LOG"' "$ANX/index.md" && ! grep -q '^extension:' "$ANX/index.md" && [ "$(grep -c . "$AMD/index.md")" = 8 ] && [ "$(grep -c . "$ANX/index.md")" = 7 ] \
+  || { echo "post-comment --attach: bad attachment index.md"; cat "$AMD/index.md" "$ANX/index.md"; exit 1; }
+validate "$AB" >/dev/null || { echo "post-comment --attach: board invalid"; exit 1; }
+ok "post-comment.sh --attach copies each file into the comment's attachments/<uuid>/ as blob.<ext> (or blob with no extension) beside an index.md of schema, kind, title, extension and the comment's own stamps; stdout is the comment uuid alone; the board validates"
+ALK="attachments/$(basename "$AMD")/blob.md"
+grep -qxF "Done: see [the full walk]($ALK)." "$ACF" && [ -f "$ACD/$ALK" ] && grep -qxF 'In code it stays: `[x](attach:review-r1.md)`.' "$ACF" \
+  || { echo "post-comment --attach: the attach: link must become $ALK and resolve from the comment's folder; a link in code stays"; cat "$ACF"; exit 1; }
+ok "post-comment.sh rewrites a body link attach:<basename> to the relative attachments/<uuid>/blob.<ext> path, which resolves from the comment's folder; a link in a code span is left as written"
+# refusals: exit 2, one line on stderr, the board byte-identical
+printf 'x\n' > "$AD/a/dup.txt"; printf 'y\n' > "$AD/b/dup.txt"; : > "$AD/empty.txt"; printf 'z\n' > "$AD/locked.txt"; chmod 000 "$AD/locked.txt"
+printf 'See [it](attach:gone.txt).\n' > "$T/att-miss.md"; printf 'Which one?\n' > "$T/att-q.md"
+python3 -I -B "$SK/work/scripts/ask-key.py" emit --for anyone --option "A: Keep" --option "B: Move" > "$T/att-k.yml"
+A0=$(sum "$AB")
+for spec in "a link naming no --attach|$T/att-miss.md|$AD/review-r1.md" "two files with one basename|$T/att-body.md|$AD/a/dup.txt|$AD/b/dup.txt" \
+            "a missing file|$T/att-body.md|$AD/review-r1.md|$AD/nope.txt" "an empty file|$T/att-body.md|$AD/review-r1.md|$AD/empty.txt" \
+            "an unreadable file|$T/att-body.md|$AD/review-r1.md|$AD/locked.txt" "a directory|$T/att-body.md|$AD/review-r1.md|$AD/a" \
+            "--ask|$T/att-q.md|$AD/review-r1.md|--ask|$T/att-k.yml"; do
+  IFS='|' read -r what body rest <<<"$spec"; IFS='|' read -r -a extra <<<"$rest"; args=()
+  i=0; while [ $i -lt ${#extra[@]} ]; do if [ "${extra[$i]}" = --ask ]; then args+=(--ask "${extra[$((i + 1))]}"); i=$((i + 2)); else args+=(--attach "${extra[$i]}"); i=$((i + 1)); fi; done
+  rc=0; "$PC" "$AB" "$AC" --body "$body" --model smoke "${args[@]}" >"$T/att-out.txt" 2>"$T/att-err.txt" || rc=$?
+  [ "$rc" = 2 ] && [ ! -s "$T/att-out.txt" ] && [ "$(grep -c . "$T/att-err.txt")" = 1 ] && grep -q 'nothing written' "$T/att-err.txt" && [ "$A0" = "$(sum "$AB")" ] \
+    || { echo "post-comment --attach, $what: want exit 2, one line, nothing written (rc $rc)"; cat "$T/att-out.txt" "$T/att-err.txt"; exit 1; }
+done
+chmod 600 "$AD/locked.txt"
+ok "post-comment.sh --attach refuses a body link naming no --attach file, two files with one basename, a missing, empty or unreadable file, a directory, and --attach with --ask: exit 2, one line, the board byte-identical"
 }
 
 sec_watch() {
