@@ -110,7 +110,13 @@ if [ "$MODE" = merge ]; then  # instrument check, once: the validator copied abo
   rm -rf "$W/probe"; mkdir -p "$W/probe"; cp -R "$P" "$W/probe/board.lanework"
   PC="$W/probe/board.lanework/$IDEAS/$AK/comments/$(uuid)"; mkdir -p "$PC"; cp "$ROOT/tests/fixtures/ask-vectors/reject/for-a-number.md" "$PC/index.md"
   PRC=0; PO=$(python3 "$VAL/.schema/bin/lanework-validate.py" --schema "$VAL/.schema" "$W/probe/board.lanework") || PRC=$?
-  { [ "$PRC" -ne 0 ] && grep -q 'ask-for-invalid' <<<"$PO"; } || { echo "$PO"; fail "probe: the board validator accepted a numeric ask for (exit $PRC, no ask-for-invalid): its copy has no ask rules"; }
+  PHIT=0; grep -q 'ask-for-invalid' <<<"$PO" || PHIT=1
+  if [ "$PRC" -eq 0 ] || [ "$PHIT" -ne 0 ]; then
+    echo "$PO"
+    [ "$PHIT" -ne 0 ] || fail "probe: the board validator printed ask-for-invalid but exited 0: a numeric ask for fails nothing"
+    [ "$PRC" -eq 0 ] || fail "probe: the board validator failed without ask-for-invalid (exit $PRC): it crashed or failed on something else; read its output above"
+    fail "probe: the board validator accepted a numeric ask for (exit $PRC, no ask-for-invalid): its copy has no ask rules"
+  fi
 fi
 
 git clone -q "$O" "$W/A"; git clone -q "$O" "$W/B"
