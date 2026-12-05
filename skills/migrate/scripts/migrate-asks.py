@@ -117,11 +117,19 @@ def mention_tokens(text):
     return out
 
 
+# The exception list of UAX #29's SpacingMark rule: 31 spacing marks (Mc) that join nothing, so each counts as a character of its own
+# (Myanmar, Tai Tham, Cham, Ahom).
+NOT_SPACING_MARKS = {chr(c) for a, b in ((0x102B, 0x102C), (0x1038, 0x1038), (0x1062, 0x1064), (0x1067, 0x106D), (0x1083, 0x1083),
+                                         (0x1087, 0x108C), (0x108F, 0x108F), (0x109A, 0x109C), (0x1A61, 0x1A61), (0x1A63, 0x1A64),
+                                         (0xAA7B, 0xAA7B), (0xAA7D, 0xAA7D), (0x11720, 0x11721))
+                     for c in range(a, b + 1)}
+
+
 def extends(c):
-    """True for a code point that clusters with the one before it (grapheme Extend and SpacingMark, as Swift applies them): a mark,
-    ZWNJ, ZWJ, half-width voiced marks, Thai and Lao sara am, an emoji modifier, a tag character. Exact ranges: a wide rule would
-    also catch `A-b`."""
-    return (unicodedata.category(c).startswith("M") or c in "\u200c\u200d\uff9e\uff9f\u0e33\u0eb3"
+    """True for a code point that clusters with the one before it (grapheme Extend and SpacingMark, as Swift applies them): a mark
+    other than UAX #29's SpacingMark exceptions (NOT_SPACING_MARKS), ZWNJ, ZWJ, half-width voiced marks, Thai and Lao sara am, an
+    emoji modifier, a tag character. Exact ranges: a wide rule would also catch `A-b`."""
+    return (unicodedata.category(c).startswith("M") and c not in NOT_SPACING_MARKS or c in "\u200c\u200d\uff9e\uff9f\u0e33\u0eb3"
             or "\U0001f3fb" <= c <= "\U0001f3ff" or "\U000e0020" <= c <= "\U000e007f")
 
 
