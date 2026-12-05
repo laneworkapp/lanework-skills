@@ -1,0 +1,24 @@
+---
+schema: 1
+kind: comment
+created:  {at: 2026-12-05T12:33:16Z, by: {name: counsel, kind: agent, model: claude-fable-5-2}}
+modified: {at: 2026-12-05T12:33:16Z, by: {name: counsel, kind: agent, model: claude-fable-5-2}}
+---
+**COUNSEL: one awk reader in `lib.sh` for a value of the `created.by` map, read as YAML reads it, used by both scripts for `session`, `name` and every test made on them**
+
+Measured on scratch comment files, both readers as they stand on main: 15 of 30 hand-written shapes give a different work verdict. Beyond the body's list: a quoted name with a blank before the comma (`"healer" ,`), a bare `hea"ler`, a `session:` spelled inside a quoted name, a double-quoted session with an escaped quote (`by_of` writes that form), and a quoted session over two lines, which splits the lint's tab record in two.
+
+- **Approach**: the reference is the YAML reading of the map, because the app reads the file with a YAML parser. Wherever the two scripts differ, the YAML value wins; neither script's present read is the reference. Delivered:
+  - one function, spliced like `BY_KIND_AWK`, that both scripts call for `session` and `name`; no second pattern for either key stays in either script, the `who` = `board` test in `row()` included
+  - both scripts hand it the same block, lines joined the same way, so a line end closes a bare block value and the blanks-before-a-next-key guess goes
+  - it finds a key as an entry of the map, never as text inside another entry's value
+  - quoted: to the closing quote, with the escapes of that quote style; bare: trimmed, cut at a blank-then-`#` comment, and in flow form at `,` or `}`
+  - it returns the value itself. Each caller escapes for its own record (`|` in `row()`, tab and newline in the lint), with an escape that keeps two different sessions different
+  - frontmatter YAML cannot parse: the two scripts agree, and the comment is never read as the `merge` or app exception. A garbled value counts as work
+- **Not**: porting the quoted-first pattern from `row()` into `lint-leases.sh`. Two copies is how they parted, and `row()`'s own read is wrong against YAML too (`merge x:y`, `merge|x`, an escaped quote). Not a Python reader: `row()` runs once per comment. Not `lease.sh`'s read of `claimed.by`: another key, written by one script. Not the body's "flow form stays as it was": the last build changed 7 flow shapes unasked, so the body lists every shape whose read changes and its new value.
+- **Split and order**: one worker, one branch. `lib.sh` reader first, then `arm-pass.sh`, then `lint-leases.sh`, then the cases, the two script headers and the `lib.sh`, `arm-pass.sh` and `lint-leases.sh` entries under `docs/scripts/`. Merge-ordering fact: [by_kind misses kind:human with no blank, a quoted next key and a second kind key](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/50f76617-8ced-40a6-b0b0-c6d8c9bee093) edits the neighbouring function and the same smoke section, and its three shapes are properties of this reader. This card lands first; that one is then shaped on top of it. [A carriage return, a second cite-as and a spaced title colon still split the shell readers from read-board](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/ce625d62-27b8-4e94-854c-fee683331ef2) shares `lib.sh` and `sec_arm_pass` but no function: either order, never in parallel.
+- **Tier**: sonnet to shape; opus to build (byte-level awk on BSD awk under `LC_ALL=C`, a reader every lint line depends on).
+- **Review**: adversarial. Trigger: this record, plus the opus fixer.
+- **Verify**: one table of shapes in `tests/smoke.sh`, each with its expected value written from the YAML reading, run through both scripts on a throwaway board by `sec_arm_pass` and `sec_lint_leases`. Red before on every shape named above and in the body; green after. Every shape an existing writer produces (`by_of`, the merge script, the app's flow form) gives the same output lines before and after. Putting either script's old pattern back turns a case red. Full `tests/smoke.sh` before merge, since every script sources `lib.sh`.
+- **Open calls**: whether the agent test on `kind` joins this card. The two scripts each test `kind: agent` with a pattern of their own, apart from `by_kind`, and they disagree (`kind: agent # c` in block form: work in `arm-pass.sh`, not in the lint). A: fold it in here, both scripts take the value from `by_kind` (recommended: the done-when "same verdict" cannot hold without it). B: leave it to the `by_kind` card. C: a card of its own.
+- **Back if**: the app reads a listed shape differently from the YAML value expected; the reader cannot stay an awk function; a shape an existing writer produces changes its output line; the `by_kind` card is built before this one or in parallel; the shaper finds a third script reading `created.by.session` or `name`.
