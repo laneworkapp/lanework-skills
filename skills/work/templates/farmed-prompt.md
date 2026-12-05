@@ -15,4 +15,4 @@ Journal on the card's thread: your plan when you start, as a record: no START of
 Task: <the work, with its done-when>
 ```
 
-A shaping task: the prompt also names `work/references/shaper.md` and the session's `--session` label; its § Open calls overrides the pasted Short form on who posts the ask.
+A shaping task: the prompt also names `work/references/shaper.md` and the session's `--session` label.

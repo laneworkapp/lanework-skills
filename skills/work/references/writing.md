@@ -6,7 +6,7 @@ Two readers: the owner, who decides, and the next agent, who resumes cold. Both 
 
 Pasted verbatim into every farmed prompt (`templates/farmed-prompt.md`):
 
-> A comment is a **record** or an **ask**, never both. A record carries context and evidence and never mentions the human. An ask is one request for the human: a question: the comment's `ask` frontmatter key names who is asked and holds the options, the body is prose with no handle (`work/references/writing.md` § The ask), under 80 words, the shape in `work/templates/ask.md`, posted with `work/scripts/post-ask.sh` one second after the record it depends on, which writes the key and sets the card's `waiting` in the same pass. A choice or an action only the human can make is always an ask: never left in the body or a record alone. In a lead/fixer cycle, the question goes to the lead instead.
+> A comment is a **record** or an **ask**, never both. A record carries context and evidence and never mentions the human. An ask is one request for the human: a question: the comment's `ask` frontmatter key names who is asked and holds the options, the body is prose with no handle (`work/references/writing.md` § The ask), under 80 words, the shape in `work/templates/ask.md`, posted with `work/scripts/post-ask.sh` one second after the record it depends on, which writes the key and sets the card's `waiting` in the same pass. A choice or an action only the human can make is always an ask: never left in the body or a record alone. A farmed worker (a fixer, a shaper) hands the question to its session instead.
 
 ## Record vs ask
 

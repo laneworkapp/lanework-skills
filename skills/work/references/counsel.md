@@ -50,8 +50,8 @@ Recuse = tightly specified, one obvious way, cheap to undo.
 
 A shaped proposal is checked before the owner's gate.
 
-- **When**: the shaper hands back (`shaper.md` § Hand back). Before any ask or move, the session sends it to the same counsel, by name.
-- **Reads**: the body against its record and the bar (the sheet's sections, else `shaper.md` § Proposal).
+- **When**: the shaper hands back (`shaper.md` § Hand back). Before any ask or move, the session sends it to the same counsel, by name; that one gone (a later session, a card back in Shaping) → spawn a new one for the check: top tier, `templates/counsel-prompt.md` with stage shape and its check line, counted as a consult.
+- **Reads**: the body against the counsel record on the thread and the bar (the sheet's sections, else `shaper.md` § Proposal).
 - **Returns**: a follow-up record, same stamp: ready, or change point by point; open calls added or dropped (`templates/counsel-record.md` § Check).
 - **Rounds**: change → the same shaper, by name, then a second check. Not ready after round 2 → each open point is an open call, asked by the session. No third round, as for review (`team.md` § Bounding review).
 - **No check**: counsel recused at shaping. A top-tier session consults no one: it checks its shaper's proposal itself, same bar; one it shaped itself, the owner's gate reads first.
