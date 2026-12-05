@@ -201,7 +201,7 @@ A library of shell helpers that the other scripts load with `. lib.sh`. It is so
 | `bom_free` | `<file>...` | The guard ahead of a script's first write: prints the refusal and returns 1 for the first file that starts with a byte-order mark, else returns 0. |
 | `has_cr` | `<file>` | Succeeds when the file holds a carriage return. |
 | `cr_note` | `<file>` | Prints the one refusal message about a carriage return on standard error. |
-| `cr_free` | `<file>...` | The same guard for a carriage return, used by `resolve-ticket.sh` and `settle-question.sh`, which would otherwise mix line ends. |
+| `cr_free` | `<file>...` | The same guard for a carriage return, used by `resolve-ticket.sh` and `settle-question.sh`, which would otherwise mix line ends, and by `post-ask.sh`, which could not restamp the card after posting. |
 | `uuid` | none | A new lowercase UUID. |
 | `now_utc` | `[seconds-ahead]` | The current UTC time as `YYYY-MM-DDTHH:MM:SSZ`, optionally shifted forward. |
 | `yaml_quote` | `<v>` | The value in double quotes, with backslashes and double quotes escaped. |
