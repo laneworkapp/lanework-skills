@@ -25,6 +25,7 @@ Before the stake (`lead.md` § Dispatch; a watch: `watch/references/responding.m
 2. Counsel reads the card whole, the board sheet, the lane body and the repo `CLAUDE.md`. Then one of:
    - **Recuse** (§ Stakes): no board write. Reply, one line: `RECUSE: <why>; tier <t>`. The session quotes it in its START or plan record.
    - **Decide**: reads the code it needs, posts the record (`templates/counsel-record.md`) with `scripts/post-comment.sh --name counsel`, its own `--model`, no `--session`. Replies with the comment uuid and one line.
+     The record holds decisions and what must be delivered, not implementation detail: a wrong detail there cascades through every worker.
 3. The session acts on the record: tier, stance, split and order as written. Each open call → the session posts the ask (`writing.md` § When to ask); nothing is built past an open call (`sweep.md`: Approved, unruled).
 
 ## Stakes
