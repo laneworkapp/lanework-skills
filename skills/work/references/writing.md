@@ -127,9 +127,10 @@ A board whose guide predates the `ask` key draws no buttons for it. `post-ask.sh
 
 - Line 1: the conclusion, bold, one sentence.
 - Then labeled one-liners, dropping empty ones: **Decided**, **Rejected** (route + why), **Accepted limitation**, **Evidence** (what ran, what it showed, population beside every zero), **Attached**.
-- Raw output → attachments, never inline. Name paths; don't quote files.
+- **Original stays; derivable goes.** Original = what this session found, decided or ran. Derivable = anything the body, the thread or a commit already holds: link it, never retell it.
+- Original but bulky (a run's output, a long walk) → attached, never inline: `scripts/post-comment.sh … --attach <file>`, linked from the body as `[<what it is>](attach:<file name>)`, on the **Attached** line with what it showed. Name paths; don't quote files.
 - A code fence carries its language (`sh`, `yaml`, `json`, `diff`, `swift`): the app colours those.
-- Cut: restating body or thread; narrating tool use; candor self-narration; ceremonial tags ("as ruled", "is not owed"); a bold headline chaining four clauses with dashes.
+- Cut: narrating tool use; candor self-narration; ceremonial tags ("as ruled", "is not owed"); a bold headline chaining four clauses with dashes.
 - A long thought trace = its own "more context" comment, before the conclusion.
 
 ## START
@@ -174,7 +175,7 @@ printf '[%s](lanework://%s/%s)\n' "${cid:0:8}" "$bid" "$cid"
 - **Open with one plain sentence**: with `show-card-body` on, the card's face previews the first paragraph only when it's prose. A heading first = a title-only face.
 - Title: imperative, lane-glance short, double-quoted (`lanework/references/writes.md`).
 - **A ruling edits the body in place**: `~~<the open call>~~ **ruled <YYYY-MM-DD>: <ruling>**`, plus a record comment. A retraction: same.
-- How the card got here → thread, never the body.
+- How the card got here → thread, never the body. Original stays, derivable goes, as in a record (§ The record): link a counsel record or a repro run, don't paraphrase or paste it.
 - Founding comment on every filed card: the why, not a restatement. Filing and starting in one sitting: one comment does both, reasoning then plan. None for a mechanical card (a moved duplicate, a sweep artifact).
 
 ## Before posting

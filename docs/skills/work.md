@@ -71,7 +71,7 @@ For substantial coding, two or more independent Approved cards or work that bene
 
 1. If the session is on a cheaper model, counsel posts its record first. The lead then creates a worktree and branch per card and starts the card in one step (lease, move to Active, start note).
 2. A fixer writes a test that fails first, records that failure, fixes the code, and reports before and after it runs the full gate.
-3. A reviewer reads the branch and posts a verdict on the card: approve or request changes. Risky changes (concurrency, migrations, deletion, security, a fixer on opus, or a counsel record that asks for it) get an adversarial review. Two rounds of requested changes, then the lead rules, or counsel does when the lead is on a cheaper model.
+3. A reviewer reads the branch and posts a verdict on the card: approve or request changes. The comment holds the findings and what the review adds; the full checklist walk is attached to it. Risky changes (concurrency, migrations, deletion, security, a fixer on opus, or a counsel record that asks for it) get an adversarial review. Two rounds of requested changes, then the lead rules, or counsel does when the lead is on a cheaper model.
 4. The lead merges, re-verifies, and closes the card with evidence.
 
 Reported numbers must come with their population ("0 failures over N tests").
