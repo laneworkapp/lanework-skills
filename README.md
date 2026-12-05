@@ -35,7 +35,7 @@ Every script that writes to a board also leaves a small signature file in it, so
 | skill | files | `SKILL.md` words | words an agent reads |
 |---|---|---|---|
 | `lanework` | 10 | 382 | 6,192 |
-| `work` | 20 | 576 | 10,857 |
+| `work` | 20 | 576 | 10,898 |
 | `watch` | 4 | 182 | 2,515 |
 | `discovery` | 14 | 510 | 3,044 |
 | `plan` | 9 | 467 | 2,926 |
@@ -68,7 +68,7 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 |---|---|
 | `SKILL.md` | 576 |
 | `references/companions.md` | 266 |
-| `references/counsel.md` | 800 |
+| `references/counsel.md` | 826 |
 | `references/evidence.md` | 419 |
 | `references/fixer.md` | 432 |
 | `references/lead.md` | 1,190 |
@@ -80,13 +80,13 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 | `references/traps.md` | 445 |
 | `references/writing.md` | 2,341 |
 | `templates/ask.md` | 338 |
-| `templates/counsel-prompt.md` | 245 |
-| `templates/counsel-record.md` | 191 |
+| `templates/counsel-prompt.md` | 255 |
+| `templates/counsel-record.md` | 196 |
 | `templates/farmed-prompt.md` | 226 |
 | `templates/fixer-phase1-report.md` | 236 |
 | `templates/fixer-phase2-report.md` | 136 |
 | `templates/review-verdict.md` | 328 |
-| **total** | **10,857** |
+| **total** | **10,898** |
 
 #### `watch`
 

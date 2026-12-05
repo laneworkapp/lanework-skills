@@ -19,9 +19,8 @@ A decision: post everything between the line and § Check as the comment body. D
 
 ## Check
 
-The answer to a proposal check (`references/counsel.md` § Check), the whole comment body. **Change** only when not ready, one point each; **Open calls** always.
+The answer to a proposal check (`references/counsel.md` § Check), the whole comment body. Ready: the first line alone, nothing under it. Change: one point each, an open call to add or drop listed like any other.
 
 **CHECK: <ready | change>**
 
 - **Change**: <each point, and the section it is in>
-- **Open calls**: <added, dropped, or none>

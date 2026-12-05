@@ -52,8 +52,8 @@ A shaped proposal is checked before the owner's gate.
 
 - **When**: the shaper hands back (`shaper.md` § Hand back). Before any ask or move, the session sends it to the same counsel, by name; that one gone (a later session, a card back in Shaping) → spawn a new one for the check alone: top tier, `templates/counsel-prompt.md` with stage shape and its check line, the prompt saying it is for the check alone, counted as a consult. That one skips § Stakes, never recuses, posts only the CHECK record: the record on the thread binds.
 - **Reads**: the body against the counsel record on the thread and the bar (the sheet's sections, else `shaper.md` § Proposal).
-- **Returns**: a follow-up record, same stamp: ready, or change point by point; open calls added or dropped (`templates/counsel-record.md` § Check).
-- **Rounds**: change → the same shaper, by name, then a second check. Not ready after round 2 → each open point is an open call, asked by the session. No third round, as for review (`team.md` § Bounding review).
+- **Returns**: a follow-up record, same stamp (`templates/counsel-record.md` § Check). Ready = the body stands as written. Else change, point by point; an open call to add or drop is such a point.
+- **Rounds**: change → the same shaper, by name, then a second check. Not ready after round 2 → each open point is an open call: the session writes its open-call line into the body (`writing.md` § When to ask, step 1), then asks. No third round, as for review (`team.md` § Bounding review).
 - **No check**: counsel recused at shaping. A top-tier session consults no one: it checks its shaper's proposal itself, same bar; one it shaped itself, the owner's gate reads first.
 
 ## Back
