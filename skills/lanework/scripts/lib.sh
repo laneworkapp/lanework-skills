@@ -705,7 +705,9 @@ BY_KIND_AWK='function by_kind(blk,   k, ws) {
 # BY_READ_AWK: function by_read(blk), spliced like BY_KIND_AWK (after it, LC_ALL=C). blk = a comment's `created` block, its lines joined
 # by line ends (the `created:` line first; a leading line end allowed). The one reader of `created.by.session` and `created.by.name`,
 # as YAML reads the map: it walks `created`, then `by`, entry by entry, flow and block form, finding keys by KEY_TOK, KEY_END. Only
-# entries of `by` count: a `session` beside `by`, in a map under `by`, or under a `by` written as a bare name is no value. Sets:
+# entries of `by` count: a `session` beside `by`, in a map under `by`, or under a `by` written as a bare name is no value. Limit, not a
+# YAML parser: an anchor or tag before a map (`created: &a {...}`, `by: !!map {...}`) reads as a scalar, so no `by` map: no session (no
+# writer makes it). Sets:
 #   by_ses, by_nm  the value; "" = no value (no entry, `~`, `null`, `""`, a map). Quoted: to the closing quote, `\\` `\"` (double) and
 #                  `''` (single) decoded, any other escape as written, a line end folded to a blank (a blank line to a line end). Bare:
 #                  trimmed, cut at a blank then `#`, in flow form at `,` or `}`, and at the line end (a bare value over two lines: its first).

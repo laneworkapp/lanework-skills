@@ -3985,6 +3985,15 @@ bb '"merge|claude|1' W 'name: claude' 'kind: agent' 'session: "merge'
 bf '|claude|0' N '{name: claude, kind: agent, model: x, session: ~}'
 bb '|claude|0' N 'name: claude' 'kind: agent' 'session: null'
 bf '|claude|0' N '{name: claude, kind: agent, model: x, session: ""}'
+# the value on the line below its key; a list or a map is no session; an anchor before the by map: no map read (a limit: YAML reads s1)
+bb 's1|claude|0' W 'name: claude' 'kind: agent' 'session:' '  s1'
+bb 'merge|claude|0' N 'name: claude' 'kind: agent' 'session:' '  merge'
+bf '|claude|0' N '{name: claude, kind: agent, model: x, session: [a, b]}'
+bf '|claude|0' N '{name: claude, kind: agent, model: x, session: {a: b}}'
+bf '||0' N '&b {name: claude, kind: agent, model: x, session: s1}'
+# created written twice: both scripts hand the reader the last block (the verdict); the reader on both blocks reads the first (direct)
+brow 'merge|claude|0' W "created: {at: $RBA, by: {name: claude, kind: agent, model: x, session: merge}}"$'\n'"created: {at: $RBA, by: {name: claude, kind: agent, model: x, session: s1}}"
+brow 's1|claude|0' N "created: {at: $RBA, by: {name: claude, kind: agent, model: x, session: s1}}"$'\n'"created: {at: $RBA, by: {name: claude, kind: agent, model: x, session: merge}}"
 # kind, from by_kind: a block comment after agent, no blank after the colon, a name holding kind:, a capital
 bb 's1|claude|0' W 'name: claude' 'kind: agent # c' 'session: s1'
 bf 's1|claude|0' N '{name: claude, kind:agent, session: s1}'
