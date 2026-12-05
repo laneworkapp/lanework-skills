@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "A heal that rewrites labels drops the comments inside the list"
-order: 26624
+order: 1024
 labels: [{text: "heal", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-05T13:53:01Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-05T18:19:38Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "board watch"}}
+modified: {at: 2026-12-05T22:17:08Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "board watch"}}
 ---
 A heal that rewrites a card's `labels` keeps the comments a person wrote there by quoting them in a record on the card first, the same in the app's healer and in `heal-board.py`.
 
@@ -108,7 +108,7 @@ New `heal_pair` cases, so a run beside a board healer at the same version compar
 ## Open calls
 
 - ~~**What a heal does with a comment inside `labels`.** A (recommended): record it, then rewrite. B: leave the key unhealed and print a skip. C: no change, the docs say comments are removed.~~ **ruled 2026-12-05: A, record the comment on the card, then rewrite.**
-- **Order against the app.** A (recommended): the app's healer first. The app-side change is filed in the app's repository, and this card waits until this board's healer states a heal version above the byte-order-mark port's and its catalog names the comment record. B: port ahead in `heal-board.py` now and differ from the app's healer at that version until it catches up.
+- ~~**Order against the app.** A (recommended): the app's healer first. The app-side change is filed in the app's repository, and this card waits until this board's healer states a heal version above the byte-order-mark port's and its catalog names the comment record. B: port ahead in `heal-board.py` now and differ from the app's healer at that version until it catches up.~~ **ruled 2026-12-05: A, the app's healer first.**
 
 The body above is written for A on both.
 
