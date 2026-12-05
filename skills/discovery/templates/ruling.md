@@ -15,7 +15,7 @@ Record lines only when written. Parked: `**<YYYY-MM-DD>**: Parked. "<owner's rea
 
 ## Chat record comment, in reply to the ask
 
-Shape and rule: `work/references/writing.md` § The owner's exception. `settle-question.sh --record` refuses a file with no `>` line or no `**Given**` line.
+Shape and rule: `work/references/writing.md` § Rulings given off the board. `settle-question.sh --record` refuses a file with no `>` line or no `**Given**` line.
 
 ```markdown
 **Owner ruled off the board.**
