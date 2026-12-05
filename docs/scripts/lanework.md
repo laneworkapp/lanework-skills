@@ -250,6 +250,8 @@ A library of shell helpers that the other scripts load with `. lib.sh`. It is so
 - `LEASE_LOST_PREFIX` holds the fixed opening text of the "Lease lost" record.
 - `SHOW_NAME_AWK` holds `show_name` as an awk function, for splicing in front of an awk program.
 - `BOM_AWK` is an awk rule that drops a leading byte-order mark, and `BY_KIND_AWK` an awk function that reads the `kind` of a `created` stamp the way the app does.
+- `BY_READ_AWK` holds `by_read`, the one reader of a comment's `created.by.session` and `created.by.name`, used by `arm-pass.sh` and `lint-leases.sh`. It reads them as YAML does, from the entries of the `by` map only, in flow or block form, with quotes and their escapes, comments and values over two lines handled. A map that YAML could not read (a value holding `: `, a quote never closed, a key written twice, or text after a closing quote) is marked garbled: its values are kept as written, and such a comment is never taken for the app's or the merge skill's. It also gives the stamp with `session` and `name` removed, for `by_kind`, and `by_app` says whether the comment is the app's or the merge skill's.
+- `KEY_TOK` and `KEY_END` hold the one key rule both readers use: a key is a quoted string or a run of non-blank characters, followed by a colon and then a blank or the end of the line.
 - `WORKING_LANES`, `START_ERE`, `SHAPE_ERE` and `RESERVED_NAMES` hold the working lane titles, the patterns that recognise a START record, and the reserved stamp names.
 - `ASK_KEY_ONLY_GUIDE` (130) and `WAITING_LIST_GUIDE` (105) are the guide versions the gates above check.
 - `CLAUDE_MODEL` is used by `require_model`.

@@ -16,6 +16,9 @@
 #       and no `waiting` (an ask out), and an agent comment carrying a session: `created.by.kind` agent, a non-empty `created.by.session`,
 #       a name other than the app's board, healer and shortcuts, and a session other than `merge` (the merge skill's comment). Its latest such comment is named, whatever its first line. A human's,
 #       a sessionless agent's and the app's comments count for nothing. The whole board counts, as for lapsed. Fix: work/scripts/start-card.sh)
+#       Session and name: lib.sh by_read, the one reader arm-pass.sh shares (entries of `by` only, as YAML reads them; a garbled map is never
+#       the app's or `merge`, so it counts as work); kind: by_kind of by_read's block. Two sessions pair as two only when their values differ.
+#       Read byte-wise (LC_ALL=C), in every caller locale.
 # A card is leased when it has a START (a session-less one too), or a lease-lost record, created at or after --since
 # (default: always). --first keeps the n leased cards with the earliest such comment, for the tally and the lost and
 # two-START findings; lapsed and no lease read every card. Several boards are counted together. Skips .trash, .log, .schema,
@@ -62,7 +65,7 @@ done
 # K <card> <claimed.until> for a card with `claimed`, N <card> <1 when it has `waiting`, else 0> for every card, A <lane> for a working
 # lane. Fields are tab-separated; a missing value is empty.
 S1='
-function emit(   rel, n, p, card, t, s, a, u, k) {
+function emit(   rel, n, p, card, t, s, a, u, k, wk) {
   if (st < 2) return
   rel = show_name(substr(cur, length(board) + 2))   # escaped before the split: no name part can then hold a newline, which split() on "/" also splits at
   n = split(rel, p, "/")
@@ -75,20 +78,14 @@ function emit(   rel, n, p, card, t, s, a, u, k) {
   if (n == 3 && p[3] == "index.md" && kind == "card") printf "N\t%s\t%d\n", card, wt
   else if (n == 2 && p[2] == "index.md" && kind == "lane" && title != "" && index(work, "\n" title "\n")) printf "A\t%s\n", show_name(show) "/" p[1]
   else if (n == 5 && p[3] == "comments" && p[5] == "index.md") {
-    s = ""
-    if (match(ctext, /session:[ \t]*("[^"]*"|\x27[^\x27]*\x27|[^,}\n]*)/)) {
-      s = substr(ctext, RSTART, RLENGTH); sub(/^session:[ \t]*/, "", s); gsub(/^["\x27]|["\x27]$/, "", s); sub(/[ \t]+$/, "", s)
-    }
-    t = ctext; sub(/session:[ \t]*("[^"]*"|\x27[^\x27]*\x27|[^,}\n]*)/, "", t); a = ""
+    by_read(ctext); s = show_name(by_ses); t = by_rest; a = ""   # lib.sh: session and name of the by map; t = the block by_kind reads
     if (match(t, /(^|[ \t{,\n])at:[ \t]*["\x27]?[0-9]+-[0-9]+-[0-9]+T[0-9:]+(\.[0-9]+)?Z/)) {
       a = substr(t, RSTART, RLENGTH); sub(/^.*at:[ \t]*["\x27]?/, "", a); sub(/\.[0-9]+Z$/, "Z", a)
     }
     k = "OTHER"
     if (first ~ startre) { f2 = tolower(first); k = (f2 ~ shapere) ? "SHAPE" : "START" }
     if (lost != "" && index(first, lost) == 1) k = "LOST"
-    wk = 0; nm = ""
-    if (match(t, /name:[ \t]*("[^"]*"|\x27[^\x27]*\x27|[^,}\n]*)/)) { nm = substr(t, RSTART, RLENGTH); sub(/^name:[ \t]*/, "", nm); gsub(/^["\x27]|["\x27]$/, "", nm); sub(/[ \t]+$/, "", nm) }
-    if (t ~ /kind:[ \t]*["\x27]?agent["\x27]?[ \t]*([,}\n]|$)/ && tolower(nm) !~ /^(board|healer|shortcuts)$/ && s != "merge") wk = 1
+    wk = (by_kind(t) == "agent" && !by_app()) ? 1 : 0
     printf "C\t%s\t%s\t%s\t%s\t%s\t%d\n", card, p[4], a, s, k, wk
   }
 }
@@ -100,6 +97,7 @@ st == 1 {
   if ($0 == "---") { st = 2; next }
   if ($0 ~ /^[^ \t#]/) {
     key = $0; sub(/:.*/, "", key)
+    if (key == "created") ctext = ""   # a key written twice: the last, as the app reads it
     if (key == "kind") { kind = $0; sub(/^kind:[ \t]*/, "", kind); gsub(/["\x27 \t]/, "", kind) }
     if (key == "title") { title = $0; sub(/^title:[ \t]*/, "", title); sub(/[ \t]+$/, "", title)
       if (title ~ /^".*"$/ || title ~ /^\x27.*\x27$/) title = substr(title, 2, length(title) - 2) }
@@ -188,7 +186,7 @@ out=$(
   i=1
   while [ "$i" -le "$nb" ]; do
     eval "b=\$board_$i"
-    [ ! -s "$FD/$i" ] || LL_BOARD="$b" LL_SHOW="$b" LL_LOST="$LEASE_LOST_PREFIX" LL_START="$START_ERE" LL_SHAPE="$SHAPE_ERE" LL_WORK="$WORKING_LANES" xargs -0 awk "$SHOW_NAME_AWK$BOM_AWK$S1" < "$FD/$i"
+    [ ! -s "$FD/$i" ] || LL_BOARD="$b" LL_SHOW="$b" LL_LOST="$LEASE_LOST_PREFIX" LL_START="$START_ERE" LL_SHAPE="$SHAPE_ERE" LL_WORK="$WORKING_LANES" LC_ALL=C xargs -0 awk "$SHOW_NAME_AWK$BOM_AWK$BY_KIND_AWK$BY_READ_AWK$S1" < "$FD/$i"
     i=$((i + 1))
   done | awk -v since="$since" -v first="$first" -v window="$window" -v grace="$grace" -v now="$nowe" "$S2" | sort
 )

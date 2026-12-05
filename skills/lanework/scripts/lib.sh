@@ -679,24 +679,165 @@ SHOW_NAME_AWK='function show_name(s,   o, i, c) {
   return o
 }
 '
+# KEY_TOK, KEY_END: the key rule, written once and spliced as regex text into by_kind and by_read: a key is a quoted string or a run of
+# non-blank characters (KEY_TOK), then a colon, then a blank or the end (KEY_END). So `kind:human` holds no key and `x:y` stays in a value.
+KEY_TOK='("[^"]*"|\x27[^\x27]*\x27|[^ \t]+)'
+KEY_END=':([ \t]|$)'
 # BY_KIND_AWK: function by_kind(blk), spliced in front of an awk program run under LC_ALL=C (bytes, alike in every caller locale). blk = a
-# `created` block, its lines joined. One key rule, finding `kind` and ending a bare value: a key is a quoted string or a run of non-blank
-# characters, then a colon, then a blank or the end of the block. So `kind:human` (no blank) is no kind and `x:y` stays inside a value.
+# `created` block, its lines joined by blanks (by_read's by_rest). The key rule (KEY_TOK, KEY_END) finds `kind` and ends a bare value.
 # Prints the value of the first `kind` key (bare or in either quote; at the start, or after a blank, `{` or `,`: not `subkind`), "" with
 # none: quoted -> up to the closing quote; bare -> cut at `,` or `}`, then at a blank before `#` (a YAML comment; `human#me` stays), then
 # at a blank before the next key. Two `kind` keys in one map: the first is read; the app does not load such a file, and the validator
 # fails it. Trimmed of space, tab and Unicode White_Space (U+0085 U+00A0 U+1680 U+2000-200A U+2028 U+2029 U+202F U+205F U+3000) as whole UTF-8
 # sequences (a lead byte never continues another: half a space is never cut), then lowercased. The app's isHuman reading; one list, here.
 BY_KIND_AWK='function by_kind(blk,   k, ws) {
-  if (!match(blk, /(^|[ \t{,])("kind"|\x27kind\x27|kind):([ \t]|$)/)) return ""
+  if (!match(blk, /(^|[ \t{,])("kind"|\x27kind\x27|kind)'"$KEY_END"'/)) return ""
   k = substr(blk, RSTART + index(substr(blk, RSTART, RLENGTH), ":"))   # from the blank after the colon
   if (k ~ /^[ \t]*"/) { sub(/^[ \t]*"/, "", k); sub(/".*/, "", k) }
   else if (k ~ /^[ \t]*\x27/) { sub(/^[ \t]*\x27/, "", k); sub(/\x27.*/, "", k) }
-  else { sub(/[,}].*/, "", k); sub(/[ \t]#.*/, "", k); sub(/[ \t]+("[^"]*"|\x27[^\x27]*\x27|[^ \t]+):([ \t].*)?$/, "", k) }
+  else { sub(/[,}].*/, "", k); sub(/[ \t]#.*/, "", k); sub(/[ \t]+'"$KEY_TOK$KEY_END"'.*/, "", k) }
   ws = "([ \t]|\302\205|\302\240|\341\232\200|\342\200\200|\342\200\201|\342\200\202|\342\200\203|\342\200\204|\342\200\205|\342\200\206|\342\200\207|\342\200\210|\342\200\211|\342\200\212|\342\200\250|\342\200\251|\342\200\257|\342\201\237|\343\200\200)"
   sub("^" ws "+", "", k); sub(ws "+$", "", k)
   return tolower(k)
 }
+'
+
+# BY_READ_AWK: function by_read(blk), spliced like BY_KIND_AWK (after it, LC_ALL=C). blk = a comment's `created` block, its lines joined
+# by line ends (the `created:` line first; a leading line end allowed). The one reader of `created.by.session` and `created.by.name`,
+# as YAML reads the map: it walks `created`, then `by`, entry by entry, flow and block form, finding keys by KEY_TOK, KEY_END. Only
+# entries of `by` count: a `session` beside `by`, in a map under `by`, or under a `by` written as a bare name is no value. Sets:
+#   by_ses, by_nm  the value; "" = no value (no entry, `~`, `null`, `""`, a map). Quoted: to the closing quote, `\\` `\"` (double) and
+#                  `''` (single) decoded, any other escape as written, a line end folded to a blank (a blank line to a line end). Bare:
+#                  trimmed, cut at a blank then `#`, in flow form at `,` or `}`, and at the line end (a bare value over two lines: its first).
+#   by_bad         1 = garbled, judged inside `by` only: a bare value holding a key end (`fix: a`), a quote never closed, a key written
+#                  twice, text after a closing quote other than a blank, a comment, `,`, `}` or the line end. Then by_ses and by_nm hold
+#                  the text as written (a key written twice: each, joined by a line end), so two garbled values stay two.
+#   by_rest        blk without by's session and name entries, line ends turned to blanks: what by_kind reads.
+# by_app(): 1 when the comment is the app's (name board, healer or shortcuts, any case) or the merge skill's (session exactly `merge`),
+# from clean values only: a garbled map is never either. Callers escape by_ses for their own records.
+BY_READ_AWK='
+function br_ln(   e) { e = index(substr(br_s, br_p), "\n"); return e ? substr(br_s, br_p, e - 1) : substr(br_s, br_p) }
+function br_nl(   e) { e = index(substr(br_s, br_p), "\n"); br_p = e ? br_p + e : br_n + 1 }   # the start of the next line
+function br_ind(q,   i) { i = q; while (i <= br_n && substr(br_s, i, 1) ~ /[ \t]/) i++; return i - q }
+function br_sp(   c) {   # flow form: blanks, line ends and comments
+  while (br_p <= br_n) { c = substr(br_s, br_p, 1)
+    if (c == " " || c == "\t" || c == "\n") br_p++
+    else if (c == "#" && (br_p == 1 || substr(br_s, br_p - 1, 1) ~ /[ \t\n]/)) br_nl()
+    else break }
+}
+function br_key(   l, k) {   # a key at br_p (the key rule): its text, one pair of quotes dropped, br_p past the colon; "\001" = none
+  l = br_ln(); if (!match(l, /^'"$KEY_TOK$KEY_END"'/)) return "\001"
+  k = substr(l, 1, RLENGTH); sub(/[ \t]$/, "", k); k = substr(k, 1, length(k) - 1); br_p += length(k) + 1
+  if (k ~ /^".*"$/ || k ~ /^\x27.*\x27$/) k = substr(k, 2, length(k) - 2)
+  return k
+}
+function br_skip(stop,   d, c, q) {   # past a flow collection (stop 0, at its opening bracket), or to the next , or } of this map (stop 1)
+  d = 0
+  while (br_p <= br_n) { c = substr(br_s, br_p, 1)
+    if (c == "\"" || c == "\x27") { q = c; br_p++
+      while (br_p <= br_n && substr(br_s, br_p, 1) != q) { if (q == "\"" && substr(br_s, br_p, 1) == "\\") br_p++; br_p++ } }
+    else if (c == "{" || c == "[") d++
+    else if (c == "}" || c == "]") { if (stop && !d) return; d--; if (!stop && !d) { br_p++; return } }
+    else if (c == "," && stop && !d) return
+    br_p++ }
+}
+function br_scalar(flow,   st, c, q, v, i, k, e) {   # sets br_v (the value), br_raw (as written), br_g (garbled)
+  st = br_p; c = substr(br_s, br_p, 1)
+  if (c == "\"" || c == "\x27") {
+    q = c; v = ""; i = br_p + 1
+    while (i <= br_n) { c = substr(br_s, i, 1)
+      if (q == "\"" && c == "\\" && i < br_n) { c = substr(br_s, i + 1, 1); v = v ((c == "\\" || c == "\"") ? c : "\\" c); i += 2; continue }
+      if (c == q) { if (q == "\x27" && substr(br_s, i + 1, 1) == q) { v = v q; i += 2; continue } break }
+      if (c == "\n") { sub(/[ \t]+$/, "", v); k = 0
+        while (i <= br_n && substr(br_s, i, 1) == "\n") { k++; i++; while (i <= br_n && substr(br_s, i, 1) ~ /[ \t]/) i++ }
+        if (k == 1) v = v " "; else while (--k) v = v "\n"
+        continue }
+      v = v c; i++ }
+    if (i > br_n) { br_raw = br_ln(); sub(/[ \t]+$/, "", br_raw); br_v = br_raw; br_g = 1; br_nl(); br_p--; return }   # never closed
+    br_p = i + 1; br_v = v; e = br_p
+    while (e <= br_n && substr(br_s, e, 1) ~ /[ \t]/) e++
+    c = substr(br_s, e, 1)
+    if (c == "" || c == "\n" || c == "," || c == "}" || (c == "#" && e > br_p)) { br_raw = substr(br_s, st, br_p - st); return }
+    while (e <= br_n && substr(br_s, e, 1) !~ (flow ? "[,}\n]" : "\n")) e++   # text after the closing quote: garbled
+    br_raw = substr(br_s, st, e - st); sub(/[ \t]+$/, "", br_raw); br_v = br_raw; br_g = 1; br_p = e; return
+  }
+  e = br_p
+  while (e <= br_n) { c = substr(br_s, e, 1)
+    if (c == "\n" || (flow && (c == "," || c == "}")) || (c == "#" && e > br_p && substr(br_s, e - 1, 1) ~ /[ \t]/)) break
+    e++ }
+  v = substr(br_s, br_p, e - br_p); sub(/[ \t]+$/, "", v); br_p = e
+  if (v ~ /'"$KEY_END"'/) br_g = 1
+  if (v ~ /^(~|null|Null|NULL)$/) v = ""
+  br_v = br_raw = v
+}
+function br_val(nl, flow, ind,   c, q, s) {   # the value at br_p, after a colon: "scalar", "fmap", "bmap", "seq" or "none"
+  br_v = br_raw = ""; br_g = 0
+  while (br_p <= br_n && substr(br_s, br_p, 1) ~ /[ \t]/) br_p++
+  if (flow) br_sp()
+  c = substr(br_s, br_p, 1)
+  if (!flow && (c == "" || c == "\n" || c == "#")) {   # on the lines below, deeper than the key
+    br_nl(); q = br_p
+    while (q <= br_n) { s = q + br_ind(q); c = substr(br_s, s, 1)
+      if (c == "\n") { q = s + 1; continue }
+      if (c == "#") { br_p = s; br_nl(); q = br_p; continue }
+      break }
+    br_p = q
+    if (q > br_n || s - q <= ind) return "none"
+    br_p = s; if (br_key() == "\001" && c != "-") { br_scalar(0); return "scalar" }
+    br_p = q; br_bmap(nl, s - q); return "bmap"
+  }
+  if (flow && (c == "" || c == "," || c == "}")) return "none"
+  if (c == "{") { br_p++; br_fmap(nl); return "fmap" }
+  if (c == "[") { br_skip(0); return "seq" }
+  br_scalar(flow); return "scalar"
+}
+function br_entry(k, t, es, ee) {   # an entry of by
+  if (t == "scalar" && br_g) by_bad = 1
+  if (k != "session" && k != "name") return
+  br_cut = br_cut es " " ee " "
+  if (t != "scalar") br_v = br_raw = ""
+  if (k == "session") { if (br_ns++) { by_bad = 1; br_sr = br_sr "\n" br_raw } else { br_sv = br_v; br_sr = br_raw } }
+  else { if (br_nn++) { by_bad = 1; br_nr = br_nr "\n" br_raw } else { br_nv = br_v; br_nr = br_raw } }
+}
+function br_lvl(lvl, k) { return (lvl < 0 && k == "created") ? 0 : (lvl == 0 && k == "by") ? 1 : 9 }
+function br_fmap(lvl,   c, k, es, t) {   # a flow map, br_p past its {
+  while (1) {
+    br_sp(); if (br_p > br_n) return
+    c = substr(br_s, br_p, 1)
+    if (c == "}") { br_p++; return }
+    if (c == ",") { br_p++; continue }
+    es = br_p; k = br_key()
+    if (k == "\001") { br_skip(1); continue }
+    t = br_val(br_lvl(lvl, k), 1, 0)
+    if (lvl == 1) br_entry(k, t, es, br_p)
+    br_sp(); c = substr(br_s, br_p, 1); if (br_p <= br_n && c != "," && c != "}") br_skip(1)
+  }
+}
+function br_bmap(lvl, ind,   ls, i, c, k, nl, t) {   # a block map whose entries sit at indent ind, br_p at a line start
+  while (br_p <= br_n) {
+    ls = br_p; i = br_ind(ls); c = substr(br_s, ls + i, 1)
+    if (c == "\n" || c == "#" || c == "") { br_nl(); continue }
+    if (i < ind) return
+    if (i > ind) { br_nl(); continue }
+    br_p = ls + i; k = br_key()
+    if (k == "\001") { br_nl(); continue }
+    nl = br_lvl(lvl, k); t = br_val(nl, 0, ind)
+    if (t != "bmap" && t != "none") br_nl()
+    while (br_p <= br_n) { i = br_ind(br_p); c = substr(br_s, br_p + i, 1); if (c != "\n" && c != "" && i <= ind) break; br_nl() }   # deeper lines belong to the entry
+    if (lvl == 1) br_entry(k, t, ls, br_p)
+    if (nl == 0) return   # the created entry read: done
+  }
+}
+function by_read(blk,   a, n, i, p, o) {
+  br_s = blk; br_n = length(blk); br_p = 1; br_cut = ""; br_ns = br_nn = 0; br_sv = br_sr = br_nv = br_nr = ""; by_bad = 0
+  while (br_p <= br_n && substr(br_s, br_p, 1) == "\n") br_p++
+  br_bmap(-1, 0)
+  by_ses = by_bad ? br_sr : br_sv; by_nm = by_bad ? br_nr : br_nv
+  n = split(br_cut, a, " "); o = ""; p = 1
+  for (i = 1; i < n; i += 2) { o = o substr(blk, p, a[i] - p); p = a[i + 1] }
+  o = o substr(blk, p); gsub(/\n/, " ", o); by_rest = o
+}
+function by_app() { return !by_bad && (tolower(by_nm) ~ /^(board|healer|shortcuts)$/ || by_ses == "merge") }
 '
 
 # board_index_files <dir> <outfile>: writes every readable index.md under <dir> (not .dot or attachments folders), NUL-separated, to <outfile>
