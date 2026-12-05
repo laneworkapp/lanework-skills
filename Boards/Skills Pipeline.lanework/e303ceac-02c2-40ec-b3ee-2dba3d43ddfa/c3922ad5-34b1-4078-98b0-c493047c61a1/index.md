@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "Counsel checks a proposal before the owner's gate, replacing the undefined proposal reviewer"
-order: 2048
+order: 191488
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-05T00:11:39Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "role review"}}
-modified: {at: 2026-12-05T00:19:40Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-05T13:53:41Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 This card has counsel check a shaped proposal before it reaches the owner's gate, so the owner is no longer its first reviewer.
 

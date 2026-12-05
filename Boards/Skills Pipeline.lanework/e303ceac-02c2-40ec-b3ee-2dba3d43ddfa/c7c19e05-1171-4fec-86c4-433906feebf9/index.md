@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "Define the shaper role: a roster row and its own procedure file"
-order: 1024
+order: 190464
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-05T00:11:38Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "role review"}}
-modified: {at: 2026-12-05T00:19:37Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-05T13:53:38Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 This card gives the shaper what the fixer has: a roster row and a procedure file, so a shaped proposal meets one written bar whoever shapes it.
 
