@@ -22,7 +22,8 @@ Exit codes:
            --quiet writes the merged file and exits 0 even when one side's text would be lost;
            it still exits 1 for a non-board path, a rename-paired card or an error.
   resolve  exit 0 every unmerged board path resolved. exit 1 something is left or a touched board fails validation: the
-           validator fails, or prints a DEPRECATED line on neither side's commit (HEAD, the operation's head).
+           validator fails, or prints more copies of a DEPRECATED line than the two sides' commits (HEAD, the operation's
+           head) hold together; a line on neither is one such. A side that cannot be read counts none, named on stderr.
   install  exit 0 done.
   any      exit 2 usage (this text on stderr): unknown subcommand, too few arguments, `--model` with no value.
            exit 2 too when <repo> is not a git repo (resolve, install): `lanework-merge: not a git repo: <path>`.
@@ -1558,11 +1559,16 @@ def deprecated_key(line):
 
 
 def side_deprecated(repo, board, rev, validator):
-    """The DEPRECATED lines of <board> as committed at <rev>, through <validator>: [] when <rev> has no such board.
-    Regular files only: the validator skips symlinks."""
+    """The DEPRECATED lines of <board> as committed at <rev>, through <validator>: [] when <rev> has no such board, and []
+    with one stderr line when it has one that cannot be read. Regular files only: the validator skips symlinks."""
+    def unread():
+        sys.stderr.write('lanework-merge: %s: could not read it as committed at %s; its retired keys there count as none\n'
+                         % (board, rev if rev == 'HEAD' else rev[:8]))
+        return []
     r = subprocess.run(['git', '-C', repo, 'archive', '--format=tar', rev, '--', board], capture_output=True)
     if r.returncode != 0:
-        return []
+        has = subprocess.run(['git', '-C', repo, 'ls-tree', '--full-tree', rev, '--', board], capture_output=True)
+        return unread() if has.returncode != 0 or has.stdout else []
     tmp = tempfile.mkdtemp(prefix='lanework-merge-')
     try:
         with tarfile.open(fileobj=io.BytesIO(r.stdout)) as t:
@@ -1575,6 +1581,8 @@ def side_deprecated(repo, board, rev, validator):
                     f.write(t.extractfile(m).read())
         v = subprocess.run([sys.executable, validator, os.path.join(tmp, board)], capture_output=True, text=True)
         return deprecated_lines(v.stdout + v.stderr)
+    except (tarfile.TarError, OSError):
+        return unread()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -1670,10 +1678,10 @@ def cmd_resolve(argv):
         r = subprocess.run([sys.executable, v, os.path.join(repo, board)], capture_output=True, text=True)
         out = r.stdout + r.stderr
         after, new = deprecated_lines(out), False
-        if after:  # fail only on a line on neither side's commit: one already there is left as written
+        if after:  # fail only on more copies than the two sides' commits hold together: the most a union of both can keep
             have = collections.Counter(map(deprecated_key, after))
             sides = [collections.Counter(map(deprecated_key, side_deprecated(repo, board, x, v))) for x in ('HEAD', theirs) if x]
-            new = any(have[k] > max(s[k] for s in sides) for k in have)
+            new = any(have[k] > sum(s[k] for s in sides) for k in have)
         ok = r.returncode == 0 and not new
         bad |= not ok
         n = re.search(r'documents\s+(\d+)', out)

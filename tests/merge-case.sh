@@ -14,8 +14,10 @@
 #   identical entries with no emoji), `modified` untouched
 #   lanegone: one side removes a whole lane with `git rm -r`, the other changes a card in it: to the trash, or its other live place
 #   laneadd: one side deletes a lane, the other adds a card to it or moves one in; git finishes, the pass places them
-#   retired: retired keys already on both sides (untouched card, both-sides-edited card, a card one side moved, a rebase) never
-#   fail the pass; a DEPRECATED line on neither side (a stand-in validator) still does
+#   retired: retired keys already on both sides (untouched card, both-sides-edited card, a card one side moved, a rebase, a card
+#   moved by hand) never fail the pass, nor does a union of kindless labels (each side adds one, both replace one, a removal
+#   against an edit); a DEPRECATED line on neither side, or more copies than both sides hold together (stand-in validators),
+#   still does; a side that cannot be read is named on stderr (a `git` shim)
 #   blocked [phase...]: a plain file or a symlink where the pass needs a folder (phases: comments card trash attach restore stopped
 #   linkcomments linkcard deadlink linkattach linkstopped rerun vialink linkmc linkid linkattid linksame linkindex deadindex
 #   ebdone ebtrash xatrash;
@@ -704,18 +706,40 @@ retired)
   # them as written, says so, exits 0 and signs. Each sub-case: fresh A, B and M from the origin, Y1 edited on both sides so git
   # stops. untouched: the keys on T1, which no side touches; edited: on Y1 itself; moved: on T1, which B moves to Approved;
   # rebase: untouched, as a rebase; control: untouched, with a stand-in validator in M's working tree that adds one DEPRECATED
-  # line for the working-tree board only, never for a side's extracted board: exit 1, FAILS validation
+  # line for the working-tree board only, never for a side's extracted board: exit 1, FAILS validation.
+  # adds, replace, editremoval: kindless labels on Y1, a union the two sides' counts bound (each entry lands once). over: a
+  # stand-in repeats a line until the working tree holds three and the sides two. handmoved: T1 moved by hand after the stop to a
+  # lane neither commit has. unread*: a `git` shim fails `archive` (HEAD alone, both sides) or hands back no tar (HEAD)
   RET=$'author: owner\niconColor: red\nicon: star'
   fresh() { rm -rf "$A" "$B" "$W/M"; git clone -q "$O" "$A"; git clone -q "$O" "$B"
     for c in A B; do G "$W/$c" config user.email "$c@t"; G "$W/$c" config user.name "$c"; done; }
   rpass() { RC=0; OUT=$(RV_BOARD="$D" "$SK/merge/scripts/merge-board.sh" "$M" --model test </dev/null 2>"$W/err") || RC=$?; }
-  for sub in untouched edited moved rebase control; do
-    fresh; X=$T1; ex=""; [ "$sub" = edited ] && { X=$Y1; ex=$RET; }
-    card "$A" "$IDEAS" "$X" "X base" "$T0" "$BY0" "X base body." "$RET"; printf '.*.lanework-*\n' > "$A/$BN/.gitignore"  # the app's line: signable
+  KL() { local out="" t; for t in "$@"; do out="$out${out:+, }{text: \"$t\"}"; done; printf 'labels: [%s]' "$out"; }
+  KY="{text: \"y\", $TXT}"
+  mkdir -p "$W/shim"; cat > "$W/shim/git" <<SH
+#!/bin/bash
+arch=; head=; for a in "\$@"; do [ "\$a" != archive ] || arch=1; [ "\$a" != HEAD ] || head=1; done
+if [ -n "\$arch" ]; then case "\$SHIM_FAIL" in
+  all) exit 128 ;;
+  head) [ -z "\$head" ] || exit 128 ;;
+  junk) [ -z "\$head" ] || { echo 'no tar'; exit 0; } ;;
+esac; fi
+exec '$(command -v git)' "\$@"
+SH
+  chmod +x "$W/shim/git"
+  for sub in untouched edited moved rebase control adds replace editremoval over handmoved unreadhead unreadall unreadjunk; do
+    fresh; X=$T1; xb=$RET; ea=""; eb=""; n=3; want=""; gone=""
+    case "$sub" in
+      edited) X=$Y1; ea=$RET; eb=$RET ;;
+      adds) X=$Y1; xb=$(KL x); ea=$(KL x c); eb=$(KL x d); n=3; want="x c d" ;;
+      replace) X=$Y1; xb=$(KL x); ea=$(KL c); eb=$(KL d); n=2; want="c d"; gone=x ;;
+      editremoval) X=$Y1; xb="labels: [{text: \"x\"}, $KY]"; ea="labels: [$KY]"; eb="labels: [{text: \"X\"}, $KY]"; n=1; want="X y"; gone=x ;;
+    esac
+    card "$A" "$IDEAS" "$X" "X base" "$T0" "$BY0" "X base body." "$xb"; printf '.*.lanework-*\n' > "$A/$BN/.gitignore"  # the app's line: signable
     cm "$A" rbase; G "$B" pull -q --ff-only "$A" main
     [ "$sub" = moved ] && { mvcard "$B" "$IDEAS" "$X" "$APPROVED"; restamp "$B" "$TB" "$BYB" "$X"; }
-    card "$A" "$IDEAS" "$Y1" "Y1 base" "$TA" "$BYA" "Y1 body TOKEN_A_Y1." "$ex"; cm "$A" a1
-    card "$B" "$IDEAS" "$Y1" "Y1 base" "$TB" "$BYB" "Y1 body TOKEN_B_Y1." "$ex"; cm "$B" b1
+    card "$A" "$IDEAS" "$Y1" "Y1 base" "$TA" "$BYA" "Y1 body TOKEN_A_Y1." "$ea"; cm "$A" a1
+    card "$B" "$IDEAS" "$Y1" "Y1 base" "$TB" "$BYB" "Y1 body TOKEN_B_Y1." "$eb"; cm "$B" b1
     mclone
     if [ "$sub" = rebase ]; then G "$M" rebase -q FETCH_HEAD >/dev/null 2>&1 && fail "$sub: the rebase should stop on Y1"
     else G "$M" merge -q --no-edit FETCH_HEAD >/dev/null 2>&1 && fail "$sub: the merge should stop on Y1"; fi
@@ -732,12 +756,44 @@ PY
       rpass; { [ "$RC" = 1 ] && grep -q 'FAILS validation' <<<"$OUT" && grep -q 'standin' "$W/err"; } || { echo "$OUT"; cat "$W/err"; fail "$sub: a DEPRECATED line on neither side: want exit 1 and FAILS validation, got exit $RC"; }
       echo "$sub: $OUT"; continue
     fi
+    if [ "$sub" = over ]; then
+      V="$D/.schema/bin/lanework-validate.py"; cp "$V" "$W/real-validate.py"
+      cat > "$V" <<PY
+import os, subprocess, sys
+r = subprocess.run([sys.executable, '$W/real-validate.py', '--schema', '$D/.schema'] + sys.argv[1:], capture_output=True, text=True)
+sys.stdout.write(r.stdout); sys.stderr.write(r.stderr)
+if any(os.path.realpath(a) == os.path.realpath(os.environ['RV_BOARD']) for a in sys.argv[1:]):
+    line = next(l for l in r.stdout.splitlines() if l.startswith('DEPRECATED '))
+    print(line); print(line)
+sys.exit(r.returncode)
+PY
+      rpass; { [ "$RC" = 1 ] && grep -q 'FAILS validation' <<<"$OUT" && [ "$(grep -c '^DEPRECATED ' "$W/err")" = 5 ]; } \
+        || { echo "$OUT"; cat "$W/err"; fail "$sub: three copies of a line each side holds once: want exit 1 and FAILS validation, got exit $RC"; }
+      echo "$sub: $OUT"; continue
+    fi
+    if [ "${sub#unread}" != "$sub" ]; then
+      OP=$PATH; PATH="$W/shim:$PATH"; export SHIM_FAIL="${sub#unread}"; OTHER=$(G "$M" rev-parse MERGE_HEAD | cut -c1-8)
+      rpass; PATH=$OP; unset SHIM_FAIL
+      said() { grep -c "^lanework-merge: $BN: could not read it as committed at $1;" "$W/err" || true; }
+      case "$sub" in
+        unreadall) { [ "$RC" = 1 ] && grep -q 'FAILS validation' <<<"$OUT" && [ "$(said HEAD)$(said "$OTHER")" = 11 ]; } ;;
+        *) { [ "$RC" = 0 ] && grep -q '3 retired keys were already on it' <<<"$OUT" && [ "$(said HEAD)$(said "$OTHER")" = 10 ]; } ;;
+      esac || { echo "$OUT"; cat "$W/err"; fail "$sub: a side that cannot be read: want one stderr line naming each such side (exit $RC)"; }
+      [ "$(grep -c 'could not read' "$W/err")" = "$([ "$sub" = unreadall ] && echo 2 || echo 1)" ] || { cat "$W/err"; fail "$sub: more than one line for a side"; }
+      echo "$sub: $OUT"; continue
+    fi
+    [ "$sub" != handmoved ] || mv "$D/$IDEAS/$T1" "$D/$APPROVED/$T1"
     rpass
     [ "$RC" = 0 ] || { echo "$OUT"; cat "$W/err"; fail "$sub: merge-board.sh exit $RC on retired keys already on both sides, want 0"; }
-    grep -qE 'validates \([0-9]+ documents\); 3 retired keys were already on it, left as written \(heal-board\.py folds them\)' <<<"$OUT" || { echo "$OUT"; fail "$sub: no validates line with the retired-keys note"; }
+    w="keys were"; [ "$n" != 1 ] || w="key was"
+    grep -qE "validates \([0-9]+ documents\); $n retired $w already on it, left as written \(heal-board\.py folds them\)" <<<"$OUT" || { echo "$OUT"; fail "$sub: no validates line with the retired-keys note"; }
     [ -f "$D/.plugin.lanework-signature" ] || fail "$sub: the board is not signed"
-    f=$(cardfile "$M" "$X"); for k in 'author: owner' 'iconColor: red' 'icon: star'; do grep -qx "$k" "$f" || fail "$sub: '$k' not kept as written"; done
+    f=$(cardfile "$M" "$X")
+    for k in $want; do [ "$(grep -o "text: \"$k\"" "$f" | wc -l | tr -d ' ')" = 1 ] || { cat "$f"; fail "$sub: label $k must land exactly once"; }; done
+    [ -z "$gone" ] || ! grep -q "text: \"$gone\"" "$f" || { cat "$f"; fail "$sub: label $gone came back"; }
+    [ -n "$want" ] || for k in 'author: owner' 'iconColor: red' 'icon: star'; do grep -qx "$k" "$f" || fail "$sub: '$k' not kept as written"; done
     case "$sub" in untouched|rebase) [ -z "$(G "$M" diff HEAD -- "$f")" ] || fail "$sub: the retired card changed" ;;
+      handmoved) [ "$f" = "$D/$APPROVED/$T1/index.md" ] && cmp -s "$A/$BN/$IDEAS/$T1/index.md" "$f" || fail "$sub: the hand-moved card is not where it was put, byte for byte" ;;
       moved) cmp -s "$B/$BN/$APPROVED/$X/index.md" "$f" || fail "$sub: the moved retired card is not B's, byte for byte" ;; esac
     echo "$sub: $OUT"
     if [ "$sub" = rebase ]; then GIT_EDITOR=true G "$M" rebase --continue >/dev/null 2>&1 || fail "$sub: rebase --continue"
