@@ -13,6 +13,7 @@ The agent skills for Lanework boards, published as a Claude Code plugin named `l
 | `Boards/Skills Pipeline.lanework/` | the development pipeline board: ideas, issues and work on the skills |
 | `tests/` | `smoke.sh` runs every script on throwaway boards and validates them; `check-refs.sh` checks every cited skill file exists; `check-sizes.sh` checks the README word counts against `wc -w` |
 | `README.md` | the user-facing page: what each skill is for, and how to install it |
+| `docs/` | user-facing documentation: `skills/<name>.md` per skill, `scripts/<name>.md` per skill's scripts (index in `scripts/README.md`), `install.md`. Follows the skills: a change to a skill's behavior or a script's flags, writes or exit codes updates its page in the same change. |
 
 `CONTEXT.md` and a `Boards/<Topic> Discovery.lanework` board are created the first time the `discovery` skill is run on this repo. Its ADRs and PDRs are cards in that board's Decisions lane, not files under `docs/`.
 

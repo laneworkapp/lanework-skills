@@ -1,0 +1,59 @@
+# Scripts
+
+Every script the `lanework` plugin's skills ship, with what each one reads, writes and returns. There are 36, in nine skills. The agent runs them for you; this page is for when you want to know what one of them does to a board, or to run one yourself.
+
+## Conventions
+
+- **Where they live**: `skills/<skill>/scripts/`. Scripts load `skills/lanework/scripts/lib.sh` by relative path, so the skill folders must stay side by side.
+- **Platform**: macOS bash and BSD tools. The Python scripts need Python 3 and use only the standard library. `watch-boards.sh` runs under zsh and needs `fswatch`.
+- **The stamp**: a script that writes records who wrote, as a name and a model. Those scripts require `--model`; the shell scripts also accept the `CLAUDE_MODEL` environment variable in its place. `--name` defaults to `claude`, and `--session` adds an optional session label.
+- **Staged writes**: a script that creates a card or a comment builds it outside the board and moves it in whole, so the app never sees a half-written one.
+- **Git**: only `commit-board.sh` commits, and only the two merge scripts stage files. Every other script leaves git alone.
+- **Exit codes**: `0` is success, `1` is a refusal and `2` is a usage error. The departures are few, and each script's own table lists them:
+  - The four lints use `1` for "findings were printed".
+  - The two Python heal scripts use `64` for a usage error, and `2` and `3` for other things.
+  - Scripts that check a card's lease add `3` for a lost lease, and `lease.sh check` adds `4` for a card this session never held.
+  - `ask-key.py check` adds `3` for a comment that carries no question and `4` for frontmatter it cannot read.
+- **Scratch files**: scripts stage their work under `TMPDIR`, or `/tmp` when it is not set.
+- **How each script is laid out**: a usage line, then three tables. Inputs lists every argument and flag, and any environment variable the script reads, with whether it is required and its default. Behavior says what the script reads, writes, does to git and prints. Exit codes gives each outcome and what it leaves on disk. Anything else a caller should know follows as a short list.
+
+## Index
+
+| Script | Skill | Changes |
+|---|---|---|
+| [`found-board.sh`](lanework.md#found-boardsh) | lanework | Creates a board |
+| [`heal-board.py`](lanework.md#heal-boardpy) | lanework | Board files, with `--apply` |
+| [`lease.sh`](lanework.md#leasesh) | lanework | A card's lease and comments |
+| [`lib.sh`](lanework.md#libsh) | lanework | Library, not run |
+| [`read-board.sh`](lanework.md#read-boardsh) | lanework | Read-only |
+| [`sign-board.py`](lanework.md#sign-boardpy) | lanework | The board's plugin signature file |
+| [`ask-key.py`](work.md#ask-keypy) | work | Read-only |
+| [`commit-board.sh`](work.md#commit-boardsh) | work | Git: one commit, optional push |
+| [`file-card.sh`](work.md#file-cardsh) | work | Creates a card |
+| [`label-card.sh`](work.md#label-cardsh) | work | A card's labels |
+| [`lint-ask.sh`](work.md#lint-asksh) | work | Read-only |
+| [`lint-leases.sh`](work.md#lint-leasessh) | work | Read-only |
+| [`lint-stamps.sh`](work.md#lint-stampssh) | work | Read-only |
+| [`lint-waiting-clears.sh`](work.md#lint-waiting-clearssh) | work | Read-only |
+| [`move-card.sh`](work.md#move-cardsh) | work | Moves a card |
+| [`post-ask.sh`](work.md#post-asksh) | work | A comment and the card |
+| [`post-comment.sh`](work.md#post-commentsh) | work | A comment |
+| [`start-card.sh`](work.md#start-cardsh) | work | Leases and moves a card |
+| [`arm-pass.sh`](watch.md#arm-passsh) | watch | Read-only |
+| [`watch-boards.sh`](watch.md#watch-boardssh) | watch | Its own state file only |
+| [`file-question.sh`](discovery.md#file-questionsh) | discovery | Creates a card with two comments |
+| [`file-record.sh`](discovery.md#file-recordsh) | discovery | Creates a card |
+| [`found-discovery-board.sh`](discovery.md#found-discovery-boardsh) | discovery | Creates a board |
+| [`settle-question.sh`](discovery.md#settle-questionsh) | discovery | Edits and moves a card |
+| [`claim-ticket.sh`](plan.md#claim-ticketsh) | plan | Leases and moves a card |
+| [`deps.sh`](plan.md#depssh) | plan | Library, not run |
+| [`file-ticket.sh`](plan.md#file-ticketsh) | plan | Creates a card |
+| [`found-plan-board.sh`](plan.md#found-plan-boardsh) | plan | Creates a board |
+| [`frontier.sh`](plan.md#frontiersh) | plan | Read-only |
+| [`resolve-ticket.sh`](plan.md#resolve-ticketsh) | plan | Edits and moves cards |
+| [`lanework-merge.py`](merge.md#lanework-mergepy) | merge | Board files, the git index, git config |
+| [`merge-board.sh`](merge.md#merge-boardsh) | merge | Board files and the git index |
+| [`heal-descriptors.py`](heal.md#heal-descriptorspy) | heal | Lane and board text, with `--apply` |
+| [`migrate-asks.py`](migrate.md#migrate-askspy) | migrate | Comments, with `--apply` |
+| [`obsidian-kanban-to-lanework-csv.py`](import.md#obsidian-kanban-to-lanework-csvpy) | import | Writes a new CSV folder |
+| [`trello-to-lanework-csv.py`](import.md#trello-to-lanework-csvpy) | import | Writes a new CSV folder |

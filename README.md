@@ -2,6 +2,8 @@
 
 A [Lanework](https://laneworkapp.com) board is just a folder of plain directories and Markdown files that the Lanework macOS app renders live — there is no API and nothing to sync, so an agent works a board by reading and editing its files directly, exactly the same as its human owner does through the app.
 
+The [documentation](docs/README.md) has a page for each skill, an [install guide](docs/install.md), and a [reference for every script](docs/scripts/README.md): what it reads, writes and returns.
+
 ## Skills
 
 | skill | what it's for |
