@@ -3,7 +3,13 @@ name: smoke
 on:
   push:
     branches: [main, stable]
+    paths-ignore: ["Boards/**"]   # a push that changes only boards runs nothing
   pull_request:
+
+# a newer run on the same branch (or pull request) cancels the older one
+concurrency:
+  group: smoke-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   smoke:
