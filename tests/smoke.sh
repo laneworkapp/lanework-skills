@@ -3080,7 +3080,7 @@ GR="$T/GateRepeatTwo.lanework"; GU=$(gbd "$GR"); mkguide "$GR" 130; rc=$(gl "$GR
   || { echo "post-ask --for kim --for lee --for Kim on a v130 board: want [kim, lee] (rc $rc)"; cat "$T/gate-out.txt" "$T/gate-err.txt"; exit 1; }
 ok "post-ask.sh counts a repeated --for handle once: kim kim and kim Kim post at v100 and v130 as one handle (waiting and ask key not a list), anyone anyone posts one anyone, kim lee Kim writes [kim, lee]"
 # post-ask.sh refuses a card it cannot restamp before anything lands: a CR anywhere in it (lib.sh cr_free), a first line that is not ---,
-# a closing fence missing or not exactly ---. Each: exit 1, no comment folder, the board byte-identical, the message on stderr.
+# a closing fence (the first later line starting ---) missing or not exactly ---. Each: exit 1, no comment folder, the board byte-identical, the message on stderr.
 FB=""   # every failing shape is named before the exit
 fence_case() { # fence_case <label> <guide> <message on stderr> <perl program over the whole card text>
   local b="$T/Fence.lanework" u c s0 rc=0 n
@@ -3103,8 +3103,14 @@ fence_case "a closing --- with a trailing blank, with modified" 130 "$CFM" "$CLO
 fence_case "a closing --- with a trailing blank, body lines waiting: and modified:" 130 "$CFM" "$NOMOD$CLOSE"'; $_ .= "waiting: on the vendor\n  an indented line\nmodified: last week\n\n---\n"'
 fence_case "no closing fence, with modified" 130 "$CFM" 's/\A(---\n.*?\n)---\n/$1/s'
 fence_case "no closing fence, no modified key" 129 "$CFM" "$NOMOD"'s/\A(---\n.*?\n)---\n/$1/s'
+# bytes after the closing --- that are no space or tab, a later --- line in the body: the check must stop at the fence, not read on to that one
+FF='s/\A(---\n.*?\n)---\n/$1---\f\n/s; $_ .= "\n---\ntail\n"'; NBSP='s/\A(---\n.*?\n)---\n/$1---\xc2\xa0\n/s; $_ .= "\n---\ntail\n"'
+fence_case "a form feed after the closing ---, a later --- line, with modified" 130 "$CFM" "$FF"
+fence_case "a form feed after the closing ---, a later --- line, no modified key" 130 "$CFM" "$NOMOD$FF"
+fence_case "a no-break space after the closing ---, a later --- line, with modified" 130 "$CFM" "$NBSP"
+fence_case "a no-break space after the closing ---, a later --- line, no modified key" 130 "$CFM" "$NOMOD$NBSP"
 [ -z "$FB" ] || exit 1
-ok "post-ask.sh refuses a card with a carriage return anywhere (at and below the gate), a first line that is not ---, and a closing fence that is missing or has a trailing blank: exit 1, no comment, the board byte-identical, each cause named"
+ok "post-ask.sh refuses a card with a carriage return anywhere (at and below the gate), a first line that is not ---, and a closing fence that is missing or has anything after the --- (space, form feed, no-break space): exit 1, no comment, the board byte-identical, each cause named"
 FL="$T/FenceLF.lanework"; FU=$(gbd "$FL"); mkguide "$FL" 130; FC=$(ls "$FL"/*/"$FU"/index.md); printf '\nwaiting: a body line\n\n---\nmodified: another\n' >> "$FC"; cp "$FC" "$T/fence-card.md"
 rc=$(gl "$FL" "$FU" --for anyone); FQ=$(cat "$T/gate-out.txt")
 [ "$rc" = 0 ] && grep -q "^waiting: {for: anyone, since: [^,]*, comment: $FQ}\$" "$FC" && [ -f "$(dirname "$FC")/comments/$FQ/index.md" ] \
