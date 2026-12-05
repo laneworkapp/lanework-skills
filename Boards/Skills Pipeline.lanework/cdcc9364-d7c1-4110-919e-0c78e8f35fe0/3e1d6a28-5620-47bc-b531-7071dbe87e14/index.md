@@ -5,7 +5,8 @@ title: "Cut the skill text: delete what scripts enforce, pin a guide floor, spli
 order: 10240
 labels: [{text: "repo", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-05T12:35:31Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
-modified: {at: 2026-12-05T12:35:31Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
+waiting: {for: anyone, since: 2026-12-05T12:36:10Z, comment: 7cbd9e0c-036d-4f0c-8de0-aaf3f9cace49}
+modified: {at: 2026-12-05T12:36:10Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
 ---
 The skill text an agent loads is 33,000 words across nine skills (`work` 10,060, `lanework` 7,325). Cut it, by deleting rules before tightening wording. Owner agreed the approach in chat, 2026-12-05.
 
