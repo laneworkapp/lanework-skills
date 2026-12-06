@@ -39,13 +39,15 @@ Anything only you can decide is an ask on the card, even while you are chatting 
 
 ### Sweeps and triage
 
-A sweep is one bounded pass over the boards you name, or over the project's boards and the ones in `~/` if you name none. It skips Done, the trash, and lanes marked out of scope. It sorts what it finds: unanswered questions, questions left without a waiting mark or with malformed options, approved cards not yet started or with an unruled open call, stalled Active cards, Shaping cards to advance (see [Shaping](#shaping)), and what waits at your gates. The result is a triage report that links to each ask rather than restating it. If you only asked what is on the boards, the report is the whole answer.
+A sweep is one bounded pass over the boards you name, or over the project's boards and the ones in `~/` if you name none. It skips Done, the trash, and lanes marked out of scope. It sorts what it finds: unanswered questions, questions left without a waiting mark or with malformed options, approved cards not yet started or with an unruled open call, stalled Active cards, Shaping cards to advance and ones left part-way through the hand-off (see [Shaping](#shaping)), and what waits at your gates. The result is a triage report that links to each ask rather than restating it. If you only asked what is on the boards, the report is the whole answer.
 
 When you ask it to work the board, the sweep then farms work out. The main session claims each card with a lease first, and when the session is on a cheaper model it asks counsel before handing the card off. Starting a card is one step: it takes the lease, moves the card to Active and posts the start note together. The agent picks the cheapest model tier that fits (haiku for mechanical work, sonnet for routine, opus for hard calls), and reviews what comes back. Anything found but not worked is filed as a card.
 
 ### Shaping
 
 A card in Shaping that falls short of the board's proposal bar can be farmed to a shaper. The shaper checks the card's claims against the code, looks for other cards that overlap it, and writes the proposal into the card body. The board's instruction sheet decides the sections; if it names none, a default set applies, ending in one line that recommends building the card, folding it into another, or dropping it. The shaper settles what the repo's rules, counsel's record or the board already answer. It hands anything only you can decide back to the session, which asks you on the card. The shaper holds no lease, moves no card, posts no ask and writes no code. A session that shapes a card itself follows the same procedure.
+
+A session can end with the proposal written but the check, the asks or the move to Proposed not done. A sweep catches such a card, one at the proposal bar that no session holds, and resumes at the first step still owed: check, ask, record your answer in the body, or move. A card with an open ask is only reported. A card you commented on or sent back since the last hand-back or check is shaped again instead of moved on. Where the card's stamps cannot show that it has not been moved since then, the sweep reports it and leaves it where it is, which can happen to a card another session worked on and abandoned.
 
 ### Research
 

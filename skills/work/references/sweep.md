@@ -28,10 +28,28 @@ Per board, after the authority chain:
 | **Look-alike** | any lane: `lint-ask.sh --board` prints `look-alike`: no `ask` key, a body that reads like a question (a leading handle, or option lines) | report it (below the gate a key-less comment opening with a handle is an old-form ask, never reported); a board not yet migrated → offer `migrate/` |
 | **Active, stalled** | Active, its lease lapsed or none, no thread movement | resume, or report why stuck |
 | **Shaping to advance** | Shaping, below the board's proposal bar | farm: shape (`shaper.md`), in pick order (`lanework/references/reading.md` § Pick order) (label rule below); an open call → ask |
+| **Shaping, stranded** | Shaping, at the board's proposal bar, no live lease | resume at the first step still owed, only on a card the stamps show is unmoved (below) |
 | **At a human gate** | `gate` lanes (pipeline: Proposed, review) | report; move only as the `gate` key allows (`lanework/references/board-kinds.md`) |
 | **Holding** | Ideas (triage), Issues, Tasks | report; research or answer only (`lanework/references/board-kinds.md`) |
 | **Marked file** | any lane: an `index.md` starting with a UTF-8 byte-order mark (the validator fails it); `scripts/lint-stamps.sh <board>` lists it. Scripts read through it; only the heal writes it | heal, as `lanework/references/writes.md` § Healing runs it; a file the heal leaves: report it, file named; the owner saves it without the mark |
 | **Hygiene** | Done / Rejected overdue for archive | only on the owner's explicit ask |
+
+**Shaping, stranded**, in order:
+
+- Read the card's stamps and thread **before any write**: a lease write replaces `modified`.
+- `waiting` set → report. No move, no second ask.
+- **Back below the bar** → **Shaping to advance**. Counted from the newest hand-back or `CHECK` record, any of:
+  - a later owner comment that answers no ask;
+  - `modified` later and with no `by`, unless an answered ask's open-call line is still unfolded (the owner's answer, not a bounce);
+  - a later `**START:` (shaping began again, never handed back).
+- **Not shown unmoved** → report it (at the bar, not moved); no check, fold or move. Either:
+  - `modified` later than that record, with a `by` whose session is not the one on the newest hand-back record (`CHECK` records carry none);
+  - a lapsed `claimed` from a session with no record on the thread.
+- Else (`modified` not later, or later from that session: its renewals and fold; or the unfolded-answer case) → the first that fits, then on down the hand-off order (`shaper.md` § 5):
+  - newest `CHECK: change`, no later hand-back: a round left → shaper, then check; none → its open points as `counsel.md` § Check, Rounds says;
+  - hand-back not checked → check (`counsel.md` § Check; its no-check cases apply);
+  - open call with no ask → ask; answered and unfolded → fold (`writing.md` § Card bodies);
+  - nothing owed → move as the lane body says.
 
 **Shaping in a grouped lane** (Shaping lane `group: {by: label, kind: K}`, K not `priority`; guide § Frontmatter, lanes). Shaping only: filing and moves into other lanes are unchanged. The lane sections on K and a drop assigns it; a file write assigns nothing, so write it with `scripts/label-card.sh`:
 
