@@ -112,6 +112,7 @@ heal-board.py -h
 - A missing `by` is left alone, because it means the owner wrote the file.
 - `-h` prints the full rule list, including the cases each rule leaves alone.
 - Commit the heal on its own.
+- Symbolic links: a lane, card, comment, attachment or relation folder, an `index.md`, or an `attachments`, `comments` or `relations` folder that is a link (wherever it points) or resolves outside the board is never read or written, one `skip` line each, and the rest of the board heals. A repair that would drop a value on a card whose `comments` folder is a link is left as written, since no record can be posted. A board opened through a link heals as usual. A board-root `index.md` that is a link is never written, though its settings are still read.
 
 ## `lease.sh`
 
@@ -161,7 +162,7 @@ lease.sh list <board>
 | Behavior | Detail |
 |---|---|
 | Reads | The card's `index.md` and its comments; for the loss record, the git branch and `git status` of the directory where the lease was taken. |
-| Writes | The card's `claimed` and `modified` lines (the lease lasts 30 minutes); comments on the card (takeover notice, "Lease ignored", "Lease lost", "Lease released by force"); a small memory file under `$TMPDIR/lanework-lease/<session>/<board key>/<card-uuid>` (the board key is a hash of the board's resolved path), and a `<card-uuid>.lost` marker folder beside it once a loss record is posted. When a write has to cross volumes it briefly holds a `.lease-write.<card>.<pid>.lanework-tmp` file at the board root. `stake`, `check` and `renew` also start a detached background timer, unless one is already running, that renews the lease every 15 minutes while the Claude process is alive. `release` stops the timer. When it lands a write on a board the app has opened, `stake` and `release` also refresh the board's plugin signature (see `sign-board.py`); `renew`, `check` and the timer never do. |
+| Writes | The card's `claimed` and `modified` lines (the lease lasts 30 minutes); comments on the card (takeover notice, "Lease ignored", "Lease lost", "Lease released by force"); a small memory file under `$TMPDIR/lanework-lease/<session>/<board key>/<card-uuid>` (the board key is a hash of the board's resolved path), and a `<card-uuid>.lost` marker folder beside it once a loss record is posted. When a write has to cross volumes it briefly holds a `.lease-write.<card>.<pid>.lanework-tmp` file at the board root, removed on every failure path and on TERM, INT or HUP. `stake`, `check` and `renew` also start a detached background timer, unless one is already running, that renews the lease every 15 minutes while the Claude process is alive. `release` stops the timer. When it lands a write on a board the app has opened, `stake` and `release` also refresh the board's plugin signature (see `sign-board.py`); `renew`, `check` and the timer never do. |
 | Git | Reads only. It never writes to git. |
 | Output | As listed in the subcommand table. Refusals and errors go to stderr. |
 
@@ -181,6 +182,8 @@ lease.sh list <board>
 - A lease whose `until` cannot be read, or is more than 35 minutes ahead, counts as `voided`. `list` shows it as `voided`, and `stake` takes it over with a "Lease ignored" comment.
 - There is no lock shared with the app or other scripts, so the check-and-write narrows the race with another writer but cannot close it.
 - The lease is remembered per board folder path, so a renamed or moved board forgets it.
+- The timer counts its 15 minutes by the time it has waited, never from `until`, and reads the card once a minute.
+- `claimed` is written in the compact form; with a real session id, `by` runs past 120 characters, so the key is a three-line block.
 - Do not run it against a board you are not working.
 
 ## `lib.sh`

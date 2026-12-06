@@ -1,6 +1,6 @@
 #!/bin/bash
 # lease.sh: the card lease. Stake, renew, check and release a card's `claimed`, list the leases on a board, and the
-# background timer that renews them. The rules, the exit codes and the record wordings: references/writes.md § Lease.
+# background timer that renews them. The rules, the exit codes and the record wordings: references/lease.md.
 # usage: lease.sh stake   <board> <card-uuid> --model m [--name n]
 #        lease.sh renew   <board> <card-uuid> --model m [--name n]
 #        lease.sh check   <board> <card-uuid> --model m [--name n]     prints held | lost | never-held

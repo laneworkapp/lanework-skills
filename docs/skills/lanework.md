@@ -67,7 +67,9 @@ Boards in your repo, and nothing else. Writes are cards, comments, lane and boar
 | `skills/lanework/references/authority.md` | The order of guidance read before any write |
 | `skills/lanework/references/finding.md` | Where boards live, and the legacy folder offer |
 | `skills/lanework/references/reading.md` | Reading order and the one-pass read |
-| `skills/lanework/references/writes.md` | Write rules, the lease, repair and git |
+| `skills/lanework/references/writes.md` | Write rules: stamps, paths, labels, comments, citations, the signature and git |
+| `skills/lanework/references/lease.md` | The lease: how a session marks a card it is working |
+| `skills/lanework/references/healing.md` | Repairing a damaged board |
 | `skills/lanework/references/founding.md` | Founding a board |
 | `skills/lanework/references/board-kinds.md` | Default lane sets and who acts in each lane |
 | `skills/lanework/templates/label-kinds.md` | The label-kind catalog |

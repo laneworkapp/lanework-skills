@@ -8,7 +8,7 @@
 # and every one in Resolved moves to the bottom of Frontier (fresh order,
 # `modified` rewritten whole, `waiting` kept), one `unblocked <name>` line each (its citation; a card with none: the `T<n>` of a legacy `T<n>: ` title, else the title). Staged outside the board; each
 # card path is re-resolved just before landing. Prints `resolved <id> -> <lane> (order <n>)` first, then the `unblocked` lines, then the resolved card's link.
-# The lease (lanework/references/writes.md § Lease), after the refusals above and before anything is written: with
+# The lease (lanework/references/lease.md), after the refusals above and before anything is written: with
 # CLAUDE_CODE_SESSION_ID set (never --session), `lanework/scripts/lease.sh check`. Held: resolve, the write above
 # (it already dropped `claimed`), then `lease.sh release` once, which stops the timer. Lost: lease.sh posts the Lease lost
 # record; exit 1, nothing else written. Never held here, or no session id: a card with no lease (or a voided one) resolves

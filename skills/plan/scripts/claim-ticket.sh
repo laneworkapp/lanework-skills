@@ -1,7 +1,7 @@
 #!/bin/bash
 # claim-ticket.sh: claim a Frontier ticket for this session, before any work on it.
 # usage: claim-ticket.sh <board> <card-uuid> --model m [--name n] [--session s]
-# Stakes the card's lease (lanework/scripts/lease.sh stake, lanework/references/writes.md § Lease) while it is still in
+# Stakes the card's lease (lanework/scripts/lease.sh stake, lanework/references/lease.md) while it is still in
 # Frontier, then moves it to the bottom of Working (fresh order, `modified` rewritten whole, `claimed` carried as the stake
 # left it) and posts "**Claimed** by <name>[, session <s>]" (the `, session` part only with --session). The holder is CLAUDE_CODE_SESSION_ID, never --session (a stamp label).
 # Exit 2, nothing written: usage (a missing positional, flag or flag value, an unknown flag, an empty --name, no model (--model, else CLAUDE_MODEL)).

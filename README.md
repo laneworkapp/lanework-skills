@@ -34,14 +34,14 @@ Every script that writes to a board also leaves a small signature file in it, so
 
 | skill | files | `SKILL.md` words | words an agent reads |
 |---|---|---|---|
-| `lanework` | 10 | 382 | 6,297 |
-| `work` | 23 | 581 | 12,317 |
-| `watch` | 4 | 182 | 2,603 |
-| `discovery` | 14 | 526 | 3,075 |
-| `plan` | 9 | 467 | 2,926 |
+| `lanework` | 12 | 403 | 5,550 |
+| `work` | 23 | 581 | 12,305 |
+| `watch` | 4 | 182 | 2,591 |
+| `discovery` | 14 | 526 | 3,079 |
+| `plan` | 9 | 467 | 2,924 |
 | `merge` | 2 | 379 | 2,698 |
-| `migrate` | 2 | 526 | 1,897 |
-| `heal` | 2 | 311 | 905 |
+| `migrate` | 2 | 526 | 1,895 |
+| `heal` | 2 | 309 | 903 |
 | `import` | 2 | 406 | 880 |
 
 Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, and the templates it fills in. `tests/check-sizes.sh` checks every row against the files on each smoke run. Scripts, and the templates only a script reads (the lane sets and board bodies passed to `found-board.sh`), are left out: they never enter context.
@@ -50,36 +50,38 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 
 | file | words |
 |---|---|
-| `SKILL.md` | 382 |
+| `SKILL.md` | 403 |
 | `references/authority.md` | 129 |
 | `references/board-kinds.md` | 1,286 |
-| `references/finding.md` | 454 |
-| `references/format.md` | 143 |
-| `references/founding.md` | 467 |
-| `references/reading.md` | 314 |
-| `references/writes.md` | 2,792 |
+| `references/finding.md` | 452 |
+| `references/format.md` | 128 |
+| `references/founding.md` | 471 |
+| `references/healing.md` | 285 |
+| `references/lease.md` | 770 |
+| `references/reading.md` | 269 |
+| `references/writes.md` | 1,027 |
 | `templates/index.md` | 76 |
 | `templates/label-kinds.md` | 254 |
-| **total** | **6,297** |
+| **total** | **5,550** |
 
 #### `work`
 
 | file | words |
 |---|---|
 | `SKILL.md` | 581 |
-| `references/companions.md` | 267 |
+| `references/companions.md` | 265 |
 | `references/counsel.md` | 944 |
 | `references/evidence.md` | 419 |
-| `references/fixer.md` | 432 |
-| `references/lead.md` | 1,190 |
+| `references/fixer.md` | 430 |
+| `references/lead.md` | 1,188 |
 | `references/researcher.md` | 596 |
 | `references/reviewer.md` | 463 |
 | `references/shaper.md` | 413 |
-| `references/sweep.md` | 1,399 |
+| `references/sweep.md` | 1,395 |
 | `references/team.md` | 685 |
 | `references/tiers.md` | 145 |
 | `references/traps.md` | 445 |
-| `references/writing.md` | 2,118 |
+| `references/writing.md` | 2,116 |
 | `templates/ask.md` | 338 |
 | `templates/counsel-prompt.md` | 255 |
 | `templates/counsel-record.md` | 203 |
@@ -89,27 +91,27 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 | `templates/research-record.md` | 88 |
 | `templates/result-record.md` | 219 |
 | `templates/review-verdict.md` | 492 |
-| **total** | **12,317** |
+| **total** | **12,305** |
 
 #### `watch`
 
 | file | words |
 |---|---|
 | `SKILL.md` | 182 |
-| `references/arming.md` | 1,069 |
-| `references/events.md` | 688 |
-| `references/responding.md` | 664 |
-| **total** | **2,603** |
+| `references/arming.md` | 1,065 |
+| `references/events.md` | 686 |
+| `references/responding.md` | 658 |
+| **total** | **2,591** |
 
 #### `discovery`
 
 | file | words |
 |---|---|
 | `SKILL.md` | 526 |
-| `references/board.md` | 353 |
+| `references/board.md` | 355 |
 | `references/conduct.md` | 179 |
 | `references/corners.md` | 171 |
-| `references/records.md` | 573 |
+| `references/records.md` | 575 |
 | `references/rounds.md` | 394 |
 | `templates/fact-card.md` | 49 |
 | `templates/glossary.md` | 46 |
@@ -119,22 +121,22 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 | `templates/record.md` | 91 |
 | `templates/ruling.md` | 86 |
 | `templates/topic-card.md` | 66 |
-| **total** | **3,075** |
+| **total** | **3,079** |
 
 #### `plan`
 
 | file | words |
 |---|---|
 | `SKILL.md` | 467 |
-| `references/board.md` | 344 |
+| `references/board.md` | 346 |
 | `references/map.md` | 316 |
 | `references/sessions.md` | 427 |
-| `references/tickets.md` | 649 |
+| `references/tickets.md` | 645 |
 | `templates/lanes.md` | 421 |
 | `templates/map-card.md` | 101 |
 | `templates/resolution.md` | 144 |
 | `templates/ticket-card.md` | 57 |
-| **total** | **2,926** |
+| **total** | **2,924** |
 
 #### `merge`
 
@@ -149,16 +151,16 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 | file | words |
 |---|---|
 | `SKILL.md` | 526 |
-| `references/rules.md` | 1,371 |
-| **total** | **1,897** |
+| `references/rules.md` | 1,369 |
+| **total** | **1,895** |
 
 #### `heal`
 
 | file | words |
 |---|---|
-| `SKILL.md` | 311 |
+| `SKILL.md` | 309 |
 | `references/descriptors.md` | 594 |
-| **total** | **905** |
+| **total** | **903** |
 
 #### `import`
 

@@ -9,7 +9,7 @@
 # check, not a lock: posters started together can still collide), the comment fails lint-ask.sh (a malformed key or a question's
 # prose), or, with no --ask, the body is a look-alike (lint-ask.sh: a leading handle, or option lines that read as a question).
 # Exit 2, nothing written: no model (--model, else CLAUDE_MODEL), bad flag or --ahead, no card or several with that uuid.
-# The lease (lanework/references/writes.md § Lease), after every refusal above, just before the `mv`: with CLAUDE_CODE_SESSION_ID
+# The lease (lanework/references/lease.md), after every refusal above, just before the `mv`: with CLAUDE_CODE_SESSION_ID
 # set (never --session: that is a free stamp label), `lanework/scripts/lease.sh check`. Held (a lapsed own lease renewed) or
 # never held: write. Lost: lease.sh posts the Lease lost record itself; nothing else lands, the reason on stderr, exit 3. No
 # session id, or no lanework/scripts/lease.sh beside work (one note on stderr): no check, write as today. Another check

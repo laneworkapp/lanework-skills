@@ -6,7 +6,7 @@
 # every exit; a SIGKILL leaves it), so a pipe or /dev/stdin lands whole. The working lane: the first of lib.sh WORKING_LANES the board has (Active).
 # The source lane: on a board with an Approved lane, the card must be in Approved, or already in the working lane (a re-start); a
 # board with no Approved lane: any lane, unchecked (a board that renames its queue loses this gate). Steps, each by the existing
-# script: lanework/scripts/lease.sh stake (lanework/references/writes.md § Lease); move-card.sh into the working lane (none on a
+# script: lanework/scripts/lease.sh stake (lanework/references/lease.md); move-card.sh into the working lane (none on a
 # re-start); then post-comment.sh --body F, after the move, as plan/scripts/claim-ticket.sh posts its record. The holder is
 # CLAUDE_CODE_SESSION_ID, never --session (a stamp label). Prints "started <id8> in <lane>" and the card's lanework:// link; a
 # takeover's `prior:` line first.

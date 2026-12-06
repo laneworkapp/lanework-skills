@@ -17,7 +17,7 @@
 # a triple brace after the restamp, the comment refused, the validator failing on the card as read. Exit 1 after the `mv`: the validator failed on
 # the card, or printed a DEPRECATED line the move introduced (lib.sh deprecated_new). A DEPRECATED line the card already carried before the move is
 # left as written: one note on stderr naming lanework/scripts/heal-board.py, exit 0.
-# The lease (lanework/references/writes.md § Lease), after the refusals above and before anything is
+# The lease (lanework/references/lease.md), after the refusals above and before anything is
 # written: with CLAUDE_CODE_SESSION_ID set (never --session), `lanework/scripts/lease.sh check`. Held or
 # never held: move. Never held and the lane a working lane (lanework/scripts/lib.sh WORKING_LANES: Active, Working): one note on
 # stderr, once the card is in, that it went in unstaked; the move as ever (same exit, same stdout): start a card with start-card.sh. Lost: lease.sh posts the Lease lost record; nothing moved, no --comment, exit 3

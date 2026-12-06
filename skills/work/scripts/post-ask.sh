@@ -19,7 +19,7 @@
 # line that starts with `---`) is missing or not exactly `---`, the key refused (reason codes on stdout) or the comment failing lint-ask.sh,
 # the newest comment over 30 s ahead of the clock, post-comment.sh refused. Exit 3, nothing
 # written but the Lease lost record: post-comment.sh found this session's lease on the card lost
-# (lanework/references/writes.md § Lease); `waiting` untouched. Exit 1 after the ask landed: the card
+# (lanework/references/lease.md); `waiting` untouched. Exit 1 after the ask landed: the card
 # could not be restamped, the restamp program included failing (set `waiting` by hand).
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lib.sh"

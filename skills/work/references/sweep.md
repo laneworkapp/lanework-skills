@@ -31,7 +31,7 @@ Per board, after the authority chain:
 | **Shaping, stranded** | Shaping, at the board's proposal bar, no live lease | resume at the first step still owed, only on a card the stamps show is unmoved (below) |
 | **At a human gate** | `gate` lanes (pipeline: Proposed, review) | report; move only as the `gate` key allows (`lanework/references/board-kinds.md`) |
 | **Holding** | Ideas (triage), Issues, Tasks | report; research or answer only (`lanework/references/board-kinds.md`) |
-| **Marked file** | any lane: an `index.md` starting with a UTF-8 byte-order mark (the validator fails it); `scripts/lint-stamps.sh <board>` lists it. Scripts read through it; only the heal writes it | heal, as `lanework/references/writes.md` § Healing runs it; a file the heal leaves: report it, file named; the owner saves it without the mark |
+| **Marked file** | any lane: an `index.md` starting with a UTF-8 byte-order mark (the validator fails it); `scripts/lint-stamps.sh <board>` lists it. Scripts read through it; only the heal writes it | heal, as `lanework/references/healing.md` runs it; a file the heal leaves: report it, file named; the owner saves it without the mark |
 | **Hygiene** | Done / Rejected overdue for archive | only on the owner's explicit ask |
 
 **Shaping, stranded**, in order:
@@ -68,7 +68,7 @@ Always before, or alongside, farming. Per board: what waits on the human (gates,
 ## 4. Farm
 
 - Execution leaves the main session. Synthesis, review of agent output, and every judgment-call board write stay.
-- The farming session stakes each card before farming it (`lanework/scripts/lease.sh`, rules in `lanework/references/writes.md` § Lease), and releases it in the card's closing write. The subagent never stakes.
+- The farming session stakes each card before farming it (`lanework/scripts/lease.sh`, rules in `lanework/references/lease.md`), and releases it in the card's closing write. The subagent never stakes.
 - Session below the top tier → counsel before each hand-off (`counsel.md`).
 - Tier: `tiers.md`. Prompt: `templates/farmed-prompt.md`; shaping adds `shaper.md`.
 - Workflow-scale orchestration needs the user's explicit opt-in. A handful of Agent-tool subagents doesn't. Enough parallel work for a workflow → say so and ask.

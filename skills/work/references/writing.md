@@ -139,7 +139,7 @@ The owner's standing exception to the in-board guide, on trial (card "Let an age
 
 ## START
 
-The record a session posts when it starts working a card, after staking it. It says what. Who and until when = the lease (`lanework/references/writes.md` § Lease).
+The record a session posts when it starts working a card, after staking it. It says what. Who and until when = the lease (`lanework/references/lease.md`).
 
 ```markdown
 **START: <the plan in one line>**

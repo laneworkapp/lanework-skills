@@ -9,14 +9,14 @@ Answers a question, picks an option (a button click arrives as `<label>: <option
 - Fold the ruling into the body (`writing.md` § Card bodies), restamping `modified` whole.
 - Last open call ruled → apply the card's lane exit (board and lane bodies) in the same pass.
 - Reply with a three-line record, `in-reply-to` the owner's comment: what was recorded, the card's state now, who acts next. No handle.
-- A reply, a ruling fold and a lane exit stake nothing: a write to a card this session does not hold is not blocked (`lanework/references/writes.md` § Lease).
+- A reply, a ruling fold and a lane exit stake nothing: a write to a card this session does not hold is not blocked (`lanework/references/lease.md`).
 
 ## A move into an agent lane
 
-An owner's move (`events.md` item 5), or a card waiting at arming (`arming.md`), in an `agent` row of `lanework/references/board-kinds.md` = work order, if it holds no lease (none, or voided by the clock guard: `work/references/companions.md`). A lapsed lease is `stale`, no arm; an owner's move of such a card is the owner asking, and the stake takes it over (`lanework/references/writes.md` § Lease). No comment to answer:
+An owner's move (`events.md` item 5), or a card waiting at arming (`arming.md`), in an `agent` row of `lanework/references/board-kinds.md` = work order, if it holds no lease (none, or voided by the clock guard: `lanework/references/lease.md`). A lapsed lease is `stale`, no arm; an owner's move of such a card is the owner asking, and the stake takes it over (`lanework/references/lease.md`). No comment to answer:
 
 1. Read the card whole; act per the lane body (`work/SKILL.md`). Session below the top tier → counsel before the stake (`work/references/counsel.md`). Not this card's work (any other lane, `waiting`, lane body out of scope, Approved but not first in pick order, `lanework/references/reading.md` § Pick order) → no work order, report. No stake.
-2. **Stake** only the card to work, immediately before the first write or hand-off. A card to build (Approved, or already in Active) → start it in one call, `work/references/lead.md` § Dispatch (`work/scripts/start-card.sh`). Any other agent lane: `lanework/scripts/lease.sh stake <board> <card-uuid> --model m`. Rules, exit codes and the two-minute takeover wait: `lanework/references/writes.md` § Lease. Refused (exit 1) → no work: one report line, "held by another session".
+2. **Stake** only the card to work, immediately before the first write or hand-off. A card to build (Approved, or already in Active) → start it in one call, `work/references/lead.md` § Dispatch (`work/scripts/start-card.sh`). Any other agent lane: `lanework/scripts/lease.sh stake <board> <card-uuid> --model m`. Rules, exit codes and the two-minute takeover wait: `lanework/references/lease.md`. Refused (exit 1) → no work: one report line, "held by another session".
 3. A card staked and then not worked (a later refusal, a change of plan) → `lanework/scripts/lease.sh release` at once.
 4. Substantial work → § Action-calling below.
 5. **Release** when the card is handed to a gate or done, in the closing write, before the closing commit (`work/references/lead.md` § Dispatch: `--release`, else `lanework/scripts/lease.sh release`), so the release rides in that commit.

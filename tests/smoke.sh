@@ -5254,7 +5254,7 @@ ok "watch events: a move receipt is a record and moved.by names the mover"
 WR="$SK/watch/references/responding.md"; WS="$SK/watch/SKILL.md"
 { grep -q '`held`' "$SK/watch/references/arming.md" && grep -q 'no lease (none' "$SK/watch/references/arming.md" \
   && ! { grep -rhw 'START' "$SK/watch" | grep -qv 'no claim\|not a claim'; } && ! grep -rq 'STALE_MINUTES' "$SK/watch" \
-  && grep -q 'writes.md` § Lease' "$SK/watch/references/arming.md" && grep -q 'writes.md` § Lease' "$WR" \
+  && grep -q 'lanework/references/lease.md`' "$SK/watch/references/arming.md" && grep -q 'lanework/references/lease.md`' "$WR" \
   && grep -q 'lease.sh stake' "$WR" && grep -q 'held by another session' "$WR" && grep -q 'lease.sh release' "$WR" && grep -q 'never to stake' "$WR" && grep -q 'farmed-prompt.md' "$WR" \
   && grep -q 'stake, then act' "$EV" && grep -q 'lease write' <(sed -n '/^6\. /,/^7\. /p' "$EV") \
   && grep -q 'held cards, lapsed leases' "$WS" && ! grep -rqE '35 min|30 min' "$SK/watch/references"; } || { echo "watch prose: a START still reads as a claim, the lease rules are restated or not linked, the work order does not stake first, release at a gate or say a subagent never stakes, or events item 6 / SKILL.md lack the lease"; exit 1; }

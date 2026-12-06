@@ -293,6 +293,8 @@ skills/lanework/references/board-kinds.md                 arm_pass by_read found
 skills/lanework/references/finding.md                     founding label_kinds lane_actors merge signature usage_guard watch
 skills/lanework/references/format.md                      founding label_kinds lane_actors merge signature usage_guard watch
 skills/lanework/references/founding.md                    founding label_kinds lane_actors merge signature usage_guard watch
+skills/lanework/references/healing.md                     founding label_kinds lane_actors merge signature usage_guard watch
+skills/lanework/references/lease.md                       founding label_kinds lane_actors merge signature usage_guard watch
 skills/lanework/references/reading.md                     founding label_kinds lane_actors merge signature usage_guard watch
 skills/lanework/references/writes.md                      founding label_kinds lane_actors merge signature usage_guard watch
 skills/lanework/scripts/found-board.sh                    arm_pass board_writes braces by_read cite_as compact_form discovery filing_defaults founding guide_floor headers heal_board heal_descriptors label_kinds lane_actors lease lint_ask lint_leases lint_stamps lint_symlinks lint_waiting merge migrate plan post_comment signature start_card usage_guard watch

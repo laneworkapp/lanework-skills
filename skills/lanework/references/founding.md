@@ -24,9 +24,7 @@ Keys and value shapes (board, lane, `config`, `icon`, `group`, `filter`): the gu
 
 ## Don't write
 
-The app heals these in on every open. Never write them, never copy them from another board (a copied `.schema/` carries a wrong version marker; a copied board duplicates the `id`):
-
-`CLAUDE.md`, `AGENTS.md`, `.schema/`, `.gitignore` (your own exclusions go above the board folder), `.log/`, `.trash/`.
+The app-owned files (`format.md`), and `.trash/`: the app heals them in on every open. Never write them, never copy them from another board: a copied `.schema/` carries a wrong version marker; a copied board duplicates the `id`. Your own git exclusions go in a `.gitignore` above the board folder.
 
 ## Validate
 
