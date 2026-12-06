@@ -1,0 +1,90 @@
+smoke: pid 29337, scratch <tmp>
+smoke: section merge
+ok 1 - merge case: every row resolves with no prompt, as a merge
+ok 2 - merge case: every row resolves with no prompt, as a rebase
+ok 3 - merge case: every row resolves with no prompt, as a nodriver
+ok 4 - merge case: git finishes a lossless merge alone, stops on a loss, and a comment left by a move is re-homed
+ok 5 - merge case: a rebase with a later move leaves no orphaned folder
+ok 6 - merge case: uncommitted edits in a conflicted card are carried as ours, never erased
+ok 7 - merge case: bytes the app wrote (tests/fixtures/app-writes) collide with scripted edits and resolve with no prompt
+ok 8 - merge case: a card kept against a whole-card delete keeps the survivor's whole tree, both ways, a bare move included
+ok 9 - merge case: a comment, attachment or relation added against a whole-card delete brings the whole card back, after a merge, a rebase or a stop elsewhere; one whose lane is gone lands in the trash, restamped
+ok 10 - merge case: a card changed in a lane the other side removed outright lands whole in the trash, restamped and saying why, or in its other live lane, as a merge and as a rebase; no lane folder without an index.md is left
+FAIL Acme Pipeline.lanework/.trash/a52c4db1-f2ab-4d84-b9e9-17aa79aed65e, Acme Pipeline.lanework/6022abe7-51f9-4d86-baeb-ebeea7a891a0/a52c4db1-f2ab-4d84-b9e9-17aa79aed65e: duplicate-identity at #/ (instance a52c4db1-f2ab-4d84-b9e9-17aa79aed65e) — 2 folders on this board claim the identity a52c4db1-f2ab-4d84-b9e9-17aa79aed65e
+FAIL Acme Pipeline.lanework/537025d3-615e-46e5-b007-c36371456d0e/acb4cf68-7648-4109-a4e3-d9c89d964093, Acme Pipeline.lanework/6022abe7-51f9-4d86-baeb-ebeea7a891a0/acb4cf68-7648-4109-a4e3-d9c89d964093: duplicate-identity at #/ (instance acb4cf68-7648-4109-a4e3-d9c89d964093) — 2 folders on this board claim the identity acb4cf68-7648-4109-a4e3-d9c89d964093
+FAIL Acme Pipeline.lanework/537025d3-615e-46e5-b007-c36371456d0e/ad8057c8-8c08-48c6-88bf-62b8b2cbd1a8, Acme Pipeline.lanework/6022abe7-51f9-4d86-baeb-ebeea7a891a0/ad8057c8-8c08-48c6-88bf-62b8b2cbd1a8: duplicate-identity at #/ (instance ad8057c8-8c08-48c6-88bf-62b8b2cbd1a8) — 2 folders on this board claim the identity ad8057c8-8c08-48c6-88bf-62b8b2cbd1a8
+
+schema      /private<tmp> Pipeline.lanework/.schema (lenient)
+boards      1
+documents   48  —  board 1, lane 6, card 24, comment 13, attachment 1, config 0, relation 3
+skipped     strays 0, index-less identity folders 5, symlinks 0, retired flat attachments 0
+warnings    0
+deprecated  0
+failures    3 over 3 of 48 documents
+FAIL Acme Pipeline.lanework/.trash/a52c4db1-f2ab-4d84-b9e9-17aa79aed65e, Acme Pipeline.lanework/6022abe7-51f9-4d86-baeb-ebeea7a891a0/a52c4db1-f2ab-4d84-b9e9-17aa79aed65e: duplicate-identity at #/ (instance a52c4db1-f2ab-4d84-b9e9-17aa79aed65e) — 2 folders on this board claim the identity a52c4db1-f2ab-4d84-b9e9-17aa79aed65e
+FAIL Acme Pipeline.lanework/537025d3-615e-46e5-b007-c36371456d0e/acb4cf68-7648-4109-a4e3-d9c89d964093, Acme Pipeline.lanework/6022abe7-51f9-4d86-baeb-ebeea7a891a0/acb4cf68-7648-4109-a4e3-d9c89d964093: duplicate-identity at #/ (instance acb4cf68-7648-4109-a4e3-d9c89d964093) — 2 folders on this board claim the identity acb4cf68-7648-4109-a4e3-d9c89d964093
+FAIL Acme Pipeline.lanework/537025d3-615e-46e5-b007-c36371456d0e/ad8057c8-8c08-48c6-88bf-62b8b2cbd1a8, Acme Pipeline.lanework/6022abe7-51f9-4d86-baeb-ebeea7a891a0/ad8057c8-8c08-48c6-88bf-62b8b2cbd1a8: duplicate-identity at #/ (instance ad8057c8-8c08-48c6-88bf-62b8b2cbd1a8) — 2 folders on this board claim the identity ad8057c8-8c08-48c6-88bf-62b8b2cbd1a8
+
+schema      /private<tmp> Pipeline.lanework/.schema (lenient)
+boards      1
+documents   48  —  board 1, lane 6, card 24, comment 13, attachment 1, config 0, relation 3
+skipped     strays 0, index-less identity folders 5, symlinks 0, retired flat attachments 0
+warnings    0
+deprecated  0
+failures    3 over 3 of 48 documents
+ok 11 - merge case: a card git finished into a lane the other side deleted (added, moved in, moved in and edited) goes back to its earlier live lane or into the trash, restamped; a lane trashed whole takes its new card; the deleted lane's folder goes, unless an untracked file keeps it, which the report names; a hand-made file where the pass writes is kept beside; a second run changes nothing; as a merge, a stopped merge, a rebase and a cherry-pick
+ok 12 - merge case: a plain file or a symlink, live or dead, where the pass needs a folder (.trash/<card>/comments, .trash/<card>, .trash, <lane>/<card>/attachments, in a restore's way, in a stopped merge) is kept as it was, never written through, and named with its card and its board-relative path; no Errno, no traceback, no git error; the card stays whole, or placed with only the named files left; a stopped merge resolves the other cards and doesn't say to commit, nor, rerun with only blocked cards left, that nothing was lost; a second run changes nothing; a repo under a symlinked parent merges as through its real path
+ok 13 - merge case: a zone-less or loosely written stamp reads as UTC and never aborts the pass
+ok 14 - merge case: a pass interrupted at its first write loses no uncommitted edit, and a rerun finishes
+ok 15 - merge case: retired keys already on both sides (an untouched card, a both-sides-edited one, one moved, one moved by hand, as a rebase) and a union of kindless labels leave the board validating, noted and signed, exit 0; a DEPRECATED line on neither side, or more copies than both sides hold, still fails it; a side that cannot be read is named on stderr
+ok 16 - merge case: reactions changed on both sides (both add; one removes while the other adds; both add beside two identical no-emoji entries) merge 3-way: every reaction neither side removed is kept, both no-emoji copies too, git finishes alone
+ok 17 - lanework-merge.py: driver with fewer than 4 paths, resolve with --model last, and resolve or install on a non-repo exit 2 with no traceback
+ok 18 - merge-board.sh: no argument, an unknown argument and --model with no value exit 2; a path that is not a repo stays exit 1
+ok 19 - watch-boards.sh: with no fswatch on PATH it prints 'needs fswatch' and exits 2 before the first snapshot
+ok 20 - lanework-merge.py reads a marked base or theirs through the mark, never merges over a marked ours (driver: exit 1, ours kept; pass: left unmerged, the mark named), C and UTF-8
+FAIL labels, comment after a blank: got [{'text': 'a', '# why kind': {'type': 'text'}}, {'text': 'b'}, {'text': 'c'}], want [{'text': 'a', 'kind': {'type': 'text'}}, {'text': 'b'}, {'text': 'c'}]
+FAIL labels, comment straight after a comma: got [{'text': 'a', '# why kind': {'type': 'text'}}, {'text': 'b'}, {'text': 'c'}], want [{'text': 'a', 'kind': {'type': 'text'}}, {'text': 'b'}, {'text': 'c'}]
+FAIL labels, comment straight after a brace: got [{'# why text': 'a', 'kind': {'type': 'text'}}, {'text': 'b'}, {'text': 'c'}], want [{'text': 'a', 'kind': {'type': 'text'}}, {'text': 'b'}, {'text': 'c'}]
+FAIL labels, comment straight after a bracket: got [{'text': 'a', 'kind': {'type': 'text'}}, {'text': 'c'}], want [{'text': 'a', 'kind': {'type': 'text'}}, {'text': 'b'}, {'text': 'c'}]
+FAIL labels, comment holding a brace and a comma: got [{'text': 'a', 'kind': {'type': 'text'}}, {'text': 'c'}], want [{'text': 'a', 'kind': {'type': 'text'}}, {'text': 'b'}, {'text': 'c'}]
+FAIL config, comment after a blank: got {'labels': [{'type': 'prio', '# the scale single': True}, {'type': 'b'}, {'type': 'c'}]}, want {'labels': [{'type': 'prio', 'single': True}, {'type': 'b'}, {'type': 'c'}]}
+FAIL board_singles, comment after a blank: got ['priority'], want ['prio', 'priority']
+FAIL config, comment straight after a comma: got {'labels': [{'type': 'prio', '# the scale single': True}, {'type': 'b'}, {'type': 'c'}]}, want {'labels': [{'type': 'prio', 'single': True}, {'type': 'b'}, {'type': 'c'}]}
+FAIL board_singles, comment straight after a comma: got ['priority'], want ['prio', 'priority']
+FAIL reactions, comment in an entry: got [{'emoji': 'x', '# c by': {'name': 'a'}}, {'emoji': 'y'}, {'emoji': 'z'}], want [{'emoji': 'x', 'by': {'name': 'a'}}, {'emoji': 'y'}, {'emoji': 'z'}]
+FAIL labels: # why, both sides add: got 'no key', want [{'text': 'a'}, {'text': 'b'}, {'text': 'c'}]
+FAIL labels: # why on one side only: got [{'text': 'c'}], want [{'text': 'a'}, {'text': 'b'}, {'text': 'c'}]
+FAIL config: # why over labels: # why: got 'no key', want {'labels': [{'type': 'a'}, {'type': 'b'}, {'type': 'c'}]}
+FAIL - # why over a mapping entry: got ['# why'], want [{'text': 'a', 'kind': {'type': 'text'}}, {'text': 'b'}]
+FAIL a dash holding only a comment, siblings stay: got ['# why', {'text': 'a'}, {'text': 'b'}], want [None, {'text': 'a'}, {'text': 'b'}]
+FAIL a dash holding only a comment, at its key's indent: got ['# why', {'text': 'a'}], want [None, {'text': 'a'}]
+FAIL a dash holding only a comment, last: got [{'text': 'a'}, '# why'], want [{'text': 'a'}, None]
+FAIL a bare dash at its key's indent under config: got 'ValueError: bad line: -', want {'labels': [None, {'type': 'a'}], 'other': 1}
+FAIL - # {text: old}, both sides add: real entries only: got [{'# {text': 'old}'}, {'text': 'a'}, {'text': 'b'}, {'text': 'c'}], want [{'text': 'a'}, {'text': 'b'}, {'text': 'c'}]
+FAIL a comment's reactions with a commented-out item: got [{'# {emoji': 'w}'}, {'emoji': 'x'}, {'emoji': 'y'}, None], want [{'emoji': 'x'}, {'emoji': 'y'}]
+FAIL config.labels and its values with commented-out items: got {'labels': [{'# {type': 'old}'}, {'type': 'a', 'values': [{'# {text': 'old}'}, {'text': 'one'}, {'text': 'two'}, {'text': 'three'}]}, {'type': 'b'}, {'type': 'c'}]}, want {'labels': [{'type': 'a', 'values': [{'text': 'one'}, {'text': 'two'}, {'text': 'three'}]}, {'type': 'b'}, {'type': 'c'}]}
+FAIL type: "skill" # c: got {'type': 'skill" # '}, want {'type': 'skill'}
+FAIL title: "abc" # note: got 'abc" # not', want 'abc'
+FAIL title: 'abc' # note: got "abc' # not", want 'abc'
+FAIL the loss line quotes the title without its comment: got 'Title: kept "z"; the other side\'s was "abc" # not".', want 'Title: kept "z"; the other side\'s was "abc".'
+FAIL double-quoted scalar, a continuation line starting with #: got '', want 'p # q'
+FAIL single-quoted scalar, a continuation line starting with #: got '', want 'p # q'
+FAIL unreadable: {a: 1 # why / b: 2}: got "read as [{'a': 1}]", want 'unreadable'
+FAIL unreadable labels keeps the later side's lines: {a: 1 # why / b: 2}: got False, want True
+FAIL unreadable reactions keeps the later side's lines: {a: 1 # why / b: 2}: got False, want True
+FAIL unreadable config keeps the later side's lines: {a: 1 # why / b: 2}: got False, want True
+FAIL unreadable: {color: #ff0000, / b: 1}: got "read as [{'color': '#ff0000', 'b': 1}]", want 'unreadable'
+FAIL unreadable labels keeps the later side's lines: {color: #ff0000, / b: 1}: got False, want True
+FAIL unreadable reactions keeps the later side's lines: {color: #ff0000, / b: 1}: got False, want True
+FAIL unreadable config keeps the later side's lines: {color: #ff0000, / b: 1}: got False, want True
+FAIL unreadable: {a: b: c}: got "read as [{'a': 'b: c'}]", want 'unreadable'
+FAIL unreadable labels keeps the later side's lines: {a: b: c}: got False, want True
+FAIL unreadable reactions keeps the later side's lines: {a: b: c}: got False, want True
+FAIL unreadable config keeps the later side's lines: {a: b: c}: got False, want True
+FAIL unreadable: {glyph: star, # why tint: x}: got "read as [{'glyph': 'star', '# why tint': 'x'}]", want 'unreadable'
+FAIL unreadable labels keeps the later side's lines: {glyph: star, # why tint: x}: got False, want True
+FAIL unreadable reactions keeps the later side's lines: {glyph: star, # why tint: x}: got False, want True
+FAIL unreadable config keeps the later side's lines: {glyph: star, # why tint: x}: got False, want True
+lanework-merge.py and comments in a value: 43 cases failed
+smoke: failed in section merge
+exit 1

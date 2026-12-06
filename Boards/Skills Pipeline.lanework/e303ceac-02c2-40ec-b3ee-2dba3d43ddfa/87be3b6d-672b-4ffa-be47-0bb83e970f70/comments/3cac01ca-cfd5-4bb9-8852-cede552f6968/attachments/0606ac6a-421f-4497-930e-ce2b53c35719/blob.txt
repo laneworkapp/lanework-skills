@@ -1,0 +1,121 @@
+smoke: pid 73393, scratch <tmp>
+smoke: section board_writes
+ok 1 - file-card.sh into an empty lane: order 1024 within 10 s with stdin held open, caller's by on created and modified from the clock, no temp file beside it, no other file changed; the next lands at max + 1024
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+ok 2 - file-card.sh unions the lane's card-defaults (a single kind's lowest rank kept, a free label stamped as text), in the compact form; heal finds nothing
+ok 3 - file-card.sh: a missing lane and a malformed card-defaults exit 1, no --body and no --model exit 2, a body with frontmatter exits 1; nothing written
+ok 4 - file-card.sh: an unreadable --body exits 2 (as in the other scripts that read one), nothing written
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+ok 5 - label-card.sh: a card with no labels gets one stamped label on one compact line, modified from the clock with the caller's by, no other file changed, validates, heal finds nothing
+label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+ok 6 - label-card.sh: a second label makes the block form (past 120 characters, measured: key line and one line per entry) with the first entry byte for byte; a kinded label is stamped from the board; heal finds nothing
+ok 7 - label-card.sh: a different value of a single kind the card holds exits 1; the same labels, case aside, are a no-op (exit 0); nothing written either way
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+ok 8 - label-card.sh: an undefined kind, a value a closed kind does not list and a path that is not a card exit 1, no label and no model exit 2; nothing written
+ok 9 - label-card.sh refuses an index.md under attachments/ at the board or lane level and under a dot folder (exit 1, nothing written), while a real card on the same board is labelled
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+ok 10 - file-card.sh --label: the labels, then the lane's default, on one compact line; heal finds nothing; two values of one single kind exit 1
+ok 11 - label-card.sh re-stamps the card's list: the stale bug and Bug fold into one Bug at the definition's rank 1 with its ladybug icon and kind (own colour kept), then the new label; block waiting byte for byte; the board validates
+ok 12 - label-card.sh: a label already on the card is a no-op (exit 0, byte-identical), and a no-op re-stamps nothing, even on stale entries
+ok 13 - label-card.sh keeps an entry with no kind as written, at the tail: its DEPRECATED line moves from labels/0 to labels/2 and is still the card's own (exit 0, the note)
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+ok 14 - label-card.sh leaves a block icon it did not touch as written; labels on one compact line
+ok 15 - label-card.sh validates the staged card with the board's validator: a valid result lands (no 'not validated' note), an invalid one exits 1 and writes nothing
+ok 16 - label-card.sh: a card changed between the read and the rename is not overwritten: exit 1, the other writer's edit kept, no label added
+ok 17 - move-card.sh from Approved (by prefix) and from Issues: order max + 1024 (1024 into an empty lane), --top half the lowest, modified rewritten whole with the caller's by and the clock; nothing else changed; validates, lint-stamps clean
+ok 18 - move-card.sh: no match, two prefix matches, an uppercase, empty or glob prefix exit 2; a missing lane or its own lane exit 1; --top with --bottom, --order with either or with no number, and no model exit 2; nothing written
+ok 19 - move-card.sh: an owner-filed card (no by) comes out stamped by the caller, created untouched; waiting kept byte for byte, --clear-waiting refused (exit 2, nothing written); --comment posts with the same by; validates, lint-stamps clean
+ok 20 - move-card.sh in a git repo: the move is on disk only, nothing staged, nothing committed
+ok 21 - post-ask.sh: the ask lands after a record stamped a second ahead, waiting.comment is its uuid and since its created.at, modified restamped by the caller; --for anyone and --for kim both lint clean
+ok 22 - post-ask.sh: a body failing lint-ask (for a person, and for anyone), --for not on line 1, a prefix uuid exit 1; no --for and no model exit 2; nothing written, waiting unset
+ok 23 - post-ask.sh at the gate refuses, before writing anything, every reject case it can be fed, with the spec's reason code: one option, a label with a digit first, padding, 25 characters, a non-ASCII first letter, empty, a duplicate ignoring case (Recap included), no text, an empty, blank or two-line text; and anyone beside a handle, an @ or a comma in --for (exit 2)
+ok 24 - post-ask.sh at the gate: option text with a colon, a hash, quotes, a backslash and a leading @, and a quoted Yes label, written as the key: the app's validator (v6+) passes the comment
+ok 25 - post-ask.sh at the gate writes the ask key (awkward text double-quoted, a Yes label quoted, Recap last), a prose body, and waiting for anyone; several --for give a list in both; the comment lints clean and the board validates
+ok 26 - post-ask.sh below the gate writes the old form from the same flags: @anyone leading line 1, an Options: line, the options and Recap after it, no key; one option is still refused
+ok 27 - move-card.sh and label-card.sh refuse a card that starts with a byte-order mark, naming the mark, nothing written (C and UTF-8; no traceback); unmarked, both land
+ok 28 - move-card.sh and label-card.sh on a card carrying author, iconColor, a bare icon and a kindless label entry: exit 0, one note naming heal-board.py, the move and the label landed, every retired key byte for byte
+ok 29 - move-card.sh exits 1 with the card left in its lane, and label-card.sh exits 1 with it unchanged, for a card that fails the validator as read; the board is byte-identical
+ok 30 - a write that introduces a DEPRECATED line still exits 1 from label-card.sh (nothing written) and move-card.sh, the new line shown (stand-in validator, after-run only)
+ok 31 - move-card.sh and label-card.sh on a retired-key card with stderr closed: exit 0, the new path on stdout, the move and the label landed (the note never changes the exit)
+ok 32 - move-card.sh and label-card.sh with stderr a pipe with no reader (retired-key, no-validator and no-lease.sh notes) or closed (no-validator, no-lease.sh): stdout the path alone, exit 0, the write landed
+ok 33 - move-card.sh and label-card.sh with stderr open: the no-validator and no-lease.sh notes on stderr, text unchanged
+ok 34 - label-card.sh keeps every comment of a labels list (the key line's on that line, the rest in order under it, a block however short; quoted # text untouched): the board validates, heal finds nothing
+ok 35 - label-card.sh refuses an add matching only an entry the app cannot read (kindless, bare string, string kind, value:), the whole call, naming it and heal-board.py; a readable match, a lane default and the healed card stay silent no-ops
+label-card.sh on cards it cannot read or write (15 run):
+hash in a flow list: want exit 1, the card as before and one line 'unreadable card:  ... flow mapping: expected'; got 1:
+  File "<worktree>/skills/lanework/scripts/heal-board.py", line 248, in mapping
+    raise ParseError("flow mapping: expected ',' or '}'")
+heal_board.ParseError: flow mapping: expected ',' or '}'
+label-card.sh: nothing written
+hash in a block list: want exit 1, the card as before and one line 'unreadable card:  ... flow mapping: expected'; got 1:
+  File "<worktree>/skills/lanework/scripts/heal-board.py", line 248, in mapping
+    raise ParseError("flow mapping: expected ',' or '}'")
+heal_board.ParseError: flow mapping: expected ',' or '}'
+label-card.sh: nothing written
+unclosed flow entry: want exit 1, the card as before and one line 'unreadable card:  ... flow mapping: expected'; got 1:
+  File "<worktree>/skills/lanework/scripts/heal-board.py", line 248, in mapping
+    raise ParseError("flow mapping: expected ',' or '}'")
+heal_board.ParseError: flow mapping: expected ',' or '}'
+label-card.sh: nothing written
+text after a quoted value: want exit 1, the card as before and one line 'unreadable card:  ... flow mapping: expected'; got 1:
+  File "<worktree>/skills/lanework/scripts/heal-board.py", line 248, in mapping
+    raise ParseError("flow mapping: expected ',' or '}'")
+heal_board.ParseError: flow mapping: expected ',' or '}'
+label-card.sh: nothing written
+text after the list: want exit 1, the card as before and one line 'unreadable card:  ... trailing text after value'; got 1:
+  File "<worktree>/skills/lanework/scripts/heal-board.py", line 275, in inline
+    raise ParseError("trailing text after value")
+heal_board.ParseError: trailing text after value
+label-card.sh: nothing written
+bad block line: want exit 1, the card as before and one line 'unreadable card:  ... expected key: nonsense'; got 1:
+  File "<worktree>/skills/lanework/scripts/heal-board.py", line 373, in block
+    raise ParseError("expected key: " + lines[i].strip())
+heal_board.ParseError: expected key: nonsense
+label-card.sh: nothing written
+unknown escape: want exit 1, the card as before and one line 'unreadable card:  ... bad escape'; got 1:
+  File "<worktree>/skills/lanework/scripts/heal-board.py", line 185, in read_double
+    raise ParseError("bad escape")
+heal_board.ParseError: bad escape
+label-card.sh: nothing written
+short u escape: want exit 1, the card as before and one line 'unreadable card:  ... invalid literal for int()'; got 1:
+    out.append(chr(int(text[i + 2:i + 6], 16))); i += 6; continue
+                   ~~~^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: invalid literal for int() with base 16: '12",'
+label-card.sh: nothing written
+no frontmatter: want exit 1, the card as before and one line 'unreadable card:  ... no frontmatter'; got 1:
+  File "<worktree>/skills/lanework/scripts/heal-board.py", line 547, in __init__
+    raise ParseError("no frontmatter")
+heal_board.ParseError: no frontmatter
+label-card.sh: nothing written
+empty file: want exit 1, the card as before and one line 'unreadable card:  ... no frontmatter'; got 1:
+  File "<worktree>/skills/lanework/scripts/heal-board.py", line 547, in __init__
+    raise ParseError("no frontmatter")
+heal_board.ParseError: no frontmatter
+label-card.sh: nothing written
+frontmatter never closed: want exit 1, the card as before and one line 'unreadable card:  ... frontmatter never closes'; got 1:
+  File "<worktree>/skills/lanework/scripts/heal-board.py", line 551, in __init__
+    raise ParseError("frontmatter never closes")
+heal_board.ParseError: frontmatter never closes
+label-card.sh: nothing written
+non-UTF-8 byte in the frontmatter: want exit 1, the card as before and one line 'unreadable card:  ... can't decode byte 0xff'; got 1:
+    text, self.bom = drop_bom(raw.decode("utf-8"))   # read through; text() puts it back, and heal_file never writes such a file
+                              ~~~~~~~~~~^^^^^^^^^
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 12: invalid start byte
+label-card.sh: nothing written
+non-UTF-8 byte in the body: want exit 1, the card as before and one line 'unreadable card:  ... can't decode byte 0xff'; got 1:
+    text, self.bom = drop_bom(raw.decode("utf-8"))   # read through; text() puts it back, and heal_file never writes such a file
+                              ~~~~~~~~~~^^^^^^^^^
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 19: invalid start byte
+label-card.sh: nothing written
+labels not a list: want exit 1, the card as before and one line 'labels is not a list ... labels is not a list'; got 1:
+union_labels: <tmp> labels is not a list
+label-card.sh: nothing written
+lone surrogate: want exit 1, the card as before and one line 'cannot write the card:  ... surrogates not allowed'; got 1:
+Traceback (most recent call last):
+  File "<stdin>", line 129, in <module>
+UnicodeEncodeError: 'utf-8' codec can't encode character '\ud800' in position 72: surrogates not allowed
+label-card.sh: nothing written
+smoke: failed in section board_writes

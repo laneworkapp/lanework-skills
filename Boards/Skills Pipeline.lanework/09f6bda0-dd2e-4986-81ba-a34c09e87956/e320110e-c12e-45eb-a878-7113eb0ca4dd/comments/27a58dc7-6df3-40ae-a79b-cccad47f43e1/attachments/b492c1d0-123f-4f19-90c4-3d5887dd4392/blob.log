@@ -1,0 +1,59 @@
+sha 743b4632
+smoke: pid 74111, scratch <tmp>//lanework-smoke.lDx4ju
+smoke: section static
+smoke: section founding
+smoke: section heal_board
+  heal fixture H18/both-keys-left-as-written: ok
+  heal fixture H18/days-and-weeks-rewritten: ok
+  heal fixture H18/hours-and-minutes-become-one-day: ok
+  heal fixture H18/no-reading-left-as-written: ok
+  heal fixture H19/has-attachments-spellings-become-true: ok
+  heal fixture H19/no-attachments-spellings-become-false: ok
+  heal fixture H19/no-reading-left-as-written: ok
+  heal fixture H19/other-clauses-ride-through: ok
+  heal fixture H20/block-stack-compacted-then-fitted: ok
+  heal fixture H20/break-splits-two-stacks: ok
+  heal fixture H20/collapsed-lane-and-a-lone-lane: ok
+  heal fixture H20/fits-110-and-90-as-5-and-4: ok
+  heal fixture H20/in-range-stack-untouched: ok
+  heal fixture H20/key-line-comment-kept: ok
+  heal fixture H20/legacy-flag-members: ok
+  heal fixture H20/stack-written-twice-left-as-written: ok
+  heal fixture H20/three-lane-stack-and-an-unreadable-weight: ok
+  heal fixture H20/unreadable-lane-leaves-the-stack: ok
+note: the board's healer is at heal v11, ahead of heal-board.py's v10: port its rules by hand (read heal-board.py against the board's HEAL.md), then bump HEAL_VERSION and the stamp in CLAUDE.md; the side-by-side heal cases are skipped
+smoke: section discovery
+smoke: section plan
+smoke: section lint_ask
+smoke: section lint_stamps
+smoke: section lint_leases
+smoke: section lint_waiting
+smoke: section lint_symlinks
+smoke: section post_comment
+smoke: section watch
+smoke: section arm_pass
+smoke: section start_card
+smoke: section lane_actors
+smoke: section label_kinds
+check-sizes: 67 rows, 0 wrong
+smoke: section compact_form
+smoke: section filing_defaults
+smoke: section board_writes
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+smoke: section commit_board
+smoke: section headers
+smoke: section cite_as
+smoke: section heal_descriptors
+smoke: section lease
+smoke: section usage_guard
+smoke: section signature
+smoke: 551 passed (sections: static, founding, heal_board, discovery, plan, lint_ask, lint_stamps, lint_leases, lint_waiting, lint_symlinks, post_comment, watch, arm_pass, start_card, lane_actors, label_kinds, compact_form, filing_defaults, board_writes, commit_board, headers, cite_as, heal_descriptors, lease, usage_guard, signature)
+exit 0

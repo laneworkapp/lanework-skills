@@ -1,0 +1,32 @@
+Counsel's probe for the ruling. Scratch copies only: main's lanework-merge.py, the branch's at fc413dd9, and a prototype of the three changes ruled. No git, no driver, no smoke run.
+
+libyaml 0.2.1 through Ruby (the app's parser):
+  labels: [{text: a}#note / , {text: z}]        -> [{text: a}, {text: z}]
+  labels: [{text: "a"#x: y / }]                 -> [{text: a}]
+  title: "abc"#note                             -> abc
+  title: 'a'#n                                  -> a
+  labels: / - "a"#note                          -> [a]
+  labels: [[a]#n / , b]                         -> [[a], b]
+  title: a"#b                                   -> a"#b   (plain value: no comment)
+  labels: [a"#b, c]                             -> [a"#b, c]
+  labels: / - text: "p /       # q" / - text: z -> [{text: "p # q"}, {text: z}]
+  labels: / - / {text: a}                       -> [{text: a}]
+  labels: # why / [{text: a}]                   -> [{text: a}]
+
+Prototype (comment after a closing quote or a closer; parse_value refuses an unread tail; a mapping line opening with { or [ refused):
+  [{text: a}#note / , {text: z}]                -> [{text: a}, {text: z}]
+  [{text: "a"#x: y / }]                         -> [{text: a}]
+  [{text: a, kind: {type: t}}#x: y / ]          -> [{text: a, kind: {type: t}}]
+  [{text: "a"#x: y}]  [{text: a}#note]  ["a"#note]   (one line) -> refused, as libyaml refuses
+  title: "abc"#note, title: 'abc'#note          -> abc
+  - "a"#note                                    -> [a]
+  a"#b plain, in and out of a flow value; "a\"#b"; 'a''#b'; "it's#1" -> unchanged, as libyaml
+  - text: "p /       # q" / - text: z           -> refused (branch: [{text: ""}]; main: [{text: ""}, {text: z}])
+  - text: "p /       q" / - text: z             -> refused (branch and main: [{text: ""}])
+  - / {text: a};  - # why / {text: a};  labels: # why / [{text: a}];  config: # why / {labels: []} -> refused
+  - a / x: 1 (a line under a list that belongs to nothing)  -> refused (branch and main: [a])
+  block list at its key's indent, nested list under an entry then a sibling key, a flow value over indented lines under an entry then a second entry -> read whole, as PyYAML
+
+Key by key, the fixer's key-by-key-compare.py, repo root, worktrees left out:
+  main against prototype:  markdown files 3383, with frontmatter 3248, top-level keys 15416, differ 0, unreadable by the new reader 33
+  fc413dd9 against prototype: the same line, differ 0

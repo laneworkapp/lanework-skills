@@ -5,10 +5,10 @@ title: "Catch a card that was shaped but never checked"
 order: 20480
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-05T13:53:03Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T02:12:54Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-06T06:45:46Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 claimed:
   by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-06T02:42:54Z
+  until: 2026-12-06T07:15:46Z
 ---
 A sweep will find a card left in Shaping with its proposal written but its check, asks or move not done, and resume it there.
 

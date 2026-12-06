@@ -5,10 +5,10 @@ title: "migrate-asks refusal leftovers: stdout noise from lib.sh, a one-function
 order: 26624
 labels: [{text: "migrate", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T23:52:37Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T02:14:47Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-06T06:45:48Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 claimed:
   by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-06T02:44:47Z
+  until: 2026-12-06T07:15:48Z
 ---
 `migrate-asks.py` gives the same guide-gate verdict whether or not `lib.sh` prints to stdout, and reports an incomplete `lib.sh` as a broken install.
 

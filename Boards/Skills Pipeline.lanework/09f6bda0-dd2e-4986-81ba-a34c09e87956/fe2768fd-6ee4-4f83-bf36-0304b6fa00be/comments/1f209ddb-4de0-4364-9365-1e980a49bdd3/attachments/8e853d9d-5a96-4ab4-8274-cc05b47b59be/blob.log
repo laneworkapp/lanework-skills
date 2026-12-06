@@ -1,0 +1,46 @@
+smoke: pid 77485, scratch <tmp>
+smoke: section label_kinds
+ok 1 - found-board.sh without --labels founds an index byte-identical to the pre-catalog founding (pipeline and plain templates)
+ok 2 - found-board.sh --labels naming all eight kinds founds a board whose config.labels holds exactly those eight, in order, and it validates
+ok 3 - found-board.sh --labels takes any subset, in the order given, on the plain index template too
+ok 4 - found-board.sh --labels type stamps icon: {glyph: cube} on the type kind, leaves its five values' glyphs alone, and the board validates
+ok 5 - found-board.sh --labels with an unknown, empty or blank kind exits 2 with a message and writes nothing
+ok 6 - a card carrying one flattened entry of each of the eight kinds validates with no DEPRECATED line
+ok 7 - a founded discovery board takes round from the catalog: config the same as the pre-catalog founding except round gains single: true (compact layout aside), and it validates
+ok 8 - found-discovery-board.sh --labels adds kinds to round (round first, deduped) and never loses it
+ok 9 - found-board.sh and found-discovery-board.sh: repeated --labels accumulate in order, and a kind repeated across flags is written once
+ok 10 - found-board.sh and found-discovery-board.sh: an empty --labels list, alone or among others, exits 2 and writes nothing
+ok 11 - found-board.sh with the discovery template and no --labels exits 2 and writes nothing (round cannot be lost)
+ok 12 - found-board.sh --labels with an index that has neither {{labels}} nor {{label_entries}} exits 2 and writes nothing; without --labels such an index still founds
+ok 13 - found-board.sh --labels naming a kind twice exits 2 and writes nothing
+ok 14 - found-board.sh --var naming a slot or built-in key (labels, label_entries, title, title_yaml, id, stamp) exits 2 and writes nothing
+ok 15 - heal-board.py's embedded SUGGESTED priority equals the label-kinds.md row
+ok 16 - heal-board.py run from a copy outside the skill tree (no catalog beside it) uses the embedded copy and heals a missing priority definition
+ok 17 - lint-ask passes a question for two people (for: [owner, bob]) and one with an @ inside a code span, a link target or option text
+ok 18 - heal-board leaves a root component: as written and adds no component definition, repairs a live relation, never walks relations/.trash
+ok 19 - heal-board and heal-descriptors refuse --name board (app-reserved, move receipts), writing nothing
+ok 20 - heal-descriptors --apply refuses a padded --name (' board', 'board ', ' claude'), writing nothing; a dry run ignores the padding
+ok 21 - lanework-merge.py treats component as single only where the board marks it single; priority always
+ok 22 - every cited skill file exists
+check-sizes: 67 rows, 0 wrong
+ok 23 - README sizes match wc -w, rows, totals and summary
+ok 24 - check-sizes: a § Sizes row or table for a skill with no folder fails, naming it; a clean copy passes
+ok 25 - watch arming runs scripts/arm-pass.sh (its own section, a row in SKILL.md) and carries the compaction rule, the answer-then-arm clause, the full lane-title list and where a stale report goes
+smoke: section usage_guard
+ok 26 - usage guard: every script with no arguments exits 2 (64 for heal), and its header says so
+smoke: section signature
+ok 27 - signature: the first write on a board with the seeded .gitignore writes schema, kind, name, version "0.15.0" and written from the clock; git ignores it
+ok 28 - signature: a second write with nothing changed leaves the file's bytes, inode and mtime alone
+ok 29 - signature: a changed plugin version rewrites the file, a symlinked skill folder reads its target's version, no plugin.json writes nothing
+ok 30 - signature: a fake install record gives installed, updated, commit (7 hex) and scope in UTC, agent from CLAUDECODE=1; a path-shaped value is left out, never written
+ok 31 - signature: a folder at its path (os.replace fails, temp removed) or a read-only board folder (no temp file): card and comment land, same exit code and output as a signed run
+ok 32 - signature: a FIFO at its path is left alone, a symlink there to a FIFO is replaced, a FIFO as the record or the .gitignore is never opened: no run blocks, each exits as a signed run does
+ok 33 - signature: a board with no .gitignore, or one without .*.lanework-*, gets no file; seeded, the next write signs it
+ok 34 - signature: a failed founding leaves its folder empty; a founding refuses a folder holding the seed, so it never signs
+ok 35 - signature: every writer signs a seeded board (17: file-card.sh move-card.sh post-comment.sh post-ask.sh label-card.sh lease.sh stake lease.sh release start-card.sh heal-board.py heal-descriptors.py file-question.sh file-record.sh settle-question.sh file-ticket.sh claim-ticket.sh resolve-ticket.sh merge-board.sh); found-board.sh never can (case 7); the lease timer's renewals do not sign; merge-board.sh leaves a board it did not write unsigned
+ok 36 - signature: all 14 stamping writers, merge-board.sh and both heal scripts call the signer; readers, lints, commit-board.sh, import, watch and the merge driver never do
+ok 37 - signature: a deleted or junk written line is rewritten to one UTC stamp; a well-formed one with nothing else changed is left alone
+ok 38 - signature: an overflowing stamp, an offset of +99:99, +14:30 or minutes 60 leave out that key alone; a NUL in another entry's installPath is skipped; -14:00 converts
+ok 39 - signature: the seed's .*.lanework-* line counts with trailing blanks or CRLF, not with leading blanks
+smoke: 39 passed (sections: label_kinds, usage_guard, signature)
+exit 0

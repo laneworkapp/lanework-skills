@@ -1,0 +1,47 @@
+== case 1: heal-board.py removes a card's byte-order mark (H21) and repairs its b -> FAIL (rc 1)
+heal check failed: H21 beside H02, the dry run (C): skip 43edf25e-8c0c-4155-a7b0-db7502b6a8bd/654d4de8-53e4-4d13-a0d0-202f3848a194/index.md: starts with a UTF-8 byte-order mark, which the app and the validator refuse: save it as UTF-8 without the mark, then heal again; left as written
+0 repairs in 0 files
+== case 2: heal-board.py: a marked lane beside a stack over 12 lists H21, the sta -> FAIL (rc 1)
+heal check failed: bom-beside (C): want H21 on the marked lane and the unmarked board's 2 H20 lines: 94a98f91-9940-4a68-a602-5406e4216ad0/index.md: H20 stack-weights stack weight 20 removed (1): the stack's [20, 20] fitted as [1, 1]
+2fb31150-21d4-451e-a1b4-06560e0549ac/index.md: H20 stack-weights stack weight 20 removed (1): the stack's [20, 20] fitted as [1, 1]
+skip c7e9f881-9223-4afe-96cb-527bc73e2dcd/index.md: starts with a UTF-8 byte-order mark, which the app and the validator refuse: save it as UTF-8 without the mark, then heal again; left as written
+2 repairs in 2 files (dry run: --apply to write)
+== case 3: heal-board.py: a marked lane inside a stack over 12 is fitted with its -> FAIL (rc 1)
+heal check failed: bom-inside (C): want H21 on the marked lane and the unmarked board's 3 H20 lines: skip 3ab8a552-075a-4aec-8901-9de74fa0956a/index.md: starts with a UTF-8 byte-order mark, which the app and the validator refuse: save it as UTF-8 without the mark, then heal again; left as written
+skip 4fc07719-59af-4cd6-a796-8fde97da7d96/index.md: stack weights above 12 with 3ab8a552-075a-4aec-8901-9de74fa0956a starting with a UTF-8 byte-order mark (save it without the mark, then heal again): left as written
+skip 3ab8a552-075a-4aec-8901-9de74fa0956a/index.md: stack weights above 12 with 3ab8a552-075a-4aec-8901-9de74fa0956a starting with a UTF-8 byte-order mark (save it without the mark, then heal again): left as written
+skip 54e910bb-9d9c-4245-b2d0-2c7ed35b6e92/index.md: stack weights above 12 with 3ab8a552-075a-4aec-8901-9de74fa0956a starting with a UTF-8 byte-order mark (save it without the mark, then heal again): left as written
+0 repairs in 0 files
+== case 4: heal H21: marked cards heal on (bare stamps, a retired key with its re -> FAIL (rc 1)
+heal check failed: mark-stamps-C: want 3 H21 lines and no skip: skip aaaa0000-0000-4000-8000-000000000011/c0000000-0000-4000-8000-0000000000a1/index.md: starts with a UTF-8 byte-order mark, which the app and the validator refuse: save it as UTF-8 without the mark, then heal again; left as written
+skip aaaa0000-0000-4000-8000-000000000011/c0000000-0000-4000-8000-0000000000a2/index.md: starts with a UTF-8 byte-order mark, which the app and the validator refuse: save it as UTF-8 without the mark, then heal again; left as written
+skip aaaa0000-0000-4000-8000-000000000011/c0000000-0000-4000-8000-0000000000a3/index.md: starts with a UTF-8 byte-order mark, which the app and the validator refuse: save it as UTF-8 without the mark, then heal again; left as written
+0 repairs in 0 files
+== case 5: mark-root -> FAIL (rc 1)
+heal check failed: mark-root-C: want 1 H21 lines and no skip: index.md: H06 added-definition config.labels gains `priority`, which the board's cards use
+skip aaaa0000-0000-4000-8000-000000000021/c0000000-0000-4000-8000-0000000000b1/index.md: starts with a UTF-8 byte-order mark, which the app and the validator refuse: save it as UTF-8 without the mark, then heal again; left as written
+1 repairs in 1 files (dry run: --apply to write)
+== case 6: mark-board -> FAIL (rc 1)
+heal check failed: mark-board-C: want 1 H21 lines and no skip: aaaa0000-0000-4000-8000-000000000031/c0000000-0000-4000-8000-0000000000c1/index.md: H13 stale-label "S" re-stamped from the size definition
+skip index.md: starts with a UTF-8 byte-order mark, which the app and the validator refuse: save it as UTF-8 without the mark, then heal again; left as written
+1 repairs in 1 files (dry run: --apply to write)
+== case 7: mark-stack -> FAIL (rc 1)
+heal check failed: mark-stack-C: want 1 H21 lines and no skip: skip aaaa0000-0000-4000-8000-000000000042/index.md: starts with a UTF-8 byte-order mark, which the app and the validator refuse: save it as UTF-8 without the mark, then heal again; left as written
+skip aaaa0000-0000-4000-8000-000000000041/index.md: stack weights above 12 with aaaa0000-0000-4000-8000-000000000042 starting with a UTF-8 byte-order mark (save it without the mark, then heal again): left as written
+skip aaaa0000-0000-4000-8000-000000000042/index.md: stack weights above 12 with aaaa0000-0000-4000-8000-000000000042 starting with a UTF-8 byte-order mark (save it without the mark, then heal again): left as written
+skip aaaa0000-0000-4000-8000-000000000043/index.md: stack weights above 12 with aaaa0000-0000-4000-8000-000000000042 starting with a UTF-8 byte-order mark (save it without the mark, then heal again): left as written
+0 repairs in 0 files
+== case 8: heal H21: a marked comment, relation, and card, comment and lane attac -> FAIL (rc 1)
+heal check failed: mark-docs-C: want 5 H21 lines and no skip: skip aaaa0000-0000-4000-8000-000000000051/attachments/e5000000-0000-4000-8000-000000000003/index.md: starts with a UTF-8 byte-order mark, which the app and the validator refuse: save it as UTF-8 without the mark, then heal again; left as written
+skip aaaa0000-0000-4000-8000-000000000051/c0000000-0000-4000-8000-0000000000d1/attachments/e5000000-0000-4000-8000-000000000001/index.md: starts with a UTF-8 byte-order mark, which the app and the validator refuse: save it as UTF-8 without the mark, then heal again; left as written
+skip aaaa0000-0000-4000-8000-000000000051/c0000000-0000-4000-8000-0000000000d1/comments/f5000000-0000-4000-8000-000000000001/index.md: starts with a UTF-8 byte-order mark, which the app and the validator refuse: save it as UTF-8 without the mark, then heal again; left as written
+skip aaaa0000-0000-4000-8000-000000000051/c0000000-0000-4000-8000-0000000000d1/comments/f5000000-0000-4000-8000-000000000001/attachments/e5000000-0000-4000-8000-000000000002/index.md: starts with a UTF-8 byte-order mark, which the app and the validator refuse: save it as UTF-8 without the mark, then heal again; left as written
+skip aaaa0000-0000-4000-8000-000000000051/c0000000-0000-4000-8000-0000000000d1/relations/b5000000-0000-4000-8000-000000000001/index.md: starts with a UTF-8 byte-order mark, which the app and the validator refuse: save it as UTF-8 without the mark, then heal again; left as written
+0 repairs in 0 file
+== case 9: heal H21: a marked file that does not parse or is not UTF-8 gets no H2 -> FAIL (rc 1)
+heal check failed: mark-bad (C), position 43: skip aaaa0000-0000-4000-8000-000000000061/c0000000-0000-4000-8000-0000000000e1/index.md: starts with a UTF-8 byte-order mark, which the app and the validator refuse: save it as UTF-8 without the mark, then heal again; left as written
+skip aaaa0000-0000-4000-8000-000000000061/c0000000-0000-4000-8000-0000000000e2/index.md: unreadable: 'utf-8' codec can't decode byte 0xff in position 46: invalid start byte
+skip aaaa0000-0000-4000-8000-000000000062/index.md: unreadable: 'utf-8' codec can't decode byte 0xff in position 46: invalid start byte
+0 repairs in 0 files
+== case 10: heal-board.py --apply with no --model exits 64, writes nothing and say -> FAIL (rc 1)
+heal check failed: --apply with no --model: rc 64, heal-board: --apply needs --model (the restamp names who healed)

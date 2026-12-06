@@ -1,0 +1,57 @@
+sha 3b270f68
+smoke: pid 60827, scratch <scratch>
+smoke: section static
+ok 1 - syntax check on every script, by its shebang
+ok 2 - no skill folder or plugin.json entry is named pitlane, pitwall or dispatch
+ok 3 - no script under test pipes its output into head or grep -q/-m in smoke
+ok 4 - nothing under tests/ kills or waits on a process by pattern (pkill or pgrep with -f, or by name); pkill -P is allowed
+ok 5 - legacy folder name only in finding.md, which lists Boards/ first, in the table and the find loop, and sends a new board there
+ok 6 - smoke runner: --list names every section once, in order; --only with an unknown section name exits 2 before anything runs
+ok 7 - scope map: clean; a section dropped from a script's row or from a template's a script names, or a script's row removed, fails naming it
+ok 8 - scope.sh: a hunk inside one section names it, a helper line goes full, a script takes its row, a doc static alone, a script with no row full
+smoke: section migrate
+ok 9 - migrate-asks.py --dry-run prints its lines and a would-convert count, exits 0 and writes nothing
+ok 10 - migrate-asks.py: every case under tests/fixtures/migrate becomes its after.md byte for byte (CRLF read as the app did, leading blanks, escaping, no-option rows, tails kept, a code span or email is no handle), no modified stamp changes, and the dry run printed the same lines
+ok 11 - migrate-asks.py: every skip case prints a skip line naming its comment and the reason, a comment it leaves alone prints nothing, the board is named once first, and the count line counts the skips
+ok 12 - migrate-asks.py: the migrated board passes the board validator (block-form ask: for, options as flow maps with quoted text)
+ok 13 - migrate-asks.py: ask-key.py check passes on every one of the 29 comments it converted
+ok 14 - migrate-asks.py: a second run changes nothing and prints only the skip lines and the count
+ok 15 - migrate-asks.py: a folder with no index.md and a missing folder exit 1 (not a board); a bad flag or a second board exits 2
+ok 16 - migrate-asks.py: a symlinked lane, card, comments or comment folder, or a symlinked index.md, pointing outside the board or inside it, is never followed: a skip line each (a broken link to a lane, card or comment folder too), the files outside the board byte for byte as they were
+ok 17 - migrate-asks.py: a board in a git repo with uncommitted changes to a file it would rewrite is refused (exit 1, nothing written, the file named); --dry-run only notes it; --force applies
+ok 18 - migrate-asks.py: a clean committed board in a git repo is migrated; the files left behind are one clean diff
+ok 19 - migrate-asks.py reads a card's waiting through a byte-order mark: every waiting case still becomes its after.md, the marked card untouched (C and UTF-8)
+ok 20 - mg_check: a case that is not its after.md prints the case line and a diff with $ line ends and ^I tabs (cat -vet, BSD and GNU), no cat usage text
+ok 21 - migrate-asks.py refuses a board whose guide is below ASK_KEY_ONLY_GUIDE (v129: exit 1, nothing written, one stderr line naming 129; --dry-run exits 0 with its plan and a note) and converts at the gate (v130)
+ok 22 - migrate-asks.py tells the gate's faults apart: no lib.sh and a lib.sh lacking a function refuse naming lib.sh and no app remedy; a noisy lib.sh changes no verdict; a guide with no number and a guide stamped twice say no readable number without a '?'; a refusal and --dry-run leave the board untouched
+smoke: section label_kinds
+ok 23 - found-board.sh without --labels founds an index byte-identical to the pre-catalog founding (pipeline and plain templates)
+ok 24 - found-board.sh --labels naming all eight kinds founds a board whose config.labels holds exactly those eight, in order, and it validates
+ok 25 - found-board.sh --labels takes any subset, in the order given, on the plain index template too
+ok 26 - found-board.sh --labels type stamps icon: {glyph: cube} on the type kind, leaves its five values' glyphs alone, and the board validates
+ok 27 - found-board.sh --labels with an unknown, empty or blank kind exits 2 with a message and writes nothing
+ok 28 - a card carrying one flattened entry of each of the eight kinds validates with no DEPRECATED line
+ok 29 - a founded discovery board takes round from the catalog: config the same as the pre-catalog founding except round gains single: true (compact layout aside), and it validates
+ok 30 - found-discovery-board.sh --labels adds kinds to round (round first, deduped) and never loses it
+ok 31 - found-board.sh and found-discovery-board.sh: repeated --labels accumulate in order, and a kind repeated across flags is written once
+ok 32 - found-board.sh and found-discovery-board.sh: an empty --labels list, alone or among others, exits 2 and writes nothing
+ok 33 - found-board.sh with the discovery template and no --labels exits 2 and writes nothing (round cannot be lost)
+ok 34 - found-board.sh --labels with an index that has neither {{labels}} nor {{label_entries}} exits 2 and writes nothing; without --labels such an index still founds
+ok 35 - found-board.sh --labels naming a kind twice exits 2 and writes nothing
+ok 36 - found-board.sh --var naming a slot or built-in key (labels, label_entries, title, title_yaml, id, stamp) exits 2 and writes nothing
+ok 37 - heal-board.py's embedded SUGGESTED priority equals the label-kinds.md row
+ok 38 - heal-board.py run from a copy outside the skill tree (no catalog beside it) uses the embedded copy and heals a missing priority definition
+ok 39 - lint-ask passes a question for two people (for: [owner, bob]) and one with an @ inside a code span, a link target or option text
+ok 40 - heal-board leaves a root component: as written and adds no component definition, repairs a live relation, never walks relations/.trash
+ok 41 - heal-board and heal-descriptors refuse --name board (app-reserved, move receipts), writing nothing
+ok 42 - heal-descriptors --apply refuses a padded --name (' board', 'board ', ' claude'), writing nothing; a dry run ignores the padding
+ok 43 - lanework-merge.py treats component as single only where the board marks it single; priority always
+ok 44 - every cited skill file exists
+check-sizes: 67 rows, 0 wrong
+ok 45 - README sizes match wc -w, rows, totals and summary
+ok 46 - check-sizes: a § Sizes row or table for a skill with no folder fails, naming it; a clean copy passes
+ok 47 - watch arming runs scripts/arm-pass.sh (its own section, a row in SKILL.md) and carries the compaction rule, the answer-then-arm clause, the full lane-title list and where a stale report goes
+smoke: section usage_guard
+ok 48 - usage guard: every script with no arguments exits 2 (64 for heal), and its header says so
+smoke: 48 passed (sections: static, migrate, label_kinds, usage_guard)
+exit 0

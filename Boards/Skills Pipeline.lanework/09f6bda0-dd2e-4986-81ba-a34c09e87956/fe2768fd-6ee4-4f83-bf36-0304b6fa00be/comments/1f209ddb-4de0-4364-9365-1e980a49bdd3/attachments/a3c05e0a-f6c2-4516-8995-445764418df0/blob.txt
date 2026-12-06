@@ -1,0 +1,94 @@
+# widened fuzz: values read by main's reader, the branch's, and PyYAML (the judge). Usage: fuzz3.py <main script> <branch script> <seed> <count>
+import importlib.util, random, sys, yaml, collections
+def load(p, n):
+    spec = importlib.util.spec_from_file_location(n, p); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
+old, new = load(sys.argv[1], "old"), load(sys.argv[2], "new")
+class L(yaml.SafeLoader): pass
+L.yaml_implicit_resolvers = {k: [(t, r) for t, r in v if t != "tag:yaml.org,2002:timestamp"] for k, v in yaml.SafeLoader.yaml_implicit_resolvers.items()}
+SCAL = ['a', 'b c', 'x#y', '"q # r"', "'s # t'", '"{,# u"', 'true', '3', "don't", '"two\\\\" # q"', 'a"#b', "it's#1", '"a\\"#b"', "'a''#b'"]
+COM = ['# why', '# {text: old}', '# } ] ,', "# it's \"", '#x: y', '# a: b', '# -']
+R = random.Random(int(sys.argv[3]))
+def com(p): return (" " + R.choice(COM)) if R.random() < p else ""
+def flow(depth):
+    k = R.choice('sdl') if depth < 2 else 's'
+    br = lambda: "\x00" if R.random() < .15 else ""
+    if k == 's': return R.choice(SCAL)
+    if k == 'd': return "{" + br() + ("," + br() + " ").join("%s: %s%s" % (n, flow(depth + 1), br()) for n in R.sample(['text', 'kind', 'by', 'e'], R.randint(1, 3))) + "}"
+    return "[" + br() + ("," + br() + " ").join(flow(depth + 1) + br() for _ in range(R.randint(1, 3))) + "]"
+def breaks(t, ind):
+    out = ""
+    for ch in t:
+        if ch == "\x00":
+            prev = out[-1:] if out else ""
+            # no blank before the comment only straight after a closing quote or a closer
+            glue = R.choice([" ", ""]) if prev in "\"'}]" else " "
+            out += glue + R.choice(COM) + "\n" + " " * ind
+        else:
+            out += ch
+    return out
+def block(ind, depth):
+    out, pad = [], " " * ind
+    for _ in range(R.randint(1, 3)):
+        if R.random() < .15: out.append(pad + R.choice(COM))
+        r = R.random()
+        if r < .1: out.append(pad + "-" + com(.7))
+        elif r < .45: out.append(pad + "- " + (breaks(flow(1), ind + 4) if r < .3 else flow(1).replace("\x00", "")) + com(.4))
+        elif r < .6:
+            first = R.random() < .3
+            if first: out += [pad + "-" + com(.8), pad + "  text: " + R.choice(SCAL) + com(.3)]
+            else: out.append(pad + "- text: " + R.choice(SCAL) + com(.3))
+            out.append(pad + "  kind: " + flow(1).replace("\x00", "") + com(.3))
+        elif r < .7:   # a quoted scalar over lines under an entry
+            q = R.choice('"\'')
+            out += [pad + "- text: " + q + "p", pad + " " * R.choice([2, 3, 6]) + R.choice(["# q", "q", "q # r"]) + q + com(.0)]
+        elif r < .78:   # a flow value on the line below a dash or a key
+            out += [pad + "-" + com(.3), pad + "  " + flow(1).replace("\x00", "")]
+        elif r < .84:   # a closing quote or closer then a comment, in a block value
+            out.append(pad + "- " + R.choice(['"a"#n', "'a'#n", '{text: a}#n', '[a]#n', '"a" #n']))
+        elif r < .9:
+            out.append(pad + "- a"); out.append(pad + ("x: 1" if pad else "  x: 1"))   # at the key's own indent it would be a key of its own
+        else:
+            out.append(pad + "- type: " + R.choice(SCAL) + com(.3))
+            if depth < 1:
+                out.append(pad + "  values:" + com(.5)); out += block(ind + R.choice([2, 4]), depth + 1)
+    return out
+def doc():
+    r = R.random()
+    if r < .3: return "labels: " + breaks(flow(0), 2) + com(.3)
+    if r < .45: return "title: " + R.choice(['"abc"#note', "'abc'#note", '"abc" #note', 'a"#b', "x '#y' z"])
+    if r < .8: return "\n".join(["labels:" + com(.5)] + block(R.choice([0, 2]), 0))
+    i = R.choice([2, 4])
+    return "\n".join(["config:" + com(.5), "  labels:" + com(.5)] + block(i, 0) + (["  other: 1" + com(.3)] if R.random() < .3 else []))
+def strings(v):
+    if isinstance(v, dict):
+        for k, x in v.items(): yield str(k); yield from strings(x)
+    elif isinstance(v, list):
+        for x in v: yield from strings(x)
+    elif isinstance(v, str): yield v
+def read(m, t):
+    try: return True, m.parse_value(t.split("\n"))
+    except (ValueError, IndexError) as e: return False, type(e).__name__
+n = collections.Counter(); ex = {}
+for c in ("COUNT1 a # key or item written for a valid value", "COUNT2 a valid value read otherwise than PyYAML", "COUNT3 a value main read as PyYAML does, the branch does not"): n[c] = 0
+def note(c, t, got, want):
+    n[c] += 1
+    if c not in ex or len(t) < len(ex[c][0]): ex[c] = (t, got, want)
+for _ in range(int(sys.argv[4])):
+    t = doc(); key = t.split(":")[0]
+    try: want = yaml.load(t, Loader=L)[key]; valid = True
+    except Exception: valid = False
+    n["values"] += 1; n["valid" if valid else "invalid"] += 1
+    ok_o, go = read(old, t); ok_n, gn = read(new, t)
+    if valid:
+        if ok_n and any("#" in s and s not in list(strings(want)) for s in strings(gn)):
+            note("COUNT1 a # key or item written for a valid value", t, gn, want)
+        if ok_n and gn != want:
+            note("COUNT2 a valid value read otherwise than PyYAML", t, gn, want)
+        if ok_o and go == want and not (ok_n and gn == want):
+            note("COUNT3 a value main read as PyYAML does, the branch does not", t, gn if ok_n else "refused", want)
+        n["valid read as PyYAML by the branch" if ok_n and gn == want else "valid refused by the branch" if not ok_n else "valid other"] += 1
+    else:
+        n["invalid read by the branch" if ok_n else "invalid refused by the branch"] += 1
+for k in sorted(n): print(k, n[k])
+for c, (t, g, w) in sorted(ex.items()):
+    print("---- shortest", c); print(t); print(" got ", g); print(" yaml", w)

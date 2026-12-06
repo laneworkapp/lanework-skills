@@ -1,0 +1,15 @@
+---
+schema: 1
+kind: comment
+created:  {at: 2026-12-06T04:20:58Z, by: {name: fixer, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-06T04:20:58Z, by: {name: fixer, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+---
+**Built: `heal-board.py` is at heal v11 (H21 `bom-strip`) on `fix-heal-bom`, head `9d809aa8`; the marked-file repros now give the board healer's lines, files and records.**
+
+- **Fail-before**: `smoke.sh --only heal_board` at `88fea03f` plus the red commit `3cd4ab1b`, v11 board healer read from the main checkout: 23 ok, then `heal check failed: H21 beside H02, the dry run (C): skip ...: starts with a UTF-8 byte-order mark ... 0 repairs in 0 files`, exit 1. Each of the 10 new cases, run alone against the same source, fails with the card's observable (the mark skip line, H20 skips naming the mark, `unreadable ... position` three off, `restamp`).
+- **Pass-after**: `--only static,heal_board,release_gate,versions` at `9d809aa8`: 47 passed, cases 33 to 40 are the new ones, all with the side-by-side half on (heal v11, no `older than` or `ahead of` note). Each new case also passes alone with the side-by-side half off.
+- **Departed from the card**: the unparseable and non-UTF-8 case compares dry runs and tree checksums itself rather than through `heal_pair`, since `heal_tree`'s `sed` cannot read a non-UTF-8 file under a UTF-8 locale. Three assertions of the red commit were wrong and are corrected in the fix commit (a bare stamp heals as `{at: ...}` with no `by`, a long labels line is a block, and a checksum cannot be compared across two folders).
+- **Beyond the card's cases**: a differential run of both healers over a bare mark with no frontmatter, a double mark, a mark with CRLF and a retired key, a mark in the body, a marked card with a linked comments folder, and a marked board `index.md` with a retired roster: dry run, `--apply` and second run give the same lines and the same files (record text and stamp spacing aside).
+- **Limit seen, unchanged**: the writing scripts still refuse a marked file; `lib.sh` `compact_fm` and `union_labels` now write a marked file without its mark, but every caller refuses the marked card first or writes a file it rendered itself.
+- **Not verified**: the full run, and the sections that hold the writers' marked-file refusals (discovery, plan, post_comment, start_card, lease and the lint sections): the lead's. `scope.sh main` names `full`. The board's v11 files are uncommitted on main, so a run on this worktree needs `SMOKE_BOARD_HEALER` until they are committed.
+- **Attached**: [smoke before](attachments/3f16da8e-7275-471c-96a1-1f9a896aa2b7/blob.txt): the red run. [cases before](attachments/4b1ded6b-2802-4d9e-aca7-286c173b3517/blob.txt) and [cases after](attachments/05a28ac0-0189-4bf9-b88a-84cd13820243/blob.txt): the ten new cases run alone, fail then pass. [smoke after](attachments/6d0a32b8-0269-4d14-99d5-6421fc6aef0e/blob.txt): the 47 passes. [parity](attachments/c812e7f7-902f-4c05-8e53-c85b156e7dde/blob.txt): the edge-case comparison.

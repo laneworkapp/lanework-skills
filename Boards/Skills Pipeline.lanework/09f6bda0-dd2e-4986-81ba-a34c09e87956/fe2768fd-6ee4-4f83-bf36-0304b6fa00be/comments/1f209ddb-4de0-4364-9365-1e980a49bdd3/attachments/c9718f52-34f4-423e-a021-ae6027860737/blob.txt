@@ -1,0 +1,23 @@
+'config:\n  labels:\n    - {e: b c # {text: old}\n        } # } ] ,'
+'config:\n  labels:\n    # -\n    - {e: b c, kind: 3, by: 3 # } ] ,\n        } # {text: old}'
+'config:\n  labels:\n  # it\'s "\n  - {kind: a # {text: old}\n      }'
+'labels:\n  - ["{,# u", a, it\'s#1] # a: b\n  - {text: a}#n\n  - {by: \'a\'\'#b\', e: a"#b # } ] ,\n      }'
+'labels:\n  - {by: a, kind: true # {text: old}\n      }'
+'labels:\n  - {e: b c # {text: old}\n      } # a: b'
+'labels:\n  - {e: it\'s#1, text: "q # r", by: x#y # {text: old}\n      }'
+'labels:\n  - {text: don\'t # } ] ,\n      } # it\'s "'
+'labels:\n  - text: "a\\"#b"\n    kind: [x#y, "q # r", don\'t] # -\n  - {text: b c, e: true, by: 3 # } ] ,\n      }'
+'labels:\n  - text: a\n    kind: [it\'s#1, a"#b, \'a\'\'#b\']\n  - {by: "q # r", kind: it\'s#1, e: it\'s#1 # } ] ,\n      } # -'
+'labels:\n  # why\n  - {e: "{,# u", text: x#y # {text: old}\n      }'
+'labels:\n- "a\\"#b"\n# -\n- [b c]\n- {by: a # {text: old}\n    }'
+'labels:\n- {by: "q # r", e: don\'t, kind: x#y # } ] ,\n    }'
+'labels:\n- {by: b c, kind: "a\\"#b", text: it\'s#1 # } ] ,\n    }'
+'labels:\n- {e: \'s # t\', by: "q # r", text: true # {text: old}\n    }'
+'labels:\n- {e: b c} # why\n- {e: a # {text: old}\n    }'
+'labels:\n- text: 3\n  kind: {by: x#y}\n- {text: "q # r", kind: "a\\"#b", e: x#y # {text: old}\n    } # {text: old}'
+'labels:\n# {text: old}\n- {text: a}#n\n- true\n- {kind: \'s # t\', e: 3 # } ] ,\n    } # it\'s "'
+"config:\n  labels:\n  - {text: it's#1 # } ] ,\n      }"
+"config:\n  labels:\n  - don't\n  - {text: a # {text: old}\n      } # -"
+"labels:\n  - {kind: 's # t', text: 3 # } ] ,\n      } # -"
+"labels:\n  # } ] ,\n  - 's # t'\n  - type: x#y\n    values:\n    - {kind: a # {text: old}\n        }"
+"labels:\n- {kind: 's # t'}\n- {kind: x#y, e: true # } ] ,\n    }"

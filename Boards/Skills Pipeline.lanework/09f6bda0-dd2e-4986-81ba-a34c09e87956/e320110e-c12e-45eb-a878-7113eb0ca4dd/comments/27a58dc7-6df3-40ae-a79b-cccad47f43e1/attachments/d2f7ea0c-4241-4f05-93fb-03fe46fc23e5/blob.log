@@ -1,0 +1,27 @@
+== --only post_comment
+smoke: pid 74050, scratch <tmp>//lanework-smoke.XhLhlV
+smoke: section post_comment
+post-comment.sh --body from pipe (small): comment 0 bytes, source 8
+smoke: failed in section post_comment
+== exit 1
+== --only discovery
+smoke: pid 6387, scratch <tmp>//lanework-smoke.H5x9YR
+smoke: section discovery
+file-question --body from pipe (small): card body 0 bytes, source 75
+smoke: failed in section discovery
+== exit 1
+== --only plan
+smoke: pid 2572, scratch <tmp>//lanework-smoke.GjPt9Y
+smoke: section plan
+smoke: 22 passed (sections: plan)
+== exit 0
+# red-first (board_writes)
+== --only board_writes
+smoke: pid 14017, scratch <tmp>//lanework-smoke.pbdeir
+smoke: section board_writes
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+file-card --body from pipe (small): rc 0, body 0 bytes, source 8
+smoke: failed in section board_writes
+== exit 1
+== --only post_comment
+smoke: pid 74793, scratch <tmp>//lanework-smoke.qThOMd

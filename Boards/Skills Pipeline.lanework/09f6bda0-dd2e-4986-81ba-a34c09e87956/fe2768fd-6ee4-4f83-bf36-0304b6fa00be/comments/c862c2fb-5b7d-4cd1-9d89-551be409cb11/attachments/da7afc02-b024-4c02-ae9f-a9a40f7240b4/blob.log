@@ -1,0 +1,34 @@
+== seed 1 (blank before every comment)
+new invalid/read 266
+new invalid/unreadable 10829
+new valid/DIFFERENT 1
+new valid/equal 44916
+new valid/unreadable 3988
+old WROTE-#(valid) 30871
+old invalid/read 7682
+old invalid/unreadable 3413
+old valid/DIFFERENT 31260
+old valid/equal 13057
+old valid/unreadable 4588
+== seed 2 (blank before every comment)
+new invalid/read 245
+new invalid/unreadable 10799
+new valid/equal 44811
+new valid/unreadable 4145
+old WROTE-#(valid) 31073
+old invalid/read 7758
+old invalid/unreadable 3286
+old valid/DIFFERENT 31419
+old valid/equal 12808
+old valid/unreadable 4729
+== seed 3 (blank before every comment)
+new invalid/read 221
+new invalid/unreadable 10852
+new valid/equal 44906
+new valid/unreadable 4021
+old WROTE-#(valid) 30979
+old invalid/read 7710
+old invalid/unreadable 3363
+old valid/DIFFERENT 31378
+old valid/equal 12898
+old valid/unreadable 4651

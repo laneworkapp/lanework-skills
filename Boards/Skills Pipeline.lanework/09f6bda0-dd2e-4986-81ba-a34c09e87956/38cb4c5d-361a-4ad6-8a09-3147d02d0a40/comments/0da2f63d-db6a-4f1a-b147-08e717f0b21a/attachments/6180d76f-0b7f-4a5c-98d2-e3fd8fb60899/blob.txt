@@ -1,0 +1,63 @@
+### base
+smoke: pid 97754, scratch <path>
+smoke: section lint_ask
+ok 1 - lint-ask.sh on the shared ask vectors: accept 14, reject 35 pass, each reject with exactly its reason codes; a bare label: Yes is ask-label-not-a-string
+ok 2 - lint-ask on a question: a clean body passes (options or none), and the prose rules fail it: 80 words (79 pass), two question marks, a semicolon, hedging, a bare card id
+ok 3 - lint-ask warns, never fails, on an opening handle or option lines left in a question's body, and on options that do not end with Recap
+ok 4 - lint-ask on a comment with no key checks nothing: a leading handle, or option lines with a ? or Options:, prints one look-alike warning, exit 0; a record is silent
+ok 5 - lint-ask exits 2 on no argument, three, or a board that is no folder, and fails a frontmatter that does not parse
+ok 6 - lint-ask --board reports a malformed key and (at the gate; below it an old-form question) a look-alike, one line each with the path and the reason code, skips .trash, and is silent on a clean board
+ok 7 - lint-ask --writing refuses a keyed body that opens with a handle or carries an options block (an Options: line over any list, or the Recap line), naming --for and --option; a prose bullet list of Label: text lines passes
+ok 8 - lint-ask reads --- with trailing whitespace as the app does (a malformed key there is reported, by --board too), reports a byte-order mark (with no board or at the gate; below it a key-less file gets v0.12.0's result), and --board is silent on a key-less comment outside the reader's dialect
+ok 9 - lint-ask below the gate (v120, v128) lints a key-less ask by the v0.12.0 rules: a label with a digit first, no Recap line, * bullets, CRLF, a handle not on line 1 each fail with v0.12.0's message; a good old-form ask passes
+ok 10 - ASK_KEY_ONLY_GUIDE is one bare 130; key_only_asks is true at it and with no guide stamp (read as current), false below it; below it a key-less handle-led comment lints as an old-form question, at it as a look-alike
+ok 11 - guide_version reads the stamp; ask_handle is anyone from v117 on and with no guide stamp (exit 0), the guide's handle below it; both read AGENTS.md
+ok 12 - file-question.sh below the gate (v120) files a question whose body has one option, as v0.12.0 did: the old form, warnings only
+ok 13 - post-ask.sh on a found-board.sh board with no guide stamp writes the ask key (for anyone, both options, Recap last), a prose body with no @anyone and no Options line, and ask-key.py check passes
+ok 14 - file-question.sh on a found-discovery-board.sh board with no guide stamp writes the ask key: waiting.for and ask.for are anyone, the body is prose
+ok 15 - guide gates: no guide file reads as current (true, true, anyone); a guide with no readable number, or both guide files unreadable, reads as older (false, false, the guide's handle or none); AGENTS.md's number behind an unstamped CLAUDE.md still wins; file-question.sh on a numberless guide writes the old form for the guide's handle
+ok 16 - guide gates: a guide file that is a dangling symlink, or a directory, reads as older (false, false, no handle)
+ok 17 - file-question.sh writes the ask key on a v130 board (for anyone, the body's options, Recap last) and a prose body; the old form, no key, on v118 (@anyone) and v114 (the handle); refuses one option, and at the gate an --ask body in the old form, writing nothing
+ok 18 - heal-board and heal-descriptors refuse --name anyone, writing nothing
+ok 19 - lint-ask.sh --board reads marked comments through the mark (a keyed one's faults, a key-less one's look-alike), and post-ask.sh refuses a marked card by name, nothing written (C and UTF-8)
+smoke: 19 passed (sections: lint_ask)
+### mute
+smoke: pid 40077, scratch <path>
+smoke: section lint_ask
+ok 1 - lint-ask.sh on the shared ask vectors: accept 14, reject 35 pass, each reject with exactly its reason codes; a bare label: Yes is ask-label-not-a-string
+ok 2 - lint-ask on a question: a clean body passes (options or none), and the prose rules fail it: 80 words (79 pass), two question marks, a semicolon, hedging, a bare card id
+ok 3 - lint-ask warns, never fails, on an opening handle or option lines left in a question's body, and on options that do not end with Recap
+ok 4 - lint-ask on a comment with no key checks nothing: a leading handle, or option lines with a ? or Options:, prints one look-alike warning, exit 0; a record is silent
+ok 5 - lint-ask exits 2 on no argument, three, or a board that is no folder, and fails a frontmatter that does not parse
+ok 6 - lint-ask --board reports a malformed key and (at the gate; below it an old-form question) a look-alike, one line each with the path and the reason code, skips .trash, and is silent on a clean board
+ok 7 - lint-ask --writing refuses a keyed body that opens with a handle or carries an options block (an Options: line over any list, or the Recap line), naming --for and --option; a prose bullet list of Label: text lines passes
+ok 8 - lint-ask reads --- with trailing whitespace as the app does (a malformed key there is reported, by --board too), reports a byte-order mark (with no board or at the gate; below it a key-less file gets v0.12.0's result), and --board is silent on a key-less comment outside the reader's dialect
+ok 9 - lint-ask below the gate (v120, v128) lints a key-less ask by the v0.12.0 rules: a label with a digit first, no Recap line, * bullets, CRLF, a handle not on line 1 each fail with v0.12.0's message; a good old-form ask passes
+ok 10 - ASK_KEY_ONLY_GUIDE is one bare 130; key_only_asks is true at it and with no guide stamp (read as current), false below it; below it a key-less handle-led comment lints as an old-form question, at it as a look-alike
+ok 11 - guide_version reads the stamp; ask_handle is anyone from v117 on and with no guide stamp (exit 0), the guide's handle below it; both read AGENTS.md
+ok 12 - file-question.sh below the gate (v120) files a question whose body has one option, as v0.12.0 did: the old form, warnings only
+ok 13 - post-ask.sh on a found-board.sh board with no guide stamp writes the ask key (for anyone, both options, Recap last), a prose body with no @anyone and no Options line, and ask-key.py check passes
+ok 14 - file-question.sh on a found-discovery-board.sh board with no guide stamp writes the ask key: waiting.for and ask.for are anyone, the body is prose
+ok 15 - guide gates: no guide file reads as current (true, true, anyone); a guide with no readable number, or both guide files unreadable, reads as older (false, false, the guide's handle or none); AGENTS.md's number behind an unstamped CLAUDE.md still wins; file-question.sh on a numberless guide writes the old form for the guide's handle
+guide gates on a guide file that is a dangling symlink or a directory: want 'false false ' (no handle) for each, got symlink 'true true anyone', directory 'false false '
+smoke: failed in section lint_ask
+### mutf
+smoke: pid 47577, scratch <path>
+smoke: section lint_ask
+ok 1 - lint-ask.sh on the shared ask vectors: accept 14, reject 35 pass, each reject with exactly its reason codes; a bare label: Yes is ask-label-not-a-string
+ok 2 - lint-ask on a question: a clean body passes (options or none), and the prose rules fail it: 80 words (79 pass), two question marks, a semicolon, hedging, a bare card id
+ok 3 - lint-ask warns, never fails, on an opening handle or option lines left in a question's body, and on options that do not end with Recap
+ok 4 - lint-ask on a comment with no key checks nothing: a leading handle, or option lines with a ? or Options:, prints one look-alike warning, exit 0; a record is silent
+ok 5 - lint-ask exits 2 on no argument, three, or a board that is no folder, and fails a frontmatter that does not parse
+ok 6 - lint-ask --board reports a malformed key and (at the gate; below it an old-form question) a look-alike, one line each with the path and the reason code, skips .trash, and is silent on a clean board
+ok 7 - lint-ask --writing refuses a keyed body that opens with a handle or carries an options block (an Options: line over any list, or the Recap line), naming --for and --option; a prose bullet list of Label: text lines passes
+ok 8 - lint-ask reads --- with trailing whitespace as the app does (a malformed key there is reported, by --board too), reports a byte-order mark (with no board or at the gate; below it a key-less file gets v0.12.0's result), and --board is silent on a key-less comment outside the reader's dialect
+ok 9 - lint-ask below the gate (v120, v128) lints a key-less ask by the v0.12.0 rules: a label with a digit first, no Recap line, * bullets, CRLF, a handle not on line 1 each fail with v0.12.0's message; a good old-form ask passes
+ok 10 - ASK_KEY_ONLY_GUIDE is one bare 130; key_only_asks is true at it and with no guide stamp (read as current), false below it; below it a key-less handle-led comment lints as an old-form question, at it as a look-alike
+ok 11 - guide_version reads the stamp; ask_handle is anyone from v117 on and with no guide stamp (exit 0), the guide's handle below it; both read AGENTS.md
+ok 12 - file-question.sh below the gate (v120) files a question whose body has one option, as v0.12.0 did: the old form, warnings only
+ok 13 - post-ask.sh on a found-board.sh board with no guide stamp writes the ask key (for anyone, both options, Recap last), a prose body with no @anyone and no Options line, and ask-key.py check passes
+ok 14 - file-question.sh on a found-discovery-board.sh board with no guide stamp writes the ask key: waiting.for and ask.for are anyone, the body is prose
+ok 15 - guide gates: no guide file reads as current (true, true, anyone); a guide with no readable number, or both guide files unreadable, reads as older (false, false, the guide's handle or none); AGENTS.md's number behind an unstamped CLAUDE.md still wins; file-question.sh on a numberless guide writes the old form for the guide's handle
+guide gates on a guide file that is a dangling symlink or a directory: want 'false false ' (no handle) for each, got symlink 'true true anyone', directory 'true true anyone'
+smoke: failed in section lint_ask

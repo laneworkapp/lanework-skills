@@ -1,0 +1,18 @@
+main | comment straight after } in a flow list over lines | loss lines 0
+    labels: [{text: "a"}, "#note", {text: "z"}, {text: "b"}, {text: "c"}]
+main | comment straight after a closing quote in a flow mapping over lines | loss lines 0
+    labels: [{text: "a", "#x": "y"}, {text: "z"}, {text: "b"}, {text: "c"}]
+main | quoted scalar over lines under a block, # line indented past the entry | loss lines 0
+    labels: [{text: ""}, {text: "z"}, {text: "b"}, {text: "c"}]
+main | flow mapping on the line below a commented dash | loss lines 0
+    labels: ["# why"]
+  PyYAML reads that value as {'labels': [{'text': 'a'}, {'text': 'z'}]}
+fix | comment straight after } in a flow list over lines | loss lines 0
+    labels: [{text: "a"}, "#note", {text: "z"}, {text: "b"}, {text: "c"}]
+fix | comment straight after a closing quote in a flow mapping over lines | loss lines 0
+    labels: [{text: "a", "#x": "y"}, {text: "z"}, {text: "b"}, {text: "c"}]
+fix | quoted scalar over lines under a block, # line indented past the entry | loss lines 0
+    labels: [{text: ""}]
+fix | flow mapping on the line below a commented dash | loss lines 0
+    labels: [{"{text": "a}"}, {text: "z"}, {text: "b"}, {text: "c"}]
+  PyYAML reads that value as {'labels': [{'text': 'a'}, {'text': 'z'}]}

@@ -1,0 +1,28 @@
+FAIL comment straight after a closer or a quote: after } over lines: got [{'text': 'a'}, '#note', {'text': 'z'}, {'text': 'b'}, {'text': 'c'}], want [{'text': 'a'}, {'text': 'z'}, {'text': 'b'}, {'text': 'c'}]
+FAIL comment straight after a closer or a quote: after a closing quote in a mapping: got [{'text': 'a', '#x': 'y'}, {'text': 'b'}, {'text': 'c'}], want [{'text': 'a'}, {'text': 'b'}, {'text': 'c'}]
+FAIL comment straight after a closer or a quote: after a closing } of a nested mapping: got [{'text': 'a', 'kind': {'type': 't'}}, '#x: y', {'text': 'b'}, {'text': 'c'}], want [{'text': 'a', 'kind': {'type': 't'}}, {'text': 'b'}, {'text': 'c'}]
+FAIL title: "abc"#note: got 'abc"#not', want 'abc'
+FAIL title: 'abc'#note: got "abc'#not", want 'abc'
+FAIL - "a"#note: got ['a"#not'], want ['a']
+FAIL a nested list closed, then a comment: got [['a'], '#n', 'b'], want [['a'], 'b']
+FAIL unreadable: one line, a comment after a quote in a mapping: got "read as [{'text': 'a', '#x': 'y'}]", want 'unreadable'
+FAIL unreadable, kept as the later side's lines: one line, a comment after a quote in a mapping: got False, want True
+FAIL unreadable: one line, a comment after }: got "read as [{'text': 'a'}, '#note']", want 'unreadable'
+FAIL unreadable, kept as the later side's lines: one line, a comment after }: got False, want True
+FAIL unreadable: one line, a comment after a quote: got "read as ['a', '#note']", want 'unreadable'
+FAIL unreadable, kept as the later side's lines: one line, a comment after a quote: got False, want True
+FAIL unreadable: a quoted scalar over lines, its continuation past the entry: got "read as [{'text': ''}]", want 'unreadable'
+FAIL unreadable, kept as the later side's lines: a quoted scalar over lines, its continuation past the entry: got False, want True
+FAIL unreadable: the same, the continuation starting with #: got "read as [{'text': ''}]", want 'unreadable'
+FAIL unreadable, kept as the later side's lines: the same, the continuation starting with #: got False, want True
+FAIL unreadable: a line under a list that belongs to nothing: got "read as ['a']", want 'unreadable'
+FAIL unreadable, kept as the later side's lines: a line under a list that belongs to nothing: got False, want True
+FAIL unreadable: a dash over a flow mapping on the next line: got "read as [{'{text': 'a}'}, {'text': 'z'}]", want 'unreadable'
+FAIL unreadable, kept as the later side's lines: a dash over a flow mapping on the next line: got False, want True
+FAIL unreadable: a commented dash over a flow mapping: got "read as [{'{text': 'a}'}, {'text': 'z'}]", want 'unreadable'
+FAIL unreadable, kept as the later side's lines: a commented dash over a flow mapping: got False, want True
+FAIL unreadable: a commented key over a flow list: got "read as {'[{text': 'a}]'}", want 'unreadable'
+FAIL unreadable, kept as the later side's lines: a commented key over a flow list: got False, want True
+FAIL unreadable: a commented key over a flow mapping: got "read as {'{labels': []}", want 'unreadable'
+FAIL unreadable, kept as the later side's lines: config over a flow mapping: got False, want True
+lanework-merge.py and comments in a value: 27 cases failed

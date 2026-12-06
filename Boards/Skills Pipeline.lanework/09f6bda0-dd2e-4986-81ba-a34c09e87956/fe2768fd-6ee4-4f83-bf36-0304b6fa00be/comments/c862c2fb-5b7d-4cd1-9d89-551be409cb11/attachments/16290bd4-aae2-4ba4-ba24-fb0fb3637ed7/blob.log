@@ -1,0 +1,108 @@
+'labels: [{text: "a"#note}]'
+    main ValueError expected :
+    new  ValueError expected :
+    yaml refused
+'labels: [{text: "a"#x: y}]'
+    main [{'text': 'a', '#x': 'y'}]
+    new  [{'text': 'a', '#x': 'y'}]
+    yaml refused
+'labels: [{text: "a"}#note]'
+    main [{'text': 'a'}, '#note']
+    new  [{'text': 'a'}, '#note']
+    yaml refused
+'labels: ["a"#note]'
+    main ['a', '#note']
+    new  ['a', '#note']
+    yaml refused
+'labels: [{text: a}#note\n  , {text: b}]'
+    main [{'text': 'a'}, '#note', {'text': 'b'}]
+    new  [{'text': 'a'}, '#note', {'text': 'b'}]
+    yaml [{'text': 'a'}, {'text': 'b'}]
+'labels: [{text: "a"#x: y\n  }]'
+    main [{'text': 'a', '#x': 'y'}]
+    new  [{'text': 'a', '#x': 'y'}]
+    yaml [{'text': 'a'}]
+'labels: [{text: a, kind: {type: t}#x: y\n  }]'
+    main [{'text': 'a', 'kind': {'type': 't'}, '#x': 'y'}]
+    new  [{'text': 'a', 'kind': {'type': 't'}, '#x': 'y'}]
+    yaml [{'text': 'a', 'kind': {'type': 't'}}]
+'labels:\n  - "a"#note'
+    main ['a"#not']
+    new  ['a"#not']
+    yaml ['a']
+'labels:\n  - {text: a}#note'
+    main [{'text': 'a'}]
+    new  [{'text': 'a'}]
+    yaml [{'text': 'a'}]
+'title: "abc"#note'
+    main 'abc"#not'
+    new  'abc"#not'
+    yaml 'abc'
+'labels: [{text: "a" # why\n  b: 2}]'
+    main [{'text': 'a', '# why b': 2}]
+    new  [{'text': 'a', 'b': 2}]
+    yaml refused
+'labels: ["a" # why\n  "b"]'
+    main ['a', '# why "b"']
+    new  ['a', 'b']
+    yaml refused
+'labels: [a: b]'
+    main ['a: b']
+    new  ['a: b']
+    yaml [{'a': 'b'}]
+'labels:\n  - - # c'
+    main ['-']
+    new  ['-']
+    yaml [[None]]
+'labels:\n  - # why\n    {text: a}'
+    main ['# why']
+    new  [{'{text': 'a}'}]
+    yaml [{'text': 'a'}]
+'labels:\n  -\n    {text: a}'
+    main [{'{text': 'a}'}]
+    new  [{'{text': 'a}'}]
+    yaml [{'text': 'a'}]
+'labels: # why\n  [{text: a}]'
+    main '# why [{text: a}]'
+    new  {'[{text': 'a}]'}
+    yaml [{'text': 'a'}]
+'config: # why\n  {labels: []}'
+    main '# why {labels: []}'
+    new  {'{labels': []}
+    yaml {'labels': []}
+'config:\n  labels: # why\n    [a]'
+    main {'labels': '# why'}
+    new  ValueError bad line: [a]
+    yaml {'labels': ['a']}
+'labels:\n  - text: "p\n    # q"\n  - text: z'
+    main [{'text': ''}, {'text': 'z'}]
+    new  ValueError bad line: # q"
+    yaml [{'text': 'p # q'}, {'text': 'z'}]
+'labels:\n  - text: "p\n      # q"\n  - text: z'
+    main [{'text': ''}, {'text': 'z'}]
+    new  [{'text': ''}]
+    yaml [{'text': 'p # q'}, {'text': 'z'}]
+'labels:\n  - text: "p\n      q"\n  - text: z'
+    main [{'text': ''}]
+    new  [{'text': ''}]
+    yaml [{'text': 'p q'}, {'text': 'z'}]
+'labels:\n  - &x # why\n    text: a\n  - text: b'
+    main ['&x']
+    new  ['&x']
+    yaml [{'text': 'a'}, {'text': 'b'}]
+'labels:\n  - text: | # why\n      x\n  - text: b'
+    main [{'text': '|'}]
+    new  [{'text': '|'}]
+    yaml [{'text': 'x\n'}, {'text': 'b'}]
+'title: |\n  # not a comment'
+    main '|'
+    new  '|'
+    yaml '# not a comment'
+"labels:\n  - text: a\n    'b\n  # c\n  - text: d"
+    main ValueError bad line: 'b
+    new  ValueError bad line: 'b
+    yaml refused
+'labels:\n  - text: a #\n  - text: b\t# t'
+    main [{'text': 'a'}, {'text': 'b'}]
+    new  [{'text': 'a'}, {'text': 'b'}]
+    yaml refused

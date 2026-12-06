@@ -1,0 +1,47 @@
+smoke: pid 43100, scratch <path>
+smoke: section heal_board
+ok 1 - heal dry run lists every kind of damage and writes nothing
+ok 2 - every heal repair line carries its rule id: <file>: Hnn <code> <what>
+ok 3 - heal --apply repairs each one and the board validates with no DEPRECATED line
+ok 4 - heal leaves a clean card, a foreign entry, an unknown key, a ` #` title and every stamp as written
+ok 5 - a second heal --apply changes nothing
+ok 6 - heal-board no longer takes --global: exit 64, the damaged board untouched
+ok 7 - an indented --- inside a block scalar does not end the frontmatter; the labels below it heal
+ok 8 - a board with its own .schema/ heals the same, against its own validator
+ok 9 - heal: a list or mapping in another layout is rewritten compact, key-line comment kept; a comment inside, a block scalar, a compact key left alone
+ok 10 - heal's compact-collection matches the board's own heal (H17) byte for byte, stamp spacing aside
+  heal fixture H18/both-keys-left-as-written: ok
+  heal fixture H18/days-and-weeks-rewritten: ok
+  heal fixture H18/hours-and-minutes-become-one-day: ok
+  heal fixture H18/no-reading-left-as-written: ok
+  heal fixture H19/has-attachments-spellings-become-true: ok
+  heal fixture H19/no-attachments-spellings-become-false: ok
+  heal fixture H19/no-reading-left-as-written: ok
+  heal fixture H19/other-clauses-ride-through: ok
+  heal fixture H20/block-stack-compacted-then-fitted: ok
+  heal fixture H20/break-splits-two-stacks: ok
+  heal fixture H20/collapsed-lane-and-a-lone-lane: ok
+  heal fixture H20/fits-110-and-90-as-5-and-4: ok
+  heal fixture H20/in-range-stack-untouched: ok
+  heal fixture H20/key-line-comment-kept: ok
+  heal fixture H20/legacy-flag-members: ok
+  heal fixture H20/stack-written-twice-left-as-written: ok
+  heal fixture H20/three-lane-stack-and-an-unreadable-weight: ok
+  heal fixture H20/unreadable-lane-leaves-the-stack: ok
+ok 11 - heal: the app's 18 fixture cases for H18 to H20 each list exactly their expect.json, heal to after.lanework, and heal again to nothing
+ok 12 - heal: stack_fit answers all 92 of the app's stack weight fit cases
+note: the board's healer is at heal v11, ahead of heal-board.py's v10: port its rules by hand (read heal-board.py against the board's HEAL.md), then bump HEAL_VERSION and the stamp in CLAUDE.md; the side-by-side heal cases are skipped
+ok 13 - heal: iconColor on the board and a lane is left (skip), on a card recorded; a shadowed bare glyph likewise; a null, single-quoted or plain title is left; a re-stamp quotes the card's labels line and keeps unknown subkeys
+ok 14 - heal: config.priorities becomes the priority definition and the cards keep its rank and colour; an empty collapse-empty goes; a root key's other subkeys are recorded; a value with an unreadable rank stays foreign
+ok 15 - heal: a roster it can't carry whole and a collapse-empty with a value are left as written, as skip lines
+ok 16 - heal: a rerun after an interrupted apply finishes the files and posts no second record
+ok 17 - which copy: a board heal one version older or stating none heals with heal-board.py (one stderr line); the same or a later version, a CRLF line 2 included, is refused, exit 2, named; a copy that can't be read or a directory at its path heals with heal-board.py, saying it could not read the version; --ignore-board-copy runs regardless
+ok 18 - heal-board.py --apply --name anyone, Anyone, ANYONE, ' anyone ', board, healer, shortcuts or tracker exits 64 and writes nothing
+ok 19 - heal: a heal begun under another copy's name and finished by heal-board.py posts one record; other facts, or another last line, under that name post a second
+ok 20 - heal dry run through a link to the board: exit 0, its own card's one repair, each linked lane, card, comment, attachment, relations, comments and index.md (a dangling link and one inside the board included) a skip with the app's reason, nothing written in or out
+ok 21 - heal --apply over linked folders: the same skips, one record, nothing outside changed, the card behind a linked comments folder keeps its modified-by; a second --apply finds 0 repairs and names the same skips
+ok 22 - heal: a linked board index.md is a skip, never written, while its config labels are still read (a root priority key takes the definition's rank and colour)
+ok 23 - heal: a linked lane is a skip and stays out of H20's stack fit
+heal check failed: H21 beside H02, the dry run (C): skip 5dcb4563-c720-43a0-a7ab-0f25d7adc54b/86b4aced-9773-400e-8d5f-848a3c0d25a8/index.md: starts with a UTF-8 byte-order mark, which the app and the validator refuse: save it as UTF-8 without the mark, then heal again; left as written
+0 repairs in 0 files
+smoke: failed in section heal_board

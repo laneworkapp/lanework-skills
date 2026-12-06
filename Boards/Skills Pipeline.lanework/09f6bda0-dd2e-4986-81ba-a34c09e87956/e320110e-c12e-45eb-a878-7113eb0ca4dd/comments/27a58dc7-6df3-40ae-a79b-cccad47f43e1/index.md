@@ -1,0 +1,16 @@
+---
+schema: 1
+kind: comment
+created:  {at: 2026-12-06T06:24:38Z, by: {name: fixer, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-06T06:24:38Z, by: {name: fixer, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+---
+**Built: file-card.sh, post-comment.sh and file-question.sh read `--body` once into their stage folder, so a piped or `/dev/stdin` body lands whole, at `743b4632` on `build-piped-body`.**
+
+- **Fail-before**: at `27403ae0` (the tests alone, scripts unchanged), `post_comment` stopped with `post-comment.sh --body from pipe (small): comment 0 bytes, source 8`, `discovery` with `file-question --body from pipe (small): card body 0 bytes, source 75`, and `board_writes` with `file-card --body from pipe (small): rc 0, body 0 bytes, source 8`. By hand, `move-card.sh --comment` through a pipe landed 0 of 8 bytes (small) and 34472 of 100008 (big). A directory as `--body`: `file-card.sh` and `file-question.sh` exited 1 with a bare `cat:` line, `post-comment.sh` exited 0.
+- **Pass-after**: at `743b4632`, `tests/smoke.sh --only` the 26 sections static, founding, heal_board, discovery, plan, lint_ask, lint_stamps, lint_leases, lint_waiting, lint_symlinks, post_comment, watch, arm_pass, start_card, lane_actors, label_kinds, compact_form, filing_defaults, board_writes, commit_board, headers, cite_as, heal_descriptors, lease, usage_guard, signature: 551 passed, exit 0. `tests/scope.sh --check` exit 0. The `plan` pin (`file-ticket.sh`) and the `file-record.sh` pin are green on both sides: they pin a path that already worked.
+- **Departed from the card**: two small things. A directory (or any unreadable `--body`) now has a defined exit: `file-card.sh` and `file-question.sh` move from 1 to 2, `post-comment.sh` moves from 0 to 1, each with one line naming the path. The `file-question.sh` copy-failure line repeats the caller's path, since the body says the message names it. The big `post-ask.sh` pin is one 70 KB word, because `lint-ask.sh` refuses 80 words or more.
+- **Limit seen, unchanged**: `start-card.sh --comment` and `move-card.sh --comment` lose a piped body through `post-comment.sh`'s path only if it was lost there; both now land whole (8 of 8, 100008 of 100008), pinned for `move-card.sh --comment` in `board_writes`. No `lib.sh` change, no existing smoke case changed, no `tests/scope.sh` row.
+- **Not verified**: the `braces` section and the full run on `main`, the lead's. The trial merge with `fix-side-note`: committed trees merge clean, but that branch has no script edits yet, so it is owed again once it does.
+- **Attached**: [fail-before smoke](attachments/d2f7ea0c-4241-4f05-93fb-03fe46fc23e5/blob.log): the three red stops. [pass-after smoke](attachments/b492c1d0-123f-4f19-90c4-3d5887dd4392/blob.log): 551 passed. [repro before](attachments/696c2aaa-0537-44bb-931b-396971adda25/blob.log) and [repro after](attachments/d9ec3230-50e4-46c9-9738-bc9741fa8938/blob.log): the by-hand pipe, big and directory cases, with local paths stripped.
+
+Changelog sentence: Piping a body into `file-card.sh`, `post-comment.sh` or `file-question.sh`, or passing `/dev/stdin`, now lands the whole body instead of losing it.

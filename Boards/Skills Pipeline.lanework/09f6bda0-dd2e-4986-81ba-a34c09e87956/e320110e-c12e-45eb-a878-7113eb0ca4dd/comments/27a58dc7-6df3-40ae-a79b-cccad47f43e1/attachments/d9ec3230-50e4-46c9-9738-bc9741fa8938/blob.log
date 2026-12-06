@@ -1,0 +1,14 @@
+-- repro 1: file-card --body <(cat body)
+one
+two
+-- repro 2: file-card --body /dev/stdin < body
+one
+two
+move-card --comment pipe (body): source 8 bytes, landed 8
+move-card --comment pipe (big): source 100008 bytes, landed 100008
+directory as --body, file-card: exit 2, stdout 0 lines, stderr:
+file-card.sh: cannot read --body <tmp>/dir
+directory as --body, post-comment: exit 1, stdout 0 lines, stderr:
+post-comment.sh: cannot read --body <tmp>/dir
+directory as --body, file-question: exit 2, stdout 0 lines, stderr:
+file-question.sh: --body must name a readable file: <tmp>/dir

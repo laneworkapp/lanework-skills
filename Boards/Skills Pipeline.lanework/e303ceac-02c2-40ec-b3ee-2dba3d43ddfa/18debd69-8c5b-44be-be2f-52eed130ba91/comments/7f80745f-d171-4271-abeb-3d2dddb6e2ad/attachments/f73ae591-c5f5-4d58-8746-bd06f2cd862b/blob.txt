@@ -1,0 +1,189 @@
+### bare
+port dry:
+  aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000001/index.md: H21 bom-strip leading byte-order mark removed
+  1 repairs in 1 files (dry run: --apply to write)
+  dry SAME
+  apply SAME
+  second SAME: 0 repairs in 0 files
+  files SAME
+  records SAME (0 cards)
+  port files still marked: none
+  non-md files unchanged
+### nofm
+port dry:
+  skip aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000002/index.md: unreadable: no frontmatter
+  0 repairs in 0 files
+  dry SAME
+  apply SAME
+  second SAME: skip aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000002/index.md: unreadable: no frontmatter
+0 repairs in 0 files
+  files SAME
+  records SAME (0 cards)
+  port files still marked: ./aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000002/index.md
+  non-md files unchanged
+### double
+port dry:
+  skip aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000003/index.md: unreadable: no frontmatter
+  0 repairs in 0 files
+  dry SAME
+  apply SAME
+  second SAME: skip aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000003/index.md: unreadable: no frontmatter
+0 repairs in 0 files
+  files SAME
+  records SAME (0 cards)
+  port files still marked: ./aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000003/index.md
+  non-md files unchanged
+### crlf
+port dry:
+  aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000004/index.md: H21 bom-strip leading byte-order mark removed
+  aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000004/index.md: H02 bare-stamp modified written as the mapping
+  aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000004/index.md: H04 retired-key modified-by "someone" folded into modified.by
+  3 repairs in 1 files (dry run: --apply to write)
+  dry SAME
+  apply SAME
+  second SAME: 0 repairs in 0 files
+  files SAME
+  records SAME (0 cards)
+  port files still marked: none
+  non-md files unchanged
+### body
+port dry:
+  0 repairs in 0 files
+  dry SAME
+  apply SAME
+  second SAME: 0 repairs in 0 files
+  files SAME
+  records SAME (0 cards)
+  port files still marked: none
+  non-md files unchanged
+### link
+port dry:
+  skip aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000006/comments: a symbolic link, never followed: left as written
+  skip aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000006/index.md: a repair would drop a value, and the card's comments folder is a link no record is written through: left as written
+  0 repairs in 0 files
+  dry SAME
+  apply SAME
+  second SAME: skip aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000006/comments: a symbolic link, never followed: left as written
+skip aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000006/index.md: a repair would drop a value, and the card's comments folder is a link no record is written through: left as written
+0 repairs in 0 files
+  files SAME
+  records SAME (0 cards)
+  port files still marked: ./aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000006/index.md
+  non-md files unchanged
+### roster
+port dry:
+  index.md: H21 bom-strip leading byte-order mark removed
+  skip index.md: config.priorities would lose what it says, and a board has no thread to hold a record: left as written
+  1 repairs in 1 files (dry run: --apply to write)
+  dry SAME
+  apply SAME
+  second SAME: skip index.md: config.priorities would lose what it says, and a board has no thread to hold a record: left as written
+0 repairs in 0 files
+  files SAME
+  records SAME (0 cards)
+  port files still marked: none
+  non-md files unchanged
+### titleskip
+port dry:
+  aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000008/index.md: H21 bom-strip leading byte-order mark removed
+  aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000008/index.md: H02 bare-stamp modified written as the mapping
+  skip aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000008/index.md: title carries ` #`, which YAML reads as a comment: quote it by hand
+  2 repairs in 1 files (dry run: --apply to write)
+  dry SAME
+  apply SAME
+  second SAME: skip aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000008/index.md: title carries ` #`, which YAML reads as a comment: quote it by hand
+0 repairs in 0 files
+  files SAME
+  records SAME (0 cards)
+  port files still marked: none
+  non-md files unchanged
+### onlymark
+port dry:
+  skip aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000009/index.md: unreadable: no frontmatter
+  0 repairs in 0 files
+  dry SAME
+  apply SAME
+  second SAME: skip aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000009/index.md: unreadable: no frontmatter
+0 repairs in 0 files
+  files SAME
+  records SAME (0 cards)
+  port files still marked: ./aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000009/index.md
+  non-md files unchanged
+### stack2
+port dry:
+  aaaa0000-0000-4000-8000-000000000001/index.md: H21 bom-strip leading byte-order mark removed
+  skip aaaa0000-0000-4000-8000-000000000001/index.md: stack weights above 12 with `stack` written twice in aaaa0000-0000-4000-8000-000000000002: left as written
+  skip aaaa0000-0000-4000-8000-000000000002/index.md: stack weights above 12 with `stack` written twice in aaaa0000-0000-4000-8000-000000000002: left as written
+  skip aaaa0000-0000-4000-8000-000000000003/index.md: stack weights above 12 with `stack` written twice in aaaa0000-0000-4000-8000-000000000002: left as written
+  1 repairs in 1 files (dry run: --apply to write)
+  dry SAME
+  apply SAME
+  second SAME: skip aaaa0000-0000-4000-8000-000000000001/index.md: stack weights above 12 with `stack` written twice in aaaa0000-0000-4000-8000-000000000002: left as written
+skip aaaa0000-0000-4000-8000-000000000002/index.md: stack weights above 12 with `stack` written twice in aaaa0000-0000-4000-8000-000000000002: left as written
+skip aaaa0000-0000-4000-8000-000000000003/index.md: stack weights above 12 with `stack` written twice in aaaa0000-0000-4000-8000-000000000002: left as written
+0 repairs in 0 files
+  files SAME
+  records SAME (0 cards)
+  port files still marked: none
+  non-md files unchanged
+### symidx
+port dry:
+  skip aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000011/index.md: a symbolic link, never followed: left as written
+  0 repairs in 0 files
+  dry SAME
+  apply SAME
+  second SAME: skip aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000011/index.md: a symbolic link, never followed: left as written
+0 repairs in 0 files
+  files SAME
+  records SAME (0 cards)
+  port files still marked: none
+  non-md files unchanged
+  outside still marked: yes
+### trash
+port dry:
+  0 repairs in 0 files
+  dry SAME
+  apply SAME
+  second SAME: 0 repairs in 0 files
+  files SAME
+  records SAME (0 cards)
+  port files still marked: ./.trash/c1/index.md
+  non-md files unchanged
+  trash still marked: yes
+### nonutf
+port dry:
+  skip aaaa0000-0000-4000-8000-000000000001/index.md: unreadable: 'utf-8' codec can't decode byte 0xff in position 35: invalid start byte
+  0 repairs in 0 files
+  dry SAME
+  apply SAME
+  second SAME: skip aaaa0000-0000-4000-8000-000000000001/index.md: unreadable: 'utf-8' codec can't decode byte 0xff in position 35: invalid start byte
+0 repairs in 0 files
+  files SAME
+  records SAME (0 cards)
+  port files still marked: ./aaaa0000-0000-4000-8000-000000000001/index.md
+  non-md files unchanged
+### unparse
+port dry:
+  skip aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000014/index.md: frontmatter does not parse (flow mapping: expected ',' or '}'): left as written
+  0 repairs in 0 files
+  dry SAME
+  apply SAME
+  second SAME: skip aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000014/index.md: frontmatter does not parse (flow mapping: expected ',' or '}'): left as written
+0 repairs in 0 files
+  files SAME
+  records SAME (0 cards)
+  port files still marked: ./aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000014/index.md
+  non-md files unchanged
+### drafts
+port dry:
+  aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000015/comments/f0000000-0000-4000-8000-000000000001/index.md: H21 bom-strip leading byte-order mark removed
+  1 repairs in 1 files (dry run: --apply to write)
+  dry SAME
+  apply SAME
+  second SAME: 0 repairs in 0 files
+  files SAME
+  records SAME (2 cards)
+  port files still marked: ./aaaa0000-0000-4000-8000-000000000001/c0000000-0000-4000-8000-000000000015/comments/.trash/x/index.md
+  non-md files unchanged
+  port comment marked: no; trash marked
+  board comment marked: no; trash marked

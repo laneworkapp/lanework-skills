@@ -1,0 +1,16 @@
+COUNT1 a # key or item written for a valid value 0
+COUNT2 a valid value read otherwise than PyYAML 0
+COUNT3 a value main read as PyYAML does, the branch does not 9
+invalid 9411
+invalid read by the branch 222
+invalid refused by the branch 9189
+valid 50589
+valid read as PyYAML by the branch 38691
+valid refused by the branch 11898
+values 60000
+---- shortest COUNT3 a value main read as PyYAML does, the branch does not
+labels:
+  - {e: b c # {text: old}
+      } # a: b
+ got  refused
+ yaml [{'e': 'b c'}]

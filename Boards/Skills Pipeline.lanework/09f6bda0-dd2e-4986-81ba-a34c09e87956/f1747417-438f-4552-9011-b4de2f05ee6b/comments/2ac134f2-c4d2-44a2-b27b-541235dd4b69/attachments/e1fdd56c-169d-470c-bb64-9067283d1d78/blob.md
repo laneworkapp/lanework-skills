@@ -1,0 +1,10 @@
+- **Context**: card body, plan record 4d8677cd, shape record ac504233 and counsel record f2c848f8 read. No linked-context duplication seen in the diff.
+- **Diff from the merge-base**: dc0b27aa to 03508390. 6 files, +49/-16: README.md, docs/scripts/watch.md, docs/skills/watch.md, arming.md, watch-boards.sh, tests/smoke.sh.
+- **Correctness vs done-when**: `--check` is parsed first (before `--skills`), usage line updated, `exit 0` sits right after the fswatch check and before `snap > "$STATE"` and `skills_check`. Own run on a throwaway board with real fswatch: `--check <state> <board>` and `--check --skills <root> <state> <board>` both exit 0, empty stdout and stderr, only the board dir, no state or .skills file.
+- **Project conduct**: telegraphic agent text in arming.md; docs follow the script; one copy of each refusal; no "assume Y".
+- **Both paths**: refusals (usage, bad --skills, not a board, duplicate name, no fswatch) all still precede the exit; non-check path unchanged.
+- **Fail-before**: FIXER RUN checked: before-merge.log shows all four `--check` rows red at the merge-base (rc 2 with "not a board" naming the state file or `--skills`; the stub row wants 0, got 2). Assertions would fail on a wrong fix: they check rc, empty stdout, stderr regex, no `state*` file, stub marker absent.
+- **Test adequacy**: rows sit right after the no-fswatch case in sec_merge, as counsel ruled; usage pattern in sec_watch updated.
+- **Blast radius**: only the files the plan named. README sizes: arming.md 1,069, total 2,583 = 182+1069+688+644 by `wc -w`; `tests/check-sizes.sh`: 67 rows, 0 wrong. Monitor command line in arming.md untouched (not in the diff hunks).
+- **Population**: before-merge.log: 4 of 4 new rows red. after.log: still waiting on the run lock when read (pid 14028 waiting on pid 12290); no counts.
+- Note: before-merge.log also prints duplicate-identity validator FAIL lines inside merge case 10/11 while those cases report ok; they appear in the merge-base run and are not from this diff.

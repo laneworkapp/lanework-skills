@@ -1,0 +1,12 @@
+-- repro 1: file-card --body <(cat body)
+-- repro 2: file-card --body /dev/stdin < body
+two
+move-card --comment pipe (body): source 8 bytes, landed 0
+move-card --comment pipe (big): source 100008 bytes, landed 34472
+directory as --body, file-card: exit 1, stdout 0 lines, stderr:
+head: Error reading <tmp>/dir
+cat: <tmp>/dir: Is a directory
+directory as --body, post-comment: exit 0, stdout 1 lines, stderr:
+head: Error reading <tmp>/dir
+directory as --body, file-question: exit 1, stdout 0 lines, stderr:
+cat: <tmp>/dir: Is a directory

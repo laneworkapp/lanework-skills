@@ -1,0 +1,59 @@
+smoke: pid 12290, scratch <tmp>
+smoke: waiting for the run lock /tmp/lanework-smoke.lock: held by pid 10336 (sections: board_writes), started Sun Dec  6 02:49:06 2026 UTC; stuck: kill 10336
+smoke: waiting for the run lock /tmp/lanework-smoke.lock: held by pid 40077 (sections: lint_ask), started Sun Dec  6 02:56:42 2026 UTC; stuck: kill 40077
+smoke: waiting for the run lock /tmp/lanework-smoke.lock: held by pid 16836 (sections: static, label_kinds, compact_form, filing_defaults, board_writes, lease, signature), started Sun Dec  6 03:11:15 2026 UTC; stuck: kill 16836
+smoke: section static
+ok 1 - syntax check on every script, by its shebang
+ok 2 - no skill folder or plugin.json entry is named pitlane, pitwall or dispatch
+ok 3 - no script under test pipes its output into head or grep -q/-m in smoke
+ok 4 - nothing under tests/ kills or waits on a process by pattern (pkill or pgrep with -f, or by name); pkill -P is allowed
+ok 5 - legacy folder name only in finding.md, which lists Boards/ first, in the table and the find loop, and sends a new board there
+ok 6 - smoke runner: --list names every section once, in order; --only with an unknown section name exits 2 before anything runs
+ok 7 - scope map: clean; a section dropped from a script's row or from a template's a script names, or a script's row removed, fails naming it
+ok 8 - scope.sh: a hunk inside one section names it, a helper line goes full, a script takes its row, a doc static alone, a script with no row full
+smoke: section merge
+ok 9 - merge case: every row resolves with no prompt, as a merge
+ok 10 - merge case: every row resolves with no prompt, as a rebase
+ok 11 - merge case: every row resolves with no prompt, as a nodriver
+ok 12 - merge case: git finishes a lossless merge alone, stops on a loss, and a comment left by a move is re-homed
+ok 13 - merge case: a rebase with a later move leaves no orphaned folder
+ok 14 - merge case: uncommitted edits in a conflicted card are carried as ours, never erased
+ok 15 - merge case: bytes the app wrote (tests/fixtures/app-writes) collide with scripted edits and resolve with no prompt
+ok 16 - merge case: a card kept against a whole-card delete keeps the survivor's whole tree, both ways, a bare move included
+ok 17 - merge case: a comment, attachment or relation added against a whole-card delete brings the whole card back, after a merge, a rebase or a stop elsewhere; one whose lane is gone lands in the trash, restamped
+ok 18 - merge case: a card changed in a lane the other side removed outright lands whole in the trash, restamped and saying why, or in its other live lane, as a merge and as a rebase; no lane folder without an index.md is left
+FAIL Acme Pipeline.lanework/.trash/fa8cff86-a360-42ae-a6aa-b5cb06c4c58c, Acme Pipeline.lanework/312d8b4b-78c9-4dd1-be95-5c3d261c0f6a/fa8cff86-a360-42ae-a6aa-b5cb06c4c58c: duplicate-identity at #/ (instance fa8cff86-a360-42ae-a6aa-b5cb06c4c58c) — 2 folders on this board claim the identity fa8cff86-a360-42ae-a6aa-b5cb06c4c58c
+FAIL Acme Pipeline.lanework/312d8b4b-78c9-4dd1-be95-5c3d261c0f6a/bd52801c-3246-46e1-ba60-6cf76227fd50, Acme Pipeline.lanework/7d36f3e1-dcc3-4a96-9e64-2f69c0aefcf9/bd52801c-3246-46e1-ba60-6cf76227fd50: duplicate-identity at #/ (instance bd52801c-3246-46e1-ba60-6cf76227fd50) — 2 folders on this board claim the identity bd52801c-3246-46e1-ba60-6cf76227fd50
+FAIL Acme Pipeline.lanework/312d8b4b-78c9-4dd1-be95-5c3d261c0f6a/e860875a-9770-4069-ad17-d7ff523194dd, Acme Pipeline.lanework/7d36f3e1-dcc3-4a96-9e64-2f69c0aefcf9/e860875a-9770-4069-ad17-d7ff523194dd: duplicate-identity at #/ (instance e860875a-9770-4069-ad17-d7ff523194dd) — 2 folders on this board claim the identity e860875a-9770-4069-ad17-d7ff523194dd
+
+schema      /private<tmp> Pipeline.lanework/.schema (lenient)
+boards      1
+documents   48  —  board 1, lane 6, card 24, comment 13, attachment 1, config 0, relation 3
+skipped     strays 0, index-less identity folders 5, symlinks 0, retired flat attachments 0
+warnings    0
+deprecated  0
+failures    3 over 3 of 48 documents
+FAIL Acme Pipeline.lanework/.trash/fa8cff86-a360-42ae-a6aa-b5cb06c4c58c, Acme Pipeline.lanework/312d8b4b-78c9-4dd1-be95-5c3d261c0f6a/fa8cff86-a360-42ae-a6aa-b5cb06c4c58c: duplicate-identity at #/ (instance fa8cff86-a360-42ae-a6aa-b5cb06c4c58c) — 2 folders on this board claim the identity fa8cff86-a360-42ae-a6aa-b5cb06c4c58c
+FAIL Acme Pipeline.lanework/312d8b4b-78c9-4dd1-be95-5c3d261c0f6a/bd52801c-3246-46e1-ba60-6cf76227fd50, Acme Pipeline.lanework/7d36f3e1-dcc3-4a96-9e64-2f69c0aefcf9/bd52801c-3246-46e1-ba60-6cf76227fd50: duplicate-identity at #/ (instance bd52801c-3246-46e1-ba60-6cf76227fd50) — 2 folders on this board claim the identity bd52801c-3246-46e1-ba60-6cf76227fd50
+FAIL Acme Pipeline.lanework/312d8b4b-78c9-4dd1-be95-5c3d261c0f6a/e860875a-9770-4069-ad17-d7ff523194dd, Acme Pipeline.lanework/7d36f3e1-dcc3-4a96-9e64-2f69c0aefcf9/e860875a-9770-4069-ad17-d7ff523194dd: duplicate-identity at #/ (instance e860875a-9770-4069-ad17-d7ff523194dd) — 2 folders on this board claim the identity e860875a-9770-4069-ad17-d7ff523194dd
+
+schema      /private<tmp> Pipeline.lanework/.schema (lenient)
+boards      1
+documents   48  —  board 1, lane 6, card 24, comment 13, attachment 1, config 0, relation 3
+skipped     strays 0, index-less identity folders 5, symlinks 0, retired flat attachments 0
+warnings    0
+deprecated  0
+failures    3 over 3 of 48 documents
+ok 19 - merge case: a card git finished into a lane the other side deleted (added, moved in, moved in and edited) goes back to its earlier live lane or into the trash, restamped; a lane trashed whole takes its new card; the deleted lane's folder goes, unless an untracked file keeps it, which the report names; a hand-made file where the pass writes is kept beside; a second run changes nothing; as a merge, a stopped merge, a rebase and a cherry-pick
+ok 20 - merge case: a plain file or a symlink, live or dead, where the pass needs a folder (.trash/<card>/comments, .trash/<card>, .trash, <lane>/<card>/attachments, in a restore's way, in a stopped merge) is kept as it was, never written through, and named with its card and its board-relative path; no Errno, no traceback, no git error; the card stays whole, or placed with only the named files left; a stopped merge resolves the other cards and doesn't say to commit, nor, rerun with only blocked cards left, that nothing was lost; a second run changes nothing; a repo under a symlinked parent merges as through its real path
+ok 21 - merge case: a zone-less or loosely written stamp reads as UTC and never aborts the pass
+ok 22 - merge case: a pass interrupted at its first write loses no uncommitted edit, and a rerun finishes
+ok 23 - merge case: retired keys already on both sides (an untouched card, a both-sides-edited one, one moved, one moved by hand, as a rebase) and a union of kindless labels leave the board validating, noted and signed, exit 0; a DEPRECATED line on neither side, or more copies than both sides hold, still fails it; a side that cannot be read is named on stderr
+ok 24 - merge case: reactions changed on both sides (both add; one removes while the other adds; both add beside two identical no-emoji entries) merge 3-way: every reaction neither side removed is kept, both no-emoji copies too, git finishes alone
+ok 25 - lanework-merge.py: driver with fewer than 4 paths, resolve with --model last, and resolve or install on a non-repo exit 2 with no traceback
+ok 26 - merge-board.sh: no argument, an unknown argument and --model with no value exit 2; a path that is not a repo stays exit 1
+ok 27 - watch-boards.sh: with no fswatch on PATH it prints 'needs fswatch' and exits 2 before the first snapshot
+ok 28 - lanework-merge.py reads a marked base or theirs through the mark, never merges over a marked ours (driver: exit 1, ours kept; pass: left unmerged, the mark named), C and UTF-8
+ok 29 - lanework-merge.py reads a comment in a value as a comment: no key or item holds a # or is empty, both sides' labels, reactions and kinds survive, an unreadable value keeps the later side's lines
+smoke: 29 passed (sections: static, merge)
+exit 0

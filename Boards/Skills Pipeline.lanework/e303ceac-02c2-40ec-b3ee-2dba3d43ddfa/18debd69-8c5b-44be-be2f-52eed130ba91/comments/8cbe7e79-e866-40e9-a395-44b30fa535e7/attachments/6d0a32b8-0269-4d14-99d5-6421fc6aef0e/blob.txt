@@ -1,0 +1,56 @@
+rc 0
+smoke: pid 52187, scratch <path>
+smoke: section static
+ok 1 - syntax check on every script, by its shebang
+ok 2 - no skill folder or plugin.json entry is named pitlane, pitwall or dispatch
+ok 3 - no script under test pipes its output into head or grep -q/-m in smoke
+ok 4 - nothing under tests/ kills or waits on a process by pattern (pkill or pgrep with -f, or by name); pkill -P is allowed
+ok 5 - legacy folder name only in finding.md, which lists Boards/ first, in the table and the find loop, and sends a new board there
+ok 6 - smoke runner: --list names every section once, in order; --only with an unknown section name exits 2 before anything runs
+ok 7 - scope map: clean; a section dropped from a script's row or from a template's a script names, or a script's row removed, fails naming it
+ok 8 - scope.sh: a hunk inside one section names it, a helper line goes full, a script takes its row, a doc static alone, a script with no row full
+smoke: section heal_board
+ok 9 - heal dry run lists every kind of damage and writes nothing
+ok 10 - every heal repair line carries its rule id: <file>: Hnn <code> <what>
+ok 11 - heal --apply repairs each one and the board validates with no DEPRECATED line
+ok 12 - heal leaves a clean card, a foreign entry, an unknown key, a ` #` title and every stamp as written
+ok 13 - a second heal --apply changes nothing
+ok 14 - heal-board no longer takes --global: exit 64, the damaged board untouched
+ok 15 - an indented --- inside a block scalar does not end the frontmatter; the labels below it heal
+ok 16 - a board with its own .schema/ heals the same, against its own validator
+ok 17 - heal: a list or mapping in another layout is rewritten compact, key-line comment kept; a comment inside, a block scalar, a compact key left alone
+ok 18 - heal's compact-collection matches the board's own heal (H17) byte for byte, stamp spacing aside
+ok 19 - heal: the app's 18 fixture cases for H18 to H20 each list exactly their expect.json, heal to after.lanework, and heal again to nothing
+ok 20 - heal: stack_fit answers all 92 of the app's stack weight fit cases
+ok 21 - heal: iconColor on the board and a lane is left (skip), on a card recorded; a shadowed bare glyph likewise; a null, single-quoted or plain title is left; a re-stamp quotes the card's labels line and keeps unknown subkeys (the same call as the
+ok 22 - heal: config.priorities becomes the priority definition and the cards keep its rank and colour; an empty collapse-empty goes; a root key's other subkeys are recorded; a value with an unreadable rank stays foreign (the same call as the board h
+ok 23 - heal: a roster it can't carry whole and a collapse-empty with a value are left as written, as skip lines (the same call as the board heal v11)
+ok 24 - heal: the damage board above heals as the board's heal v11 heals it: the same lines, files and records
+ok 25 - heal: a rerun after an interrupted apply finishes the files and posts no second record (as the board heal v11 does)
+ok 26 - which copy: a board heal one version older or stating none heals with heal-board.py (one stderr line); the same or a later version, a CRLF line 2 included, is refused, exit 2, named; a copy that can't be read or a directory at its path heals 
+ok 27 - heal-board.py --apply --name anyone, Anyone, ANYONE, ' anyone ', board, healer, shortcuts or tracker exits 64 and writes nothing
+ok 28 - heal: a heal begun under another copy's name and finished by heal-board.py posts one record; other facts, or another last line, under that name post a second; begun by either of heal-board.py and the board heal v11 and finished by the other, 
+ok 29 - heal dry run through a link to the board: exit 0, its own card's one repair, each linked lane, card, comment, attachment, relations, comments and index.md (a dangling link and one inside the board included) a skip with the app's reason, nothi
+ok 30 - heal --apply over linked folders: the same skips, one record, nothing outside changed, the card behind a linked comments folder keeps its modified-by; a second --apply finds 0 repairs and names the same skips (lines, files and records as the 
+ok 31 - heal: a linked board index.md is a skip, never written, while its config labels are still read (a root priority key takes the definition's rank and colour)
+ok 32 - heal: a linked lane is a skip and stays out of H20's stack fit
+ok 33 - heal-board.py removes a card's byte-order mark (H21) and repairs its bare stamp (H02): written without the mark, a second pass finds nothing (C and UTF-8)
+ok 34 - heal-board.py: a marked lane beside a stack over 12 lists H21, the stack its H20 repairs, and every lane lands as on the unmarked board (C and UTF-8)
+ok 35 - heal-board.py: a marked lane inside a stack over 12 is fitted with its siblings and written without the mark; a second pass finds nothing (C and UTF-8)
+ok 36 - heal H21: marked cards heal on (bare stamps, a retired key with its record, CRLF endings kept), written without the mark (C and UTF-8) (the same call as the board heal v11)
+ok 37 - heal H21: a marked card with a root priority key, a marked board index.md whose definitions re-stamp a card, and a marked lane in a stack over 12 (C and UTF-8) (the same call as the board heal v11)
+ok 38 - heal H21: a marked comment, relation, and card, comment and lane attachment index.md lose the mark; an attachment's file keeps its bytes (C and UTF-8) (as the board heal v11)
+ok 39 - heal H21: a marked file that does not parse or is not UTF-8 gets no H21 line and is never written (C and UTF-8) (the same call as the board heal v11)
+ok 40 - heal-board.py --apply with no --model exits 64, writes nothing and says the record names who healed
+smoke: section versions
+ok 41 - no skill prescribes priority: or component: as a card key
+ok 42 - no skill names a guide version; one stamp (lanework-agent-guide v130, lanework-schema v1), in CLAUDE.md
+ok 43 - the guide-version check flags a stamp or a version floor in .md, .sh, .py and .json files
+ok 44 - the guide-version check does not flag schema v1, semvers, a one-digit range, a shell variable, or a numeric comparison such as -ge 117
+ok 45 - the guide-version check does not flag the code of lib.sh, comments aside
+smoke: section release_gate
+ok 46 - the stamp (lanework-agent-guide v130, lanework-schema v1) is not behind the board's guide v130 and schema v1
+ok 47 - release.sh warns (working tree and HEAD) when the board is ahead of the stamp or its healer ahead of HEAL_VERSION, stays quiet when not, and exits the same either way
+smoke: 47 passed (sections: static, heal_board, versions, release_gate)
+
+[exited with code 0]

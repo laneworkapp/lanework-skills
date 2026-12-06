@@ -1,0 +1,69 @@
+ok 33 - move-card.sh and label-card.sh with stderr open: the no-validator and no-lease.sh notes on stderr, text unchanged
+a carry-on stderr line changed the exit, stdout or the write, or its text:
+post-comment lint, closed (comments on the card: 0): exit 1, stdout: 
+post-comment lint, dfl (comments on the card: 0): exit 141, stdout: 
+post-comment lint, ign (comments on the card: 0): exit 1, stdout: warning: the options do not end with the standing {label: Recap, text: "Explain this in plain terms first"} (post-ask.sh adds it)
+post-comment nolease, closed (comments on the card: 0): exit 1, stdout: 
+post-comment nolease, dfl (comments on the card: 0): exit 141, stdout: 
+post-comment nolease, ign (comments on the card: 0): exit 1, stdout: post-comment.sh: note: no lanework/scripts/lease.sh beside work; the lease is not checked
+post-comment norelease, closed (comments on the card: 1): exit 1, stdout: 3dd0c266-b7e7-49c0-b469-bd04954cc815
+post-comment norelease, dfl (comments on the card: 1): exit 141, stdout: bb889ce4-2d45-4844-b165-27f404b006e5
+post-comment norelease, ign (comments on the card: 1): exit 1, stdout: 3dd87e35-434e-44cf-84ec-04d1fe854d54
+post-comment.sh: --release: this session holds no lease on 9935a4cb; nothing released
+file-card no validator, closed: exit 1, stdout: 
+file-card no validator, dfl: exit 141, stdout: 
+file-card no validator, ign: exit 1, stdout: file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+resolve-ticket nolease, closed (blocked ticket moved: no): exit 1, stdout: 
+resolve-ticket nolease, dfl (blocked ticket moved: no): exit 141, stdout: 
+resolve-ticket nolease, ign (blocked ticket moved: no): exit 1, stdout: resolve-ticket.sh: note: no lanework/scripts/lease.sh beside plan; the lease is not checked
+resolve-ticket relfail, closed (blocked ticket moved: no): exit 1, stdout: resolved f5ce95fe -> Resolved (order 1024)
+resolve-ticket relfail, dfl (blocked ticket moved: no): exit 141, stdout: resolved f5ce95fe -> Resolved (order 1024)
+resolve-ticket relfail, ign (blocked ticket moved: no): exit 1, stdout: resolved f5ce95fe -> Resolved (order 1024)
+resolve-ticket.sh: f5ce95fe resolved, but lease.sh release failed: release by hand
+file-question warns, closed: exit 1, stdout: file-question.sh: lint-ask warning:
+warning: stand-in
+file-question warns, dfl: exit 141, stdout: 
+file-question warns, ign: exit 1, stdout: file-question.sh: lint-ask warning:
+warning: stand-in
+file-question nolint, closed: exit 1, stdout: file-question.sh: warning: no lint-ask.sh at /private<scratch>/lanework-smoke.eHMpWc/sx/skills-nolint/lanework/scripts/../../work/scripts/lint-ask.sh
+file-question nolint, dfl: exit 141, stdout: 
+file-question nolint, ign: exit 1, stdout: file-question.sh: warning: no lint-ask.sh at /private<scratch>/lanework-smoke.eHMpWc/sx/skills-nolint/lanework/scripts/../../work/scripts/lint-ask.sh
+commit-board.sh: a carry-on stderr line changed the exit, stdout, the commit or the cleanup, or its text:
+commit-board reset, closed (left: lanework-commit-board.lock lanework-commit-board.saved.25518.sSbyOI ; origin: B: reset; local: seed): exit 1, stdout: 5abe195 B: reset
+commit-board.sh: HEAD reset to 4a7a9f27 during the run, after 5abe195d was pushed; the index restored to what was staged before the run
+commit-board reset, dfl (left: lanework-commit-board.lock lanework-commit-board.saved.25808.hPmuni ; origin: B: reset; local: seed): exit 1, stdout: 3848a8d B: reset
+commit-board.sh: HEAD reset to 94fecb93 during the run, after 3848a8dc was pushed; the index restored to what was staged before the run
+commit-board reset, ign (left: lanework-commit-board.lock lanework-commit-board.saved.26047.SNbYGS ; origin: B: reset; local: seed): exit 1, stdout: 985e02d B: reset
+commit-board.sh: HEAD reset to 3e602bd7 during the run, after 985e02d6 was pushed; the index restored to what was staged before the run
+commit-board moved, closed (left: lanework-commit-board.lock lanework-commit-board.saved.26640.hnZB8X ; origin: B: moved; local: amended): exit 1, stdout: 4d2f7a9 B: moved
+commit-board.sh: HEAD moved to ccaaded7 during the run, off 4d2f7a99; the index left as it is
+commit-board moved, dfl (left: lanework-commit-board.lock lanework-commit-board.saved.26872.JjRlVg ; origin: B: moved; local: amended): exit 1, stdout: ca03ec7 B: moved
+commit-board.sh: HEAD moved to cb980c00 during the run, off ca03ec72; the index left as it is
+commit-board moved, ign (left: lanework-commit-board.lock lanework-commit-board.saved.27123.rgTVdH ; origin: B: moved; local: amended): exit 1, stdout: 5056220 B: moved
+commit-board.sh: HEAD moved to e43164a3 during the run, off 50562207; the index left as it is
+commit-board reclaim, closed (left: nothing; origin: seed; local: seed): exit 1, stdout: 
+commit-board reclaim, dfl (left: nothing; origin: seed; local: seed): exit 141, stdout: 
+commit-board reclaim, ign (left: nothing; origin: seed; local: seed): exit 1, stdout: commit-board.sh: reclaimed the lock of pid 999999, no longer running
+commit-board fetch, closed (left: nothing; origin: seed; local: seed): exit 1, stdout: 
+commit-board fetch, dfl (left: lanework-commit-board.lock ; origin: seed; local: seed): exit 141, stdout: 
+commit-board fetch, ign (left: lanework-commit-board.lock ; origin: seed; local: seed): exit 1, stdout: commit-board.sh: fetch from origin failed; committing locally
+commit-board gone, closed (left: lanework-commit-board.lock ; origin: seed; local: B: gone): exit 1, stdout: commit-board.sh: push rejected (try 1 of 5); un-committing 811b417a (ref only, files stay) and retrying
+commit-board gone, dfl (left: lanework-commit-board.lock ; origin: seed; local: B: gone): exit 141, stdout: 
+commit-board gone, ign (left: lanework-commit-board.lock ; origin: seed; local: B: gone): exit 1, stdout: commit-board.sh: push rejected (try 1 of 5); un-committing a3ef45c2 (ref only, files stay) and retrying
+commit-board garble, closed (left: lanework-commit-board.lock ; origin: seed; local: B: garble): exit 1, stdout: commit-board.sh: push rejected (try 1 of 5); un-committing 253ae71b (ref only, files stay) and retrying
+commit-board garble, dfl (left: lanework-commit-board.lock ; origin: seed; local: B: garble): exit 141, stdout: 
+commit-board garble, ign (left: lanework-commit-board.lock ; origin: seed; local: B: garble): exit 1, stdout: commit-board.sh: push rejected (try 1 of 5); un-committing 0266418f (ref only, files stay) and retrying
+commit-board skip, closed (left: nothing; origin: seed; local: seed): exit 1, stdout: 
+commit-board skip, dfl (left: lanework-commit-board.lock ; origin: seed; local: seed): exit 141, stdout: 
+commit-board skip, ign (left: lanework-commit-board.lock ; origin: seed; local: seed): exit 1, stdout: commit-board.sh: note: B/gone.md is neither on disk nor in HEAD; skipped
+commit-board ahead, closed (left: nothing; origin: seed; local: B: ahead): exit 1, stdout: 
+commit-board ahead, dfl (left: lanework-commit-board.lock ; origin: seed; local: B: ahead): exit 141, stdout: 
+commit-board ahead, ign (left: lanework-commit-board.lock ; origin: seed; local: B: ahead): exit 1, stdout: commit-board.sh: push of 1cb2f1b5 rejected (try 1 of 5); retrying
+commit-board uncommit, closed (left: lanework-commit-board.lock ; origin: seed; local: B: uncommit): exit 1, stdout: commit-board.sh: push rejected (try 1 of 5); un-committing 4c70dc92 (ref only, files stay) and retrying
+commit-board uncommit, dfl (left: lanework-commit-board.lock ; origin: seed; local: B: uncommit): exit 141, stdout: 
+commit-board uncommit, ign (left: lanework-commit-board.lock ; origin: seed; local: B: uncommit): exit 1, stdout: commit-board.sh: push rejected (try 1 of 5); un-committing 3e4b67dd (ref only, files stay) and retrying
+commit-board stash, closed (left: lanework-commit-board.lock ; origin: B: stash; local: B: stash): exit 1, stdout: commit-board.sh: WARNING: the stash count changed while committing; tell the coordinator
+commit-board stash, dfl (left: lanework-commit-board.lock ; origin: B: stash; local: B: stash): exit 141, stdout: 
+commit-board stash, ign (left: lanework-commit-board.lock ; origin: B: stash; local: B: stash): exit 1, stdout: commit-board.sh: WARNING: the stash count changed while committing; tell the coordinator
+smoke: failed in section board_writes
+exit 1

@@ -1,0 +1,27 @@
+head 3a2ebc17
+tree:  M tests/smoke.sh
+queued: 21:09  up  5:14, 16 users, load averages: 64.98 83.84 84.04
+21:09:03 smoke: pid 86947, scratch <tmp>
+21:55:31 smoke: section static
+start: 21:55  up  6:01, 8 users, load averages: 28.55 27.33 33.95
+21:55:32 ok 1 - syntax check on every script, by its shebang
+21:55:32 ok 2 - no skill folder or plugin.json entry is named pitlane, pitwall or dispatch
+21:55:32 ok 3 - no script under test pipes its output into head or grep -q/-m in smoke
+21:55:32 ok 4 - nothing under tests/ kills or waits on a process by pattern (pkill or pgrep with -f, or by name); pkill -P is allowed
+21:55:32 ok 5 - legacy folder name only in finding.md, which lists Boards/ first, in the table and the find loop, and sends a new board there
+21:55:33 ok 6 - smoke runner: --list names every section once, in order; --only with an unknown section name exits 2 before anything runs
+21:55:47 ok 7 - scope map: clean; a section dropped from a script's row or from a template's a script names, or a script's row removed, fails naming it
+21:55:59 ok 8 - scope.sh: a hunk inside one section names it, a helper line goes full, a script takes its row, a doc static alone, a script with no row full
+21:55:59 smoke: section braces
+21:56:04 ok 9 - move-card.sh moves a card whose labels line and body hold a triple brace: labels and body byte for byte, board validates
+21:56:05 ok 10 - post-ask.sh sets waiting on a card whose labels line and body hold a triple brace: labels and body byte for byte, board validates
+21:56:06 ok 11 - settle-question.sh settles a card whose labels line and body hold a triple brace, with a triple brace in the ruling: labels and old body byte for byte, board validates
+21:56:07 ok 12 - file-record.sh files a record whose title holds a triple brace; the board validates
+21:56:08 ok 13 - file-ticket.sh files a ticket whose title holds a triple brace; the board validates
+21:56:10 ok 14 - claim-ticket.sh claims a ticket whose labels line and body hold a triple brace: labels and body byte for byte, board validates
+21:56:11 ok 15 - resolve-ticket.sh resolves a ticket whose labels line and body hold a triple brace: labels and old body byte for byte, board validates
+21:56:11 bsnap misses a changed byte
+21:56:11 smoke: failed in section braces
+exit 1
+end: 21:56  up  6:01, 8 users, load averages: 26.90 27.12 33.57
+(waited behind the machine lock: 11 holder changes; the run started at the 'smoke: section static' line)

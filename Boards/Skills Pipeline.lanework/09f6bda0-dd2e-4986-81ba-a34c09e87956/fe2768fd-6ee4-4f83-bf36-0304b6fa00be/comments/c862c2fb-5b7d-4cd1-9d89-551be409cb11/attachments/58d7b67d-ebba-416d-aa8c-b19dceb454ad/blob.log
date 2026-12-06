@@ -1,0 +1,44 @@
+FAIL labels, comment after a blank: got [{'text': 'a', '# why kind': {'type': 'text'}}, {'text': 'b'}, {'text': 'c'}], want [{'text': 'a', 'kind': {'type': 'text'}}, {'text': 'b'}, {'text': 'c'}]
+FAIL labels, comment straight after a comma: got [{'text': 'a', '# why kind': {'type': 'text'}}, {'text': 'b'}, {'text': 'c'}], want [{'text': 'a', 'kind': {'type': 'text'}}, {'text': 'b'}, {'text': 'c'}]
+FAIL labels, comment straight after a brace: got [{'# why text': 'a', 'kind': {'type': 'text'}}, {'text': 'b'}, {'text': 'c'}], want [{'text': 'a', 'kind': {'type': 'text'}}, {'text': 'b'}, {'text': 'c'}]
+FAIL labels, comment straight after a bracket: got [{'text': 'a', 'kind': {'type': 'text'}}, {'text': 'c'}], want [{'text': 'a', 'kind': {'type': 'text'}}, {'text': 'b'}, {'text': 'c'}]
+FAIL labels, comment holding a brace and a comma: got [{'text': 'a', 'kind': {'type': 'text'}}, {'text': 'c'}], want [{'text': 'a', 'kind': {'type': 'text'}}, {'text': 'b'}, {'text': 'c'}]
+FAIL config, comment after a blank: got {'labels': [{'type': 'prio', '# the scale single': True}, {'type': 'b'}, {'type': 'c'}]}, want {'labels': [{'type': 'prio', 'single': True}, {'type': 'b'}, {'type': 'c'}]}
+FAIL board_singles, comment after a blank: got ['priority'], want ['prio', 'priority']
+FAIL config, comment straight after a comma: got {'labels': [{'type': 'prio', '# the scale single': True}, {'type': 'b'}, {'type': 'c'}]}, want {'labels': [{'type': 'prio', 'single': True}, {'type': 'b'}, {'type': 'c'}]}
+FAIL board_singles, comment straight after a comma: got ['priority'], want ['prio', 'priority']
+FAIL reactions, comment in an entry: got [{'emoji': 'x', '# c by': {'name': 'a'}}, {'emoji': 'y'}, {'emoji': 'z'}], want [{'emoji': 'x', 'by': {'name': 'a'}}, {'emoji': 'y'}, {'emoji': 'z'}]
+FAIL labels: # why, both sides add: got 'no key', want [{'text': 'a'}, {'text': 'b'}, {'text': 'c'}]
+FAIL labels: # why on one side only: got [{'text': 'c'}], want [{'text': 'a'}, {'text': 'b'}, {'text': 'c'}]
+FAIL config: # why over labels: # why: got 'no key', want {'labels': [{'type': 'a'}, {'type': 'b'}, {'type': 'c'}]}
+FAIL - # why over a mapping entry: got ['# why'], want [{'text': 'a', 'kind': {'type': 'text'}}, {'text': 'b'}]
+FAIL a dash holding only a comment, siblings stay: got ['# why', {'text': 'a'}, {'text': 'b'}], want [None, {'text': 'a'}, {'text': 'b'}]
+FAIL a dash holding only a comment, at its key's indent: got ['# why', {'text': 'a'}], want [None, {'text': 'a'}]
+FAIL a dash holding only a comment, last: got [{'text': 'a'}, '# why'], want [{'text': 'a'}, None]
+FAIL a bare dash at its key's indent under config: got 'ValueError: bad line: -', want {'labels': [None, {'type': 'a'}], 'other': 1}
+FAIL - # {text: old}, both sides add: real entries only: got [{'# {text': 'old}'}, {'text': 'a', 'kind': {'type': 'text'}}, {'text': 'b', 'kind': {'type': 'text'}}, {'text': 'c', 'kind': {'type': 'text'}}], want [{'text': 'a', 'kind': {'type': 'text'}}, {'text': 'b', 'kind': {'type': 'text'}}, {'text': 'c', 'kind': {'type': 'text'}}]
+FAIL a comment's reactions with a commented-out item: got [{'# {emoji': 'w}'}, {'emoji': 'x'}, {'emoji': 'y'}, None], want [{'emoji': 'x'}, {'emoji': 'y'}]
+FAIL config.labels and its values with commented-out items: got {'labels': [{'# {type': 'old}'}, {'type': 'a', 'values': [{'# {text': 'old}'}, {'text': 'one'}, {'text': 'two'}, {'text': 'three'}]}, {'type': 'b'}, {'type': 'c'}]}, want {'labels': [{'type': 'a', 'values': [{'text': 'one'}, {'text': 'two'}, {'text': 'three'}]}, {'type': 'b'}, {'type': 'c'}]}
+FAIL type: "skill" # c: got {'type': 'skill" # '}, want {'type': 'skill'}
+FAIL title: "abc" # note: got 'abc" # not', want 'abc'
+FAIL title: 'abc' # note: got "abc' # not", want 'abc'
+FAIL the loss line quotes the title without its comment: got 'Title: kept "z"; the other side\'s was "abc" # not".', want 'Title: kept "z"; the other side\'s was "abc".'
+FAIL double-quoted scalar, a continuation line starting with #: got '', want 'p # q'
+FAIL single-quoted scalar, a continuation line starting with #: got '', want 'p # q'
+FAIL unreadable: {a: 1 # why / b: 2}: got "read as [{'a': 1}]", want 'unreadable'
+FAIL unreadable labels keeps the later side's lines: {a: 1 # why / b: 2}: got False, want True
+FAIL unreadable reactions keeps the later side's lines: {a: 1 # why / b: 2}: got False, want True
+FAIL unreadable config keeps the later side's lines: {a: 1 # why / b: 2}: got False, want True
+FAIL unreadable: {color: #ff0000, / b: 1}: got "read as [{'color': '#ff0000', 'b': 1}]", want 'unreadable'
+FAIL unreadable labels keeps the later side's lines: {color: #ff0000, / b: 1}: got False, want True
+FAIL unreadable reactions keeps the later side's lines: {color: #ff0000, / b: 1}: got False, want True
+FAIL unreadable config keeps the later side's lines: {color: #ff0000, / b: 1}: got False, want True
+FAIL unreadable: {a: b: c}: got "read as [{'a': 'b: c'}]", want 'unreadable'
+FAIL unreadable labels keeps the later side's lines: {a: b: c}: got False, want True
+FAIL unreadable reactions keeps the later side's lines: {a: b: c}: got False, want True
+FAIL unreadable config keeps the later side's lines: {a: b: c}: got False, want True
+FAIL unreadable: {glyph: star, # why tint: x}: got "read as [{'glyph': 'star', '# why tint': 'x'}]", want 'unreadable'
+FAIL unreadable labels keeps the later side's lines: {glyph: star, # why tint: x}: got False, want True
+FAIL unreadable reactions keeps the later side's lines: {glyph: star, # why tint: x}: got False, want True
+FAIL unreadable config keeps the later side's lines: {glyph: star, # why tint: x}: got False, want True
+lanework-merge.py and comments in a value: 43 cases failed

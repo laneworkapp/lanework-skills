@@ -1,0 +1,51 @@
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+== card repro: exit 1
+union_labels: <tmp>/R.lanework/0880d813-36e9-4581-9237-2e4ab4d7e634/3fab144c-fdfd-4e3d-b49b-6d141c7fb663/index.md: unreadable card: flow mapping: expected ',' or '}'
+label-card.sh: nothing written
+== surrogate: exit 1
+union_labels: <tmp>/R.lanework/0880d813-36e9-4581-9237-2e4ab4d7e634/3fab144c-fdfd-4e3d-b49b-6d141c7fb663/index.md: cannot write the card: 'utf-8' codec can't encode character '\ud800' in position 68: surrogates not allowed
+label-card.sh: nothing written
+== surrogate title: exit 0
+label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+== bad title: exit 0
+label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+== labels list of null: exit 0
+label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+== text is a map: exit 0
+label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+== kind type is a list: exit 0
+label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+== rank is text: exit 0
+label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+== huge rank: exit 0
+label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+== quoted labels key: exit 1
+union_labels: <tmp>/R.lanework/0880d813-36e9-4581-9237-2e4ab4d7e634/3fab144c-fdfd-4e3d-b49b-6d141c7fb663/index.md: unreadable card: flow mapping: expected ',' or '}'
+label-card.sh: nothing written
+== labels twice: exit 0
+label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+== labels block scalar: exit 1
+union_labels: <tmp>/R.lanework/0880d813-36e9-4581-9237-2e4ab4d7e634/3fab144c-fdfd-4e3d-b49b-6d141c7fb663/index.md: labels is not a list
+label-card.sh: nothing written
+== labels deep dedent: exit 0
+label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+== labels first line indented: exit 1
+union_labels: <tmp>/R.lanework/0880d813-36e9-4581-9237-2e4ab4d7e634/3fab144c-fdfd-4e3d-b49b-6d141c7fb663/index.md: labels is not a list
+label-card.sh: nothing written
+== lone dash: exit 0
+label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+== deep nesting: exit 1
+    self.ws()
+    ~~~~~~~^^
+RecursionError: maximum recursion depth exceeded
+label-card.sh: nothing written
+== mode 000: exit 1
+grep: <tmp>/R.lanework/0880d813-36e9-4581-9237-2e4ab4d7e634/3fab144c-fdfd-4e3d-b49b-6d141c7fb663/index.md: Permission denied
+cp: <tmp>/R.lanework/0880d813-36e9-4581-9237-2e4ab4d7e634/3fab144c-fdfd-4e3d-b49b-6d141c7fb663/index.md: Permission denied
+union_labels: <tmp>/R.lanework/0880d813-36e9-4581-9237-2e4ab4d7e634/3fab144c-fdfd-4e3d-b49b-6d141c7fb663/index.md: unreadable card: No such file or directory
+label-card.sh: nothing written
+== without --card (library, as the filing scripts call it)
+exit 1
+  File "<repo>/skills/lanework/scripts/heal-board.py", line 547, in __init__
+    raise ParseError("no frontmatter")
+heal_board.ParseError: no frontmatter

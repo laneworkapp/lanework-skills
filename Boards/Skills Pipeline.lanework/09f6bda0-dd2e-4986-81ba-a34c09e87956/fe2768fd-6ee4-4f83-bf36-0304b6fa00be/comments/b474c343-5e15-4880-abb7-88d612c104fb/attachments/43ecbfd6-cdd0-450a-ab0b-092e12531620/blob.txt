@@ -1,0 +1,73 @@
+# probe.py
+import importlib.util, sys
+def load(p, n):
+    s = importlib.util.spec_from_file_location(n, p); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); return m
+M, B = load('m_main.py', 'mm'), load('m_br.py', 'mb')
+cases = {
+ 'comment with }': 'labels:\n  - {text: a}\n  - {e: b c # {text: old}\n      }',
+ 'comment plain':  'labels:\n  - {text: a}\n  - {e: b c # why\n      }',
+ 'no comment':     'labels:\n  - {text: a}\n  - {e: b c\n      }',
+ 'no comment, 2 keys': 'labels:\n  - {text: a,\n     kind: {type: t}}\n  - {text: z}',
+ 'one line + comment }': 'labels:\n  - {text: a} # }\n  - {text: z}',
+ 'key-line multi': 'labels: [{text: a, # }\n  kind: {type: t}}]',
+}
+for n, t in cases.items():
+    out = []
+    for m in (M, B):
+        try: out.append(repr(m.parse_value(t.split('\n'))))
+        except Exception as e: out.append('REFUSED ' + str(e)[:50])
+    print(n, '\n  main  :', out[0], '\n  branch:', out[1])
+# merge: both sides add a label on the accident shape
+def doc(extra): return '---\nschema: 1\nkind: card\ntitle: t\nlabels:\n  - {e: b c # {text: old}\n      }\n' + extra + 'modified: {at: %s}\n---\nbody\n'
+base = doc('') % '2026-01-01T00:00:00Z'
+ours = doc('  - {text: o}\n') % '2026-01-02T00:00:00Z'
+theirs = doc('  - {text: t}\n') % '2026-01-03T00:00:00Z'
+import inspect
+print(inspect.signature(B.merge_doc))
+for m in (M, B):
+    try:
+        r = m.merge_doc(base, ours, theirs, 'card', set())
+        print('---', m.__name__); print(r if isinstance(r, str) else r)
+    except Exception as e: print('ERR', repr(e))
+
+# output
+comment with } 
+  main  : [{'text': 'a'}, {'e': 'b c'}] 
+  branch: REFUSED unclosed {
+comment plain 
+  main  : REFUSED unclosed { 
+  branch: REFUSED unclosed {
+no comment 
+  main  : REFUSED unclosed { 
+  branch: REFUSED unclosed {
+no comment, 2 keys 
+  main  : REFUSED unclosed { 
+  branch: REFUSED unclosed {
+one line + comment } 
+  main  : [{'text': 'a'}, {'text': 'z'}] 
+  branch: [{'text': 'a'}, {'text': 'z'}]
+key-line multi 
+  main  : REFUSED expected : 
+  branch: [{'text': 'a', 'kind': {'type': 't'}}]
+(base, ours, theirs, kind, singles)
+--- mm
+('---\nschema: 1\nkind: card\ntitle: t\nlabels: [{e: "b c"}]\nmodified: {at: 2026-01-03T00:00:00Z}\n---\nbody\n', [], 'theirs')
+--- mb
+('---\nschema: 1\nkind: card\ntitle: t\nlabels:\n  - {e: b c # {text: old}\n      }\n  - {text: t}\nmodified: {at: 2026-01-03T00:00:00Z}\n---\nbody\n', [], 'theirs')
+
+# probe2.py
+import importlib.util
+def load(p, n):
+    s = importlib.util.spec_from_file_location(n, p); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); return m
+M, B = load('m_main.py', 'mm'), load('m_br.py', 'mb')
+def doc(extra, at, c='# {text: old}'): return '---\nschema: 1\nkind: card\ntitle: t\nlabels:\n' + extra + '  - {e: b c ' + c + '\n      }\nmodified: {at: %s}\n---\nbody\n' % at
+for c in ('# {text: old}', '# why'):
+    base = doc('', '2026-01-01T00:00:00Z', c); ours = doc('  - {text: o}\n', '2026-01-02T00:00:00Z', c); theirs = doc('  - {text: t}\n', '2026-01-03T00:00:00Z', c)
+    for m in (M, B):
+        print(c, m.__name__, m.merge_doc(base, ours, theirs, 'card', set()))
+
+# output
+# {text: old} mm ('---\nschema: 1\nkind: card\ntitle: t\nlabels: [{text: "o"}, {e: "b c"}, {text: "t"}]\nmodified: {at: 2026-01-03T00:00:00Z}\n---\nbody\n', [], 'theirs')
+# {text: old} mb ('---\nschema: 1\nkind: card\ntitle: t\nlabels:\n  - {text: t}\n  - {e: b c # {text: old}\n      }\nmodified: {at: 2026-01-03T00:00:00Z}\n---\nbody\n', [], 'theirs')
+# why mm ('---\nschema: 1\nkind: card\ntitle: t\nlabels:\n  - {text: t}\n  - {e: b c # why\n      }\nmodified: {at: 2026-01-03T00:00:00Z}\n---\nbody\n', [], 'theirs')
+# why mb ('---\nschema: 1\nkind: card\ntitle: t\nlabels:\n  - {text: t}\n  - {e: b c # why\n      }\nmodified: {at: 2026-01-03T00:00:00Z}\n---\nbody\n', [], 'theirs')

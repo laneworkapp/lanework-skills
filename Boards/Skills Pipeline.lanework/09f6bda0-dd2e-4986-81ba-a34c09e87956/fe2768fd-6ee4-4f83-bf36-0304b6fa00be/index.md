@@ -5,10 +5,10 @@ title: "The merge reader reads a comment in a value as part of a key or a value"
 order: 22528
 labels: [{text: "merge", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-05T22:24:36Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T02:13:22Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-06T06:45:48Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 claimed:
   by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-06T02:43:22Z
+  until: 2026-12-06T07:15:48Z
 ---
 The merge skill's own frontmatter reader reads a comment in a value as part of a key, an item or a value, and a merge then writes that into the board or loses labels without saying so.
 
@@ -37,12 +37,14 @@ A comment on a line of its own, and one after a one-line plain or `{…}`/`[…]
 
 Read the comment as a comment, by the rule ruled on [the heal card](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/f5a75f7f-ab0f-47e8-ab34-c6d87e9389dc).
 
-- A `#` outside quotes opens a comment at the start of a line or after a blank. Inside `{…}` or `[…]` it also does straight after `{`, `[` or `,`.
+- A `#` outside quotes opens a comment at the start of a line or after a blank. Inside `{…}` or `[…]` it also does straight after `{`, `[` or `,`. Anywhere, it also does straight after a closing quote or a counted closing `}` or `]`, as libyaml reads it. The pass tracks that a quote or a closer has just closed; it never tests the previous character, so `a"#b` stays one plain value.
 - The comments come out line by line, before the lines are joined. This is a second copy of the rule in `uncomment` (`lib.sh`) plus the no-blank case: the merge script is copied alone into the clone's git dir and can load nothing beside it.
 - `parse_value` runs it on the key's lines first, then drops only blank lines, no longer every line that starts with `#`.
 - `Flow.mapping` refuses a plain value holding a colon followed by a blank. A colon with no blank after it stays part of the value, as stamps need.
 - `block` takes two changes that removing the comment exposes. A dash with nothing left and no deeper line is an empty item, as libyaml reads it; today a bare dash swallows the siblings after it. A bare dash at its key's indent counts as a list item.
 - A merge never writes an empty item: one is left out of every list in a `labels`, `reactions` or `config` value the merge writes, nested lists included. The board's validator fails a `null` there.
+- `parse_value` refuses a value `block` did not read to its last line, so a list never loses the entries after one it misread.
+- `block` refuses a mapping line that opens with `{` or `[`: no plain key starts so, and such a value on the line below its key cannot be read.
 - A value that still cannot be read takes the path it takes today: the later side's lines, byte for byte.
 
 Not: calling `uncomment` in `lib.sh` or `heal-board.py` (the installed copy has neither); refusing every commented value (a value the app reads well would lose the union of labels); waiting on the app's healer or the heal port (this reader is no port); deciding what a rewrite does with the comment.
@@ -90,8 +92,8 @@ Then the sections `tests/scope.sh main` names pass.
 ## Risks
 
 - Once read rightly, the comment is dropped by a rewrite of the key, like every other comment in a rewritten key, until [the merge-loss card](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/5f8521cb-69b5-40b9-ba92-080647b97622) lands. Accepted.
-- A value that cannot be read still keeps the later side's lines with no loss line, so the earlier side's addition is gone. That is the same card's work. It includes shapes this reader cannot read with or without a comment: a `{…}` or `[…]` value that opens on a dash line and runs over lines, or that starts on the line below its key.
-- Still wrong after: a comment straight after a closing quote with no blank, in a one-line value (`title: "abc"#note`). Inside `{…}` or `[…]` that shape does not parse, so nothing wrong is written.
+- A value that cannot be read still keeps the later side's lines with no loss line, so the earlier side's addition is gone. That is the same card's work. It includes shapes this reader cannot read with or without a comment: a `{…}` or `[…]` value that opens on a dash line and runs over lines, or that starts on the line below its key. Refused after this card, so read as unreadable: a quoted scalar over lines under a block entry; an anchor, tag or block scalar on a dash line with lines under it. The same for a `{…}` value that opens on a dash line and runs over lines: main read it only when it came last in the list and its opening line's comment held a closer (the comment's own `}` closed the value), and refused it with any other comment or none; with an entry after it main wrote `[{e: "b c"}]`. The branch refuses all of them, so a value main read by accident is now unreadable. A smoke row marks it.
+- Still misread, unchanged: `[a: b]` reads as one string; a top-level `|` or `>` reads as that character; an anchor or tag on a one-line item reads as a bare scalar; text after a value's last closer is ignored. Filed on [its own card](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/77e02bc4-69da-4ce6-a7d5-1475a11cc231).
 - A commented-out item on a dash line is dropped when the key is rewritten, like any comment. That is [the merge-loss card](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/5f8521cb-69b5-40b9-ba92-080647b97622)'s work.
 - A clone with the driver installed runs its old copy until `install` runs again or a pass refreshes it. The release note should say so.
 - Ruby's libyaml 0.2.1 refuses a colon inside a plain value in `{…}`, stamps included, so it cannot serve as the expected reading there.

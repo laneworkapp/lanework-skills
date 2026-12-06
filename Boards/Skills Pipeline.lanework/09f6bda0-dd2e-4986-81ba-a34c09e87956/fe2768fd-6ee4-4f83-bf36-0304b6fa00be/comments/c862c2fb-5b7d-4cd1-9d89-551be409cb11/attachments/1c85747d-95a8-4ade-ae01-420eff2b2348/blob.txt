@@ -1,0 +1,31 @@
+# every top-level key of every Markdown file under <root>: parse_value of the old script vs the new one
+import importlib.util, os, sys
+def load(p, n):
+    spec = importlib.util.spec_from_file_location(n, p); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
+old, new, root = load(sys.argv[1], "old"), load(sys.argv[2], "new"), sys.argv[3]
+def read(m, ls):
+    try:
+        return ("ok", repr(m.parse_value(ls)))
+    except Exception as e:
+        return ("raise", type(e).__name__)
+files = docs = keys = diff = raised = 0
+for d, ds, fs in os.walk(root):
+    ds[:] = [x for x in ds if x not in (".git", "worktrees")]
+    for f in fs:
+        if not f.endswith(".md"):
+            continue
+        files += 1
+        entries, _ = new.split_doc(open(os.path.join(d, f), encoding="utf-8", errors="replace").read())
+        if entries is None:
+            continue
+        docs += 1
+        for k, ls in entries:
+            if k == "#":
+                continue
+            keys += 1
+            a, b = read(old, ls), read(new, ls)
+            raised += b[0] == "raise"
+            if a != b:
+                diff += 1
+                print("DIFF", os.path.relpath(os.path.join(d, f), root), k, a, b)
+print("markdown files %d, with frontmatter %d, top-level keys %d, differ %d, unreadable by the new reader %d" % (files, docs, keys, diff, raised))

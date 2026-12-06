@@ -1,0 +1,79 @@
+import importlib.util, random, sys, yaml, collections
+def load(p, n):
+    spec = importlib.util.spec_from_file_location(n, p); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
+new, old = load(sys.argv[2], "new"), load(sys.argv[1], "old")
+class L(yaml.SafeLoader): pass
+# stamps stay strings, as both readers keep them
+L.yaml_implicit_resolvers = {k: [(t, r) for t, r in v if t != "tag:yaml.org,2002:timestamp"] for k, v in yaml.SafeLoader.yaml_implicit_resolvers.items()}
+SCAL = ['a', 'b c', 'x#y', '"q # r"', "'s # t'", '"{,# u"', 'true', '3', "don't", '"two\\\\" # q"']
+COM = ['# why', '# {text: old}', '# } ] ,', "# it's \"", '#x: y', '# a: b', '# -']
+R = random.Random(int(sys.argv[3]))
+def com(p): return (" " + R.choice(COM)) if R.random() < p else ""
+def flow(depth):
+    k = R.choice('sdl') if depth < 2 else 's'
+    br = lambda: ("\x00" if R.random() < .12 else "")
+    if k == 's': return R.choice(SCAL)
+    if k == 'd': return "{" + br() + ("," + br() + " ").join("%s: %s%s" % (n, flow(depth + 1), br()) for n in R.sample(['text', 'kind', 'by', 'e'], R.randint(1, 3))) + "}"
+    return "[" + br() + ("," + br() + " ").join(flow(depth + 1) + br() for _ in range(R.randint(1, 3))) + "]"
+def breaks(t, ind):
+    while "\x00" in t:
+        glue = " "
+        t = t.replace("\x00", glue + R.choice(COM) + "\n" + " " * ind, 1)
+    return t
+def block(ind, depth):
+    out = []
+    pad = " " * ind
+    for _ in range(R.randint(1, 3)):
+        if R.random() < .2: out.append(pad + R.choice(COM))
+        r = R.random()
+        if r < .15: out.append(pad + "-" + com(.7))
+        elif r < .55: out.append(pad + "- " + (breaks(flow(1), ind + 4) if r < .35 else flow(1).replace("\x00", "")) + com(.4))
+        elif r < .8:
+            first = R.random() < .3
+            if first: out += [pad + "-" + com(.8), pad + "  text: " + R.choice(SCAL) + com(.3)]
+            else: out.append(pad + "- text: " + R.choice(SCAL) + com(.3))
+            out.append(pad + "  kind: " + flow(1).replace("\x00", "") + com(.3))
+        else:
+            out.append(pad + "- type: " + R.choice(SCAL) + com(.3))
+            if depth < 1:
+                out.append(pad + "  values:" + com(.5)); out += block(ind + R.choice([2, 4]), depth + 1)
+    return out
+def doc():
+    r = R.random()
+    if r < .3: return "labels: " + breaks(flow(0), 2) + com(.3)
+    if r < .75: return "\n".join(["labels:" + com(.5)] + block(R.choice([0, 2]), 0))
+    i = R.choice([2, 4])
+    return "\n".join(["config:" + com(.5), "  labels:" + com(.5)] + block(i, 0) + (["  other: 1" + com(.3)] if R.random() < .3 else []))
+def strings(v):
+    if isinstance(v, dict):
+        for k, x in v.items(): yield str(k); yield from strings(x)
+    elif isinstance(v, list):
+        for x in v: yield from strings(x)
+    elif isinstance(v, str): yield v
+def read(m, t):
+    try: return True, m.parse_value(t.split("\n"))
+    except Exception as e: return False, type(e).__name__
+n = collections.Counter(); ex = {}
+for _ in range(int(sys.argv[4])):
+    t = doc()
+    try: want = yaml.load(t, Loader=L); want = want[t.split(":")[0]]
+    except Exception: valid = False
+    else: valid = True
+    for name, m in (("old", old), ("new", new)):
+        ok, got = read(m, t)
+        if valid:
+            c = "valid/equal" if ok and got == want else "valid/unreadable" if not ok else "valid/DIFFERENT"
+            if c == "valid/unreadable" and got not in ("ValueError", "IndexError"): c = "valid/CRASH " + got
+        else:
+            c = "invalid/unreadable" if not ok else "invalid/read"
+        n[name + " " + c] += 1
+        if ok:
+            s = "".join(strings(got)); w = "".join(strings(want)) if valid else ""
+            hashes = [x for x in strings(got) if x.lstrip().startswith("#") or x.startswith("{# ")]
+            if valid and any(x not in list(strings(want)) and "#" in x for x in strings(got)):
+                n[name + " WROTE-#(valid)"] += 1; c = "hash"
+        if name == "new" and c not in ("valid/equal", "invalid/unreadable", "valid/unreadable"):
+            if c not in ex or len(t) < len(ex[c][0]): ex[c] = (t, got, want if valid else None)
+for k in sorted(n): print(k, n[k])
+for c, (t, g, w) in ex.items():
+    print("---- shortest", c); print(t); print(" got ", g); print(" yaml", w)
