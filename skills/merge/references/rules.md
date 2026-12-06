@@ -24,7 +24,7 @@ Every rule is 3-way against the merge base: a key changed on one side only → t
 | single-valued label kinds: priority, any kind the board marks `single` | state: the later side's entries of that kind, whole |
 | `order`, `waiting`, `hero`, `collapsed`, any other key | later `modified` side wins |
 | `created`, `schema`, `kind`, `id`, tracker keys | ours |
-| a `labels`, `reactions` or `config` value that cannot be read | the later side's lines, byte for byte; equal stamps → ours |
+| a `labels`, `reactions` or `config` value that cannot be read | the later side's lines, byte for byte; equal stamps → ours; a value with a line left unread counts as unreadable |
 | card body | later wins; the earlier body whole in the merge comment, in a `markdown` fence |
 | a comment's `index.md` | later `modified` wins; the other body in a merge comment on the card |
 | a comment's `ask` | later `modified` wins, the key whole (a question is one unit; its labels are what answers match). A differing earlier `ask`, a removed one included, whole in the merge comment, in a `markdown` fence. A removal against a later edit: the edit stays, nothing lost. Equal stamps → ours, theirs is the key in the merge comment (in a rebase, ours is the upstream) |

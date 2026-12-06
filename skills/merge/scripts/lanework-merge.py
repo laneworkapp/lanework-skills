@@ -124,10 +124,12 @@ def is_trash(loc):
 def uncomment(lines):
     """The lines of one key without their comments. A second copy of the rule in lib.sh uncomment (this script is installed alone
     and can load nothing beside it): a `#` outside quotes opens a comment at the start of a line or after a blank; plus, inside
-    {...} or [...], straight after `{`, `[` or `,`. Quotes and brackets carry from line to line, so it runs before lines are joined."""
+    {...} or [...], straight after `{`, `[` or `,`; plus, anywhere, straight after a quote or a counted closer that has just closed
+    (as libyaml reads it; `a"#b` is one plain value, as no quote opened). Quotes and brackets carry from line to line, so it runs
+    before lines are joined."""
     code, q, depth, start = [], None, 0, True
     for line in lines:
-        i, cut = 0, None
+        i, cut, closed = 0, None, False   # closed: the character just read closed a quote or a counted closer
         if not q and not depth:
             start = True   # a quote opens only where a scalar starts
         while i < len(line):
@@ -138,8 +140,10 @@ def uncomment(lines):
                 elif c == q and q == "'" and after == "'":
                     i += 1
                 elif c == q:
-                    q = None
-            elif c == '#' and (i == 0 or line[i - 1] in ' \t' or (depth and line[i - 1] in '{[,')):
+                    q, closed = None, True
+                    i += 1
+                    continue
+            elif c == '#' and (closed or i == 0 or line[i - 1] in ' \t' or (depth and line[i - 1] in '{[,')):
                 cut = i
                 break
             elif c in '"\'' and start:
@@ -147,11 +151,14 @@ def uncomment(lines):
             elif c in '[{' and (start or depth):
                 depth, start = depth + 1, True
             elif c in ']}' and depth:
-                depth, start = depth - 1, False
+                depth, start, closed = depth - 1, False, True
+                i += 1
+                continue
             elif (c == ',' and depth) or (c == ':' and (depth or after in ('', ' ', '\t'))):
                 start = True
             elif c not in ' \t' and not (c == '-' and start and after in ('', ' ')):
                 start = False
+            closed = False
             i += 1
         code.append(line if cut is None else line[:cut].rstrip(' \t'))
     return code
@@ -286,7 +293,7 @@ def block(items, i, ind):
     d = {}
     while i < len(items) and items[i][0] == ind and not items[i][1].startswith('- '):
         m = re.match(r'^("[^"]*"|[^:]+):(?:\s+(.*))?$', items[i][1])
-        if not m:
+        if not m or items[i][1][:1] in '[{':   # no plain key opens a flow value: one on the line below its key is not read
             raise ValueError('bad line: ' + items[i][1])
         k, rest = unquote(m.group(1)) if m.group(1)[:1] == '"' else m.group(1).strip(), (m.group(2) or '').strip()
         i += 1
@@ -313,7 +320,10 @@ def parse_value(lines):
     if not rest:
         return None
     items = [(len(l) - len(l.lstrip(' ')), l.strip()) for l in rest]
-    return block(items, 0, items[0][0])[0]
+    v, n = block(items, 0, items[0][0])
+    if n < len(items):   # a line the block did not read: a list that lost the entries after it, or a value that is not read
+        raise ValueError('unread line: ' + items[n][1])
+    return v
 
 
 def dump(v):
