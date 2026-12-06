@@ -480,7 +480,7 @@ def uncomment(lines):
                 start, nh = True, True
             elif c == ":" and (depth or after in ("", " ", "\t", "\r")):
                 start, nh = True, bool(depth and qc)   # in a flow, the colon of a quoted key takes a comment at once
-            elif c in "|>" and start and not depth and re.match(r"[|>][-+0-9]*[ \t]*(?:[ \t]#.*)?\r?$", line[i:]):
+            elif c in "|>" and start and not depth and re.match(r"[|>][-+0-9]*(?:[ \t]*#.*|[ \t]*)\r?$", line[i:]):
                 nbs, start = parent_col(line, i), False
             elif c not in " \t\r" and not (c == "-" and start and after in ("", " ")):
                 start = False
