@@ -68,15 +68,17 @@ sys.exit(1)' "$1"; }
 utf8_note() { printf '%s: %s is not valid UTF-8, which the app and the validator refuse: save it as UTF-8, then run again; nothing written\n' "$(basename "$0")" "$1" >&2; }
 utf8_free() { local f; for f in "$@"; do if has_non_utf8 "$f"; then utf8_note "$f"; return 1; fi; done; }
 
-# FM_KEY_AWK: the one line and key rule of fm_value, fm_last and fm_title, spliced after BOM_AWK (read-board.sh's Python fm_value mirrors
-# it). The CR before each LF is dropped, the `---` fences included (a CR elsewhere stays: the validator fails such a file). fm_key(line):
-# the text before the first colon, blanks before the colon and one pair of quotes round it dropped, so `title : x` and `"title": x` are
-# `title`; "" with no colon. A value is what follows the colon, so `key:value` reads as `key`. Accepted limit: a quoted key holding an
-# escape (or a colon) is not decoded, so it matches no key.
-FM_KEY_AWK='{ sub(/\r$/, "") }
-function fm_key(l,   n, k) { n = index(l, ":"); if (!n) return ""; k = substr(l, 1, n - 1); sub(/[ \t]+$/, "", k)
+# FM_KEY_FN: the one key rule, readers' and writers'. fm_key(line): the text before the first colon, blanks before the colon and one pair
+# of quotes round it dropped, so `title : x` and `"title": x` are `title`; "" with no colon. A value is what follows the colon, so
+# `key:value` reads as `key`. Accepted limit: a quoted key holding an escape (or a colon) is not decoded, so it matches no key.
+# A writer that restamps `order` or `modified` splices this function alone: with FM_KEY_AWK's line rule it would rewrite a CRLF file as LF.
+FM_KEY_FN='function fm_key(l,   n, k) { n = index(l, ":"); if (!n) return ""; k = substr(l, 1, n - 1); sub(/[ \t]+$/, "", k)
   if (k ~ /^"[^"]*"$/ || k ~ /^\x27[^\x27]*\x27$/) k = substr(k, 2, length(k) - 2); return k }
 '
+# FM_KEY_AWK: the one line and key rule of fm_value, fm_last and fm_title, spliced after BOM_AWK (read-board.sh's Python fm_value mirrors
+# it): the CR before each LF is dropped, the `---` fences included (a CR elsewhere stays: the validator fails such a file), then FM_KEY_FN.
+FM_KEY_AWK='{ sub(/\r$/, "") }
+'"$FM_KEY_FN"
 
 # fm_value <file> <key>: raw scalar of a top-level frontmatter key, from its first line (FM_KEY_AWK). Byte-wise (LC_ALL=C); a leading mark read through.
 fm_value() {

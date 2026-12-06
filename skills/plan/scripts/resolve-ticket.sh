@@ -4,7 +4,7 @@
 #          --model m [--name n] [--session s]
 # Appends `## Resolution` + the --resolution text (templates/resolution.md), drops `claimed` (on every resolve, held lease or not),
 # restamps, moves the card to the bottom of Resolved (card must be in Working) or Out of scope
-# (card in Frontier, Blocked or Working). Then, only for resolved: every Blocked ticket with a dependency (a `depends-on` relation, deps.sh)
+# (card in Frontier, Blocked or Working). --resolution is written with LF line ends. Then, only for resolved: every Blocked ticket with a dependency (a `depends-on` relation, deps.sh)
 # and every one in Resolved moves to the bottom of Frontier (fresh order,
 # `modified` rewritten whole, `waiting` kept), one `unblocked <name>` line each (its citation; a card with none: the `T<n>` of a legacy `T<n>: ` title, else the title). Staged outside the board; each
 # card path is re-resolved just before landing. Prints `resolved <id> -> <lane> (order <n>)` first, then the `unblocked` lines, then the resolved card's link.
@@ -52,14 +52,14 @@ DEST=$(lane_by_title "$BOARD" "$LANE_TITLE") || { echo "resolve-ticket.sh: no la
 BOARD_ID=$(fm_value "$BOARD/index.md" id)
 
 restamp() {  # restamp <src> <order> <dest> [claimed]: fresh order + modified, waiting kept, and claimed with "claimed"
-  LW_O="order: $2" LW_M="modified: {at: $NOW, by: $BY}" awk -v cl="${4:-}" '   # ENVIRON, not -v: awk -v interprets backslash escapes in a stamp value
+  LW_O="order: $2" LW_M="modified: {at: $NOW, by: $BY}" awk -v cl="${4:-}" "$FM_KEY_FN"'   # ENVIRON, not -v: awk -v interprets backslash escapes in a stamp value
     BEGIN { o = ENVIRON["LW_O"]; m = ENVIRON["LW_M"] }
     /^---[ \t]*$/ { n++ }
     n==1 && drop && /^[ \t]/ { next }          # its block lines, where the compact form opened it out
     { drop = 0 }
     n==1 && cl == "claimed" && /^claimed:/ { drop = 1; next }
-    n==1 && /^order:/ { print o; next }
-    n==1 && /^modified:/ { print m; next }
+    n==1 && fm_key($0) == "order" { print o; drop = 1; next }
+    n==1 && fm_key($0) == "modified" { print m; drop = 1; next }
     { print }' "$1" > "$3"
   if ! stamp_lines_ok "$3" order modified; then echo "resolve-ticket.sh: triple brace after restamp; aborting" >&2; exit 1; fi
 }
@@ -104,7 +104,7 @@ fi
 NOW=$(now_utc); BY=$(by_of "$NAME" "$MODEL" "$SESSION"); ORDER=$(next_order "$DEST")
 STAGE=$(mktemp -d "${TMPDIR:-/tmp}/plan-resolve.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
 restamp "$CARD/index.md" "$ORDER" "$STAGE/index.md" claimed
-{ printf '\n## Resolution\n\n'; cat "$RESOLUTION"; } >> "$STAGE/index.md"
+{ printf '\n## Resolution\n\n'; LC_ALL=C tr -d '\r' < "$RESOLUTION"; } >> "$STAGE/index.md"
 
 CARD=$(card_of "$BOARD" "$CID" || true)
 [ -n "$CARD" ] && [ -f "$CARD/index.md" ] && [ "$(lane_of "$BOARD" "$CID")" = "$HERE_LANE" ] || { echo "resolve-ticket.sh: card $CID moved during resolve; nothing written" >&2; exit 1; }

@@ -116,14 +116,14 @@ CARD=$(find_card)   # fresh, in the same command as the write
 bom_free "$CARD/index.md" || exit 1
 # frontmatter only: order and modified rewritten whole (block-form continuation lines dropped);
 # a missing order or modified is added before the closing ---
-LW_O="order: $ORDER" LW_M="modified: {at: $NOW, by: $BY}" awk '   # ENVIRON, not -v: awk -v interprets backslash escapes in a stamp value
+LW_O="order: $ORDER" LW_M="modified: {at: $NOW, by: $BY}" awk "$FM_KEY_FN"'   # ENVIRON, not -v: awk -v interprets backslash escapes in a stamp value
   BEGIN { o = ENVIRON["LW_O"]; m = ENVIRON["LW_M"] }
   NR == 1 && $0 == "---" { fm = 1; print; next }
   fm && drop && /^[ \t]/ { next }
   fm { drop = 0 }
   fm && $0 == "---" { if (!so) print o; if (!sm) print m; fm = 0; print; next }
-  fm && /^order:/ { print o; so = 1; drop = 1; next }
-  fm && /^modified:/ { print m; sm = 1; drop = 1; next }
+  fm && fm_key($0) == "order" { print o; so = 1; drop = 1; next }
+  fm && fm_key($0) == "modified" { print m; sm = 1; drop = 1; next }
   { print }' "$CARD/index.md" > "$STAGE/index.md"
 if ! stamp_lines_ok "$STAGE/index.md" order modified; then echo "move-card.sh: triple brace after the restamp; nothing written" >&2; exit 1; fi
 [ "$(head -1 "$STAGE/index.md")" = "---" ] || { echo "move-card.sh: $CARD/index.md has no frontmatter; nothing written" >&2; exit 1; }

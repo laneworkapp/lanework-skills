@@ -209,7 +209,7 @@ resolve-ticket.sh <board> <card-uuid> \
 |---|---|---|---|
 | `<board>` | Yes | | Path to the board folder. |
 | `<card-uuid>` | Yes | | Full lowercase uuid of the ticket. |
-| `--resolution F` | Yes | | Path to a readable file; its text is appended under a `## Resolution` heading. |
+| `--resolution F` | Yes | | Path to a readable file; its text is appended under a `## Resolution` heading, written with LF line ends. |
 | `--model m` | Yes | `CLAUDE_MODEL` | Model name for the stamps. |
 | `--to resolved\|out-of-scope` | No | `resolved` | Destination. `resolved` needs the ticket to be in Working. `out-of-scope` accepts a ticket in Frontier, Blocked or Working. |
 | `--name n` | No | `claude` | Author name in stamps. It must not be empty. |

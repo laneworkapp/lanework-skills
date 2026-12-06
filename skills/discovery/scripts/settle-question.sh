@@ -101,14 +101,14 @@ if [ "$WAITING" = 1 ] && [ ! -x "$LINT_CLEARS" ]; then echo "settle-question.sh:
 NOW=$(now_utc); BY=$(by_of "$NAME" "$MODEL" "$SESSION"); ORDER=$(next_order "$DEST")
 STAGE=$(mktemp -d "${TMPDIR:-/tmp}/discovery-settle.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
 
-LW_O="order: $ORDER" LW_M="modified: {at: $NOW, by: $BY}" awk '   # ENVIRON, not -v: awk -v interprets backslash escapes in a stamp value
+LW_O="order: $ORDER" LW_M="modified: {at: $NOW, by: $BY}" awk "$FM_KEY_FN"'   # ENVIRON, not -v: awk -v interprets backslash escapes in a stamp value
   BEGIN { o = ENVIRON["LW_O"]; m = ENVIRON["LW_M"] }
   /^---[ \t]*$/ { n++ }
   n==1 && drop && /^[ \t]/ { next }          # its block lines, where the compact form opened it out
   { drop = 0 }
   n==1 && /^waiting:/ { drop = 1; next }
-  n==1 && /^order:/ { print o; next }
-  n==1 && /^modified:/ { print m; next }
+  n==1 && fm_key($0) == "order" { print o; drop = 1; next }
+  n==1 && fm_key($0) == "modified" { print m; drop = 1; next }
   { print }' "$CARD/index.md" > "$STAGE/index.md"
 if ! stamp_lines_ok "$STAGE/index.md" order modified; then echo "settle-question.sh: triple brace after restamp; aborting" >&2; exit 1; fi
 { printf '\n## Ruling\n\n'; tr -d '\r' < "$RULING"; } >> "$STAGE/index.md"

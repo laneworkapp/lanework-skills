@@ -186,6 +186,34 @@ bom_pipeline() {
 bom_refused() { { [ "$2" != 0 ] && grep -q 'byte-order mark' "$3" && grep -q 'heal the board' "$3" && grep -qF -- "$4" "$3" && ! grep -q Traceback "$3" && [ "$(sum "$5")" = "$6" ]; } \
   || { echo "$1: want a refusal naming the byte-order mark, $4 and heal the board, nothing written (rc $2):"; cat "$3"; exit 1; }; }
 
+# restamp keys: the seven restamp programs find `order` and `modified` by the readers' key rule (lib.sh fm_key).
+# rk_spell <index.md> <spaced|quoted|single|block|plainblock>: the card's order and modified lines replaced by an old pair in that
+# spelling, just before the closing fence. No quoted key has a blank before its colon: the board validator refuses that shape
+rk_spell() { local at='2026-01-01T00:00:00Z' by='{name: old, kind: agent, model: old}' nl=$'\n' m add
+  m="{at: $at, by: $by}"
+  case "$2" in
+    spaced) add="order : 7${nl}modified : $m" ;;
+    quoted) add="\"order\": 7${nl}\"modified\": $m" ;;
+    single) add="'order': 7${nl}'modified': $m" ;;
+    block) add="order : 7${nl}modified :${nl}  at: $at${nl}  by: $by" ;;
+    plainblock) add="order: 7${nl}modified:${nl}  at: $at${nl}  by: $by" ;;
+  esac
+  RK_ADD="$add" perl -0pi -e 's/\A(---\n.*?\n)(---\n)/my ($h, $t) = ($1, $2); $h =~ s{^(?:order|modified):.*\n}{}mg; "$h$ENV{RK_ADD}\n$t"/se' "$1"; }
+RK_FORMS='spaced quoted single block plainblock'
+# rk_keys <index.md> <key>: the frontmatter lines of that key, in any spelling
+rk_keys() { RK_K="$2" perl -ne 'last if $. > 1 && /^---/; print if /^(["\x27]?)$ENV{RK_K}\1[ \t]*:/' "$1"; }
+# rk_ok <index.md> <order|modified>...: each key is written once, canonical and new, and the frontmatter parses
+rk_ok() { local f="$1" k re l; shift
+  for k in "$@"; do
+    case "$k" in
+      order) re='^order: [0-9]+(\.[0-9]+)?$' ;;
+      modified) re='^modified: \{at: [0-9TZ:-]+, by: \{name: claude, kind: agent, model: smoke[^}]*\}\}$' ;;
+    esac
+    l=$(rk_keys "$f" "$k")
+    { [ "$(grep -c . <<<"$l")" = 1 ] && grep -qE "$re" <<<"$l" && [ "$l" != "order: 7" ]; } || { awk 'NR > 1 && /^---/ { exit } { print }' "$f"; return 1; }
+  done
+  fm_parses "$f" || { echo "does not parse:"; awk 'NR > 1 && /^---/ { exit } { print }' "$f"; return 1; }; }
+
 # fixtures. A section that reads a board (or a body file) another section builds says so at its head: `needs fixture_<name>`. Each
 # section runs in a subshell of its own, so nothing it assigns reaches the next: a fixture sets the board's variables in the needing
 # section, and builds the board under $T, at the path its own section uses, only when it is not on disk yet. In a full run the owning
@@ -1616,6 +1644,20 @@ CRF=$(ls "$V"/*/"$CRQ"/index.md)
 { [ "$rc" = 0 ] && grep -q '^## Ruling' "$CRF" && ! grep -q $'\r' "$CRF" && [ "$(cat "$V/index.md" "$V"/*/index.md | shasum)" = "$s0" ]; } \
   || { echo "settle-question.sh, an LF card on CRLF lanes: want it settled with no CR, lanes untouched (rc $rc)"; cat "$T/cr-err"; exit 1; }
 ok "settle-question.sh with an LF card on a CRLF board index and CRLF lanes settles it, writes no CR and leaves the CRLF files byte-identical"
+# settle-question.sh on spelled order and modified keys
+RKD="$T/Restamp Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$RKD" --model smoke >/dev/null
+printf 'Restamp me?\n\n## Options\n\n- A: yes\n- B: no\n\n## Recommended\n\nA. Simple.\n' > "$T/rk-q.md"; printf 'A.\n' > "$T/rk-ruling.md"
+RKF=""
+for form in $RK_FORMS; do
+  c=$(bfirst "$SK/discovery/scripts/file-question.sh" "$RKD" "Settle $form" --round 1 --body "$T/rk-q.md" --model smoke 2>/dev/null)
+  f=$(ls "$RKD"/*/"$c"/index.md); owner_comment "$(dirname "$f")" 'A.'; rk_spell "$f" "$form"
+  rc=0; "$SK/discovery/scripts/settle-question.sh" "$RKD" "$c" --ruling "$T/rk-ruling.md" --model smoke >/dev/null 2>"$T/rk-err" || rc=$?
+  { [ "$rc" = 0 ] && o=$(rk_ok "$(ls "$RKD"/*/"$c"/index.md)" order modified); } || RKF="${RKF}settle-question.sh, $form (rc $rc): ${o:-$(cat "$T/rk-err")}"$'\n'
+  o=""
+done
+{ vo=$(validate "$RKD"); } || RKF="${RKF}the board after settle: $vo"$'\n'
+[ -z "$RKF" ] || { echo "restamps of spelled order and modified keys:"; printf '%s' "$RKF"; exit 1; }
+ok "settle-question.sh replaces a spaced, quoted or block order and modified: each written once, canonical, the board validates"
 }
 
 sec_plan() {
@@ -1922,6 +1964,43 @@ rc=0; out=$("$PS/resolve-ticket.sh" "$V" "$CP1" --resolution "$T/cr-res.md" --mo
 { [ "$rc" = 0 ] && grep -q '^unblocked ' <<<"$out" && [ -z "$(grep -l $'\r' "$V"/*/*/index.md || true)" ] && [ "$(cat "$V/index.md" "$V"/*/index.md | shasum)" = "$s0" ]; } \
   || { echo "resolve-ticket.sh, LF tickets on CRLF lanes: want it resolved and unblocked, no CR in a ticket, lanes untouched (rc $rc): $out"; cat "$T/cr-err"; exit 1; }
 ok "resolve-ticket.sh with LF tickets on a CRLF board index and CRLF lanes resolves and unblocks, writes no CR into a ticket and leaves the CRLF files byte-identical"
+# claim-ticket.sh and resolve-ticket.sh on spelled order and modified keys, and a --resolution file with CRs
+RKB="$T/Restamp Plan.lanework"; "$PS/found-plan-board.sh" "$RKB" --model smoke >/dev/null; mkguide "$RKB" 116
+printf 'Restamp me.\n' > "$T/rk-t.md"; printf 'Done.\n' > "$T/rk-res.md"
+rkt() { local n="$1"; shift; bfirst "$PS/file-ticket.sh" "$RKB" "$n" --type task --body "$T/rk-t.md" --model smoke "$@"; }
+rkf() { ls "$RKB"/*/"$1"/index.md; }
+rkclaim() { PE "$PS/claim-ticket.sh" "$RKB" "$1" --model smoke >/dev/null 2>"$T/rk-err"; }
+rkresolve() { PE "$PS/resolve-ticket.sh" "$RKB" "$1" --resolution "${2:-$T/rk-res.md}" --model smoke >/dev/null 2>"$T/rk-err"; }
+rkrelease() { PE "$SK/lanework/scripts/lease.sh" release "$RKB" "$1" --model smoke >/dev/null 2>&1 || true; }
+c=$(rkt "CRLF claim"); perl -pi -e 's/\n/\r\n/' "$(rkf "$c")"; s0=$(sum "$RKB"); rc=0; rkclaim "$c" || rc=$?
+{ [ "$rc" = 1 ] && [ "$(sum "$RKB")" = "$s0" ]; } || { echo "claim-ticket.sh on a CRLF card: want exit 1, the board byte-identical (rc $rc)"; cat "$T/rk-err"; exit 1; }
+rm -rf "$(dirname "$(rkf "$c")")"
+ok "claim-ticket.sh on a CRLF card: refused, every file byte-identical"
+RKF=""
+for form in $RK_FORMS; do
+  c=$(rkt "Claim $form"); rk_spell "$(rkf "$c")" "$form"
+  rc=0; rkclaim "$c" || rc=$?
+  { [ "$rc" = 0 ] && o=$(rk_ok "$(rkf "$c")" order modified); } || RKF="${RKF}claim-ticket.sh, $form (rc $rc): ${o:-$(cat "$T/rk-err")}"$'\n'
+  rkrelease "$c"; o=""
+  c=$(rkt "Resolve $form"); rkclaim "$c"; rk_spell "$(rkf "$c")" "$form"
+  rc=0; rkresolve "$c" || rc=$?
+  { [ "$rc" = 0 ] && o=$(rk_ok "$(rkf "$c")" order modified); } || RKF="${RKF}resolve-ticket.sh, $form (rc $rc): ${o:-$(cat "$T/rk-err")}"$'\n'
+  rkrelease "$c"; o=""
+  c=$(rkt "Blocker $form"); b=$(rkt "Blocked $form" --depends "lanework://$(sed -n 's/^id: //p' "$RKB/index.md")/$c"); rkclaim "$c"; rk_spell "$(rkf "$b")" "$form"
+  rc=0; rkresolve "$c" || rc=$?
+  { [ "$rc" = 0 ] && o=$(rk_ok "$(rkf "$b")" order modified); } || RKF="${RKF}resolve-ticket.sh unblocking, $form (rc $rc): ${o:-$(cat "$T/rk-err")}"$'\n'
+  rkrelease "$c"; o=""
+done
+{ vo=$(validate "$RKB"); } || RKF="${RKF}the board after claim and resolve: $vo"$'\n'
+c=$(rkt "CRLF resolution"); rkclaim "$c"; printf 'One.\r\nTwo\rhalves.\r\n' > "$T/rk-crlf.md"; rc=0; rkresolve "$c" "$T/rk-crlf.md" || rc=$?
+{ [ "$rc" = 0 ] && ! grep -q $'\r' "$(rkf "$c")" && grep -qx 'Twohalves.' "$(rkf "$c")" && grep -qx 'One.' "$(rkf "$c")"; } \
+  || RKF="${RKF}resolve-ticket.sh, a CRLF --resolution (rc $rc): $(grep -c $'\r' "$(rkf "$c")" || true) line(s) with a CR in the ticket"$'\n'
+[ -z "$RKF" ] || { echo "restamps of spelled order and modified keys:"; printf '%s' "$RKF"; exit 1; }
+ok "claim-ticket.sh and resolve-ticket.sh (the unblocked ticket too) replace a spaced, quoted or block order and modified: each written once, canonical, the board validates"
+c=$(rkt "Byte resolution"); rkclaim "$c"; printf 'caf\351 stays\r\n' > "$T/rk-byte.md"
+rc=0; PE env LC_ALL=en_US.UTF-8 "$PS/resolve-ticket.sh" "$RKB" "$c" --resolution "$T/rk-byte.md" --model smoke >/dev/null 2>"$T/rk-err" || rc=$?
+{ [ "$rc" = 0 ] && LC_ALL=C grep -qx $'caf\351 stays' "$(rkf "$c")"; } || { echo "resolve-ticket.sh, a --resolution with a byte that is not UTF-8 (rc $rc)"; cat "$T/rk-err"; exit 1; }
+ok "resolve-ticket.sh writes a --resolution with no CR, a byte that is not UTF-8 kept, under en_US.UTF-8"
 }
 
 sec_braces() {
@@ -4711,6 +4790,219 @@ h0=$(shasum < "$BMG/$BMP"); rc=0; out=$(python3 -B "$MP" resolve "$BMG" 2>&1) ||
 { [ "$rc" = 1 ] && grep -q 'byte-order mark' <<<"$out" && [ "$(shasum < "$BMG/$BMP")" = "$h0" ] && [ -n "$(git -C "$BMG" ls-files -u -- "$BMP")" ]; } \
   || { echo "lanework-merge.py resolve, marked ours: want exit 1 naming the mark, the card unmerged and untouched (rc $rc): $out"; exit 1; }
 ok "lanework-merge.py reads a marked base or theirs through the mark, never merges over a marked ours (driver: exit 1, ours kept; pass: left unmerged, the mark named), C and UTF-8"
+# lanework-merge.py and a comment in a value: the merge's own reader takes it as a comment (by the rule of lib.sh uncomment, and a `#`
+# straight after {, [ or , inside a flow value), never writes it into a key or an item, never writes an empty item, and keeps the later
+# side's bytes for a value it cannot read. Expected readings are written out as YAML gives them; merged files are read back with PyYAML
+rm -rf "${T:?}/mcm"; mkdir -p "$T/mcm"
+python3 -B - "$MP" "$T/mcm" <<'PY'
+import importlib.util, os, sys, yaml
+spec = importlib.util.spec_from_file_location("lwm", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+OUT, bad = sys.argv[2], []
+
+def check(name, fn, want):
+    try:
+        got = fn()
+    except Exception as e:
+        got = "%s: %s" % (type(e).__name__, e)
+    if got != want:
+        bad.append(name); print("FAIL %s: got %r, want %r" % (name, got, want))
+
+def read(text):   # one key's text -> its value, by the reader under test
+    return m.parse_value(text.split("\n"))
+
+def doc(kind, keys, at="2026-01-01T00:00:00Z"):
+    return "---\nschema: 1\nkind: %s\n%s\nmodified: {at: %s, by: {name: o, kind: human}}\n---\nBody.\n" % (kind, keys, at)
+
+def merged(kind, base, ours, theirs, singles=("priority",)):
+    docs = [doc(kind, base), doc(kind, ours, "2026-01-02T00:00:00Z"), doc(kind, theirs, "2026-01-03T00:00:00Z")]
+    return m.merge_doc(*docs, kind, set(singles))[0]
+
+def value(text, key):   # the merged file's key as PyYAML reads it
+    return yaml.safe_load(text.split("---\n")[1]).get(key, "no key")
+
+def add(shape, entry):   # a block or flow list with one more entry
+    return shape.replace("]END", ", %s]" % entry) if "]END" in shape else shape + "\n  - " + entry
+def sides(kind, key, shape, o, t):
+    return value(merged(kind, shape.replace("]END", "]"), add(shape, o), add(shape, t)), key)
+
+A = {"text": "a", "kind": {"type": "text"}}
+B, C = {"text": "b"}, {"text": "c"}
+# a comment inside a flow value, on its way to a line break: both sides add a label
+for name, lab in (("after a blank", "labels: [{text: a, # why\n  kind: {type: text}}]END"),
+                  ("straight after a comma", "labels: [{text: a,# why\n  kind: {type: text}}]END"),
+                  ("straight after a brace", "labels: [{# why\n  text: a, kind: {type: text}}]END"),
+                  ("straight after a bracket", "labels: [# why } ,\n  {text: a, kind: {type: text}}]END"),
+                  ("holding a brace and a comma", "labels: [{text: a, # why }, ] x\n  kind: {type: text}}]END")):
+    check("labels, comment " + name, lambda: sides("card", "labels", lab, "{text: b}", "{text: c}"), [A, B, C])
+for name, sep in (("after a blank", " # the scale"), ("straight after a comma", "# the scale")):
+    cfg = "config: {labels: [{type: prio,%s\n  single: true}]END}" % sep
+    check("config, comment " + name,
+          lambda: value(merged("board", cfg.replace("]END", "]"), add(cfg, "{type: b}"), add(cfg, "{type: c}")), "config"),
+          {"labels": [{"type": "prio", "single": True}, {"type": "b"}, {"type": "c"}]})
+    os.makedirs(OUT + "/singles/B.lanework", exist_ok=True)
+    open(OUT + "/singles/B.lanework/index.md", "w").write(doc("board", cfg.replace("]END", "]")))
+    check("board_singles, comment " + name, lambda: sorted(m.board_singles(OUT + "/singles", "B.lanework")), ["prio", "priority"])
+rx = "reactions: [{emoji: x, # c\n  by: {name: a}}]END"
+check("reactions, comment in an entry", lambda: sides("comment", "reactions", rx, "{emoji: y}", "{emoji: z}"),
+      [{"emoji": "x", "by": {"name": "a"}}, {"emoji": "y"}, {"emoji": "z"}])
+
+# a comment on a key line over a block list
+over = "labels: # why\n  - {text: a}"
+check("labels: # why, both sides add", lambda: sides("card", "labels", over, "{text: b}", "{text: c}"), [{"text": "a"}, B, C])
+plain = "labels:\n  - {text: a}\n  - {text: d}"
+check("labels: # why on one side only",
+      lambda: value(merged("card", plain, "labels: # why\n  - {text: a}\n  - {text: d}\n  - {text: b}",
+                           "labels:\n  - {text: a}\n  - {text: c}"), "labels"), [{"text": "a"}, B, C])
+check("config: # why over labels: # why",
+      lambda: value(merged("board", "config: # why\n  labels: # why\n    - {type: a}",
+                           "config: # why\n  labels: # why\n    - {type: a}\n    - {type: b}",
+                           "config: # why\n  labels: # why\n    - {type: a}\n    - {type: c}"), "config"),
+      {"labels": [{"type": "a"}, {"type": "b"}, {"type": "c"}]})
+
+# a comment on a dash line
+check("- # why over a mapping entry", lambda: read("labels:\n  - # why\n    text: a\n    kind: {type: text}\n  - {text: b}"), [A, B])
+check("a dash holding only a comment, siblings stay", lambda: read("labels:\n  - # why\n  - {text: a}\n  - {text: b}"),
+      [None, {"text": "a"}, B])
+check("a dash holding only a comment, at its key's indent", lambda: read("labels:\n- # why\n- {text: a}"), [None, {"text": "a"}])
+check("a dash holding only a comment, last", lambda: read("labels:\n  - {text: a}\n  - # why"), [{"text": "a"}, None])
+check("a bare dash at its key's indent under config", lambda: read("config:\n  labels:\n  -\n  - {type: a}\n  other: 1"),
+      {"labels": [None, {"type": "a"}], "other": 1})
+
+# a merge never writes an empty item
+def k(t):   # a kinded entry: the validator names a kindless one as retired
+    return "{text: %s, kind: {type: text}}" % t
+old = "labels:\n  - # {text: old}\n  - " + k("a")
+got = merged("card", old, old + "\n  - " + k("b"), old + "\n  - " + k("c"))
+check("- # {text: old}, both sides add: real entries only", lambda: value(got, "labels"),
+      [{"text": t, "kind": {"type": "text"}} for t in "abc"])
+open(OUT + "/card.md", "w").write(got.replace("kind: card\n",
+    'kind: card\ntitle: "X"\norder: 1024\ncreated:  {at: 2026-01-01T00:00:00Z, by: {name: o, kind: human}}\n'))
+rold = "reactions:\n  - # {emoji: w}\n  - {emoji: x}"
+check("a comment's reactions with a commented-out item",
+      lambda: value(merged("comment", rold, rold + "\n  - {emoji: y}", rold + "\n  - ~"), "reactions"), [{"emoji": "x"}, {"emoji": "y"}])
+def kinds(extra, value_extra):
+    return "config:\n  labels:\n    - # {type: old}\n    - type: a\n      values:\n        - # {text: old}\n        - {text: one}%s%s" % (
+        "".join("\n        - " + v for v in value_extra), "".join("\n    - " + k for k in extra))
+check("config.labels and its values with commented-out items",
+      lambda: value(merged("board", kinds([], []), kinds(["{type: b}"], ["{text: two}"]), kinds(["{type: c}"], ["{text: three}"])), "config"),
+      {"labels": [{"type": "a", "values": [{"text": "one"}, {"text": "two"}, {"text": "three"}]}, {"type": "b"}, {"type": "c"}]})
+
+# a comment after a quoted scalar, and a quoted scalar over lines whose continuation starts with `#`
+check('type: "skill" # c', lambda: read('config:\n  type: "skill" # c'), {"type": "skill"})
+check('title: "abc" # note', lambda: read('title: "abc" # note'), "abc")
+check("title: 'abc' # note", lambda: read("title: 'abc' # note"), "abc")
+check("the loss line quotes the title without its comment",
+      lambda: m.merge_doc(doc("card", 'title: "t"'), doc("card", 'title: "abc" # note', "2026-01-02T00:00:00Z"),
+                          doc("card", 'title: "z"', "2026-01-03T00:00:00Z"), "card", set())[1][0]["line"],
+      'Title: kept "z"; the other side\'s was "abc".')
+check("double-quoted scalar, a continuation line starting with #", lambda: read('title: "p\n  # q"'), "p # q")
+check("single-quoted scalar, a continuation line starting with #", lambda: read("title: 'p\n  # q' # c"), "p # q")
+
+# values that cannot be read, even with the comments out: the merge keeps the later side's lines byte for byte
+for name, text in (("{a: 1 # why / b: 2}", "{a: 1 # why\n  b: 2}"), ("{color: #ff0000, / b: 1}", "{color: #ff0000,\n  b: 1}"),
+                   ("{a: b: c}", "{a: b: c}"), ("{glyph: star, # why tint: x}", "{glyph: star, # why tint: x}")):
+    def unread():
+        try:
+            return "read as %r" % (m.parse_value(("labels: [%s]" % text).split("\n")),)
+        except ValueError:
+            return "unreadable"
+    check("unreadable: " + name, unread, "unreadable")
+    for kind, key in (("card", "labels"), ("comment", "reactions"), ("board", "config")):
+        v = "%s: [%s]" % (key, text) if key != "config" else "config: {labels: [%s]}" % text
+        later = v.replace("[", "[{text: late}, ", 1)
+        check("unreadable %s keeps the later side's lines: %s" % (key, name),
+              lambda: "\n%s\n" % later in merged(kind, "%s: []" % key, v.replace("[", "[{text: early}, ", 1), later), True)
+
+# unchanged, before and after: a `#` inside quotes or without a blank outside a flow value, a comment on its own line or after a
+# one-line value, a stamp, and a label entry and config as the app writes them
+for name, text, want in (
+        ("# inside double quotes", 'title: "a # b, {# c"', "a # b, {# c"),
+        ("# inside single quotes", "title: 'it''s # b'", "it's # b"),
+        ("# inside quotes in a flow value", 'labels: [{text: "x,#y {#z", color: \'# w\'}]', [{"text": "x,#y {#z", "color": "# w"}]),
+        ("a#b and x#c", "labels: [a#b, {text: x#c}]", ["a#b", {"text": "x#c"}]),
+        ("a#b outside a flow value", "title: a#b,#c", "a#b,#c"),
+        ("quoted over two lines, # mid-line", 'title: "p\n  q # r"', "p q # r"),
+        ("a comment on its own line", "labels:\n# one\n  - {text: a}\n    # two\n  - {text: b}", [{"text": "a"}, B]),
+        ("a comment after a one-line value", "title: abc # note", "abc"),
+        ("a comment after a one-line {…}", "labels: [{text: a}] # note", [{"text": "a"}]),
+        ("a stamp", "created:  {at: 2026-01-01T10:00:00Z, by: {name: claude, kind: agent, session: \"s:1\"}}",
+         {"at": "2026-01-01T10:00:00Z", "by": {"name": "claude", "kind": "agent", "session": "s:1"}}),
+        ("an unquoted colon with no blank", "labels: [{text: a:b, url: http://x/y}]", [{"text": "a:b", "url": "http://x/y"}]),
+        ("an app-written label entry", 'labels: [{text: "merge", kind: {type: "skill", text: "Skill"}}]',
+         [{"text": "merge", "kind": {"type": "skill", "text": "Skill"}}]),
+        ("an app-written config", 'config:\n  labels:\n    - type: "priority"\n      text: "Priority"\n      single: true\n      values:\n'
+         '        - {text: "High", color: "#ff0000"}\n        - {text: "Low"}',
+         {"labels": [{"type": "priority", "text": "Priority", "single": True,
+                      "values": [{"text": "High", "color": "#ff0000"}, {"text": "Low"}]}]})):
+    check("unchanged: " + name, lambda: read(text), want)
+# a comment straight after a closing quote or a closer: libyaml reads a comment there, in and out of {...} or [...]; both sides add a label
+T = {"type": "t"}
+for name, lab, want in (
+        ("after } over lines", "labels: [{text: a}#note\n  , {text: z}]END", [{"text": "a"}, {"text": "z"}, B, C]),
+        ("after a closing quote in a mapping", 'labels: [{text: "a"#x: y\n  }]END', [{"text": "a"}, B, C]),
+        ("after a closing } of a nested mapping", "labels: [{text: a, kind: {type: t}}#x: y\n  ]END", [{"text": "a", "kind": T}, B, C])):
+    check("comment straight after a closer or a quote: " + name,
+          lambda: sides("card", "labels", lab, "{text: b}", "{text: c}"), want)
+check('title: "abc"#note', lambda: read('title: "abc"#note'), "abc")
+check("title: 'abc'#note", lambda: read("title: 'abc'#note"), "abc")
+check('- "a"#note', lambda: read('labels:\n  - "a"#note'), ["a"])
+check("a nested list closed, then a comment", lambda: read("labels: [[a]#n\n  , b]"), [["a"], "b"])
+
+def refused_text(text):
+    try:
+        return "read as %r" % (m.parse_value(text.split("\n")),)
+    except ValueError:
+        return "unreadable"
+# a value the reader refuses (it reads none of it): the key keeps the later side's lines, byte for byte. Ours reads, theirs is later
+for name, text in (
+        ("one line, a comment after a quote in a mapping", 'labels: [{text: "a"#x: y}]'),
+        ("one line, a comment after }", "labels: [{text: a}#note]"),
+        ("one line, a comment after a quote", 'labels: ["a"#note]'),
+        ("a quoted scalar over lines, its continuation past the entry", 'labels:\n  - text: "p\n      q"\n  - text: z'),
+        ("the same, the continuation starting with #", 'labels:\n  - text: "p\n      # q"\n  - text: z'),
+        ("a line under a list that belongs to nothing", "labels:\n  - a\n  x: 1"),
+        ("a dash over a flow mapping on the next line", "labels:\n  -\n    {text: a}\n  - {text: z}"),
+        ("a commented dash over a flow mapping", "labels:\n  - # why\n    {text: a}\n  - {text: z}"),
+        ("a commented key over a flow list", "labels: # why\n  [{text: a}]")):
+    check("unreadable: " + name, lambda: refused_text(text), "unreadable")
+    check("unreadable, kept as the later side's lines: " + name,
+          lambda: ("\n%s\n" % text) in merged("card", "labels: []", "labels: [{text: early}]", text), True)
+check("unreadable: a commented key over a flow mapping", lambda: refused_text("config: # why\n  {labels: []}"), "unreadable")
+check("unreadable, kept as the later side's lines: config over a flow mapping",
+      lambda: "\nconfig: # why\n  {labels: []}\n" in merged("board", "config: {}", "config: {labels: [{type: e}]}", "config: # why\n  {labels: []}"), True)
+
+# unchanged, before and after: no comment where a quote is not a closed quote, quoted `#`, and shapes that read whole
+for name, text, want in (
+        ('a"#b, a plain value', 'title: a"#b', 'a"#b'),
+        ('a"#b inside a flow value', 'labels: [a"#b, c]', ['a"#b', "c"]),
+        ('a"#b inside a flow mapping', 'labels: [{text: a"#b}]', [{"text": 'a"#b'}]),
+        ('"a\\"#b"', 'title: "a\\"#b"', 'a"#b'),
+        ("'a''#b'", "title: 'a''#b'", "a'#b"),
+        ("it's#1 plain", "title: it's#1", "it's#1"),
+        ("a block list at its key's indent", "labels:\n- {text: a}\n- {text: b}", [{"text": "a"}, B]),
+        ("a nested list under an entry, then a sibling key",
+         "config:\n  labels:\n    - type: a\n      values:\n        - {text: x}\n        - {text: y}\n      single: true\n    - type: b",
+         {"labels": [{"type": "a", "values": [{"text": "x"}, {"text": "y"}], "single": True}, {"type": "b"}]}),
+        ("a {...} value over indented lines under an entry, then a second entry",
+         "labels:\n  - text: a\n    kind: {type: t,\n      x: 1}\n  - text: b", [{"text": "a", "kind": {"type": "t", "x": 1}}, B])):
+    check("unchanged: " + name, lambda: read(text), want)
+# a {...} value on a dash line that runs over lines is unreadable, a comment on its opening line holding a closer included (main read it
+# only when it came last, by the comment's own `}`; with an entry after it main wrote `[{e: "b c"}]`): both sides add a label, the later
+# side's lines are kept byte for byte
+for name, tail in (("last in the list", ""), ("with an entry after it", "\n  - {text: z}")):
+    shape = "labels:\n  - {text: a}\n  - {text: c}\n  - {e: b c # {text: old}\n      }" + tail
+    check("unreadable: a {...} value over lines on a dash line, " + name, lambda: refused_text(shape), "unreadable")
+    check("unreadable, kept as the later side's lines: a {...} value over lines on a dash line, " + name,
+          lambda: ("\n%s\n" % shape) in merged("card", "labels:\n  - {text: a}", "labels:\n  - {text: a}\n  - {text: b}", shape), True)
+if bad:
+    sys.exit("lanework-merge.py and comments in a value: %d cases failed" % len(bad))
+PY
+mkdir -p "$T/mcm/V.lanework/aaaa0000-0000-4000-8000-0000000000c1/c0000000-0000-4000-8000-0000000000c1"
+printf -- '---\nschema: 1\nkind: board\ntitle: "V"\nid: aaaa0000-0000-4000-8000-0000000000c0\n---\n' > "$T/mcm/V.lanework/index.md"
+printf -- '---\nschema: 1\nkind: lane\ntitle: "Ideas"\norder: 1024\n---\n' > "$T/mcm/V.lanework/aaaa0000-0000-4000-8000-0000000000c1/index.md"
+cp "$T/mcm/card.md" "$T/mcm/V.lanework/aaaa0000-0000-4000-8000-0000000000c1/c0000000-0000-4000-8000-0000000000c1/index.md"
+validate "$T/mcm/V.lanework" >/dev/null || { echo "merged card with a commented-out item fails the validator"; exit 1; }
+ok "lanework-merge.py reads a comment in a value as a comment: no key or item holds a # or is empty, both sides' labels, reactions and kinds survive, an unreadable value keeps the later side's lines"
 }
 
 sec_migrate() {
@@ -6234,6 +6526,50 @@ rc=0; "$MC" "$CRM" "$CRMC" Approved --model smoke >/dev/null 2>"$T/cr-err" || rc
 { [ "$rc" = 0 ] && [ -f "$CRMD/$CRMC/index.md" ] && ! grep -q $'\r' "$CRMD/$CRMC/index.md" && cmp -s "$CRML" "$T/cr-lane.before"; } \
   || { echo "move-card.sh into a CRLF lane: want the card moved with no CR and the lane byte-identical (rc $rc)"; cat "$T/cr-err"; exit 1; }
 ok "move-card.sh into a CRLF lane moves the card, writes no CR into it and leaves the lane file byte-identical"
+# move-card.sh, label-card.sh and post-ask.sh on spelled order and modified keys
+RKW="$T/Restamp Work.lanework"; cp -R "$P" "$RKW"; rm -rf "${RKW:?}/.schema"; cp -R "$VAL" "$RKW/.schema"; mkguide "$RKW" 130
+printf 'Restamp me.\n' > "$T/rk-c.md"; printf 'Ship the thing today?\n\nWhy now: it is ready.\n' > "$T/rk-ask.md"
+rkc() { basename "$("$FC" "$RKW" Ideas "$1" --body "$T/rk-c.md" --model smoke)"; }
+rkf() { ls "$RKW"/*/"$1"/index.md; }
+rkrun() { # rkrun <move|label|ask> <card uuid>
+  case "$1" in
+    move) "$MC" "$RKW" "$2" Approved --model smoke >/dev/null 2>"$T/rk-err" ;;
+    label) "$SK/work/scripts/label-card.sh" "$RKW" "$(dirname "$(rkf "$2")")" extra --model smoke >/dev/null 2>"$T/rk-err" ;;
+    ask) "$PA" "$RKW" "$2" --body "$T/rk-ask.md" --model smoke --for anyone >/dev/null 2>"$T/rk-err" ;;
+  esac; }
+for w in move label ask; do
+  c=$(rkc "CRLF $w"); perl -pi -e 's/\n/\r\n/' "$(rkf "$c")"; s0=$(sum "$RKW"); rc=0; rkrun $w "$c" || rc=$?
+  { [ "$rc" = 1 ] && [ "$(sum "$RKW")" = "$s0" ]; } || { echo "$w on a CRLF card: want exit 1, the board byte-identical (rc $rc)"; cat "$T/rk-err"; exit 1; }
+  rm -rf "$(dirname "$(rkf "$c")")"
+done
+ok "move-card.sh, label-card.sh and post-ask.sh on a CRLF card: refused, every file byte-identical"
+RKF=""
+for form in $RK_FORMS; do
+  for w in move label ask; do
+    c=$(rkc "$w $form"); rk_spell "$(rkf "$c")" "$form"; keys=modified; [ $w != move ] || keys='order modified'
+    rc=0; rkrun $w "$c" || rc=$?
+    { [ "$rc" = 0 ] && o=$(rk_ok "$(rkf "$c")" $keys); } || RKF="${RKF}$w, $form (rc $rc): ${o:-$(cat "$T/rk-err")}"$'\n'
+    [ $w != ask ] || [ "$(rk_keys "$(rkf "$c")" waiting | grep -c .)" = 1 ] || RKF="${RKF}post-ask.sh, $form: want one waiting line"$'\n'
+    o=""
+  done
+done
+{ vo=$(validate "$RKW"); } || RKF="${RKF}the board after move, label and ask: $vo"$'\n'
+# two order lines both take the new value
+c=$(rkc "two orders"); perl -pi -e 's/^(order: .*)$/order: 2048\norder : 77/' "$(rkf "$c")"; rkrun move "$c" || RKF="${RKF}move-card.sh on two order lines: $(cat "$T/rk-err")"$'\n'
+l=$(rk_keys "$(rkf "$c")" order)
+{ [ "$(grep -c . <<<"$l")" = 2 ] && [ "$(sort -u <<<"$l" | grep -c -E '^order: [0-9]+$')" = 1 ] && [ "$(sort -u <<<"$l" | grep -c .)" = 1 ] && ! grep -qxE 'order: (2048|77)' <<<"$l"; } \
+  || RKF="${RKF}move-card.sh on a plain and a spaced order: want both lines new and equal, got: $l"$'\n'
+# a plain plus a second modified line, spaced or plain: both replaced, waiting written once
+for second in 'modified :' 'modified:'; do
+  c=$(rkc "two modified"); RK_S="$second" perl -pi -e 's/^(modified: .*)$/$1\n$ENV{RK_S} {at: 2026-01-01T00:00:00Z}/' "$(rkf "$c")"
+  rkrun ask "$c" || RKF="${RKF}post-ask.sh on two modified lines: $(cat "$T/rk-err")"$'\n'
+  l=$(rk_keys "$(rkf "$c")" modified); n=$(rk_keys "$(rkf "$c")" waiting | grep -c . || true)
+  { [ "$n" = 1 ] && [ "$(grep -c . <<<"$l")" = 2 ] && [ "$(sort -u <<<"$l" | grep -c .)" = 1 ] && ! grep -q '2026-01-01' <<<"$l"; } \
+    || RKF="${RKF}post-ask.sh, modified: then $second: want one waiting line (got $n) and both modified lines new: $l"$'\n'
+  rm -rf "$(dirname "$(rkf "$c")")"
+done
+[ -z "$RKF" ] || { echo "restamps of spelled order and modified keys:"; printf '%s' "$RKF"; exit 1; }
+ok "move-card.sh, label-card.sh and post-ask.sh replace a spaced, quoted or block key, each written once; two lines of a key both take the new value and post-ask.sh writes waiting once"
 }
 
 sec_commit_board() {
@@ -7812,6 +8148,26 @@ for L in $BOM_LOCALES; do
   [ ! -d "$BC/comments" ] || { echo "lease.sh stake on a marked card ($L): a comment landed"; exit 1; }
 done
 ok "lease.sh stake over another session's lapsed claim on a card that starts with a byte-order mark is refused up front: no Takeover notice, nothing written (C and UTF-8)"
+# lease.sh write_card on a spelled modified key: stake and release replace it; a CRLF card is refused (a line-end rule in the writer
+# would let the stake through)
+c=$(lcard "CRLF stake"); f=$(lcf "$c"); perl -pi -e 's/\n/\r\n/' "$f"; cp "$f" "$T/rk-crlf-card"
+rc=0; L S-rk stake "$LB" "$c" --model smoke >/dev/null 2>"$T/rk-err" || rc=$?
+{ [ "$rc" = 1 ] && cmp -s "$f" "$T/rk-crlf-card" && [ ! -d "$(dirname "$f")/comments" ]; } || { echo "lease.sh stake on a CRLF card: want exit 1, the card byte-identical (rc $rc)"; cat "$T/rk-err"; exit 1; }
+rm -rf "$(dirname "$f")"
+ok "lease.sh stake on a CRLF card: refused, the card byte-identical"
+RKF=""
+for form in $RK_FORMS; do
+  c=$(lcard "Stake $form"); f=$(lcf "$c"); rk_spell "$f" "$form"
+  rc=0; L S-rk stake "$LB" "$c" --model smoke >/dev/null 2>"$T/rk-err" || rc=$?
+  { [ "$rc" = 0 ] && o=$(rk_ok "$f" modified); } || RKF="${RKF}lease.sh stake, $form (rc $rc): ${o:-$(cat "$T/rk-err")}"$'\n'
+  o=""; rk_spell "$f" "$form"
+  rc=0; L S-rk release "$LB" "$c" --model smoke >/dev/null 2>"$T/rk-err" || rc=$?
+  { [ "$rc" = 0 ] && o=$(rk_ok "$f" modified); } || RKF="${RKF}lease.sh release, $form (rc $rc): ${o:-$(cat "$T/rk-err")}"$'\n'
+  o=""; rm -rf "$(dirname "$f")"
+done
+waitfor '[ -z "$(timers_left 0 " S-rk ")" ]' || RKF="${RKF}a timer of these cases is left"$'\n'
+[ -z "$RKF" ] || { echo "restamps of a spelled modified key:"; printf '%s' "$RKF"; exit 1; }
+ok "lease.sh stake and release replace a spaced, quoted or block modified: written once, canonical"
 }
 
 sec_usage_guard() {

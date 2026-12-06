@@ -81,12 +81,14 @@ refuse_unless_frontier
 
 NOW=$(now_utc); BY=$(by_of "$NAME" "$MODEL" "$SESSION"); ORDER=$(next_order "$DEST")
 STAGE=$(mktemp -d "${TMPDIR:-/tmp}/plan-claim.XXXXXX")
-# order and modified rewritten in place; every other line (claimed included, flow or block) copied as the stake left it
-LW_O="order: $ORDER" LW_M="modified: {at: $NOW, by: $BY}" awk '   # ENVIRON, not -v: awk -v interprets backslash escapes in a stamp value
+# order and modified rewritten in place, their block lines going with them; every other line (claimed included, flow or block) copied as the stake left it
+LW_O="order: $ORDER" LW_M="modified: {at: $NOW, by: $BY}" awk "$FM_KEY_FN"'   # ENVIRON, not -v: awk -v interprets backslash escapes in a stamp value
   BEGIN { o = ENVIRON["LW_O"]; m = ENVIRON["LW_M"] }
   /^---[ \t]*$/ { n++ }
-  n==1 && /^order:/ { print o; next }
-  n==1 && /^modified:/ { print m; next }
+  n==1 && drop && /^[ \t]/ { next }          # its block lines, where the compact form opened it out
+  { drop = 0 }
+  n==1 && fm_key($0) == "order" { print o; drop = 1; next }
+  n==1 && fm_key($0) == "modified" { print m; drop = 1; next }
   { print }' "$FRONTIER/$CID/index.md" > "$STAGE/index.md"
 if ! stamp_lines_ok "$STAGE/index.md" order modified; then echo "claim-ticket.sh: triple brace after restamp; aborting" >&2; exit 1; fi
 COID=$(uuid); mkdir -p "$STAGE/comment"
