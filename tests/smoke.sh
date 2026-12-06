@@ -188,13 +188,13 @@ bom_refused() { { [ "$2" != 0 ] && grep -q 'byte-order mark' "$3" && grep -q 'he
 
 # restamp keys: the seven restamp programs find `order` and `modified` by the readers' key rule (lib.sh fm_key).
 # rk_spell <index.md> <spaced|quoted|single|block|plainblock>: the card's order and modified lines replaced by an old pair in that
-# spelling, just before the closing fence
+# spelling, just before the closing fence. No quoted key has a blank before its colon: the board validator refuses that shape
 rk_spell() { local at='2026-01-01T00:00:00Z' by='{name: old, kind: agent, model: old}' nl=$'\n' m add
   m="{at: $at, by: $by}"
   case "$2" in
     spaced) add="order : 7${nl}modified : $m" ;;
     quoted) add="\"order\": 7${nl}\"modified\": $m" ;;
-    single) add="'order': 7${nl}'modified' : $m" ;;
+    single) add="'order': 7${nl}'modified': $m" ;;
     block) add="order : 7${nl}modified :${nl}  at: $at${nl}  by: $by" ;;
     plainblock) add="order: 7${nl}modified:${nl}  at: $at${nl}  by: $by" ;;
   esac
