@@ -5,10 +5,10 @@ title: "Move heal-board to heal v11: strip a leading byte-order mark"
 order: 14336
 labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T00:09:08Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "plugin audit"}}
-modified: {at: 2026-12-06T02:04:18Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-06T02:19:23Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 claimed:
   by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-06T02:34:18Z
+  until: 2026-12-06T02:49:23Z
 ---
 This card moves `heal-board.py` to heal v11: a leading byte-order mark on an `index.md` is read past and removed under rule H21 `bom-strip`, as this board's healer now does, and one wrong word in its `--apply` error is fixed.
 

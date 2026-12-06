@@ -2,15 +2,16 @@
 schema: 1
 kind: card
 title: "The waiting and claimed keys are matched only in their plain spelling"
-order: 4096
+order: 3072
 labels:
   - {text: "work", kind: {type: "skill", text: "Skill"}}
   - {text: "discovery", kind: {type: "skill", text: "Skill"}}
   - {text: "plan", kind: {type: "skill", text: "Skill"}}
   - {text: "watch", kind: {type: "skill", text: "Skill"}}
   - {text: "lanework", kind: {type: "skill", text: "Skill"}}
+  - {text: "Medium", rank: 2, kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}}
 created:  {at: 2026-12-05T22:27:58Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-05T22:47:00Z}
+modified: {at: 2026-12-06T02:13:05Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
 ---
 The `waiting` and `claimed` tests, in the writers and their readers, still match only the plain spelling of the key.
 

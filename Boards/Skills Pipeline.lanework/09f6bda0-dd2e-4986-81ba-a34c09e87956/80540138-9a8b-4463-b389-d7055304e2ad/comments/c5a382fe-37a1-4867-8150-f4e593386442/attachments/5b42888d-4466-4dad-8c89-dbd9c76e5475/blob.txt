@@ -1,0 +1,6 @@
+== appside, new fixtures
+rc=0
+Board merge (merge): 1 unmerged board path resolved. Placed by the later stamp: "Discovery and founding scripts: escape titles, and stamp a real model" to Approved. Merge comments on 1 card: "Discovery and founding scripts: escape titles, and stamp a real model" (Title: kept "Discovery and founding scripts: escape titles, and stamp a real model"; the other side's was "TITLE_A_DISC".). Re-homed into their moved cards: 1 file of "S1 base". Acme Pipeline.lanework validates (38 documents). Nothing is committed: commit the merge.
+== control: after file swapped for the before file, in a copy of the tree
+rc=1
+merge-case (appside): appside lane: B's layout (collapsed removed) and A's body must both survive

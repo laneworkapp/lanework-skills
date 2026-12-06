@@ -1,0 +1,24 @@
+--- move-card.sh (C)
+move-card.sh: Acme Pipeline.lanework/ba5329e5-30c8-4c69-943f-cc0c5ce7261b/2df38387-3ef0-4227-9055-7346d4e6cc86/index.md starts with a UTF-8 byte-order mark, which the app and the validator refuse: save it as UTF-8 without the mark, then run again; nothing written
+rc=1 tree-unchanged=yes
+--- move-card.sh (en_US.UTF-8)
+move-card.sh: Acme Pipeline.lanework/ba5329e5-30c8-4c69-943f-cc0c5ce7261b/2df38387-3ef0-4227-9055-7346d4e6cc86/index.md starts with a UTF-8 byte-order mark, which the app and the validator refuse: save it as UTF-8 without the mark, then run again; nothing written
+rc=1 tree-unchanged=yes
+--- lint-stamps.sh
+Acme Pipeline.lanework/ba5329e5-30c8-4c69-943f-cc0c5ce7261b/2df38387-3ef0-4227-9055-7346d4e6cc86/index.md: starts with a UTF-8 byte-order mark
+rc=1 tree-unchanged=yes
+--- lint-ask.sh <marked file>
+byte-order mark: the file opens with a UTF-8 byte-order mark; the app refuses it (byte-order-mark): write it without one
+rc=1 tree-unchanged=yes
+--- heal-descriptors.py (marked lane)
+lane set: pipeline
+skip lane Ideas: starts with a UTF-8 byte-order mark, which the app and the validator refuse: save it as UTF-8 without the mark, then run again; left as written
+0 changes in 0 files
+digest e3b0c44298fc1c14
+rc=0 tree-unchanged=yes
+--- migrate-asks.py --dry-run
+board Acme Pipeline.lanework
+skip ba5329e5-30c8-4c69-943f-cc0c5ce7261b/2df38387-3ef0-4227-9055-7346d4e6cc86/comments/cccccccc-0000-4000-8000-000000000001/index.md: has a byte-order mark: the app refuses the file, fix by hand
+would convert 0, skipped 1
+rc=0 tree-unchanged=yes
+--- bom/skip matches: 1

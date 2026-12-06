@@ -1,0 +1,52 @@
+== bash -n
+ok skills/lanework/scripts/lib.sh
+ok skills/work/scripts/lint-stamps.sh
+ok skills/work/scripts/lint-ask.sh
+ok tests/smoke.sh
+== python syntax
+ok skills/heal/scripts/heal-descriptors.py
+ok skills/migrate/scripts/migrate-asks.py
+ok skills/merge/scripts/lanework-merge.py
+== body grep
+skills/lanework/references/writes.md:9:- **Double-quote every string value** (guide § Frontmatter: "Quote any `title` containing a colon", "Keep every scalar on one line"). A bare `: ` makes a nested 
+skills/lanework/scripts/heal-board.py:137:BOM_SKIP = "starts with a UTF-8 byte-order mark, which the app and the validator refuse: save it as UTF-8 without the mark, then heal again; left as written"
+== wider: refus + byte-order
+skills/migrate/scripts/migrate-asks.py:549:        print(msg + "; applying would refuse", file=sys.stderr)
+skills/migrate/scripts/migrate-asks.py:582:            print("migrate-asks.py: note: %d comment(s) to rewrite have uncommitted changes; applying would refuse without --force" % len(bad), file=sys.stde
+skills/lanework/scripts/heal-board.py:137:BOM_SKIP = "starts with a UTF-8 byte-order mark, which the app and the validator refuse: save it as UTF-8 without the mark, then heal again; left as written"
+skills/migrate/references/rules.md:56:- The board's guide line is below `lanework/scripts/lib.sh` `ASK_KEY_ONLY_GUIDE` (the first with the `ask` key; older builds draw no buttons for it): exit 1, noth
+skills/migrate/SKILL.md:18:1. **Find boards**: `lanework/references/finding.md`, or the one the user names. Run `scripts/migrate-asks.py <board> --dry-run` on each; a board with a `convert` line needs
+skills/migrate/SKILL.md:21:4. **Refused**: uncommitted changes to a comment it would rewrite → tell the user to commit or stash them; `--force` only on their word. The board's guide below the key's ga
+skills/work/scripts/ask-key.py:112:    # as an empty mapping; anything else that is not a mapping is refused.
+docs/scripts/heal.md:27:| `--expect DIGEST` | No | | Only with `--apply`. Refuses to write unless the change list hashes to this digest, so only what the dry run showed gets applied. |
+skills/lanework/references/writes.md:9:- **Double-quote every string value** (guide § Frontmatter: "Quote any `title` containing a colon", "Keep every scalar on one line"). A bare `: ` makes a nested 
+docs/skills/heal.md:19:3. It applies exactly what it showed, and nothing more. If a board changed since the dry run, the apply is refused and the agent shows you a fresh dry run. You can decline indiv
+== guide version under skills/
+skills/lanework/scripts/lib.sh:178:# guide_version <board>: N from the `lanework-agent-guide vN` stamp on line 1 of the board's CLAUDE.md; empty + exit 1 if none.
+skills/lanework/scripts/lib.sh:183:    v=$(head -1 "$f" | grep -o -E 'lanework-agent-guide v[0-9]+' | grep -o -E '[0-9]+$' || true); [ -n "$v" ] && break
+rc=0 (1 = none)
+== check-refs
+check-refs: 323 references, 0 missing
+rc=0
+== check-sizes
+migrate/references/rules.md: README says 1351, wc -w says 1371
+work/references/sweep.md: README says 1077, wc -w says 1089
+check-sizes: 67 rows, 2 wrong
+rc=1
+== scope --check
+rc=0
+== diff stat
+ docs/scripts/heal.md                    |  2 +-
+ docs/scripts/migrate.md                 |  2 +-
+ docs/scripts/work.md                    |  2 +-
+ skills/heal/scripts/heal-descriptors.py |  2 +-
+ skills/lanework/scripts/lib.sh          |  4 ++--
+ skills/merge/scripts/lanework-merge.py  |  4 ++--
+ skills/migrate/references/rules.md      |  2 +-
+ skills/migrate/scripts/migrate-asks.py  |  2 +-
+ skills/work/references/sweep.md         |  2 +-
+ skills/work/scripts/lint-ask.sh         |  4 ++--
+ skills/work/scripts/lint-stamps.sh      |  4 ++--
+ tests/fixtures/migrate/bom/skip         |  2 +-
+ tests/smoke.sh                          | 12 ++++++------
+ 13 files changed, 22 insertions(+), 22 deletions(-)
