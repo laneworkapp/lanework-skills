@@ -150,14 +150,14 @@ SINCE=$(sed -n 's/^created: *{at: \([^,}]*\).*/\1/p' "$CARD/comments/$COID/index
 BY=$(by_of "$NAME" "$MODEL" "$SESSION"); NOW=$(now_utc)
 if [ "${#FORS[@]}" -eq 1 ]; then WFOR=$(yaml_scalar "${FORS[0]}"); else WFOR="["; for h in "${FORS[@]}"; do WFOR="$WFOR$(yaml_scalar "$h"), "; done; WFOR="${WFOR%, }]"; fi
 # frontmatter only: any waiting (and its block lines) dropped, modified rewritten whole, the new waiting just before it
-LW_W="waiting: {for: $WFOR, since: $SINCE, comment: $COID}" LW_M="modified: {at: $NOW, by: $BY}" awk '   # ENVIRON, not -v: awk -v interprets backslash escapes in a stamp value
+LW_W="waiting: {for: $WFOR, since: $SINCE, comment: $COID}" LW_M="modified: {at: $NOW, by: $BY}" awk "$FM_KEY_FN"'   # ENVIRON, not -v: awk -v interprets backslash escapes in a stamp value
   BEGIN { w = ENVIRON["LW_W"]; m = ENVIRON["LW_M"] }
   NR == 1 && $0 == "---" { fm = 1; print; next }
   fm && drop && /^[ \t]/ { next }
   fm { drop = 0 }
   fm && $0 == "---" { if (!sm) { print w; print m }; fm = 0; print; next }
   fm && /^waiting:/ { drop = 1; next }
-  fm && /^modified:/ { print w; print m; sm = 1; drop = 1; next }
+  fm && fm_key($0) == "modified" { if (!sm) print w; print m; sm = 1; drop = 1; next }   # waiting once, however many modified lines
   { print }' "$CARD/index.md" > "$STAGE/index.md" || RESTAMP_FAILED=1
 if [ -n "$RESTAMP_FAILED" ] || [ -z "$SINCE" ] || ! stamp_lines_ok "$STAGE/index.md" waiting modified || [ "$(head -1 "$STAGE/index.md")" != "---" ]; then
   echo "post-ask.sh: ask $COID landed, but the card could not be restamped; set waiting by hand" >&2; exit 1

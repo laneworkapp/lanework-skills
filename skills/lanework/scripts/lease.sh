@@ -104,13 +104,13 @@ write_card() {
         [ "$CL_SESS" = "$CLEAR_SESS" ] || { rm -rf "$stage"; echo "lease.sh: ${CID:0:8} is held by ${CL_SESS:-none} meanwhile; nothing released" >&2; return 1; } ;;
     esac
     now=$(now_utc); by=$(by_of "$NAME" "$MODEL" "$SESSION"); until=""; [ "$1" = clear ] || until=$(now_utc "$LEASE_SECS")
-    LW_M="modified: {at: $now, by: $by}" LW_B="  by: $by" LW_U="  until: $until" awk -v set="$1" '   # ENVIRON, not -v: awk -v interprets backslash escapes in a stamp value
+    LW_M="modified: {at: $now, by: $by}" LW_B="  by: $by" LW_U="  until: $until" awk -v set="$1" "$FM_KEY_FN"'   # ENVIRON, not -v: awk -v interprets backslash escapes in a stamp value
       BEGIN { m = ENVIRON["LW_M"]; b = ENVIRON["LW_B"]; u = ENVIRON["LW_U"] }
       NR == 1 && $0 == "---" { fm = 1; print; next }
       fm && drop && /^[ \t]/ { next }
       fm { drop = 0 }
       fm && $0 == "---" { if (!sm) print m; if (set != "clear") { print "claimed:"; print b; print u }; fm = 0; print; next }
-      fm && /^modified:/ { print m; sm = 1; drop = 1; next }
+      fm && fm_key($0) == "modified" { print m; sm = 1; drop = 1; next }
       fm && /^claimed:/ { drop = 1; next }
       { print }' "$stage/read" > "$stage/index.md" || { rm -rf "$stage"; return 1; }
     # the triple-brace guard reads only the lines written here (modified, the claimed block): every other line is copied as read,
