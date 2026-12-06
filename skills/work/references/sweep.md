@@ -38,17 +38,18 @@ Per board, after the authority chain:
 
 - Read the card's stamps and thread **before any write**: a lease write replaces `modified`.
 - `waiting` set → report. No move, no second ask.
-- **Back below the bar** → **Shaping to advance**. Counted from the newest hand-back or `CHECK` record, any of:
+- **Back below the bar** → **Shaping to advance**. Counted from the newest hand-back (the closing record of `shaper.md` § 5, whatever its stamp name) or `CHECK` record, any of:
   - a later owner comment that answers no ask;
-  - `modified` later and with no `by`, unless an answered ask's open-call line is still unfolded (the owner's answer, not a bounce);
+  - `modified` later and with no `by`, unless an answered ask's open-call line is still unfolded and `modified.at` is not later than the answer's `created.at` (the owner's answer, not a bounce); later than it → a later owner write;
   - a later `**START:` (shaping began again, never handed back).
-- **Not shown unmoved** → report it (at the bar, not moved); no check, fold or move. Either:
+- **Not shown unmoved** → report it (at the bar, not moved); no reshape, check, fold or move. Any of:
+  - no hand-back record on the thread (an owner-written card, a shaper that died before its record);
   - `modified` later than that record, with a `by` whose session is not the one on the newest hand-back record (`CHECK` records carry none);
   - a lapsed `claimed` from a session with no record on the thread.
 - Else (`modified` not later, or later from that session: its renewals and fold; or the unfolded-answer case) → the first that fits, then on down the hand-off order (`shaper.md` § 5):
   - newest `CHECK: change`, no later hand-back: a round left → shaper, then check; none → its open points as `counsel.md` § Check, Rounds says;
   - hand-back not checked → check (`counsel.md` § Check; its no-check cases apply);
-  - open call with no ask → ask; answered and unfolded → fold (`writing.md` § Card bodies);
+  - open call with no ask → ask; answered and unfolded → fold (`writing.md` § Card bodies), the timing unreadable from the stamps → fold, then report, no move;
   - nothing owed → move as the lane body says.
 
 **Shaping in a grouped lane** (Shaping lane `group: {by: label, kind: K}`, K not `priority`; guide § Frontmatter, lanes). Shaping only: filing and moves into other lanes are unchanged. The lane sections on K and a drop assigns it; a file write assigns nothing, so write it with `scripts/label-card.sh`:
