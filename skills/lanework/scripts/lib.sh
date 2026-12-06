@@ -528,18 +528,112 @@ def hide_commented(doc):   # a key with a comment inside its value is left as wr
             span[0] = None
 COMMENT_RULE_EOF
 
+# HIDDEN_KEYS_PY: the compaction guard for a key the reader did not read in full. compact_fm execs it beside COMMENT_RULE_PY; `hb` is heal-board.py's
+# copy. heal_layout rewrites a collection from what the reader got out of it, so a key the reader took short or took wrongly lost text and the write
+# still landed. Five tests over the key's own lines (blank and comment lines out, as heal_layout reads them), run on the functions of that copy
+# (block, scalar, Flow.mapping, Flow.value, Flow.sequence), patched for the one read and restored before heal_layout reads anything:
+#   1 a read stops before its last line (the key's own, or a `- ` entry's: a call that starts at line 0 of its lines)
+#   2 the lines yield a second key (a tab-indented line, a `- ` line at column 0 holding a `: `)
+#   3 one mapping holds a key twice, block or flow
+#   4 an unquoted value inside the collection holds `:` before a blank or ends in `:`, or starts with `%`, `@` or a backtick
+#   5 a flow list holds an item written `a: b` (the one shape 4 leaves to this test)
+# A key is judged only where heal_layout would rewrite it: a non-empty list or mapping, no comment line inside it (hide_commented has those), no block
+# scalar, anchor, alias or tag (heal_layout leaves those). A top-level one-line value is never tested. A read that raises hb.ParseError is left to heal_layout, which skips
+# it; any other error hides the key, as 0. hide_unread(doc) -> {key: [tests]}: the guard's answer for a caller that wants it, no output of its own.
+# Every span of a hidden key is set aside: its name is blanked, as hide_commented does.
+IFS= read -r -d '' HIDDEN_KEYS_PY <<'HIDDEN_KEYS_EOF' || true
+import re
+PAIR_MARK = re.compile(r":(?:\s|$)")
+def judge_key(key, content):
+    """-> the tests (1 to 5) the read of this key fails, sorted, or None when the read raises hb.ParseError."""
+    fired, plains, pairs, flow_keys = set(), [], set(), []
+    o_block, o_scalar, o_mapping, o_value, o_sequence = hb.block, hb.scalar, hb.Flow.mapping, hb.Flow.value, hb.Flow.sequence
+    def w_scalar(t):
+        v = o_scalar(t)
+        if isinstance(v, hb.Plain):
+            plains.append(v)
+        return v
+    def w_block(ls, i, ind):
+        v, j = o_block(ls, i, ind)
+        if i == 0 and j < len(ls):   # the top call, or a `- ` entry's mapping (whose end the reader drops)
+            fired.add(1)
+        if isinstance(v, dict):
+            ks = [kv[0] for kv in (hb.split_key(l[ind:]) for l in ls[i:j] if hb.indent(l) == ind and not (l[ind:].startswith("- ") or l[ind:] == "-")) if kv]
+            if len(ks) != len(set(ks)):
+                fired.add(3)
+        return v, j
+    def w_mapping(self):
+        flow_keys.append([])
+        try:
+            return o_mapping(self)
+        finally:
+            ks = flow_keys.pop()
+            if len(ks) != len(set(ks)):
+                fired.add(3)
+    def w_value(self, in_map_key=False):
+        v = o_value(self, in_map_key)
+        if in_map_key and flow_keys:
+            flow_keys[-1].append(str(v))
+        return v
+    def w_sequence(self):
+        out = o_sequence(self)
+        for x in out:
+            if isinstance(x, hb.Plain) and PAIR_MARK.search(x):
+                fired.add(5); pairs.add(id(x))
+        return out
+    hb.block, hb.scalar, hb.Flow.mapping, hb.Flow.value, hb.Flow.sequence = w_block, w_scalar, w_mapping, w_value, w_sequence
+    try:
+        try:
+            got, _ = hb.block(content, 0, 0)
+        except hb.ParseError:
+            return None
+    finally:
+        hb.block, hb.scalar, hb.Flow.mapping, hb.Flow.value, hb.Flow.sequence = o_block, o_scalar, o_mapping, o_value, o_sequence
+    val = got.get(key) if isinstance(got, dict) else None
+    if not isinstance(val, (dict, list)) or not val:
+        return []   # heal_layout rewrites a non-empty collection only
+    if len(got) > 1:
+        fired.add(2)
+    if any(id(p) not in pairs and (PAIR_MARK.search(p) or p[:1] in ("%", "@", "`")) for p in plains):
+        fired.add(4)
+    return sorted(fired)
+
+def hide_unread(doc):
+    hidden = {}
+    for key, ls in doc.spans:
+        if key is None:
+            continue
+        try:
+            content = [l for l in ls if l.strip() and not l.lstrip().startswith("#")]
+            if any(l.lstrip().startswith("#") for l in ls[1:]) or any(hb.UNREAD.search(hb.QUOTED.sub("", l)) for l in content):
+                continue   # a comment inside it, a block scalar, an anchor, an alias or a tag: left already
+            tests = judge_key(key, content)
+        except Exception:
+            tests = [0]   # any doubt leaves the key
+        if tests:
+            hidden[key] = sorted(set(hidden.get(key, [])) | set(tests))
+    for span in doc.spans:
+        if span[0] in hidden:
+            span[0] = None
+    return hidden
+HIDDEN_KEYS_EOF
+
 # compact_fm <file>: rewrite a staged file's frontmatter collections in the writer's compact form (guide § Frontmatter):
 # one flow line while it fits 120 characters, else a block whose entries stay on one line where theirs fit.
 # heal-board.py's compact-collection pass, so a script's write is never a heal's next repair. Lines already compact stay.
 # A key with a comment inside its value (COMMENT_RULE_PY) is left as written, whatever its layout; the one exception is a comment on the key's own
 # line that Doc.set carries. A quote left open counts as a comment: any doubt leaves the key.
+# A key the reader did not read in full (HIDDEN_KEYS_PY: a line it dropped, a second key, a key twice in one mapping, a value it took for text)
+# is left as written too, its lines byte for byte: no refusal, no message, the file still fails the board validator, which is the signal.
 compact_fm() {
-  LW_COMMENT_RULE="$COMMENT_RULE_PY" python3 -B - "$LIB_DIR/heal-board.py" "$1" <<'EOF'   # -B: no __pycache__ in the skill tree
+  LW_COMMENT_RULE="$COMMENT_RULE_PY" LW_HIDDEN_KEYS="$HIDDEN_KEYS_PY" python3 -B - "$LIB_DIR/heal-board.py" "$1" <<'EOF'   # -B: no __pycache__ in the skill tree
 import importlib.util, os, sys
 spec = importlib.util.spec_from_file_location("heal_board", sys.argv[1]); hb = importlib.util.module_from_spec(spec); spec.loader.exec_module(hb)
 exec(os.environ["LW_COMMENT_RULE"])
+exec(os.environ["LW_HIDDEN_KEYS"])
 path = sys.argv[2]; doc = hb.Doc(path)
 hide_commented(doc)
+hide_unread(doc)
 if hb.Heal(".", {}).heal_layout(doc):
     with open(path, "w", encoding="utf-8", newline="") as f:
         f.write(doc.text())
