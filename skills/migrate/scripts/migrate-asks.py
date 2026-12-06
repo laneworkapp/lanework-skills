@@ -19,7 +19,7 @@ carrying `ask`, and an old question to a named handle that nothing points at are
 Exit 0: the run completed (nothing to do included). Exit 1: refused or an error, nothing written on a refusal. Usage errors exit 2.
 Refusals: not a board (no index.md); the board's guide line is below lanework/scripts/lib.sh ASK_KEY_ONLY_GUIDE (read through lib.sh
 key_only_asks, so the number lives there; no guide file passes, a guide file with no readable number is refused; no override: open the board once in the current app);
-lib.sh cannot be read (a broken install: its own message, no word of the app); the board is in a
+lib.sh cannot be read, lacks key_only_asks or guide_version, or gives an impossible verdict (a broken install: its own message, no word of the app); the board is in a
 git repo and a comment it would rewrite has uncommitted changes (--force overrides). A dry run never refuses: it prints its plan and notes
 the guide or the dirty files on stderr and exits 0.
 """
@@ -489,10 +489,13 @@ LIB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "lane
 
 
 def below_gate(board):
-    """None when the board passes the ask-key gate, else which fault: ("lib",) lib.sh cannot be read or sourced (or the shell cannot start),
-    ("nonum", gate) the guide has no readable number, ("below", number, gate) the board is below the gate. Asks lib.sh so the number is not copied
-    here. A gate that cannot be checked writes nothing."""
-    sh = ('. "$1" || exit 3; type key_only_asks >/dev/null 2>&1 || exit 3; if key_only_asks "$2"; then exit 0; fi; '
+    """None when the board passes the ask-key gate, else which fault: ("lib",) lib.sh cannot be read or sourced, lacks key_only_asks or
+    guide_version (one `type` call each: with two names bash 3.2 answers for either), or answers "below" with a number that is not below the
+    gate (the gate's own functions are broken; a guide stamped twice is no such case: it has no one number); or the shell cannot start;
+    ("nonum", gate) the guide has no readable number, ("below", number, gate) the board is below the gate. Asks lib.sh so the number is not
+    copied here; what lib.sh prints to stdout while it is sourced is discarded, so it changes no verdict. A gate that cannot be checked writes nothing."""
+    sh = ('. "$1" >/dev/null || exit 3; type key_only_asks >/dev/null 2>&1 || exit 3; type guide_version >/dev/null 2>&1 || exit 3; '
+          'if key_only_asks "$2"; then exit 0; fi; '
           'printf "%s\\n%s" "$(guide_version "$2")" "$ASK_KEY_ONLY_GUIDE"; exit 1')
     try:
         r = subprocess.run(["bash", "-c", sh, "_", LIB, board], capture_output=True, text=True)
@@ -503,7 +506,9 @@ def below_gate(board):
     parts = r.stdout.split("\n")
     if r.returncode != 1 or not parts[-1].isdigit():
         return ("lib",)
-    return ("below", parts[0], parts[1]) if len(parts) == 2 and parts[0].isdigit() else ("nonum", parts[-1])
+    if len(parts) == 2 and parts[0].isdigit():
+        return ("below", parts[0], parts[1]) if int(parts[0]) < int(parts[1]) else ("lib",)
+    return ("nonum", parts[-1])
 
 
 def main(argv):
