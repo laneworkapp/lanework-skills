@@ -380,6 +380,7 @@ tests/merge-case.sh                                       merge
 tests/fixtures/ask-vectors/*                              lint_ask
 tests/fixtures/heal/*                                     heal_board
 tests/fixtures/migrate/*                                  migrate
+tests/scenarios/*                                         -
 Boards/*                                                  -
 skills/*/SKILL.md                                         -
 skills/*/references/*                                     -
