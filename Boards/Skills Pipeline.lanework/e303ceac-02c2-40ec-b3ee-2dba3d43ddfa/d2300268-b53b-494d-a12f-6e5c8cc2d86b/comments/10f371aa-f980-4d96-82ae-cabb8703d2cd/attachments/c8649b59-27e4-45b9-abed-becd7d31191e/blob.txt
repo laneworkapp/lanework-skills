@@ -1,0 +1,13 @@
+trailing \x0c, with modified: rc=1 comments=0 card=unchanged
+trailing \x0c, without modified: rc=1 comments=0 card=unchanged
+trailing \x0b, with modified: rc=1 comments=0 card=unchanged
+trailing \x0b, without modified: rc=1 comments=0 card=unchanged
+trailing \x1c, with modified: rc=1 comments=0 card=unchanged
+trailing \x1c, without modified: rc=1 comments=0 card=unchanged
+trailing \xc2\xa0, with modified: rc=1 comments=0 card=unchanged
+trailing \xc2\xa0, without modified: rc=1 comments=0 card=unchanged
+trailing \xe2\x80\x83, with modified: rc=1 comments=0 card=unchanged
+trailing \xe2\x80\x83, without modified: rc=1 comments=0 card=unchanged
+trailing \xc2\x85, with modified: rc=1 comments=0 card=unchanged
+trailing \xc2\x85, without modified: rc=1 comments=0 card=unchanged
+a card as file-card.sh writes it: rc=0 waiting=1

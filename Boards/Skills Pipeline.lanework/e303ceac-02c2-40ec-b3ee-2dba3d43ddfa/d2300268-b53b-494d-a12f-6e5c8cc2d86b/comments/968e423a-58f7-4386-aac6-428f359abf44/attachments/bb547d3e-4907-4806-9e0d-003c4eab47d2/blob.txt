@@ -1,0 +1,166 @@
+smoke: pid 88833, scratch <tmp>
+smoke: waiting for the run lock <path>: held by pid 77224 (sections: static, by_read), started Sat Dec  5 21:11:09 2026 UTC; stuck: kill 77224
+smoke: section board_writes
+ok 1 - file-card.sh into an empty lane: order 1024 within 10 s with stdin held open, caller's by on created and modified from the clock, no temp file beside it, no other file changed; the next lands at max + 1024
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+ok 2 - file-card.sh unions the lane's card-defaults (a single kind's lowest rank kept, a free label stamped as text), in the compact form; heal finds nothing
+ok 3 - file-card.sh: a missing lane and a malformed card-defaults exit 1, no --body and no --model exit 2, a body with frontmatter exits 1; nothing written
+ok 4 - file-card.sh: an unreadable --body exits 2 (as in the other scripts that read one), nothing written
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+ok 5 - label-card.sh: a card with no labels gets one stamped label on one compact line, modified from the clock with the caller's by, no other file changed, validates, heal finds nothing
+label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+ok 6 - label-card.sh: a second label makes the block form (past 120 characters, measured: key line and one line per entry) with the first entry byte for byte; a kinded label is stamped from the board; heal finds nothing
+ok 7 - label-card.sh: a different value of a single kind the card holds exits 1; the same labels, case aside, are a no-op (exit 0); nothing written either way
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+ok 8 - label-card.sh: an undefined kind, a value a closed kind does not list and a path that is not a card exit 1, no label and no model exit 2; nothing written
+ok 9 - label-card.sh refuses an index.md under attachments/ at the board or lane level and under a dot folder (exit 1, nothing written), while a real card on the same board is labelled
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+ok 10 - file-card.sh --label: the labels, then the lane's default, on one compact line; heal finds nothing; two values of one single kind exit 1
+ok 11 - label-card.sh re-stamps the card's list: the stale bug and Bug fold into one Bug at the definition's rank 1 with its ladybug icon and kind (own colour kept), then the new label; block waiting byte for byte; the board validates
+ok 12 - label-card.sh: a label already on the card is a no-op (exit 0, byte-identical), and a no-op re-stamps nothing, even on stale entries
+ok 13 - label-card.sh keeps an entry with no kind as written, at the tail: its DEPRECATED line moves from labels/0 to labels/2 and is still the card's own (exit 0, the note)
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+ok 14 - label-card.sh leaves a block icon it did not touch as written; labels on one compact line
+ok 15 - label-card.sh validates the staged card with the board's validator: a valid result lands (no 'not validated' note), an invalid one exits 1 and writes nothing
+ok 16 - label-card.sh: a card changed between the read and the rename is not overwritten: exit 1, the other writer's edit kept, no label added
+ok 17 - move-card.sh from Approved (by prefix) and from Issues: order max + 1024 (1024 into an empty lane), --top half the lowest, modified rewritten whole with the caller's by and the clock; nothing else changed; validates, lint-stamps clean
+ok 18 - move-card.sh: no match, two prefix matches, an uppercase, empty or glob prefix exit 2; a missing lane or its own lane exit 1; --top with --bottom, --order with either or with no number, and no model exit 2; nothing written
+ok 19 - move-card.sh: an owner-filed card (no by) comes out stamped by the caller, created untouched; waiting kept byte for byte, --clear-waiting refused (exit 2, nothing written); --comment posts with the same by; validates, lint-stamps clean
+ok 20 - move-card.sh in a git repo: the move is on disk only, nothing staged, nothing committed
+ok 21 - post-ask.sh: the ask lands after a record stamped a second ahead, waiting.comment is its uuid and since its created.at, modified restamped by the caller; --for anyone and --for kim both lint clean
+ok 22 - post-ask.sh: a body failing lint-ask (for a person, and for anyone), --for not on line 1, a prefix uuid exit 1; no --for and no model exit 2; nothing written, waiting unset
+ok 23 - post-ask.sh at the gate refuses, before writing anything, every reject case it can be fed, with the spec's reason code: one option, a label with a digit first, padding, 25 characters, a non-ASCII first letter, empty, a duplicate ignoring case (Recap included), no text, an empty, blank or two-line text; and anyone beside a handle, an @ or a comma in --for (exit 2)
+ok 24 - post-ask.sh at the gate: option text with a colon, a hash, quotes, a backslash and a leading @, and a quoted Yes label, written as the key: the app's validator (v6+) passes the comment
+ok 25 - post-ask.sh at the gate writes the ask key (awkward text double-quoted, a Yes label quoted, Recap last), a prose body, and waiting for anyone; several --for give a list in both; the comment lints clean and the board validates
+ok 26 - post-ask.sh below the gate writes the old form from the same flags: @anyone leading line 1, an Options: line, the options and Recap after it, no key; one option is still refused
+ok 27 - move-card.sh and label-card.sh refuse a card that starts with a byte-order mark, naming the mark, nothing written (C and UTF-8; no traceback); unmarked, both land
+ok 28 - move-card.sh and label-card.sh on a card carrying author, iconColor, a bare icon and a kindless label entry: exit 0, one note naming heal-board.py, the move and the label landed, every retired key byte for byte
+ok 29 - move-card.sh exits 1 with the card left in its lane, and label-card.sh exits 1 with it unchanged, for a card that fails the validator as read; the board is byte-identical
+ok 30 - a write that introduces a DEPRECATED line still exits 1 from label-card.sh (nothing written) and move-card.sh, the new line shown (stand-in validator, after-run only)
+ok 31 - move-card.sh and label-card.sh on a retired-key card with stderr closed: exit 0, the new path on stdout, the move and the label landed (the note never changes the exit)
+ok 32 - move-card.sh and label-card.sh with stderr a pipe with no reader (retired-key, no-validator and no-lease.sh notes) or closed (no-validator, no-lease.sh): stdout the path alone, exit 0, the write landed
+ok 33 - move-card.sh and label-card.sh with stderr open: the no-validator and no-lease.sh notes on stderr, text unchanged
+ok 34 - label-card.sh keeps every comment of a labels list (the key line's on that line, the rest in order under it, a block however short; quoted # text untouched): the board validates, heal finds nothing
+ok 35 - label-card.sh refuses an add matching only an entry the app cannot read (kindless, bare string, string kind, value:), the whole call, naming it and heal-board.py; a readable match, a lane default and the healed card stay silent no-ops
+ok 36 - move-card.sh into a CRLF lane moves the card, writes no CR into it and leaves the lane file byte-identical
+smoke: section commit_board
+ok 37 - commit-board.sh commits only the named path: the owner's staged and untracked files stay as they were, no trailer, no push without --push, stash count unchanged
+ok 38 - commit-board.sh --push lands on origin, trailers only from --trailer, each once, two kept in order; a rejected push un-commits, fast-forwards over the other commit and retries once
+ok 39 - commit-board.sh killed mid-push (SIGKILL, SIGTERM): HEAD holds the commit and the index already matches it on the named path
+ok 40 - commit-board.sh smoke: the killed run's stage folder lands in the throwaway folder, not the real TMPDIR
+ok 41 - commit-board.sh stops (exit 1, HEAD kept) on a diverged branch and on a dirty overlap, naming the file each time; otherwise fast-forwards first; stash count unchanged throughout
+ok 42 - commit-board.sh refuses a path outside the work tree, the root, .DS_Store named or inside a named folder, and an owner's comments/.draft (exit 1, no commit); no paths exits 2
+ok 43 - commit-board.sh skips a named path neither on disk nor in HEAD (a card's old lane path, filed since; a glob, read literally) and commits the rest; a real path with [ and ? commits
+ok 44 - commit-board.sh: a failed pre-commit hook commits nothing and leaves the owner's staged version in the index
+ok 45 - commit-board.sh: a rejected push, then a failed hook on the retry: HEAD, index and status as before the run, and it says restored, not untouched
+ok 46 - commit-board.sh: five failed pushes: HEAD, index and status as before the run (the staged version, the staged new file and the intent-to-add one kept)
+ok 47 - commit-board.sh: a rejected push, then a good one: the disk versions committed and pushed, the index matches HEAD on the named folder
+ok 48 - commit-board.sh: a good push while HEAD moves past its commit (a hook commits): exit 0, the index on the named folder matches HEAD
+ok 49 - commit-board.sh: a good push while the owner amends its commit: exit 0, the index left matching the amended HEAD, and it says HEAD moved
+ok 50 - commit-board.sh: SIGTERM during the un-commit's git reset waits for it, then restores, and a second SIGTERM does not cut the restore short: exit 143, HEAD, index and status as before the run, the lock gone
+ok 51 - commit-board.sh: SIGTERM during a commit-msg hook waits for the commit, then syncs the index to it and says it is not pushed: exit 143, the lock gone
+ok 52 - commit-board.sh: SIGTERM during a push that succeeds: exit 143, the commit on origin, the index synced, and it says committed and pushed
+ok 53 - commit-board.sh: a failed restore says NOT restored (saved file gone, index.lock); with index.lock the saved file is kept and the printed commands put the owner's entries back
+ok 54 - commit-board.sh: a restore that failed on try 1, then a good push: exit 0, pushed, the saved file removed
+ok 55 - commit-board.sh: every named path skipped exits 1 naming it; an existing unchanged path still prints nothing to commit, exit 0
+ok 56 - file-card.sh, move-card.sh, post-ask.sh and post-comment.sh exit 2 on a flag with no value; post-comment.sh with no arguments exits 2
+ok 57 - commit-board.sh commits a symlink as the link (mode 120000), not its target
+ok 58 - commit-board.sh waits while the lock's pid is alive, then commits; a dead pid's lock is reclaimed; the lock is gone after
+ok 59 - commit-board.sh --push with nothing to commit but HEAD ahead of origin (an earlier run SIGKILLed mid-push): pushes it, exit 0
+ok 60 - commit-board.sh --push of an earlier unpushed commit that origin refuses: exit 1 after 5 tries, naming it, HEAD kept
+ok 61 - commit-board.sh: a push past LANEWORK_PUSH_TIMEOUT ends at the bound (exit 1, timed out, not confirmed pushed), the hook's child killed, the commit on HEAD, the index synced, lock and stage folder gone; the next --push lands it; a bad value exits 2
+ok 62 - commit-board.sh: push.err unwritable: a failed push (git push output unavailable), the commit taken back, HEAD as before, no interrupted line, the lock gone
+ok 63 - commit-board.sh sweeps a dead pid's saved file over a day old and keeps one an hour old and a live pid's old one
+ok 64 - commit-board.sh: an owner's reset during a good push: the closing line names the run's commit, not the owner's
+ok 65 - commit-board.sh: SIGTERM during a push mapped to another branch: exit 143, it says not confirmed pushed, never not pushed
+ok 66 - commit-board.sh: a push-only first try, then commits on the retries: the owner's staged entry is saved and put back, the message true
+ok 67 - commit-board.sh: LANEWORK_PUSH_TIMEOUT above 86400 (86401, 100000000, 99999999999) exits 2, nothing committed or run, no lock; 86400 pushes
+ok 68 - commit-board.sh: TERM, HUP and INT to the push wrapper end the push and the hook's sleep at once (no timeout), and the retry pushes
+ok 69 - commit-board.sh: a git push that itself exits 124 is a rejected push (retried, pushed), not a timeout
+ok 70 - commit-board.sh: a cleanup whose rm fails (the git dir read-only) still exits 0 with the commit on origin
+ok 71 - commit-board.sh: under a pty the push has no terminal (a pre-push hook cannot open /dev/tty), and it lands
+smoke: section lease
+ok 72 - lease: stake writes claimed with by.session and until 30 minutes ahead; the board validates and the heal dry run lists nothing
+ok 73 - lease: no session id or no CLAUDE_PID is exit 2 and writes nothing
+ok 74 - lease: two racing stakes leave one holder
+ok 75 - lease: a stake held through another session's stake backs off (exit 1), writes nothing over it, and keeps no memory or timer
+ok 76 - lease: a release held while claimed changes clears only its holder's claim: own release over another session exits 1 and the next check records the loss once; --force over a new holder exits 1 with no record; --force on a card released meanwhile exits 0 with no record
+ok 77 - lease: stake over another session's live lease is refused
+ok 78 - lease: renew moves until forward and restamps modified, and leaves the body byte for byte
+ok 79 - lease: a card with }}} in its body is staked, renewed, checked and released, the body byte for byte
+ok 80 - lease: {n}, a"b, a\, a\"}}}, 'x: y' and #x as --name or --model stake a valid card or are refused untouched; as a session id they are refused untouched; a newline name exits 2
+ok 81 - lease: a card whose iconed label ends in }}} is staked, renewed, checked and released and validates; a model ending in }}} is written quoted and validates
+ok 82 - lease: a changed by yields one Lease lost record naming branch, directory and files, and no further write; staking a remembered card whose claimed is gone, or held by another, live or lapsed, is the same loss
+ok 83 - lease: the timer and six concurrent checks racing on one loss post exactly one Lease lost record
+ok 84 - lease: a loss record that fails to land is not marked; the next check posts exactly one
+ok 85 - lease: an until over 35 minutes ahead, or none, is no lease; stake posts Lease ignored
+ok 86 - lease: takeover posts the notice and waits; the holder renewing makes the taker back off; no change makes it stake
+ok 87 - lease: check prints held, lost or never-held; renews a lapsed lease of its own and restarts a dead timer; compares the session id, not by.name; and writes nothing for a card this session never staked, free or held by another
+ok 88 - lease: the loss record opens with LEASE_LOST_PREFIX
+ok 89 - lease: one session holds three leases at once: three files, three timers, and releasing one leaves the other two held, even through a stale pid
+ok 90 - lease: release removes claimed and stops the timer; another session's release is refused; --force releases and records it
+ok 91 - lease: the timer renews by elapsed time, answers a notice within one poll, and exits when its CLAUDE_PID is gone or the lease is lost
+ok 92 - lease: a renewal held through another script's in-place write keeps that write (no waiting, the new order); over another session's claimed it writes nothing and the next poll posts one Lease lost record
+ok 93 - lease: a timer whose memory holds an empty pid keeps running, and still exits on release
+ok 94 - lease: with TMPDIR on another volume than the board, stake, the timer's renewal and release all write; a write landing while the temp file waits survives; no temp file is left
+ok 95 - lease: a session id with a comma, closing brace or backslash is refused (exit 2) with no claim written; another session's release names lease.sh list; a write sweeps the temp file of a dead pid and leaves a live one
+ok 96 - lease: find_card looks again for a card in transit between lanes, or in two for a moment, and finds it; no card is still 1, a card in two lanes 2
+ok 97 - lease: the timer outlives its card's moves between lanes, a second out of the board, one failed read of the card and one of a comment, and exits once the card is deleted
+ok 98 - lease: the timer outlives a read-only memory folder and saves the notice once it is writable; an unreadable memory file ends it with exit 0
+ok 99 - lease: list prints held cards with holder, time left, lapsed and voided, the title last
+ok 100 - lease: list prints a stake name holding a comma, quotes, a backslash and a brace whole, and an unclosed quoted name by the bare reading
+ok 101 - lease: list prints a leased folded card and a leased tabbed card in 5 fields, the title whole with a space
+ok 102 - post-comment.sh on a card this session holds writes the comment and leaves the card, claimed with it, as it was
+ok 103 - post-comment.sh on a lapsed lease still this session's renews it, restarts its timer, and writes
+ok 104 - post-comment.sh on a lost lease exits 3 with the reason on stderr; only the Lease lost record lands, and a second call writes nothing at all
+ok 105 - post-comment.sh writes as today on a free card, on another session's lease this session never held, and with no session id
+ok 106 - post-comment.sh as a subagent (the session's id, --name fixer) writes under its session's lease
+ok 107 - post-comment.sh checks the environment's session id: --session neither rescues a lost lease nor blocks a held one
+ok 108 - post-comment.sh --release lands the comment, then claimed is gone and the timer has exited; a comment that does not land releases nothing; on a lost lease, a free card and another's lease it releases nothing
+ok 109 - post-comment.sh stays a no-op on every existing refusal (bad ask, frontmatter, a taken second, two cards with one uuid), the lease untouched
+ok 110 - move-card.sh checks the lease before it moves: held moves; lost exits 3, nothing moved or posted; another's lease, a free card and no session id move as today
+ok 111 - post-ask.sh on a lost lease writes neither the ask nor waiting (exit 3, the Lease lost record only); on a held one both land
+ok 112 - label-card.sh checks the lease before it writes: lost exits 3 and the card is untouched; held labels it and keeps the claim; no session id writes as today
+ok 113 - lease: the memory is keyed by board too: a write to a copy of the board passes as never held, and the lease on the board itself stays held, its timer alive, through a symlink and a trailing slash
+ok 114 - post-comment.sh and move-card.sh with no lanework/scripts/lease.sh beside work skip the check with one note on stderr and write as today
+ok 115 - found-board.sh: a template that fails to render exits 2 with its message and creates no folder; an existing empty folder is left as it was
+ok 116 - heal-board.py: the usage line printed for a non-board names --ignore-board-copy
+ok 117 - lease.sh: a wrong _timer argument count prints that it is internal and exits 2; the usage lists [--force] once, under release
+ok 118 - found-board.sh and read-board.sh: an unknown argument, a flag with no value or no argument exits 2 and writes nothing; read-board.sh on a non-board stays 1
+ok 119 - work prose: no START read as a claim; START defined once, in writing.md, and linked from companions, fixer and lead; the farmed prompt names the lease; a fixer never stakes
+ok 120 - plan claim stakes a lease and moves to Working: claimed.by.session is the session, until 30 minutes ahead, one Claimed comment, the board validates
+ok 121 - plan claim backs off a Frontier ticket another session holds: exit 1, the holder on stderr, the board byte for byte
+ok 122 - plan claim ended during its stake releases what the stake left: Frontier, no claimed, no timer, no memory, no Claimed comment
+ok 123 - plan claim ended during or after its own move into Working keeps its lease: claimed, the timer and the memory stay
+ok 124 - plan claim on a card moved into Working by someone else during the stake exits 1 and releases its stake
+ok 125 - plan claim refused by a stake exit 2 writes nothing and prints no release by hand
+ok 126 - plan claim race leaves one holder: one exit 0, one exit 1, one Claimed comment, the lease naming the winner
+ok 127 - plan claim without a session id (--session given or not) or a CLAUDE_PID exits 1 and writes nothing
+ok 128 - plan resolve releases the lease: no claimed in flow or block form, waiting kept, the timer stopped, no Lease lost record
+ok 129 - plan resolve refuses another session's lease: lost here (one Lease lost record) or never held here, live or lapsed: exit 1, nothing written; a Working ticket with no lease resolves
+ok 130 - plan out-of-scope from Working releases the lease
+ok 131 - plan resume stakes a Working ticket without moving it: refused while the lease is live, staked after a release, and a dead session's lapsed lease taken after the notice
+ok 132 - plan cases leave no lease and no timer on their board
+ok 133 - lease timers by pid: a stake through each wrapper (L, L1, LW, LWP, LRP, PLS) logs exactly its memory's timer pid, and the release ends it
+ok 134 - lease: no timer process is left after the run
+ok 135 - lease.sh reads a claim through a byte-order mark (check held, list) and refuses stake, renew and release by name, nothing written (C and UTF-8)
+ok 136 - lease.sh stake over another session's lapsed claim on a card that starts with a byte-order mark is refused up front: no Takeover notice, nothing written (C and UTF-8)
+smoke: section signature
+ok 137 - signature: the first write on a board with the seeded .gitignore writes schema, kind, name, version "0.15.0" and written from the clock; git ignores it
+ok 138 - signature: a second write with nothing changed leaves the file's bytes, inode and mtime alone
+ok 139 - signature: a changed plugin version rewrites the file, a symlinked skill folder reads its target's version, no plugin.json writes nothing
+ok 140 - signature: a fake install record gives installed, updated, commit (7 hex) and scope in UTC, agent from CLAUDECODE=1; a path-shaped value is left out, never written
+ok 141 - signature: a folder at its path (os.replace fails, temp removed) or a read-only board folder (no temp file): card and comment land, same exit code and output as a signed run
+ok 142 - signature: a FIFO at its path is left alone, a symlink there to a FIFO is replaced, a FIFO as the record or the .gitignore is never opened: no run blocks, each exits as a signed run does
+ok 143 - signature: a board with no .gitignore, or one without .*.lanework-*, gets no file; seeded, the next write signs it
+ok 144 - signature: a failed founding leaves its folder empty; a founding refuses a folder holding the seed, so it never signs
+ok 145 - signature: every writer signs a seeded board (17: file-card.sh move-card.sh post-comment.sh post-ask.sh label-card.sh lease.sh stake lease.sh release start-card.sh heal-board.py heal-descriptors.py file-question.sh file-record.sh settle-question.sh file-ticket.sh claim-ticket.sh resolve-ticket.sh merge-board.sh); found-board.sh never can (case 7); the lease timer's renewals do not sign; merge-board.sh leaves a board it did not write unsigned
+ok 146 - signature: all 14 stamping writers, merge-board.sh and both heal scripts call the signer; readers, lints, commit-board.sh, import, watch and the merge driver never do
+ok 147 - signature: a deleted or junk written line is rewritten to one UTC stamp; a well-formed one with nothing else changed is left alone
+ok 148 - signature: an overflowing stamp, an offset of +99:99, +14:30 or minutes 60 leave out that key alone; a NUL in another entry's installPath is skipped; -14:00 converts
+ok 149 - signature: the seed's .*.lanework-* line counts with trailing blanks or CRLF, not with leading blanks
+smoke: 149 passed (sections: board_writes, commit_board, lease, signature)
+callers rc=0 at 683e3df3

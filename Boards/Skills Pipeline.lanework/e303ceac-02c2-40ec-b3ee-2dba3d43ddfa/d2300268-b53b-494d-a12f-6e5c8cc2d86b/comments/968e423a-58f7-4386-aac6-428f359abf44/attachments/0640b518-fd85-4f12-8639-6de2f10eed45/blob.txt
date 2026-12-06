@@ -1,0 +1,17 @@
+post-ask.sh: <tmp>/R.lanework/e456bf6a-19eb-45ee-bbd0-d26cd6b18a37/0b5196d8-e887-4188-8e18-741fc610001d/index.md holds a carriage return (CRLF line endings), which this script does not rewrite: save it with LF line ends, then run again; nothing written
+card repro: rc=1 comments=0 waiting=0
+form-feed card: validator rc=0
+form-feed probe: rc=0 comments=1
+---
+schema: 1
+kind: card
+title: "t"
+order: 1024
+created:  {at: 2026-12-05T21:11:48Z, by: {name: claude, kind: agent, model: m}}
+---^L
+q
+
+waiting: {for: anyone, since: 2026-12-05T21:11:48Z, comment: e51f23c4-054d-4f96-9969-593988041fb5}
+modified: {at: 2026-12-05T21:11:49Z, by: {name: claude, kind: agent, model: m}}
+---
+tail

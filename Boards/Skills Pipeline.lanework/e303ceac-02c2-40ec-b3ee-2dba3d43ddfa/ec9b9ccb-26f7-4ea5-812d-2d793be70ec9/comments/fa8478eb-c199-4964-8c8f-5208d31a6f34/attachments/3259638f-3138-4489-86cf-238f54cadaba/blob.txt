@@ -1,0 +1,17 @@
+# both scripts at base f35aa213 and head d3d8615c on a throwaway copy of a pipeline board (1942 comment files, 173 leased cards)
+## diff arm-pass.sh base head
+7,9c7,9
+< stale	Copy Pipeline.lanework	c56370a3-1aac-4d81-984f-aa8136d40d11	Active	Shorten what the skills make agents write on cards	-	15m
+< held	Copy Pipeline.lanework	ec9b9ccb-26f7-4ea5-812d-2d793be70ec9	Active	lint-leases and arm-pass read session and name differently in a few hand-written shapes	-	22m
+< held	Copy Pipeline.lanework	d2300268-b53b-494d-a12f-6e5c8cc2d86b	Active	post-ask on a CRLF card posts the question and then fails to mark the card	-	22m
+---
+> stale	Copy Pipeline.lanework	c56370a3-1aac-4d81-984f-aa8136d40d11	Active	Shorten what the skills make agents write on cards	-	16m
+> held	Copy Pipeline.lanework	ec9b9ccb-26f7-4ea5-812d-2d793be70ec9	Active	lint-leases and arm-pass read session and name differently in a few hand-written shapes	-	21m
+> held	Copy Pipeline.lanework	d2300268-b53b-494d-a12f-6e5c8cc2d86b	Active	post-ask on a CRLF card posts the question and then fails to mark the card	-	21m
+## diff lint-leases.sh base head
+2c2
+< <scratch>/copy/Copy Pipeline.lanework/09f6bda0-dd2e-4986-81ba-a34c09e87956/c56370a3-1aac-4d81-984f-aa8136d40d11: claimed until 2026-12-05T21:00:25Z is 966s lapsed
+---
+> <scratch>/copy/Copy Pipeline.lanework/09f6bda0-dd2e-4986-81ba-a34c09e87956/c56370a3-1aac-4d81-984f-aa8136d40d11: claimed until 2026-12-05T21:00:25Z is 980s lapsed
+## lint-leases.sh tally at head
+leased cards: 173, lease lost: 0, two STARTs: 0, lapsed: 1, no lease: 0

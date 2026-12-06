@@ -1,0 +1,53 @@
+smoke: pid 27328, scratch <tmp>
+smoke: waiting for the run lock <path>: held by pid 11536 (sections: static, lint_ask, post_comment), started Sat Dec  5 21:21:48 2026 UTC; stuck: kill 11536
+smoke: section static
+ok 1 - syntax check on every script, by its shebang
+ok 2 - no skill folder or plugin.json entry is named pitlane, pitwall or dispatch
+ok 3 - no script under test pipes its output into head or grep -q/-m in smoke
+ok 4 - nothing under tests/ kills or waits on a process by pattern (pkill or pgrep with -f, or by name); pkill -P is allowed
+ok 5 - legacy folder name only in finding.md, which lists Boards/ first, in the table and the find loop, and sends a new board there
+ok 6 - smoke runner: --list names every section once, in order; --only with an unknown section name exits 2 before anything runs
+ok 7 - scope map: clean; a section dropped from a script's row or from a template's a script names, or a script's row removed, fails naming it
+ok 8 - scope.sh: a hunk inside one section names it, a helper line goes full, a script takes its row, a doc static alone, a script with no row full
+smoke: section lint_ask
+ok 9 - lint-ask.sh on the shared ask vectors: accept 14, reject 35 pass, each reject with exactly its reason codes; a bare label: Yes is ask-label-not-a-string
+ok 10 - lint-ask on a question: a clean body passes (options or none), and the prose rules fail it: 80 words (79 pass), two question marks, a semicolon, hedging, a bare card id
+ok 11 - lint-ask warns, never fails, on an opening handle or option lines left in a question's body, and on options that do not end with Recap
+ok 12 - lint-ask on a comment with no key checks nothing: a leading handle, or option lines with a ? or Options:, prints one look-alike warning, exit 0; a record is silent
+ok 13 - lint-ask exits 2 on no argument, three, or a board that is no folder, and fails a frontmatter that does not parse
+ok 14 - lint-ask --board reports a malformed key and (at the gate; below it an old-form question) a look-alike, one line each with the path and the reason code, skips .trash, and is silent on a clean board
+ok 15 - lint-ask --writing refuses a keyed body that opens with a handle or carries an options block (an Options: line over any list, or the Recap line), naming --for and --option; a prose bullet list of Label: text lines passes
+ok 16 - lint-ask reads --- with trailing whitespace as the app does (a malformed key there is reported, by --board too), reports a byte-order mark (with no board or at the gate; below it a key-less file gets v0.12.0's result), and --board is silent on a key-less comment outside the reader's dialect
+ok 17 - lint-ask below the gate (v120, v128) lints a key-less ask by the v0.12.0 rules: a label with a digit first, no Recap line, * bullets, CRLF, a handle not on line 1 each fail with v0.12.0's message; a good old-form ask passes
+ok 18 - ASK_KEY_ONLY_GUIDE is one bare 130; key_only_asks is true at it and with no guide stamp (read as current), false below it; below it a key-less handle-led comment lints as an old-form question, at it as a look-alike
+ok 19 - guide_version reads the stamp; ask_handle is anyone from v117 on and with no guide stamp (exit 0), the guide's handle below it; both read AGENTS.md
+ok 20 - file-question.sh below the gate (v120) files a question whose body has one option, as v0.12.0 did: the old form, warnings only
+ok 21 - post-ask.sh on a found-board.sh board with no guide stamp writes the ask key (for anyone, both options, Recap last), a prose body with no @anyone and no Options line, and ask-key.py check passes
+ok 22 - file-question.sh on a found-discovery-board.sh board with no guide stamp writes the ask key: waiting.for and ask.for are anyone, the body is prose
+ok 23 - guide gates: no guide file reads as current (true, true, anyone); a guide with no readable number, or both guide files unreadable, reads as older (false, false, the guide's handle or none); AGENTS.md's number behind an unstamped CLAUDE.md still wins; file-question.sh on a numberless guide writes the old form for the guide's handle
+ok 24 - file-question.sh writes the ask key on a v130 board (for anyone, the body's options, Recap last) and a prose body; the old form, no key, on v118 (@anyone) and v114 (the handle); refuses one option, and at the gate an --ask body in the old form, writing nothing
+ok 25 - heal-board and heal-descriptors refuse --name anyone, writing nothing
+ok 26 - lint-ask.sh --board reads marked comments through the mark (a keyed one's faults, a key-less one's look-alike), and post-ask.sh refuses a marked card by name, nothing written (C and UTF-8)
+smoke: section post_comment
+ok 27 - post-comment.sh lands one comment stamped by the clock, prints its uuid, and the board validates and lints clean
+ok 28 - post-comment.sh refuses a second comment in the same second, and with --ahead and --in-reply-to lands it, still within the stamp slack
+ok 29 - post-comment.sh refuses an ask that fails lint-ask, a body with frontmatter, an unknown card, and no model (exit 2), writing nothing
+ok 30 - post-comment.sh on a board at the ask-key gate refuses a look-alike (a leading handle, or options under a ?), writing nothing: a question goes through post-ask.sh
+ok 31 - post-ask.sh at the gate refuses a body that opens with a handle or carries an Options: block (exit 1, body-shape lines naming --for and --option, the board byte-identical), and posts a prose body with an ordinary bullet list
+ok 32 - post-ask.sh at the gate refuses a body opening with a byte-order mark, and posts one opening with @Observable prose (a word then a colon)
+ok 33 - post-ask.sh at the gate refuses a body opening with @anyone, a --for handle or the board's handle, with a colon word after it, a period or ** emphasis, or Options: on line 1, the board unchanged (post-comment.sh --ask alike); @Observable and @2x prose post
+ok 34 - post-ask.sh below the gate refuses what v0.12.0 refused (line 1 not addressing the handle, the handle on line 2, a CRLF body) writing nothing; a line 1 that already addresses it is written as is, with or without --option
+ok 35 - post-comment.sh --ask refuses below ASK_KEY_ONLY_GUIDE (v129: exit 1, nothing written, one line naming 129 and the gate) and writes the key at the gate and with no guide stamp
+ok 36 - post-ask.sh with two --for handles refuses below WAITING_LIST_GUIDE (v100 and v104: exit 1, nothing written, 'one handle, or anyone'; one --for still posts) and writes the list at v105, v110, v129, v130 and with no guide stamp
+ok 37 - a numberless guide reads as older: post-comment.sh --ask refuses in one line naming no readable version number, post-ask.sh with two --for refuses naming the older build and the unreadable number, one --for writes the old form; at v100 the list refusal names the older build and guide line 100; no refusal prints an empty number
+ok 38 - post-ask.sh counts a repeated --for handle once: kim kim and kim Kim post at v100 and v130 as one handle (waiting and ask key not a list), anyone anyone posts one anyone, kim lee Kim writes [kim, lee]
+ok 39 - post-ask.sh refuses a card with a carriage return anywhere (at and below the gate), a first line that is not ---, and a closing fence that is missing or has anything after the --- (space, form feed, no-break space): exit 1, no comment, the board byte-identical, each cause named
+ok 40 - post-ask.sh on an LF card with exact fences posts and sets waiting, only waiting and modified changing (body lines waiting:, --- and modified: kept)
+ok 41 - post-comment.sh caps --ahead at 30 s (exit 2 above it, negative or not a number), finds the card by its index.md past an index-less folder, and refuses two cards with one uuid
+ok 42 - post-comment.sh's same-second check reads a created line with one space and no by, and in block form
+ok 43 - post-comment.sh lands a comment under a card that starts with a byte-order mark, and refuses --release (a write to the card) by name first, nothing written (C and UTF-8)
+ok 44 - post-comment.sh --attach copies each file into the comment's attachments/<uuid>/ as blob.<ext> (or blob with no extension) beside an index.md of schema, kind, title, extension and the comment's own stamps; stdout is the comment uuid alone; the board validates
+ok 45 - post-comment.sh rewrites a body link attach:<basename> to the relative attachments/<uuid>/blob.<ext> path, which resolves from the comment's folder; a link in a code span is left as written
+ok 46 - post-comment.sh --attach refuses a body link naming no --attach file, two files with one basename, a missing, empty or unreadable file, a directory, and --attach with --ask: exit 2, one line, the board byte-identical
+smoke: 46 passed (sections: static, lint_ask, post_comment)
+pass-after rc=0 at f15b318f

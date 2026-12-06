@@ -1,0 +1,16 @@
+- **Context**: card body, all thread records, board sheet and lane rules read; counsel records `d6795ceb`, `cd104771`, `a95c275e`, `78f7b26b` taken as binding. Fixer records `968e423a` and `10f371aa` read. The head moved during the review from `683e3df3` to `f15b318f`; both were reviewed and the verdict is on `f15b318f`.
+- **Diff from the merge-base**: base `f35aa213` (main, unmoved). `docs/scripts/work.md`, `skills/work/scripts/post-ask.sh`, `tests/smoke.sh`, four commits, test-first twice (`57eaa9d3` then `683e3df3`, `891ef1b1` then `f15b318f`). Delta `683e3df3..f15b318f` read separately.
+- **Correctness vs done-when**:
+  - Card repro at `f15b318f`: exit 1, the CR guard's message, 0 comments, 0 `waiting` lines.
+  - First-line and closing-fence shapes: smoke cases pass; each names its message.
+  - Sixteen probe cards (eight trailing bytes, with and without `modified`, each with a later `---` line): all refused, card unchanged, no comment; the validator passes all sixteen.
+  - LF card, and an LF card with `----`, `---x` and `---` in the body: posts and marks.
+  - Header and docs row name all three causes with the `f15b318f` wording.
+- **Project conduct**: tests in their own commits; BSD tools; `LC_ALL=C` on the fence check; no `lib.sh` change (counsel). `docs/scripts/lanework.md` still lists two callers of `cr_free` (note 1). No "assume Y".
+- **Both paths**: key gate and old form both sit below the three checks, so both are refused; the smoke cases cover guide 129 and 130. The lease path is untouched. `post-comment.sh` unchanged, as ruled.
+- **Fail-before**: OWN RUN agreed, three ways: `f15b318f` tests on main's script, 15 shapes failing; first-build tests on main's script, 11; `f15b318f` tests on the `683e3df3` script, the 4 new ones only.
+- **Test adequacy**: in `sec_post_comment` beside the other `post-ask.sh` gate cases; each refusal asserts exit, no comment folder, card and board byte-identical, and its own message, so a swapped check order fails on the message (reasoned, no mutation run).
+- **Blast radius**: the three files the card names. No churn.
+- **Population**: pass-after 46 of 46 over `static,lint_ask,post_comment`; refusal shapes 15 of 15 red on main.
+- **Seen, unchanged**: a card whose frontmatter spells the key `waiting :` ends with two `waiting` keys after the post (the validator passes it; the script's line is the later one). Same restamp as main.
+

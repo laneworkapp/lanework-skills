@@ -1,0 +1,165 @@
+smoke: pid 34005, scratch <scratch>/scr-after
+smoke: section static
+ok 1 - syntax check on every script, by its shebang
+ok 2 - no skill folder or plugin.json entry is named pitlane, pitwall or dispatch
+ok 3 - no script under test pipes its output into head or grep -q/-m in smoke
+ok 4 - nothing under tests/ kills or waits on a process by pattern (pkill or pgrep with -f, or by name); pkill -P is allowed
+ok 5 - legacy folder name only in finding.md, which lists Boards/ first, in the table and the find loop, and sends a new board there
+ok 6 - smoke runner: --list names every section once, in order; --only with an unknown section name exits 2 before anything runs
+ok 7 - scope map: clean; a section dropped from a script's row or from a template's a script names, or a script's row removed, fails naming it
+ok 8 - scope.sh: a hunk inside one section names it, a helper line goes full, a script takes its row, a doc static alone, a script with no row full
+smoke: section lint_leases
+ok 9 - lint-leases is silent, exits 0 and tallies the leased cards on a board with only one-session STARTs (flow, block and CRLF comments read)
+ok 10 - lint-leases finds a lease-lost record, naming the card and the comment id and its time
+ok 11 - lint-leases finds two STARTs from two sessions inside the window, tags first session wrote again, and passes two from one session and two from sessions farther apart than the window (--window widens it)
+ok 12 - lint-leases passes a START (shaping) followed by the lead's START from another session: no two-STARTs finding
+ok 13 - lint-leases skips START: shaping (any case, bold or not) as a handoff, and still reports START: shape this card, a claimed-for-shaping START and a lead START that mentions shaping later
+ok 14 - lint-leases finds a claimed lapsed past the grace in flow and block form, passes a live lease and one lapsed inside the grace (--grace narrows it), and skips a voided claim
+ok 15 - lint-leases --since leaves out earlier STARTs and lost records and --first keeps the earliest n cards, for the tally and the findings
+ok 16 - lint-leases leaves every file of the board unchanged (checksum before and after) and exits 2 on a missing path, a folder that is no board, no board, an unknown flag and a bad flag value
+ok 17 - lint-leases reads a symlinked board like the folder it points at, and prints the spelling it was given
+ok 18 - lint-leases counts a board passed twice once, in the same spelling, as X and ./X, and through a symlink
+ok 19 - lint-leases finds the real lease-lost record lease.sh posts on a throwaway board, which opens with LEASE_LOST_PREFIX
+ok 20 - lint-leases, the incident's shape: each Active card with agent comments stamped with a session ("Building.", none opening START) and no claimed prints one line naming its latest such comment (3 of 9 cards); silent on a staked card, a card at a gate, one with an ask out, a human's, a sessionless agent's or the app's comments only, and the same board staked
+ok 21 - lint-leases: a merge comment (session exactly merge, signed claude or merge, flow or block form, bare or quoted) and a block-form healer comment are no work: no worked-without-a-lease line; a session merged or Merge, a real session before or after a merge comment, and a block-form real session each get one naming that comment
+ok 22 - lint-leases reads a card and a comment through a byte-order mark: the unmarked findings and tally (C and UTF-8)
+smoke: section lint_waiting
+ok 23 - lint-waiting-clears lists only the sentinel card on a board with no other cards
+ok 24 - lint-waiting-clears: an agent ask, no waiting and a quoting record (in-reply-to, > line, Given line) is one QUOTED line, exit 0
+ok 25 - lint-waiting-clears: no record, a record with no > line, one with no Given line, and a quoting record not in reply to the ask are each NO-QUOTE, exit 1
+ok 26 - lint-waiting-clears: an ask with waiting present is silent, in the flow and the block form
+ok 27 - lint-waiting-clears: an ask followed by a human comment, or a human reply in-reply-to it, with waiting absent (the app's clear) is silent
+ok 28 - lint-waiting-clears reads a comment's kind as the app does: Human, ' human ', HUMAN 'Human', a tab-led human and block-form by with kind before session answer the ask (silent); robot, human-bot, human2 and 'human x' do not (NO-QUOTE)
+ok 29 - lint-waiting-clears (lib.sh by_kind), under LC_ALL=C and en_US.UTF-8: block-form kind: human # me and human<tab># me, a v2: key after kind (name before or after), a no-break space in the quotes, a leading ideographic and a trailing narrow no-break space, a quoted or dotted next key, a quoted kind key and subkind before kind answer the ask; human#me, half a no-break space, kind:human with no blank (flow and block) and kind: human x:y do not
+ok 30 - lint-waiting-clears, under LC_ALL=C and en_US.UTF-8: an ask whose by is written kind:agent is no ask
+ok 31 - lint-waiting-clears: two asks, the newer unanswered and unmarked with no record, names the newer ask's uuid only
+ok 32 - lint-waiting-clears: a record with no handle, a human comment that starts with @, and a card in .trash are silent
+ok 33 - lint-waiting-clears leaves every file of the board byte-identical, with a QUOTED and a NO-QUOTE card listed
+ok 34 - lint-waiting-clears exits 2 on a missing path, no arguments or a bad flag, the message on stderr
+ok 35 - lint-waiting-clears --since: an ask and record both before it are silent, exit 0; at it, one QUOTED line
+ok 36 - lint-waiting-clears --since: an old ask whose record comes after it is listed
+ok 37 - lint-waiting-clears --since: the tally counts the listed cards only; without it every card counts
+ok 38 - lint-waiting-clears --since: a bad value, a missing value and a repeated flag exit 2 with a message on stderr
+ok 39 - lint-waiting-clears: a shortcut comment after an agent clear is not a human answer, the clear is still listed
+ok 40 - lint-waiting-clears: a human comment stamped with fractional seconds is read, so the card is not a clear
+ok 41 - lint-waiting-clears: a > line inside a code fence is not a quote
+ok 42 - lint-waiting-clears: a Given line with no colon does not count
+ok 43 - lint-waiting-clears: one quoted line carrying **Given**: is not both a quote and a Given line
+ok 44 - lint-waiting-clears: a waiting: line in the card body is not the frontmatter key, the card is still listed
+ok 45 - lint-waiting-clears: an agent comment with the ask key (block, malformed, or a quoted key in flow form) is an ask on every board (none, 128, 129, 130) and closes as any other; a human's keyed comment, a handle-free body and a marked ask are silent; a key-less handle-led ask is listed below 130 and not at it or with no guide stamp
+ok 46 - lint-waiting-clears reads a marked ask comment and a marked card's waiting through the mark: the unmarked output (C and UTF-8)
+ok 47 - lint-waiting-clears reads a keyed ask comment through a byte-order mark: the unmarked output (C and UTF-8)
+smoke: section lint_symlinks
+ok 48 - lint-stamps follows a symlinked board: exit 1 with the same findings as the real path
+ok 49 - lint-stamps, lint-leases and lint-waiting-clears: a lane, a card folder and a card index.md at mode 000 each exit 2 with a could not read line; a readable board finds exactly its sentinel card
+ok 50 - the lints read a board whose name starts with -, and a path that vanished after find listed it is skipped, not reported
+ok 51 - lint-stamps, lint-leases and lint-waiting-clears read a lane that is a symlink: each reports that lane's card
+ok 52 - lint-stamps, lint-leases and lint-waiting-clears read a card and a comment folder with a newline in the name, and print them escaped
+ok 53 - lint-stamps, lint-leases and lint-waiting-clears print a tab in a card or comment name as \t, one line per finding, with the true seconds
+ok 54 - a lane that is a symlink to a sibling lane lists each card once in all three lints (leased cards: 1)
+ok 55 - a CDPATH and a relative board path list each card once; a newline-named card in a sibling-symlinked lane is listed once; a \001 byte in a name prints escaped in all three lints; an ask id with a backslash still reads QUOTED
+ok 56 - lint-waiting-clears with a comment index.md at mode 000 prints its could-not-read line and no awk error, exit 2
+ok 57 - all three lints name an unreadable path in the spelling given for a symlinked board, not the resolved folder
+ok 58 - lint-stamps prints a - board's paths as given, and lint-waiting-clears names a - file as given
+ok 59 - a grep -c that counts nothing does not stop smoke before its message
+smoke: section watch
+ok 60 - watch-boards: comment post on the 2nd board reported with its board, draft not reported
+ok 61 - watch-boards: a second same-size write in the same second is reported (two CHANGED lines)
+ok 62 - watch-boards refuses two boards with one folder name
+ok 63 - watch-boards: without --skills no .skills state file is written
+ok 64 - watch-boards --skills: a live rule-file edit emits SKILLS CHANGED once
+ok 65 - watch-boards --skills: an edit to a template or a non-rule reference emits nothing
+ok 66 - watch-boards --skills: a restart after a rule-file edit emits it at start, and a second restart emits nothing
+ok 67 - watch-boards --skills: a root of per-skill symlinks reports an edit made through the real path, once
+ok 68 - watch-boards --skills: a restart after an edit through a symlinked skill emits it at start
+ok 69 - watch-boards --skills: a root with no watch/SKILL.md is refused with exit 2, and the usage text prints
+ok 70 - watch-boards: an edit to the board index.md, a lane index.md and CLAUDE.md each prints one CHANGED line (events.md item 9)
+smoke: section arm_pass
+ok 71 - arm-pass.sh: every line of the arming pass on the fixture board, in reading order (comment lines, arm lines for agent-lane cards without a lease, Approved its top card only, held and stale lines for leases, Done nothing)
+ok 72 - arm-pass.sh: a card with a valid lease in an agent lane is no arm and prints one held line with the minutes left
+ok 73 - arm-pass.sh: a lapsed lease prints a stale line with the minutes since until, and no arm
+ok 74 - arm-pass.sh: a START comment with no lease is an arm
+ok 75 - arm-pass.sh: an until more than 35 minutes ahead is no lease, so the card is an arm
+ok 76 - arm-pass.sh: a leased card in Done prints nothing
+ok 77 - arm-pass.sh: an unanswered owner comment on a held card prints comment, then held
+ok 78 - arm-pass.sh: leaves every card file byte-identical
+ok 79 - arm-pass.sh: lane titles on the command line replace the board-kinds.md agent rows; a non-board exits non-zero
+ok 80 - arm-pass.sh: of two cards sharing a title, the leased one prints held and the other arm (the lease joins by uuid)
+ok 81 - arm-pass.sh: with lease.sh missing it prints comment lines only, says so on stderr and exits 1
+ok 82 - arm-pass.sh: a failing lease.sh list has its own stderr passed through, beside the arm-pass note, and exit 1
+ok 83 - the arm-pass fixture board validates
+ok 84 - read-board.sh: a card prints priority: <text> (<rank>) after its id, (-) for a priority with no readable rank, and a card with no priority prints with nothing after the id
+ok 85 - read-board.sh: the block form and the app's one-line flow form of a priority print the same
+ok 86 - read-board.sh: a card with several priority entries prints the lowest rank
+ok 87 - read-board.sh: a board with no priority kind prints every card line as before (nothing after the id)
+ok 88 - read-board.sh: two cards with equal order print in folder-name order, not title order, and arm-pass.sh lists them the same
+ok 89 - read-board.sh: two lanes with equal order print in folder-name order
+ok 90 - read-board.sh: a title folded over two lines prints whole on one line
+ok 91 - read-board.sh: a title holding a tab prints with a space and its correct 8-character id
+ok 92 - the read-board ties fixture board validates
+ok 93 - read-board.sh: a card with a byte-order mark and a card whose frontmatter never closes both still print
+ok 94 - arm-pass.sh: a card titled with a tab, a folded card, a plain card and a card in a lane titled with a tab print 7 fields each, the titles whole with a space
+ok 95 - read-board.sh and arm-pass.sh print the same title for a tabbed, a folded and a plain card
+ok 96 - card_ref: a link to a folded card carries the whole title, a tabbed title as one space
+ok 97 - fm_title: a title holding Unicode and control whitespace reads the same under LC_ALL=C and UTF-8, as read-board.sh reads it; a 9000-character title reads in under 10 s in both
+ok 98 - read-board.sh: a card with two title lines, two order lines or two cite-as lines prints and sorts by the last of each, a folded last title whole
+ok 99 - arm-pass.sh: the same board lists its cards in read-board.sh's order (by the last order line)
+ok 100 - lib.sh: fm_last reads the last order line and fm_value still the first; fm_title and card_ref read the last title, a folded one whole
+ok 101 - read-board.sh and arm-pass.sh: a card whose last title and last cite-as are numbers print the last title (2027), read-board.sh with the last cite-as (7)
+ok 102 - a lane written with two order lines sorts by the last in read-board.sh and arm-pass.sh, and a duplicated order flips arm-pass.sh's Approved pick to the card the last lines rank first (coverage: green before the fix too)
+ok 103 - read-board.sh: with python3 off the path it prints one 'python3 not found' line on stderr, nothing on stdout, and exits 2
+ok 104 - read-board.sh: with no heal-board.py beside it it prints one stderr line naming heal-board.py, nothing on stdout, and exits 2
+ok 105 - read-board.sh: 1200 cards read in 0.287s (under 5s), every card line and its priority printed
+ok 106 - arm-pass.sh: Approved holds a rank-3 card at the top by order and a rank-1 card below: only the rank-1 card arms
+ok 107 - arm-pass.sh: a leased first-in-pick-order Approved card is held and the next card does not arm
+ok 108 - arm-pass.sh: Approved cards with no priority arm the first by order, as before
+ok 109 - read-board.sh: a card with rank 1e400 prints (-) and the card after it still prints its priority
+ok 110 - arm-pass.sh: a rank of 1e300 still sorts before unranked cards, and a rank of 1e400 counts as unranked
+ok 111 - arm-pass.sh: a board whose Approved lane body still has the old 'top first' wording is still armed
+ok 112 - the pick-order fixture boards validate
+ok 113 - arm-pass.sh, the incident's shape: three Active cards a session worked with no lease (comments opening Building., none START) print arm (or comment, for an unanswered owner comment) then unstaked, naming the latest agent comment with a session; none for a staked card, one at a gate, one with an ask out, or a human's, a sessionless agent's or the app's comments only
+ok 114 - the unstaked fixture board validates
+ok 115 - arm-pass.sh: a merge comment (session exactly merge, signed claude or merge, flow or block form, bare or quoted) and a block-form healer comment are no work: arm and no unstaked; a session merged or Merge, a real session before or after a merge comment, and a block-form real session each print unstaked naming that comment
+ok 116 - arm-pass.sh: an ask with no owner comment after or in reply to it and no waiting prints one unmarked line naming the ask, in any lane but Done (newest ask only; an agent's reply or a withdrawal answers nothing); marked, answered, record-only and Done print none; the trial's ruling record closes an ask (a plain relayed ruling does not), a Rejected lane is not swept, an offset stamp is unreadable, a by with no kind is no owner, a CRLF card's waiting counts
+ok 117 - arm-pass.sh: a stamp that is not UTC still orders the thread: an offset-stamped owner comment that is newest and unanswered prints comment, and unstaked names the newest session comment
+ok 118 - arm-pass.sh: with lane titles passed, the none lanes of board-kinds.md are still not swept for unmarked asks
+ok 119 - arm-pass.sh: an unmarked card in an agent lane is no arm (it waits on the owner); one with no lease worked by a session prints unmarked then unstaked
+ok 120 - lint-waiting-clears.sh and arm-pass.sh name the same cards on one fixture (the lint also lists Done and Rejected; the trial record is QUOTED there and no unmarked line here)
+ok 121 - the unmarked fixture board validates
+ok 122 - arm-pass.sh: an agent comment with the ask key, malformed or not, with no waiting and no answer is unmarked on every board (none, 128, 129, 130), as the clear lint lists it; a key-less handle-led ask is unmarked below 130 only (none reads as current); a handle-free body, an answered ask and an offset stamp are not; nothing on stderr
+ok 123 - arm-pass.sh: a leading byte-order mark on a comment or on a card's index.md reads as the file without it (a marked ask is unmarked as an unmarked-file ask is; a marked card with waiting is marked; a marked owner comment is a comment line)
+ok 124 - arm-pass.sh reads a comment's kind as the app does: Human, ' human ', HUMAN, 'Human' and a tab-led human, block-form by with kind before session are the owner's (comment, no unmarked); robot, agent, human-bot, human2 and 'human x' are not (unmarked)
+ok 125 - arm-pass.sh (lib.sh by_kind), under LC_ALL=C and en_US.UTF-8, a non-UTF-8 byte in an earlier lane's comment body or session stops nothing (exit 0, the later unmarked row): block-form kind: human # me and human<tab># me, a v2: key after kind (name before or after), a no-break space in the quotes, a leading ideographic and a trailing narrow no-break space are the owner's (comment, no unmarked), as are a quoted or dotted next key, a quoted kind key and subkind before kind; human#me, half a no-break space, kind:human with no blank (flow and block) and kind: human x:y are not (unmarked)
+ok 126 - a CRLF card with two order lines and a CRLF title read the same in read-board.sh, arm-pass.sh, fm_title and fm_last
+ok 127 - title : B after title: A reads B in read-board.sh, arm-pass.sh and fm_title
+ok 128 - order : N reads as N in read-board.sh, fm_value and fm_last
+ok 129 - a key in double or single quotes reads as the bare key in read-board.sh, arm-pass.sh and the lib.sh readers
+ok 130 - arm-pass.sh lists the CRLF, spaced-key and quoted-key cards in read-board.sh's order
+ok 131 - read-board.sh's Python fm_value, on a card its parser cannot read (CRLF, a quoted and a spaced key), prints what the lib.sh readers print
+smoke: section by_read
+ok 132 - lib.sh by_read reads session, name and the garbled mark of 46 created.by shapes as the YAML reading of the by map gives them
+ok 133 - arm-pass.sh (unstaked) and lint-leases.sh (worked without a lease) give each of the 46 shapes the YAML verdict, the same from both, under LC_ALL=C and en_US.UTF-8
+ok 134 - lint-leases.sh pairs a START from session a|b and one from a/b as two STARTs
+ok 135 - arm-pass.sh and lint-leases.sh hold no pattern of their own for session, name or kind: agent: both read them through lib.sh
+smoke: section start_card
+ok 136 - move-card.sh into Active, never-held with a session id (free, or another session's): one note on stderr, the move as ever (exit 0, the new path on stdout); no note when held, with no session id, or into Shaping; lost: exit 3, unmoved, no note
+ok 137 - start-card.sh on a free Approved card, in one call: the lease is this session's (timer live), the card is in Active, one START posted with the --session label; prints started and the link; the board validates
+ok 138 - start-card.sh on a card another session holds: exit 1, the holder named on stderr, the board byte for byte (unmoved, no START)
+ok 139 - start-card.sh: a move that fails after its own stake exits 1 and leaves no lease (no claimed, memory or timer) and no START; a lease held before the call is kept on the same failure, and the card starts once the way is clear
+ok 140 - start-card.sh on a card already in Active that this session holds: exit 0, no move, a second START, still held
+ok 141 - start-card.sh on a card this session lost: exit 3, unmoved, no START, the other session still holds it, one Lease lost record
+ok 142 - start-card.sh writes nothing and exits 1 with no session id, no CLAUDE_PID, a --comment that is no START or a shaping one, no such card, or on a plan board (naming claim-ticket.sh); exit 2 with no --comment
+ok 143 - lint-leases.sh and arm-pass.sh on the same board: the two cards worked with no lease are reported (one line each), none of the held, lost or comment-less ones (the lost ones are the lint's lease lost lines); the board validates
+ok 144 - start-card.sh on a board with Approved refuses a card in Proposed, Ideas or Done (exit 1, the board byte for byte, the lane named); on a board with no Approved lane a card starts from any lane
+ok 145 - start-card.sh: a move failing at its mv (Active read-only) exits 1 with the card in Approved, no START and no lease, and says so on stderr
+ok 146 - start-card.sh: a record failing after the move (comments read-only) puts the card back in Approved, releases the stake, posts no START, exits 1 and names the state; the board validates
+ok 147 - move-card.sh with stderr closed: a never-held move into Active exits 0 with its new path on stdout, as a held move does
+ok 148 - move-card.sh with stderr a pipe with no reader: a never-held move into Active exits 0 with its new path alone on stdout
+ok 149 - start-card.sh: a TERM to it alone while post-comment.sh runs: the record lands, the trap reads it from the board and keeps the start (Active, this session's lease, one START), and its stderr line names each from the board; exit 143
+ok 150 - start-card.sh: a TERM to it alone while move-card.sh runs: the move lands, the trap finds no START and undoes it (back in Approved at its old order, no lease, no START), says so; exit 143
+ok 151 - start-card.sh: a second TERM while the undo's move back runs: the undo finishes (back in Approved at its old order, no lease, no START) and says so; exit 143
+ok 152 - start-card.sh: a start of the top Approved card that fails at the record puts it back at its old order: arm-pass.sh still arms it first, not the card below
+ok 153 - start-card.sh: a move back that fails leaves the card in Active under this call's lease (the session that tidies it holds it), no START, and says so on stderr
+ok 154 - start-card.sh refuses a card that starts with a byte-order mark by name, before the stake, nothing written (C and UTF-8)
+smoke: 154 passed (sections: static, lint_leases, lint_waiting, lint_symlinks, watch, arm_pass, by_read, start_card)
+rc=0

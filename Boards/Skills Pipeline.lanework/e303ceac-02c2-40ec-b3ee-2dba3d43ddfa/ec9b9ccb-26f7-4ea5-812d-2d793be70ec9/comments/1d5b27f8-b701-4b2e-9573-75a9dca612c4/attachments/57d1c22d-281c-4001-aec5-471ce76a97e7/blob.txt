@@ -1,0 +1,16 @@
+# writer shapes, base cd9f472a vs head, throwaway copy of a pipeline board
+C rows: 135 lines, 0 differ
+C lint: 2089 lines, 425 differ
+C armout: 9 lines, 0 differ
+C lintout: 2 lines, 1 differ
+en_US.UTF-8 rows: 135 lines, 0 differ
+en_US.UTF-8 lint: 2089 lines, 425 differ
+en_US.UTF-8 armout: 9 lines, 0 differ
+en_US.UTF-8 lintout: 2 lines, 1 differ
+C differing records: 425 session-less wk 1->0, 0 other
+en_US.UTF-8 differing records: 425 session-less wk 1->0, 0 other
+1958 comments, 0 garbled
+base0 arm real 3.50 lint real 1.24
+W arm real 3.49 lint real 1.23
+base0 arm real 3.48 lint real 1.21
+W arm real 3.55 lint real 1.24

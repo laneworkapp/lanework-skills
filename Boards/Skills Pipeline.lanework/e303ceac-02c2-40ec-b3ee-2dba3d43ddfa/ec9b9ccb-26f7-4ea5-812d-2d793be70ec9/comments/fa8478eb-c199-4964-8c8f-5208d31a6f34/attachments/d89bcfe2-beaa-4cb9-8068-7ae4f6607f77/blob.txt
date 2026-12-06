@@ -1,0 +1,17 @@
+smoke: pid 13760, scratch <tmp>
+smoke: waiting for the run lock /tmp/lanework-smoke.lock: held by pid 88833 (sections: board_writes, commit_board, lease, signature), started Sat Dec  5 21:11:57 2026 UTC; stuck: kill 88833
+smoke: section static
+ok 1 - syntax check on every script, by its shebang
+ok 2 - no skill folder or plugin.json entry is named pitlane, pitwall or dispatch
+ok 3 - no script under test pipes its output into head or grep -q/-m in smoke
+ok 4 - nothing under tests/ kills or waits on a process by pattern (pkill or pgrep with -f, or by name); pkill -P is allowed
+ok 5 - legacy folder name only in finding.md, which lists Boards/ first, in the table and the find loop, and sends a new board there
+ok 6 - smoke runner: --list names every section once, in order; --only with an unknown section name exits 2 before anything runs
+ok 7 - scope map: clean; a section dropped from a script's row or from a template's a script names, or a script's row removed, fails naming it
+ok 8 - scope.sh: a hunk inside one section names it, a helper line goes full, a script takes its row, a doc static alone, a script with no row full
+smoke: section by_read
+ok 9 - lib.sh by_read reads session, name and the garbled mark of 53 created.by shapes as the YAML reading of the by map gives them
+ok 10 - arm-pass.sh (unstaked) and lint-leases.sh (worked without a lease) give each of the 53 shapes the YAML verdict, the same from both, under LC_ALL=C and en_US.UTF-8
+ok 11 - lint-leases.sh pairs a START from session a|b and one from a/b as two STARTs
+ok 12 - arm-pass.sh and lint-leases.sh hold no pattern of their own for session, name or kind: agent: both read them through lib.sh
+smoke: 12 passed (sections: static, by_read)

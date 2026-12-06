@@ -1,0 +1,23 @@
+# old pattern put back by hand (copies): a = arm-pass isag pattern; l = lint-leases session pattern
+== a
+C	38	want N	arm W	lint N	RED
+C	40	want W	arm N	lint W	RED
+en_US.UTF-8	38	want N	arm W	lint N	RED
+en_US.UTF-8	40	want W	arm N	lint W	RED
+== l
+C	13	want W	arm W	lint N	RED
+C	16	want W	arm W	lint N	RED
+C	17	want N	arm N	lint W	RED
+C	26	want N	arm N	lint W	RED
+C	27	want N	arm N	lint W	RED
+C	28	want N	arm N	lint W	RED
+C	34	want N	arm N	lint W	RED
+C	35	want N	arm N	lint W	RED
+en_US.UTF-8	13	want W	arm W	lint N	RED
+en_US.UTF-8	16	want W	arm W	lint N	RED
+en_US.UTF-8	17	want N	arm N	lint W	RED
+en_US.UTF-8	26	want N	arm N	lint W	RED
+en_US.UTF-8	27	want N	arm N	lint W	RED
+en_US.UTF-8	28	want N	arm N	lint W	RED
+en_US.UTF-8	34	want N	arm N	lint W	RED
+en_US.UTF-8	35	want N	arm N	lint W	RED

@@ -1,0 +1,78 @@
+# card repro at f15b318f
+post-ask.sh: <scratch>/r.UifWB0/R.lanework/47150eab-3efd-40a4-b987-3497f16661df/0008adc9-b862-456b-b231-5988186d824e/index.md holds a carriage return (CRLF line endings), which this script does not rewrite: save it with LF line ends, then run again; nothing written
+rc=1 comments=0 waiting_lines=0
+
+# new tests on main's script (f35aa213), --only post_comment
+post-ask, a CRLF card at the key gate: want exit 1 'holds a carriage return', nothing written; got rc 1, 1 comment(s), card unchanged, waiting lines 0, stderr: post-ask.sh: ask 143d213d-50b1-4755-9bb8-48df00279b07 landed, but the card could not be restamped; set waiting by hand
+post-ask, a CRLF card below the gate: want exit 1 'holds a carriage return', nothing written; got rc 1, 1 comment(s), card unchanged, waiting lines 0, stderr: post-ask.sh: ask d5c903c4-0f70-4de0-adc8-d9ce2810a5f6 landed, but the card could not be restamped; set waiting by hand
+post-ask, LF frontmatter, a CR in the body: want exit 1 'holds a carriage return', nothing written; got rc 0, 1 comment(s), card written, waiting lines 1, stderr: 
+post-ask, a blank first line: want exit 1 'has no frontmatter; nothing written', nothing written; got rc 1, 1 comment(s), card unchanged, waiting lines 0, stderr: post-ask.sh: ask 63237289-2532-455f-9107-0f97defdfcf8 landed, but the card could not be restamped; set waiting by hand
+post-ask, no frontmatter: want exit 1 'has no frontmatter; nothing written', nothing written; got rc 1, 1 comment(s), card unchanged, waiting lines 0, stderr: post-ask.sh: ask 8d601b1b-1f54-476c-a5e7-7d59bc2380fe landed, but the card could not be restamped; set waiting by hand
+post-ask, a first line --- with a trailing blank: want exit 1 'has no frontmatter; nothing written', nothing written; got rc 1, 1 comment(s), card unchanged, waiting lines 0, stderr: post-ask.sh: ask 43576d7d-5c5e-4ce1-8607-b985e17048d0 landed, but the card could not be restamped; set waiting by hand
+post-ask, a closing --- with a trailing blank, no modified key: want exit 1 'closing frontmatter fence is missing or not exactly ---; nothing written', nothing written; got rc 0, 1 comment(s), card unchanged, waiting lines 0, stderr: 
+post-ask, a closing --- with a trailing blank, with modified: want exit 1 'closing frontmatter fence is missing or not exactly ---; nothing written', nothing written; got rc 0, 1 comment(s), card written, waiting lines 1, stderr: 
+post-ask, a closing --- with a trailing blank, body lines waiting: and modified:: want exit 1 'closing frontmatter fence is missing or not exactly ---; nothing written', nothing written; got rc 0, 1 comment(s), card written, waiting lines 1, stderr: 
+post-ask, no closing fence, with modified: want exit 1 'closing frontmatter fence is missing or not exactly ---; nothing written', nothing written; got rc 0, 1 comment(s), card written, waiting lines 1, stderr: 
+post-ask, no closing fence, no modified key: want exit 1 'closing frontmatter fence is missing or not exactly ---; nothing written', nothing written; got rc 0, 1 comment(s), card unchanged, waiting lines 0, stderr: 
+post-ask, a form feed after the closing ---, a later --- line, with modified: want exit 1 'closing frontmatter fence is missing or not exactly ---; nothing written', nothing written; got rc 0, 1 comment(s), card written, waiting lines 1, stderr: 
+post-ask, a form feed after the closing ---, a later --- line, no modified key: want exit 1 'closing frontmatter fence is missing or not exactly ---; nothing written', nothing written; got rc 0, 1 comment(s), card written, waiting lines 1, stderr: 
+post-ask, a no-break space after the closing ---, a later --- line, with modified: want exit 1 'closing frontmatter fence is missing or not exactly ---; nothing written', nothing written; got rc 0, 1 comment(s), card written, waiting lines 1, stderr: 
+post-ask, a no-break space after the closing ---, a later --- line, no modified key: want exit 1 'closing frontmatter fence is missing or not exactly ---; nothing written', nothing written; got rc 0, 1 comment(s), card written, waiting lines 1, stderr: 
+smoke: failed in section post_comment
+
+# first build's tests (683e3df3) on main's script
+post-ask, a CRLF card at the key gate: want exit 1 'holds a carriage return', nothing written; got rc 1, 1 comment(s), card unchanged, waiting lines 0, stderr: post-ask.sh: ask 0e72cae3-c9cc-40f2-9ee6-c09c1111405b landed, but the card could not be restamped; set waiting by hand
+post-ask, a CRLF card below the gate: want exit 1 'holds a carriage return', nothing written; got rc 1, 1 comment(s), card unchanged, waiting lines 0, stderr: post-ask.sh: ask d7f112e8-a1d0-433d-946a-61403cdd6182 landed, but the card could not be restamped; set waiting by hand
+post-ask, LF frontmatter, a CR in the body: want exit 1 'holds a carriage return', nothing written; got rc 0, 1 comment(s), card written, waiting lines 1, stderr: 
+post-ask, a blank first line: want exit 1 'has no frontmatter; nothing written', nothing written; got rc 1, 1 comment(s), card unchanged, waiting lines 0, stderr: post-ask.sh: ask 1696ab53-f2f5-4fee-a1f4-d59255a4aa8a landed, but the card could not be restamped; set waiting by hand
+post-ask, no frontmatter: want exit 1 'has no frontmatter; nothing written', nothing written; got rc 1, 1 comment(s), card unchanged, waiting lines 0, stderr: post-ask.sh: ask 8ea90014-66fe-44ec-b24d-609354b4b957 landed, but the card could not be restamped; set waiting by hand
+post-ask, a first line --- with a trailing blank: want exit 1 'has no frontmatter; nothing written', nothing written; got rc 1, 1 comment(s), card unchanged, waiting lines 0, stderr: post-ask.sh: ask 6493b692-8b2d-40ca-836c-e1a8af46e858 landed, but the card could not be restamped; set waiting by hand
+post-ask, a closing --- with a trailing blank, no modified key: want exit 1 'closing frontmatter fence is missing or not exactly ---; nothing written', nothing written; got rc 0, 1 comment(s), card unchanged, waiting lines 0, stderr: 
+post-ask, a closing --- with a trailing blank, with modified: want exit 1 'closing frontmatter fence is missing or not exactly ---; nothing written', nothing written; got rc 0, 1 comment(s), card written, waiting lines 1, stderr: 
+post-ask, a closing --- with a trailing blank, body lines waiting: and modified:: want exit 1 'closing frontmatter fence is missing or not exactly ---; nothing written', nothing written; got rc 0, 1 comment(s), card written, waiting lines 1, stderr: 
+post-ask, no closing fence, with modified: want exit 1 'closing frontmatter fence is missing or not exactly ---; nothing written', nothing written; got rc 0, 1 comment(s), card written, waiting lines 1, stderr: 
+post-ask, no closing fence, no modified key: want exit 1 'closing frontmatter fence is missing or not exactly ---; nothing written', nothing written; got rc 0, 1 comment(s), card unchanged, waiting lines 0, stderr: 
+smoke: failed in section post_comment
+
+# f15b318f tests on the 683e3df3 script
+post-ask, a form feed after the closing ---, a later --- line, with modified: want exit 1 'closing frontmatter fence is missing or not exactly ---; nothing written', nothing written; got rc 0, 1 comment(s), card written, waiting lines 1, stderr: 
+post-ask, a form feed after the closing ---, a later --- line, no modified key: want exit 1 'closing frontmatter fence is missing or not exactly ---; nothing written', nothing written; got rc 0, 1 comment(s), card written, waiting lines 1, stderr: 
+post-ask, a no-break space after the closing ---, a later --- line, with modified: want exit 1 'closing frontmatter fence is missing or not exactly ---; nothing written', nothing written; got rc 0, 1 comment(s), card written, waiting lines 1, stderr: 
+post-ask, a no-break space after the closing ---, a later --- line, no modified key: want exit 1 'closing frontmatter fence is missing or not exactly ---; nothing written', nothing written; got rc 0, 1 comment(s), card written, waiting lines 1, stderr: 
+smoke: failed in section post_comment
+
+# f15b318f, --only static,lint_ask,post_comment
+ok 39 - post-ask.sh refuses a card with a carriage return anywhere (at and below the gate), a first line that is not ---, and a closing fence that is missing or has anything after the --- (space, form feed, no-break space): exit 1, no comment, the board byte-identical, each cause named
+ok 40 - post-ask.sh on an LF card with exact fences posts and sets waiting, only waiting and modified changing (body lines waiting:, --- and modified: kept)
+smoke: 46 passed (sections: static, lint_ask, post_comment)
+
+# probes at f15b318f
+fence+  modified: validator=0 rc=1 comments=0 card=same waiting=0 err=: the closing frontmatter fence is missing or not exactly ---; nothing written 
+fence+  nomod: validator=0 rc=1 comments=0 card=same waiting=0 err=: the closing frontmatter fence is missing or not exactly ---; nothing written 
+fence+\t modified: validator=0 rc=1 comments=0 card=same waiting=0 err=: the closing frontmatter fence is missing or not exactly ---; nothing written 
+fence+\t nomod: validator=0 rc=1 comments=0 card=same waiting=0 err=: the closing frontmatter fence is missing or not exactly ---; nothing written 
+fence+\f modified: validator=0 rc=1 comments=0 card=same waiting=0 err=: the closing frontmatter fence is missing or not exactly ---; nothing written 
+fence+\f nomod: validator=0 rc=1 comments=0 card=same waiting=0 err=: the closing frontmatter fence is missing or not exactly ---; nothing written 
+fence+\x0b modified: validator=0 rc=1 comments=0 card=same waiting=0 err=: the closing frontmatter fence is missing or not exactly ---; nothing written 
+fence+\x0b nomod: validator=0 rc=1 comments=0 card=same waiting=0 err=: the closing frontmatter fence is missing or not exactly ---; nothing written 
+fence+\x1c modified: validator=0 rc=1 comments=0 card=same waiting=0 err=: the closing frontmatter fence is missing or not exactly ---; nothing written 
+fence+\x1c nomod: validator=0 rc=1 comments=0 card=same waiting=0 err=: the closing frontmatter fence is missing or not exactly ---; nothing written 
+fence+\xc2\xa0 modified: validator=0 rc=1 comments=0 card=same waiting=0 err=: the closing frontmatter fence is missing or not exactly ---; nothing written 
+fence+\xc2\xa0 nomod: validator=0 rc=1 comments=0 card=same waiting=0 err=: the closing frontmatter fence is missing or not exactly ---; nothing written 
+fence+\xe2\x80\x83 modified: validator=0 rc=1 comments=0 card=same waiting=0 err=: the closing frontmatter fence is missing or not exactly ---; nothing written 
+fence+\xe2\x80\x83 nomod: validator=0 rc=1 comments=0 card=same waiting=0 err=: the closing frontmatter fence is missing or not exactly ---; nothing written 
+fence+\xc2\x85 modified: validator=0 rc=1 comments=0 card=same waiting=0 err=: the closing frontmatter fence is missing or not exactly ---; nothing written 
+fence+\xc2\x85 nomod: validator=0 rc=1 comments=0 card=same waiting=0 err=: the closing frontmatter fence is missing or not exactly ---; nothing written 
+plain LF: validator=0 rc=0 comments=1 card=written waiting=1 err=
+body --- rules and ---x: validator=0 rc=0 comments=1 card=written waiting=1 err=
+non-UTF-8 byte in a frontmatter title: validator=1 rc=2 comments=1 card=same waiting=0 err=  source line number 7 
+non-UTF-8 byte in the body: validator=1 rc=0 comments=1 card=written waiting=1 err=
+
+# non-UTF-8 frontmatter byte, by locale, and main's script (f35aa213)
+== non-UTF-8 byte in frontmatter title
+ C: rc=0 comments=1 card=written err=
+ en_US.UTF-8: rc=2 comments=1 card=same err=awk: towc: multibyte conversion failure on: '
+# same, f15b318f
+== non-UTF-8 byte in frontmatter title
+ C: rc=0 comments=1 card=written err=
+ en_US.UTF-8: rc=2 comments=1 card=same err=awk: towc: multibyte conversion failure on: '

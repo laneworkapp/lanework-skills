@@ -1,0 +1,8 @@
+smoke: pid 12053, scratch <scratch>/scr-before
+smoke: waiting for the run lock /tmp/lanework-smoke.lock: held by pid 10714 (sections: post_comment), started Sat Dec  5 20:44:55 2026 UTC; stuck: kill 10714
+smoke: section by_read
+lib.sh by_read, row 1: want [merge|claude|0], got [awk: calling undefined function by_read
+ source line number 14]:
+created: {at: 2026-10-01T00:00:00Z, by: {name: claude, kind: agent, model: x, session: "merge" }}
+smoke: failed in section by_read
+rc=1

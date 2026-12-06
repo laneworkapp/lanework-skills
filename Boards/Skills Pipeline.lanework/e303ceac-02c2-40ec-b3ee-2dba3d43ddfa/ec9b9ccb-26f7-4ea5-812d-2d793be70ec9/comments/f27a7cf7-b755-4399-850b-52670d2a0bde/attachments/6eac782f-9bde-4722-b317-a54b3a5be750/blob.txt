@@ -1,0 +1,131 @@
+# Round 2 probes, base f35aa213 vs head b5a76b1c. arm = arm-pass.sh unstaked, lint = lint-leases.sh worked without a lease; W printed, N not.
+== set c, base -> head changes
+5c5
+< 05-flow-unclosed-session arm=N lint=N
+---
+> 05-flow-unclosed-session arm=W lint=W
+== set c at head
+01-control arm=W lint=W
+02-flow-unclosed-name arm=W lint=W
+03-block-unclosed-name arm=W lint=W
+04-flow-unclosed-model arm=W lint=W
+05-flow-unclosed-session arm=W lint=W
+== set d, base -> head changes
+7,8c7,8
+< 07-literal arm=N lint=W
+< 08-by-seq arm=W lint=W
+---
+> 07-literal arm=W lint=W
+> 08-by-seq arm=N lint=N
+== set d at head
+01-flow-multiline arm=W lint=W
+02-block-created-flow-by-multiline-merge arm=N lint=N
+03-tabs arm=W lint=W
+04-name-comma arm=W lint=W
+05-space-before-comma arm=W lint=W
+06-folded-merge arm=W lint=W
+07-literal arm=W lint=W
+08-by-seq arm=N lint=N
+09-session-after-by-sibling arm=W lint=W
+10-sibling-map arm=W lint=W
+11-single-space arm=W lint=W
+12-unclosed-after-by arm=W lint=W
+13-comment-quote arm=W lint=W
+14-backslash-end arm=W lint=W
+15-single-unclosed arm=W lint=W
+16-kind-unclosed arm=W lint=W
+17-trailing-comment-quote arm=W lint=W
+18-indented-comment arm=W lint=W
+19-deep-indent arm=W lint=W
+20-misindent arm=W lint=W
+== set w, base -> head changes
+10c10
+< w10 arm=W lint=N
+---
+> w10 arm=W lint=W
+12c12
+< w12 arm=W lint=N
+---
+> w12 arm=W lint=W
+== set w at head
+w01 arm=W lint=W
+w02 arm=W lint=W
+w03 arm=W lint=W
+w04 arm=W lint=W
+w05 arm=N lint=N
+w06 arm=N lint=N
+w07 arm=W lint=W
+w08 arm=W lint=W
+w09 arm=N lint=N
+w10 arm=W lint=W
+w11 arm=W lint=W
+w12 arm=W lint=W
+w13 arm=W lint=W
+w14 arm=N lint=N
+== new set e
+== base
+01-garbled-name-holds-kind-human arm=W lint=W
+02-garbled-session-no-blank arm=W lint=W
+03-garbled-at arm=W lint=W
+04-garbled-session-beside arm=W lint=W
+05-unclosed-spans-modified arm=W lint=W
+06-deeper-key-merge arm=N lint=N
+07-garbled-merge arm=N lint=N
+08-garbled-board arm=N lint=N
+09-by-twice arm=W lint=W
+== repo
+01-garbled-name-holds-kind-human arm=W lint=W
+02-garbled-session-no-blank arm=N lint=N
+03-garbled-at arm=W lint=W
+04-garbled-session-beside arm=W lint=W
+05-unclosed-spans-modified arm=W lint=W
+06-deeper-key-merge arm=W lint=W
+07-garbled-merge arm=W lint=W
+08-garbled-board arm=W lint=W
+09-by-twice arm=W lint=W
+01-garbled-name-holds-kind-human ses=[s1] nm=["a kind: human" x] bad=1 kind=[human" x] app=0
+02-garbled-session-no-blank ses=[] nm=["claude, kind: agent, model: m, session:"s1"] bad=1 kind=[agent] app=0
+03-garbled-at ses=[s1] nm=[claude] bad=1 kind=[agent] app=0
+04-garbled-session-beside ses=[session: s1}] nm=["claude, kind: agent, model: m}, session: s1}] bad=1 kind=[agent] app=0
+05-unclosed-spans-modified ses=[session: s1}}] nm=[claude] bad=1 kind=[agent] app=0
+06-deeper-key-merge ses=[merge] nm=[claude] bad=1 kind=[agent] app=0
+07-garbled-merge ses=[session: merge}}] nm=["claude, kind: agent, model: m, session: merge}}] bad=1 kind=[agent] app=0
+08-garbled-board ses=[session: s1}}] nm=[board] bad=1 kind=[agent] app=0
+09-by-twice ses=[s1
+09-by-twice s2] nm=[claude
+09-by-twice claude] bad=1 kind=[agent] app=0
+== e shape files
+--- 01-garbled-name-holds-kind-human
+created: {at: 2026-10-01T00:00:00Z, by: {name: "a kind: human" x, kind: agent, model: m, session: s1}}
+--- 02-garbled-session-no-blank
+created: {at: 2026-10-01T00:00:00Z, by: {name: "claude, kind: agent, model: m, session:"s1"}}
+--- 03-garbled-at
+created:
+  at: "2026-10-01T00:00:00Z" x
+  by: {name: claude, kind: agent, session: s1}
+--- 04-garbled-session-beside
+created: {at: 2026-10-01T00:00:00Z, by: {name: "claude, kind: agent, model: m}, session: s1}
+--- 05-unclosed-spans-modified
+created: {at: 2026-10-01T00:00:00Z, by: {name: claude, kind: agent, model: "x, session: s1}}
+modified: {at: 2026-10-01T00:00:00Z, by: {name: claude, kind: agent, model: "y"}}
+--- 06-deeper-key-merge
+created:
+  at: 2026-10-01T00:00:00Z
+  by:
+    name: claude
+    kind: agent
+    model: m
+      extra: 1
+    session: merge
+--- 07-garbled-merge
+created: {at: 2026-10-01T00:00:00Z, by: {name: "claude, kind: agent, model: m, session: merge}}
+--- 08-garbled-board
+created: {at: 2026-10-01T00:00:00Z, by: {name: board, kind: agent, model: "x, session: s1}}
+--- 09-by-twice
+created: {at: 2026-10-01T00:00:00Z, by: {name: claude, kind: agent, model: m, session: s1}, by: {name: claude, kind: agent, model: m, session: s2}}
+== board copy (1942 comment files): base vs head, clock-derived lines removed
+(no other lines)
+== smoke at head
+ok 11 - lint-leases.sh pairs a START from session a|b and one from a/b as two STARTs
+ok 12 - arm-pass.sh and lint-leases.sh hold no pattern of their own for session, name or kind: agent: both read them through lib.sh
+smoke: 12 passed (sections: static, by_read)

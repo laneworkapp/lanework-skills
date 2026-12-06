@@ -1,0 +1,265 @@
+# Probe shapes, base f35aa213 vs head d3d8615c. One card per shape in Active, no lease. arm = arm-pass.sh unstaked, lint = lint-leases.sh worked without a lease; W printed, N not.
+== c base
+01-control arm=W lint=W
+02-flow-unclosed-name arm=W lint=W
+03-block-unclosed-name arm=W lint=W
+04-flow-unclosed-model arm=W lint=W
+05-flow-unclosed-session arm=N lint=N
+== c head
+01-control arm=W lint=W
+02-flow-unclosed-name arm=N lint=N
+03-block-unclosed-name arm=N lint=N
+04-flow-unclosed-model arm=N lint=N
+05-flow-unclosed-session arm=W lint=W
+== d base
+01-flow-multiline arm=W lint=W
+02-block-created-flow-by-multiline-merge arm=N lint=N
+03-tabs arm=W lint=W
+04-name-comma arm=W lint=W
+05-space-before-comma arm=W lint=W
+06-folded-merge arm=W lint=W
+07-literal arm=N lint=W
+08-by-seq arm=W lint=W
+09-session-after-by-sibling arm=W lint=W
+10-sibling-map arm=W lint=W
+11-single-space arm=W lint=W
+12-unclosed-after-by arm=W lint=W
+13-comment-quote arm=W lint=W
+14-backslash-end arm=W lint=W
+15-single-unclosed arm=W lint=W
+16-kind-unclosed arm=W lint=W
+17-trailing-comment-quote arm=W lint=W
+18-indented-comment arm=W lint=W
+19-deep-indent arm=W lint=W
+20-misindent arm=W lint=W
+== d head
+01-flow-multiline arm=W lint=W
+02-block-created-flow-by-multiline-merge arm=N lint=N
+03-tabs arm=W lint=W
+04-name-comma arm=W lint=W
+05-space-before-comma arm=W lint=W
+06-folded-merge arm=W lint=W
+07-literal arm=W lint=W
+08-by-seq arm=N lint=N
+09-session-after-by-sibling arm=W lint=W
+10-sibling-map arm=W lint=W
+11-single-space arm=W lint=W
+12-unclosed-after-by arm=W lint=W
+13-comment-quote arm=W lint=W
+14-backslash-end arm=N lint=N
+15-single-unclosed arm=N lint=N
+16-kind-unclosed arm=N lint=N
+17-trailing-comment-quote arm=W lint=W
+18-indented-comment arm=W lint=W
+19-deep-indent arm=W lint=W
+20-misindent arm=N lint=N
+== w base
+w01 arm=W lint=W
+w02 arm=W lint=W
+w03 arm=W lint=W
+w04 arm=W lint=W
+w05 arm=N lint=N
+w06 arm=N lint=N
+w07 arm=W lint=W
+w08 arm=W lint=W
+w09 arm=N lint=N
+w10 arm=W lint=N
+w11 arm=W lint=W
+w12 arm=W lint=N
+w13 arm=W lint=W
+w14 arm=N lint=N
+== w head
+w01 arm=W lint=W
+w02 arm=W lint=W
+w03 arm=W lint=W
+w04 arm=W lint=W
+w05 arm=N lint=N
+w06 arm=N lint=N
+w07 arm=W lint=W
+w08 arm=W lint=W
+w09 arm=N lint=N
+w10 arm=W lint=W
+w11 arm=W lint=W
+w12 arm=W lint=W
+w13 arm=W lint=W
+w14 arm=N lint=N
+
+# reader called directly at head
+01-control ses=[s1] nm=[claude] bad=0 kind=[agent] app=0
+02-flow-unclosed-name ses=[] nm=["claude, kind: agent, model: x, session: "s1"] bad=1 kind=[] app=0
+03-block-unclosed-name ses=[s1] nm=["claude
+03-block-unclosed-name     kind: agent
+03-block-unclosed-name     model: "x"] bad=1 kind=[] app=0
+04-flow-unclosed-model ses=[] nm=[claude] bad=1 kind=[agent] app=0
+05-flow-unclosed-session ses=["merge}}] nm=[claude] bad=1 kind=[agent] app=0
+01-flow-multiline ses=[s1] nm=[claude] bad=0 kind=[agent] app=0
+02-block-created-flow-by-multiline-merge ses=[merge] nm=[claude] bad=0 kind=[agent] app=1
+03-tabs ses=[s1] nm=[claude] bad=0 kind=[agent] app=0
+04-name-comma ses=[s1] nm=[a, b] bad=0 kind=[agent] app=0
+05-space-before-comma ses=[s1] nm=[claude] bad=0 kind=[agent] app=0
+06-folded-merge ses=[>-] nm=[claude] bad=0 kind=[agent] app=0
+07-literal ses=[|] nm=[claude] bad=0 kind=[agent] app=0
+08-by-seq ses=[] nm=[] bad=0 kind=[agent] app=0
+09-session-after-by-sibling ses=[s1] nm=[claude] bad=0 kind=[agent] app=0
+10-sibling-map ses=[s1] nm=[claude] bad=0 kind=[agent] app=0
+11-single-space ses=[s1] nm=[claude] bad=0 kind=[agent] app=0
+12-unclosed-after-by ses=[s1] nm=[claude] bad=0 kind=[agent] app=0
+13-comment-quote ses=[s1] nm=[claude] bad=0 kind=[agent] app=0
+14-backslash-end ses=[] nm=[claude] bad=1 kind=[agent] app=0
+15-single-unclosed ses=[] nm=[claude] bad=1 kind=[agent] app=0
+16-kind-unclosed ses=[] nm=[claude] bad=1 kind=[agent, session:] app=0
+17-trailing-comment-quote ses=[s1] nm=[claude] bad=0 kind=[agent] app=0
+18-indented-comment ses=[s1] nm=[claude] bad=0 kind=[agent] app=0
+19-deep-indent ses=[s1] nm=[claude] bad=0 kind=[agent] app=0
+20-misindent ses=[] nm=[claude] bad=0 kind=[agent] app=0
+
+# libyaml (CSafeLoader) on the shapes
+c/02-flow-unclosed-name REFUSED ParserError
+c/03-block-unclosed-name REFUSED ParserError
+c/04-flow-unclosed-model REFUSED ParserError
+c/05-flow-unclosed-session REFUSED ScannerError
+d/08-by-seq [{'name': 'claude', 'kind': 'agent', 'session': 's1'}]
+d/14-backslash-end REFUSED ParserError
+d/15-single-unclosed REFUSED ScannerError
+d/16-kind-unclosed REFUSED ParserError
+d/20-misindent REFUSED ScannerError
+d/06-folded-merge {'name': 'claude', 'kind': 'agent', 'session': 'merge'}
+d/07-literal {'name': 'claude', 'kind': 'agent', 'session': 's1'}
+
+# shape files
+--- c/01-control
+created: {at: 2026-10-01T00:00:00Z, by: {name: claude, kind: agent, model: x, session: "s1"}}
+--- c/02-flow-unclosed-name
+created: {at: 2026-10-01T00:00:00Z, by: {name: "claude, kind: agent, model: x, session: "s1"}}
+--- c/03-block-unclosed-name
+created:
+  at: 2026-10-01T00:00:00Z
+  by:
+    name: "claude
+    kind: agent
+    model: "x"
+    session: s1
+--- c/04-flow-unclosed-model
+created: {at: 2026-10-01T00:00:00Z, by: {name: claude, kind: agent, model: "x, session: "s1"}}
+--- c/05-flow-unclosed-session
+created: {at: 2026-10-01T00:00:00Z, by: {name: claude, kind: agent, model: x, session: "merge}}
+--- d/01-flow-multiline
+created: {at: 2026-10-01T00:00:00Z,
+  by: {name: claude, kind: agent,
+    model: x, session: s1}}
+--- d/02-block-created-flow-by-multiline-merge
+created:
+  at: 2026-10-01T00:00:00Z
+  by: {name: claude, kind: agent,
+      model: x, session: merge}
+--- d/03-tabs
+created:
+	at: 2026-10-01T00:00:00Z
+	by:
+		name: claude
+		kind: agent
+		session: s1
+--- d/04-name-comma
+created: {at: 2026-10-01T00:00:00Z, by: {name: "a, b", kind: agent, session: s1}}
+--- d/05-space-before-comma
+created: {at: 2026-10-01T00:00:00Z, by: {name: claude, kind: agent, session: "s1" , model: x}}
+--- d/06-folded-merge
+created:
+  at: 2026-10-01T00:00:00Z
+  by:
+    name: claude
+    kind: agent
+    session: >-
+      merge
+--- d/07-literal
+created:
+  at: 2026-10-01T00:00:00Z
+  by:
+    name: claude
+    kind: agent
+    session: |
+      s1
+--- d/08-by-seq
+created:
+  at: 2026-10-01T00:00:00Z
+  by:
+  - name: claude
+    kind: agent
+    session: s1
+--- d/09-session-after-by-sibling
+created:
+  at: 2026-10-01T00:00:00Z
+  by:
+    name: claude
+    kind: agent
+    session: s1
+  session: merge
+--- d/10-sibling-map
+created:
+  at: 2026-10-01T00:00:00Z
+  by: {name: claude, kind: agent, session: s1}
+  extra: {session: merge}
+--- d/11-single-space
+created: {at: 2026-10-01T00:00:00Z, by: {name: claude, kind: agent, session: 's1' }}
+--- d/12-unclosed-after-by
+created: {at: 2026-10-01T00:00:00Z, by: {name: claude, kind: agent, session: "s1"}, note: "x}
+--- d/13-comment-quote
+created:
+  at: 2026-10-01T00:00:00Z
+  by:
+    name: claude # "x
+    kind: agent
+    session: s1
+--- d/14-backslash-end
+created: {at: 2026-10-01T00:00:00Z, by: {name: claude, kind: agent, model: "x\", session: "s1"}}
+--- d/15-single-unclosed
+created: {at: 2026-10-01T00:00:00Z, by: {name: claude, kind: agent, model: 'it''s, session: s1}}
+--- d/16-kind-unclosed
+created: {at: 2026-10-01T00:00:00Z, by: {name: claude, kind: "agent, session: "s1"}}
+--- d/17-trailing-comment-quote
+created: {at: 2026-10-01T00:00:00Z, by: {name: claude, kind: agent, session: s1}} # "note
+--- d/18-indented-comment
+created: {at: 2026-10-01T00:00:00Z, by: {name: claude, kind: agent, session: "s1"}}
+  # trailing
+--- d/19-deep-indent
+created:
+  at: 2026-10-01T00:00:00Z
+  by:
+      name: claude
+      kind: agent
+      session: s1
+--- d/20-misindent
+created:
+  at: 2026-10-01T00:00:00Z
+  by:
+    name: claude
+    kind: agent
+     session: s1
+--- w/w01
+created:  {at: 2026-10-01T00:00:00Z, by: {name: claude, kind: agent, model: m, session: "s1"}}
+--- w/w02
+created:  {at: 2026-10-01T00:00:00Z, by: {name: claude, kind: agent, model: m, session: "a\"b"}}
+--- w/w03
+created:  {at: 2026-10-01T00:00:00Z, by: {name: claude, kind: agent, model: m, session: "a\\\\b"}}
+--- w/w04
+created:  {at: 2026-10-01T00:00:00Z, by: {name: "claude: x", kind: agent, model: m, session: "s1"}}
+--- w/w05
+created:  {at: 2026-10-01T00:00:00Z, by: {name: healer, kind: agent, model: m, session: "s1"}}
+--- w/w06
+created:  {at: 2026-10-01T00:00:00Z, by: {name: Board, kind: agent, model: m, session: "s1"}}
+--- w/w07
+created:  {at: 2026-10-01T00:00:00Z, by: {name: claude, kind: agent, model: "m, x", session: "s1"}}
+--- w/w08
+created:  {at: 2026-10-01T00:00:00Z, by: {name: claude, kind: agent, model: m, session: "a|b"}}
+--- w/w09
+created:  {at: 2026-10-01T00:00:00Z, by: {name: claude, kind: agent, model: m, session: "merge"}}
+--- w/w10
+created:  {at: 2026-10-01T00:00:00Z, by: {name: claude, kind: agent, model: m, session: "merge "}}
+--- w/w11
+created:  {at: 2026-10-01T00:00:00Z, by: {name: "#x", kind: agent, model: m, session: "s1"}}
+--- w/w12
+created:  {at: 2026-10-01T00:00:00Z, by: {name: claude, kind: agent, model: m, session: "a	b"}}
+--- w/w13
+created:  {at: 2026-10-01T00:00:00Z, by: {name: claude, kind: agent, model: "kind: human", session: "s1"}}
+--- w/w14
+created:  {at: 2026-10-01T00:00:00Z, by: {name: claude, kind: agent, model: m}}

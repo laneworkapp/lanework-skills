@@ -1,0 +1,9 @@
+# writer shapes: arm-pass.sh and lint-leases.sh, base cd9f472a vs head, on a throwaway copy of a pipeline board (1928 comments: by_of, merge, app flow forms), minutes-left normalised
+arm C: byte-identical (9 lines)
+lint C: byte-identical (1 lines)
+arm en_US.UTF-8: byte-identical (9 lines)
+lint en_US.UTF-8: byte-identical (1 lines)
+
+# per-comment records (instrumented copies): arm-pass.sh row() lines for every swept comment, lint-leases.sh stage-1 records for every file, LC_ALL=C
+rows: 126 records, 0 differ
+lint: 2080 records, 0 differ

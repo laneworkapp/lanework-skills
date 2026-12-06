@@ -1,0 +1,27 @@
+smoke: pid 60854, scratch <tmp>
+smoke: section post_comment
+ok 1 - post-comment.sh lands one comment stamped by the clock, prints its uuid, and the board validates and lints clean
+ok 2 - post-comment.sh refuses a second comment in the same second, and with --ahead and --in-reply-to lands it, still within the stamp slack
+ok 3 - post-comment.sh refuses an ask that fails lint-ask, a body with frontmatter, an unknown card, and no model (exit 2), writing nothing
+ok 4 - post-comment.sh on a board at the ask-key gate refuses a look-alike (a leading handle, or options under a ?), writing nothing: a question goes through post-ask.sh
+ok 5 - post-ask.sh at the gate refuses a body that opens with a handle or carries an Options: block (exit 1, body-shape lines naming --for and --option, the board byte-identical), and posts a prose body with an ordinary bullet list
+ok 6 - post-ask.sh at the gate refuses a body opening with a byte-order mark, and posts one opening with @Observable prose (a word then a colon)
+ok 7 - post-ask.sh at the gate refuses a body opening with @anyone, a --for handle or the board's handle, with a colon word after it, a period or ** emphasis, or Options: on line 1, the board unchanged (post-comment.sh --ask alike); @Observable and @2x prose post
+ok 8 - post-ask.sh below the gate refuses what v0.12.0 refused (line 1 not addressing the handle, the handle on line 2, a CRLF body) writing nothing; a line 1 that already addresses it is written as is, with or without --option
+ok 9 - post-comment.sh --ask refuses below ASK_KEY_ONLY_GUIDE (v129: exit 1, nothing written, one line naming 129 and the gate) and writes the key at the gate and with no guide stamp
+ok 10 - post-ask.sh with two --for handles refuses below WAITING_LIST_GUIDE (v100 and v104: exit 1, nothing written, 'one handle, or anyone'; one --for still posts) and writes the list at v105, v110, v129, v130 and with no guide stamp
+ok 11 - a numberless guide reads as older: post-comment.sh --ask refuses in one line naming no readable version number, post-ask.sh with two --for refuses naming the older build and the unreadable number, one --for writes the old form; at v100 the list refusal names the older build and guide line 100; no refusal prints an empty number
+ok 12 - post-ask.sh counts a repeated --for handle once: kim kim and kim Kim post at v100 and v130 as one handle (waiting and ask key not a list), anyone anyone posts one anyone, kim lee Kim writes [kim, lee]
+post-ask, a CRLF card at the key gate: want exit 1 'holds a carriage return', nothing written; got rc 1, 1 comment(s), card unchanged, waiting lines 0, stderr: post-ask.sh: ask 6ea72bf4-9122-4aa2-a76b-f993513a3a54 landed, but the card could not be restamped; set waiting by hand
+post-ask, a CRLF card below the gate: want exit 1 'holds a carriage return', nothing written; got rc 1, 1 comment(s), card unchanged, waiting lines 0, stderr: post-ask.sh: ask 2a0ee529-add5-4276-83e5-35e9d7f25ae1 landed, but the card could not be restamped; set waiting by hand
+post-ask, LF frontmatter, a CR in the body: want exit 1 'holds a carriage return', nothing written; got rc 0, 1 comment(s), card written, waiting lines 1, stderr: 
+post-ask, a blank first line: want exit 1 'has no frontmatter; nothing written', nothing written; got rc 1, 1 comment(s), card unchanged, waiting lines 0, stderr: post-ask.sh: ask 87d72bac-6f89-461c-813b-b3fae1861c8e landed, but the card could not be restamped; set waiting by hand
+post-ask, no frontmatter: want exit 1 'has no frontmatter; nothing written', nothing written; got rc 1, 1 comment(s), card unchanged, waiting lines 0, stderr: post-ask.sh: ask ae144e0e-ffc0-4c9e-beee-31830e8a22d6 landed, but the card could not be restamped; set waiting by hand
+post-ask, a first line --- with a trailing blank: want exit 1 'has no frontmatter; nothing written', nothing written; got rc 1, 1 comment(s), card unchanged, waiting lines 0, stderr: post-ask.sh: ask 9ecfc38e-d392-445e-b7f4-e4e387080c57 landed, but the card could not be restamped; set waiting by hand
+post-ask, a closing --- with a trailing blank, no modified key: want exit 1 'closing frontmatter fence is missing or not exactly ---; nothing written', nothing written; got rc 0, 1 comment(s), card unchanged, waiting lines 0, stderr: 
+post-ask, a closing --- with a trailing blank, with modified: want exit 1 'closing frontmatter fence is missing or not exactly ---; nothing written', nothing written; got rc 0, 1 comment(s), card written, waiting lines 1, stderr: 
+post-ask, a closing --- with a trailing blank, body lines waiting: and modified:: want exit 1 'closing frontmatter fence is missing or not exactly ---; nothing written', nothing written; got rc 0, 1 comment(s), card written, waiting lines 1, stderr: 
+post-ask, no closing fence, with modified: want exit 1 'closing frontmatter fence is missing or not exactly ---; nothing written', nothing written; got rc 0, 1 comment(s), card written, waiting lines 1, stderr: 
+post-ask, no closing fence, no modified key: want exit 1 'closing frontmatter fence is missing or not exactly ---; nothing written', nothing written; got rc 0, 1 comment(s), card unchanged, waiting lines 0, stderr: 
+smoke: failed in section post_comment
+fail-before rc=1 at 57eaa9d3
