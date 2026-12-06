@@ -1,0 +1,14 @@
+- **Context**: card `af14186f`, its whole thread (counsel plan `dd4be5d9`, fixer evidence `7edd1f29`), the brief.
+- **Diff from the merge-base**: `35482cdf..ede71c6d`: `skills/work/scripts/start-card.sh` +9/-3, `docs/scripts/work.md` +1/-1, `tests/smoke.sh` +57. Read whole; `bash -n` on the script passes.
+- **Correctness vs done-when**: one `cat` of `--comment` into `mktemp` after the `-r` check; first-line test and `post-comment.sh --body` read the copy. A failed `cat` (directory) exits 1 with the unreadable message naming the caller's path; the EXIT trap removes the copy. No exit code changed: every `exit`/`return` is as on `35482cdf`.
+- **Project conduct**: stages explicit paths; header and docs row updated together; section-local test helpers only; no `lib.sh` or `post-comment.sh` edit (counsel's Not list).
+- **Both paths**: success, early refusals (EXIT trap from line 55), failed copy, failed stake, TERM in the stake, TERM in the record, exit 3 paths: each reaches `rm -f "$COPY"` (early trap or `cleanup`).
+  - Order in `cleanup`: `rm -f "$OUTF"`, `wait "$CHILD"`, then `rm -f "$COPY"`, then the `STAKING`/`LANDED` return. The undo body, its `wait`, and the `trap '' INT TERM HUP` line are untouched; the added `rm -f` sits between them and the undo's guard and touches no board file.
+  - Trap window: a TERM between `mktemp` (line 54) and `trap` (line 55) leaks one empty temp file; the same class as the SIGKILL limit the header names. No data or board effect.
+  - `mktemp` failure prints "cannot read --comment"; wording is loose for an unwritable `TMPDIR` but counsel ruled a failed copy is the unreadable refusal.
+  - `post-comment.sh` messages naming `--body` (`cannot read --body`) are unreachable with a readable 0600 copy; the word-count warnings name no path.
+- **Fail-before**: FIXER RUN checked (`7edd1f29`, red at `3f0cd13f`: case 17 stops at the first sub-case). The rest REASONED against unchanged source: procsub is drained by the first `awk`; `/dev/stdin` from a file or pipe is drained by it too (the card's table measured empty); a directory gives `awk` no line so it prints "no START record", which the case rejects; the copy-left and TERM-in-record checks are pins that are green before (a file `--comment`), the TERM-in-record one pins the `rm`/`wait` order.
+- **Test adequacy**: case 17 sits in `sec_start_card` with its neighbours' helpers (`scard`, `scbg`, `scin`, `sctrap`, `SCT`). Wrapper holds `post-comment.sh` before the real script runs, so the copy is opened after `cleanup` began: moving `rm -f "$COPY"` before the `wait` would lose the START and turn the case red. `scleft` checks only `start-card-comment.*`; `sctrap` waits on `start-card.*`, which the other pattern does not match.
+- **Blast radius**: three files, as the card lists; no churn.
+- **Population**: 24 B and about 200 KB START across three input kinds, plus the refusals; the fixer's 243 ok lines are not re-run (not mine to run).
+

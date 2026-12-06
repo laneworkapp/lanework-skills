@@ -1,0 +1,44 @@
+T=<tmp>/shp.063g5m
+=== 1 post-ask on 'waiting :'
+3373fd36-d445-4eb6-9550-623be1027564
+6:waiting: {for: anyone, since: 2026-12-06T09:25:47Z, comment: 3373fd36-d445-4eb6-9550-623be1027564}
+8:waiting : {for: anyone, since: 2026-12-06T08:00:00Z, comment: 11111111-0000-4000-8000-000000000009}
+validator exit 0
+=== 2 lease stake over live claim
+-- spelling [claimed :]
+held bbbbbbbb-0000-4000-8000-000000000002 until 2026-12-06T09:55:48Z
+stake exit 0
+6:modified: {at: 2026-12-06T09:25:48Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "mine-sess"}}
+7:claimed :
+8:  by: {name: other, kind: agent, model: m, session: "other-sess"}
+10:claimed:
+11:  by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "mine-sess"}
+bbbbbbbb-0000-4000-8000-000000000002	claude (mine-sess)	30 min left	live	C
+-- spelling ["claimed":]
+held bbbbbbbb-0000-4000-8000-000000000002 until 2026-12-06T09:55:48Z
+stake exit 0
+6:modified: {at: 2026-12-06T09:25:48Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "mine-sess"}}
+7:"claimed":
+8:  by: {name: other, kind: agent, model: m, session: "other-sess"}
+10:claimed:
+11:  by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "mine-sess"}
+bbbbbbbb-0000-4000-8000-000000000002	claude (mine-sess)	30 min left	live	C
+T=<tmp>/shp.063g5m
+T=<tmp>/shp3.6aU5Qa
+-- spelling [waiting :]
+settled bbbbbbbb -> Settled (order 1024)
+lanework://cccccccc-0000-4000-8000-000000000003/bbbbbbbb-0000-4000-8000-000000000002
+exit 0
+card now in: aaaaaaaa-0000-4000-8000-000000000002
+7:waiting : {for: anyone, since: 2026-12-06T08:00:00Z, comment: dddddddd-0000-4000-8000-000000000004}
+-- spelling ["waiting":]
+settled bbbbbbbb -> Settled (order 1024)
+lanework://cccccccc-0000-4000-8000-000000000003/bbbbbbbb-0000-4000-8000-000000000002
+exit 0
+card now in: aaaaaaaa-0000-4000-8000-000000000002
+7:"waiting": {for: anyone, since: 2026-12-06T08:00:00Z, comment: dddddddd-0000-4000-8000-000000000004}
+-- spelling [waiting:]
+settle-question.sh: the card's newest ask has no owner answer (a Recap: or Add Context click is none): pass --record with the owner's words (templates/ruling.md); nothing written
+exit 1
+card now in: aaaaaaaa-0000-4000-8000-000000000001
+7:waiting: {for: anyone, since: 2026-12-06T08:00:00Z, comment: dddddddd-0000-4000-8000-000000000004}

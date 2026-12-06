@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "Script writes put a wrong key into a file where a value holds a comment over several lines"
-order: 33792
+order: 226304
 labels:
   - {text: "lanework", kind: {type: "skill", text: "Skill"}}
   - {text: "work", kind: {type: "skill", text: "Skill"}}
@@ -14,10 +14,7 @@ labels:
     icon: {glyph: "exclamationmark"}
     kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-05T22:33:23Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T09:09:34Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-06T09:39:34Z
+modified: {at: 2026-12-06T10:54:20Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 No script write puts a wrong key or item into a file because a value holds a comment: compaction leaves such a value as written, and the reads that feed a write take the comments out.
 

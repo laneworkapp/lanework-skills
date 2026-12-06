@@ -1,0 +1,34 @@
+# Review walk: 796fa76d, `fix-wrong-key` at `bbfada41`
+
+Adversarial, opus, round 1. Scratch worktrees detached at `bbfada41` and at the merge-base `2daf11cb`. No `tests/smoke.sh` run (the lead's instruction). Throwaway boards only. Raw output: [the runs](attach:review-raw-796fa76d.md).
+
+- **Context**: the card body, all ten comments on its thread, counsel's plan `fb79e60d` and its Back-ifs, the check `2b05790c`, the lead's START `d395f22f`, and the fixer's record `55b8edb4` with both attachments. The linked cards (read errors, restamp, merge reader) were checked only through what counsel's plan says landed. Their code is on `main` and at the merge-base: `card_errors` and `card_die` are in `union_labels`.
+- **Diff from the merge-base**: `2daf11cb..bbfada41`, 12 files, +268 −59. `lib.sh` +196/−59 (`COMMENT_RULE_PY`, `uncomment`, `parent_col`, `read_value`, `hide_commented`, and the three callers), `tests/smoke.sh` +99, `tests/scope.sh` 6, four docs pages, five script headers. `heal-board.py`, `lease.sh` and the merge scripts are unchanged (`git diff --stat main fix-wrong-key` on `heal-board.py` and `lease.sh` is empty). `def uncomment` appears once in `lib.sh`.
+- **Correctness vs done-when**:
+  - Compaction guard (r4). The base rewrites the value into a wrong key (`# why tint`), and the branch leaves it as written, for each of these: tab before `#`, a CRLF file, a mixed CR line, a quoted key, a spaced key. Open quote, key twice, after `]` and after a closing quote: both sides leave the value. `nocomment`, `a#b` in a block item and `a#b` in a flow are compacted the same on both sides.
+  - Byte identity: the base's and the branch's compaction, run in-process over every `index.md` under every Lanework repo's `Boards/` and the skills fixtures. 28181 files read, 2 unreadable, 825 compacted by each side, **0 differ**. Positive control in the same harness: the `tab` case differs, the `nocomment` case does not.
+  - Reads (r1). These file the right labels: tab before `#` (the base wrote a label `# why b`), comment lines between entries, `- text: b # why` above `kind`, `labels: # note`, `#` in quotes and in a word, a plain value over two lines. `{…, a #c` then `: 1}` newly exits 1, and the app refuses it too.
+  - `file-ticket.sh` success path (the fixer's gap): four commented defaults filed by `file-ticket.sh` give the same labels as `file-card.sh`. The tab case is fixed there too.
+  - label-card.sh (r3): every value it writes rightly today gives the same bytes (L1–L7, L10). L12 and L13 change as counsel ruled (a blank before the carried comment; `,#why` now read). L11 (CRLF) is refused on both sides. L14 and L15 are below.
+- **Project conduct**: separate test and fix commits with plain messages; no board writes on the branch; paths staged explicitly. `tests/scope.sh` changed in the red commit, which the fixer declared. No "assume Y" shapes.
+- **Both paths**: compaction (lease, filings) and reads (`card-defaults`, `config`, card `labels`) both go through the one rule. `union_labels` without `--card` raises an uncaught `ParseError` on a cut `labels`. Only the filing scripts reach that path, and they pass a staged file this script rendered, so it is unreachable from owner input. Fine.
+- **Fail-before**: FIXER RUN checked against the attachment. `filing_defaults`, `lease` and `board_writes` fail at `f842feda` on the card's own observables (`# why b`, `#c b`, `# why tint`, `#why star`, the kind losing its `text`, rc 0 where 1 is wanted). No own smoke run: the lead's instruction.
+- **Test adequacy**: each case sits in the section of its neighbours (`sec_lease`, `sec_filing_defaults`, `sec_board_writes`) and is named by card. There is no case for a block-scalar header followed by `#`, which is the shape Blocking 1 found.
+- **Blast radius**: matches the plan. No unexplained churn.
+- **Population**: fuzz runs, differential against ruby libyaml 0.2.1, by seed. With block scalars off: 3380 and 5743 app-readable documents, **0 false refusals**, 3 and 5 comment misses (duplicate-key artifacts and one plain value whose continuation is shallower than its first line), 0 excess. With block scalars on: 2579, 5135 and 7745 app-readable documents give 15, 42 and 63 false refusals. Read against the base: **24 of the 63 newly exit 1, all 24 a block-scalar header with `#` straight after it**. The rest are refused at the base too (an indicator on its own line under the key, which `heal-board.py` cannot parse). Real boards: 0 spans cut or with an open quote, 0 multi-line spans holding a comment, out of 28181 files.
+
+**Hypotheses**, written before reading the fixer's record. 2 of 7 held.
+
+1. A block scalar's text lines are misjudged, so a `#` in them is a comment or a refusal. **Held**: a header with `#` straight after it (`|#c`, `>+#c`, `|2#c`) is not seen as a block scalar. See Blocking 1.
+2. `- text: a # why` above a sibling key is cut short. Refuted (r1, and the fuzz).
+3. A comment line between list entries, indented deeper, is cut short. Refuted.
+4. Tab, CRLF, a quoted key or a spaced key slips past the guard. Refuted (r4).
+5. A plain card's compaction changes bytes. Refuted (28181 files, 0 differ).
+6. label-card.sh changes bytes on a commented value it handles rightly today. Refuted (8 cases). The one change is L14 (below).
+7. The two `uncomment` copies differ beyond `{"glyph":#why`. **Held**: on app-readable documents they also differ on block-scalar text and on plain-scalar continuations. `lib.sh` matches the app there, and the merge copy cuts a "quote" that never opened.
+
+Extra findings:
+
+- `has_bom: command not found`, printed twice at `tests/smoke.sh:6232 @ bbfada41 "has_bom \"$(ls \"$BHW\"/*/\"$BHI\"/index.md)\" && {"`. The line was added by `ef68470e` and sits at line 6189 on the merge-base, so the problem was already on `main` before this branch. It is in `sec_board_writes`, not `headers`. The smoke script does not load `lib.sh` there, so the call exits 127, `&&` skips the check, and the check never runs: a false green. It hides no real failure today: the next line's `move-card.sh` refuses a card that still has its mark and fails the case. Fix: `bomlib has_bom …` (`bomlib` is defined at line 491).
+- L14: `labels` with `- text: a` / `note: |` / `has # inside` / `more`. Both sides corrupt the block scalar, because `heal-board.py` has no block scalars. The base moves `# inside` out as a comment and writes `"| has more"`. The branch reads the line as text, then the reader's inline parse cuts at ` #`: it writes `"| has"`, and "# inside more" is lost without a word. Not "written rightly today" on either side. L15 (`|#c`) is refused on the branch, where the base wrote a corrupted value.
+- An indicator on its own line under the key, holding ` #` text: `parent_col` takes that line's indent, not the key's. It is refused, but `heal-board.py` refuses it already on the base, so no filing newly exits 1.

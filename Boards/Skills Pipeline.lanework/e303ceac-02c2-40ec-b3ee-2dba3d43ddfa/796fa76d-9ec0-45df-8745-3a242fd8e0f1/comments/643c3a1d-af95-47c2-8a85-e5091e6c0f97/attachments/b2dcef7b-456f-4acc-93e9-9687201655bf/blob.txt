@@ -1,0 +1,18 @@
+== FAIL-BEFORE at 3bfbf961: smoke --only filing_defaults (rc 2); failure lines of the traced rerun ==
+smoke: section filing_defaults
+a block scalar header '\''|-#c'\'' holding # and a later line (rc 1): ++ local f union_lane_defaults: <scratch> Plan.lanework/9d1658ce-5a94-4b73-91ef-3bbada58d23f: unreadable lane: card-defaults: a comment cuts a value short
+a block scalar header '\''|-#c'\'' holding # and a later line (rc 1): ++ local f union_lane_defaults: <scratch> Plan.lanework/9d1658ce-5a94-4b73-91ef-3bbada58d23f: unreadable lane: card-defaults: a comment cuts a value short
+a block scalar header '\''>+#c'\'' holding # and a later line (rc 1): ++ local f union_lane_defaults: <scratch> Plan.lanework/9d1658ce-5a94-4b73-91ef-3bbada58d23f: unreadable lane: card-defaults: a comment cuts a value short
+a block scalar header '\''|-#c'\'' holding # and a later line (rc 1): ++ local f union_lane_defaults: <scratch> Plan.lanework/9d1658ce-5a94-4b73-91ef-3bbada58d23f: unreadable lane: card-defaults: a comment cuts a value short
+a block scalar header '\''>+#c'\'' holding # and a later line (rc 1): ++ local f union_lane_defaults: <scratch> Plan.lanework/9d1658ce-5a94-4b73-91ef-3bbada58d23f: unreadable lane: card-defaults: a comment cuts a value short
+a block scalar header '\''|2#c'\'' holding # and a later line (rc 1): ++ local f union_lane_defaults: <scratch> Plan.lanework/9d1658ce-5a94-4b73-91ef-3bbada58d23f: unreadable lane: card-defaults: a comment cuts a value short
+a block scalar header '\''|-#c'\'' holding # and a later line (rc 1): ++ local f union_lane_defaults: <scratch> Plan.lanework/9d1658ce-5a94-4b73-91ef-3bbada58d23f: unreadable lane: card-defaults: a comment cuts a value short
+a block scalar header '\''>+#c'\'' holding # and a later line (rc 1): ++ local f union_lane_defaults: <scratch> Plan.lanework/9d1658ce-5a94-4b73-91ef-3bbada58d23f: unreadable lane: card-defaults: a comment cuts a value short
+a block scalar header '\''|2#c'\'' holding # and a later line (rc 1): ++ local f union_lane_defaults: <scratch> Plan.lanework/9d1658ce-5a94-4b73-91ef-3bbada58d23f: unreadable lane: card-defaults: a comment cuts a value short
+config: a block scalar header '\''|#c'\'' holding # and a later line: grep: /dev/null/index.md: Not a directory
+smoke: failed in section filing_defaults
+
+== plain run ==
+smoke: section filing_defaults
+smoke: failed in section filing_defaults
+rc=2

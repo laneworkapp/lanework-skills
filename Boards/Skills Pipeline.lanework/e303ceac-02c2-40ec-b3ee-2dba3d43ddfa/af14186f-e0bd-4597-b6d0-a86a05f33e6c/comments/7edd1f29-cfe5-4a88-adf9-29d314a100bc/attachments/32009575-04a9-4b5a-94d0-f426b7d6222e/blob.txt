@@ -1,0 +1,9 @@
+smoke: pid 49757, scratch <scratch>
+smoke: waiting for the run lock /tmp/lanework-smoke.lock: held by pid 20489 (sections: all), started Sun Dec  6 08:48:00 2026 UTC; stuck: kill 20489
+smoke: section start_card
+17: a small START through procsub (rc 0): want it byte-identical to a file's, the card in Active, the lease this session's, no copy left (       0 of       24 bytes landed)
+stdout: started 6a59c784 in Active
+lanework://94dbcdf7-04cc-44df-9014-d68688440ac0/6a59c784-715f-42eb-8584-54408236f0a3
+stderr: 
+smoke: failed in section start_card
+exit 1
