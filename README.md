@@ -72,7 +72,7 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 | `references/evidence.md` | 419 |
 | `references/fixer.md` | 432 |
 | `references/lead.md` | 1,190 |
-| `references/researcher.md` | 574 |
+| `references/researcher.md` | 596 |
 | `references/reviewer.md` | 463 |
 | `references/shaper.md` | 413 |
 | `references/sweep.md` | 1,098 |
