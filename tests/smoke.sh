@@ -4986,6 +4986,14 @@ for name, text, want in (
         ("a {...} value over indented lines under an entry, then a second entry",
          "labels:\n  - text: a\n    kind: {type: t,\n      x: 1}\n  - text: b", [{"text": "a", "kind": {"type": "t", "x": 1}}, B])):
     check("unchanged: " + name, lambda: read(text), want)
+# a {...} value on a dash line that runs over lines is unreadable, a comment on its opening line holding a closer included (main read it
+# only when it came last, by the comment's own `}`; with an entry after it main wrote `[{e: "b c"}]`): both sides add a label, the later
+# side's lines are kept byte for byte
+for name, tail in (("last in the list", ""), ("with an entry after it", "\n  - {text: z}")):
+    shape = "labels:\n  - {text: a}\n  - {text: c}\n  - {e: b c # {text: old}\n      }" + tail
+    check("unreadable: a {...} value over lines on a dash line, " + name, lambda: refused_text(shape), "unreadable")
+    check("unreadable, kept as the later side's lines: a {...} value over lines on a dash line, " + name,
+          lambda: ("\n%s\n" % shape) in merged("card", "labels:\n  - {text: a}", "labels:\n  - {text: a}\n  - {text: b}", shape), True)
 if bad:
     sys.exit("lanework-merge.py and comments in a value: %d cases failed" % len(bad))
 PY
