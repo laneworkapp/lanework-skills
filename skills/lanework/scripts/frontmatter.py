@@ -14,9 +14,11 @@ wrappers fm_gate, fm_spans, fm_json.
 
 Accepted, all of it: UTF-8, no byte-order mark; line 1 `---`, a later line `---` closing the frontmatter; every line end LF or every
 one CRLF. A top-level line is a bare key at column 0, `:` straight after it, then one or more spaces and a value, or nothing (a block
-below it, or null). A value is a one-line plain or double-quoted scalar, or a one-line `{...}` or `[...]`. A block is two spaces a
-level: `subkey: value` lines or `- ` items, an item a value or a map opening on its dash line. Flow or block, at any length: layout
-is the heal's. No key twice in one mapping. The gate judges syntax only: a retired spelling in accepted syntax passes.
+below it, or null). A value is a plain, double-quoted or single-quoted scalar, or a `{...}` or `[...]` whole on its line. A scalar
+may fold onto the lines below it, each indented deeper than its key or dash: the app's older writer wrapped long titles at about 80
+columns and single-quoted some (owner ruling, 2026-12-06). A block is two spaces a level: `subkey: value` lines or `- ` items, an item
+a value or a map opening on its dash line. Flow or block, at any length: layout is the heal's. No key twice in one mapping. The gate
+judges syntax only: a retired spelling in accepted syntax passes.
 
 Refused, one rule id each (RULES below). The line rules come first; then the TRANSCRIBED reader reads each top-level key's span, and
 a span it refuses is `unreadable` at the key's line, so an accepted file always reads as the validator reads it.
@@ -905,12 +907,12 @@ RULES = (
     ("quoted-key", "the key bare: `key: value`"),
     ("blank-before-colon", "the colon straight after the key: `key: value`"),
     ("no-blank-after-colon", "a space after the colon: `key: value`"),
-    ("single-quoted", "double quotes: `key: \"text\"`"),
+    ("single-quoted", "double quotes inside `{...}` and `[...]`: `{key: \"text\"}`"),
     ("block-scalar", "one double-quoted line, `\\n` for a line break: `key: \"one\\ntwo\"`"),
     ("anchor-alias-tag", "the value written out, no `&`, `*` or `!`"),
     ("question-key", "a bare key: `key: value`, no `? `"),
     ("repeated-key", "each key once in its mapping"),
-    ("continued-value", "the value on its key's line: one scalar, or one `{...}` or `[...]`"),
+    ("continued-value", "a `{...}` or `[...]` whole on its key's line; only a scalar folds, onto lines deeper than its key"),
     ("bad-escape", "YAML escapes only inside double quotes: `\\\\` for a backslash"),
     ("stray-text", "`key: value` lines, and `- ` items in a block below a key"),
     ("unreadable", "a value the validator reads: text holding `: ` or opening with an indicator goes inside double quotes"),
@@ -931,16 +933,20 @@ def is_item(text):
     return text == "-" or text.startswith("- ")
 
 
-def double_quoted_end(text, start, line):
-    """The index after the double-quoted scalar opening at `text[start]`, closed on this line, escapes checked as the reader decodes them."""
-    i = start + 1
+def quoted_end(text, start, quote, line):
+    """The index after the closing quote of a quoted scalar whose text runs from `text[start]`, or None when the line ends inside it.
+    Escapes are checked as the reader decodes them: `\\` escapes in double quotes (one at the line's end joins the next line), `''` in single."""
+    i = start
     while i < len(text):
         char = text[i]
-        if char == '"':
+        if char == quote:
+            if quote == "'" and i + 1 < len(text) and text[i + 1] == "'":
+                i += 2
+                continue
             return i + 1
-        if char == "\\":
+        if char == "\\" and quote == '"':
             if i + 1 >= len(text):
-                raise Refused("continued-value", line)   # an escaped line break
+                return None   # an escaped line break
             escaped = text[i + 1]
             if escaped in "xuU":
                 width = {"x": 2, "u": 4, "U": 8}[escaped]
@@ -954,7 +960,15 @@ def double_quoted_end(text, start, line):
             i += 2
             continue
         i += 1
-    raise Refused("continued-value", line)
+    return None
+
+
+def double_quoted_end(text, start, line):
+    """The index after a double-quoted scalar opening at `text[start]` inside a flow collection, closed on this line."""
+    end = quoted_end(text, start + 1, '"', line)
+    if end is None:
+        raise Refused("continued-value", line)
+    return end
 
 
 def after_value(text, end, line):
@@ -1039,23 +1053,35 @@ def flow_end(text, line):
 
 
 def value(text, line):
-    """A value on its key's or its dash's line: a plain or double-quoted scalar, or a flow collection, whole on this line."""
+    """A value on its key's or its dash's line: a scalar, or a flow collection whole on this line. Returns how it may go on below:
+    None (it is whole), "plain" (a plain scalar, which folds onto deeper lines), or the quote of a quoted scalar left open."""
     first = text[0]
-    if first == '"':
-        after_value(text, double_quoted_end(text, 0, line), line)
-    elif first in "[{":
+    if first in "\"'":
+        end = quoted_end(text, 1, first, line)
+        if end is None:
+            return first
+        after_value(text, end, line)
+        return None
+    if first in "[{":
         after_value(text, flow_end(text, line), line)
-    else:
-        scalar_start(first, text, 0, line)
-        if is_item(text):
-            raise Refused("stray-text", line)
-        for i in range(1, len(text)):
-            if text[i] == "#" and text[i - 1] in " \t":
-                raise Refused("comment", line)
+        return None
+    scalar_start(first, text, 0, line)
+    if is_item(text):
+        raise Refused("stray-text", line)
+    plain_comment(text, line)
+    return "plain"
+
+
+def plain_comment(text, line):
+    """A ` #` in plain text opens a comment."""
+    for i in range(1, len(text)):
+        if text[i] == "#" and text[i - 1] in " \t":
+            raise Refused("comment", line)
 
 
 def key_line(text, keys, line):
-    """A `key: value` or `key:` line, the key bare and new to its mapping. Returns (key, True when a block or null follows)."""
+    """A `key: value` or `key:` line, the key bare and new to its mapping. Returns (key, True when a block or null follows, how the
+    value may go on below: see value)."""
     first = text[0]
     if first in "\"'":
         raise Refused("quoted-key", line)
@@ -1080,11 +1106,10 @@ def key_line(text, keys, line):
     keys.add(key)
     rest = rest.lstrip(" ")
     if rest.strip() == "":
-        return key, True
+        return key, True, None
     if rest[0] == "\t":
         raise Refused("stray-text", line)
-    value(rest, line)
-    return key, False
+    return key, False, value(rest, line)
 
 
 def recognize(data):
@@ -1111,6 +1136,7 @@ def recognize(data):
         raise Refused("frontmatter-delimiters", 1)
     frames = [[0, "map", set()]]   # the open blocks: [indent, map or seq, keys seen]
     opener = None                  # the column of a key whose value is a block below it (`key:` and nothing), else None
+    going = None                   # a scalar that may fold onto deeper lines: [how (see value), owner column, its first line]
     spans = []
     for index in range(1, close):
         line, number = lines[index], index + 1
@@ -1122,6 +1148,21 @@ def recognize(data):
         indent = len(line) - len(body)
         if "\t" in line[:indent]:
             raise Refused("tab-indent", number)
+        if going is not None and indent > going[1]:
+            # a scalar folded onto this line, as the app's older writer wrapped long titles
+            if going[0] == "plain":
+                if body.startswith("#"):
+                    raise Refused("comment", number)
+                plain_comment(body, number)
+            else:
+                end = quoted_end(body, 0, going[0], number)
+                if end is not None:
+                    after_value(body, end, number)
+                    going = None
+            continue
+        if going is not None and going[0] != "plain":
+            raise Refused("continued-value", going[2])   # a quote never closed on a deeper line
+        going = None
         if body.startswith("#"):
             raise Refused("comment", number)
         if indent % 2:
@@ -1153,17 +1194,22 @@ def recognize(data):
                 raise Refused("indent", number)
             if key_span(rest) is not None:
                 frames.append([indent + 2, "map", set()])   # a map opening on its dash line
-                _, block = key_line(rest, frames[-1][2], number)
+                _, block, how = key_line(rest, frames[-1][2], number)
                 opener = indent + 2 if block else None
+                going = [how, indent + 2, number] if how else None
             else:
-                value(rest, number)
+                how = value(rest, number)
+                going = [how, indent, number] if how else None
         else:
             if is_item(body):
                 raise Refused("stray-text", number)
-            key, block = key_line(body, frame[2], number)
+            key, block, how = key_line(body, frame[2], number)
             opener = indent if block else None
+            going = [how, indent, number] if how else None
             if indent == 0:
                 spans.append([key, number, number])
+    if going is not None and going[0] != "plain":
+        raise Refused("continued-value", going[2])
     for k, span in enumerate(spans):
         span[2] = (spans[k + 1][1] if k + 1 < len(spans) else close + 1) - 1
     # the backstop: the validator's reader reads each key's span, so an accepted file reads as the validator reads it

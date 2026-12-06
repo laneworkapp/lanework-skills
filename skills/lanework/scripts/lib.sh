@@ -1217,3 +1217,11 @@ EOF2
 # priority_of <card index.md>: `<text>\t<rank>` for the card's priority (see priorities_of); nothing when it has none. One card at a time:
 # for a board, call priorities_of once with every card.
 priority_of() { priorities_of "$1" | cut -f2-; }
+
+# The frontmatter gate, frontmatter.py beside this file: the written form, or one refusal `<path>:<line>: <rule>: <the written form>`.
+# No script calls these yet (the frontmatter-reader card, part 1). fm_gate <file>...: nothing and 0 when every file is in the written
+# form, a refusal line per refused file and 1, 2 when a file cannot be read. fm_spans <file>: `<key>\t<first line>\t<last line>` per
+# top-level key. fm_json <file>: the frontmatter as JSON, read as the board validator reads it. A refused file: its line and 1.
+fm_gate() { python3 -I -B "$LIB_DIR/frontmatter.py" check "$@"; }
+fm_spans() { python3 -I -B "$LIB_DIR/frontmatter.py" spans "$1"; }
+fm_json() { python3 -I -B "$LIB_DIR/frontmatter.py" values "$1"; }

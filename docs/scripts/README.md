@@ -1,6 +1,6 @@
 # Scripts
 
-Every script the `lanework` plugin's skills ship, with what each one reads, writes and returns. There are 36, in nine skills. The agent runs them for you; this page is for when you want to know what one of them does to a board, or to run one yourself.
+Every script the `lanework` plugin's skills ship, with what each one reads, writes and returns. There are 37, in nine skills. The agent runs them for you; this page is for when you want to know what one of them does to a board, or to run one yourself.
 
 ## Conventions
 
@@ -23,6 +23,7 @@ Every script the `lanework` plugin's skills ship, with what each one reads, writ
 | Script | Skill | Changes |
 |---|---|---|
 | [`found-board.sh`](lanework.md#found-boardsh) | lanework | Creates a board |
+| [`frontmatter.py`](lanework.md#frontmatterpy) | lanework | Read-only |
 | [`heal-board.py`](lanework.md#heal-boardpy) | lanework | Board files, with `--apply` |
 | [`lease.sh`](lanework.md#leasesh) | lanework | A card's lease and comments |
 | [`lib.sh`](lanework.md#libsh) | lanework | Library, not run |

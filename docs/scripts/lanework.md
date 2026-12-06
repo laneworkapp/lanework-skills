@@ -48,6 +48,42 @@ found-board.sh <board> \
 - If a lane fails after the folder was started, the run is undone and exits `1`. The whole folder is removed when this run created it. When the folder was already there and empty, only what this run wrote is removed.
 - The board's `index.md` is written in the compact layout, where `config` becomes a multi-line block once it passes 120 characters.
 
+## `frontmatter.py`
+
+Checks that a board file's frontmatter is in the form the app and the scripts write, and reads it the way the app's validator does. No script uses it yet: later releases route every script's frontmatter reads and writes through it.
+
+```sh
+frontmatter.py check <file>...
+frontmatter.py spans <file>
+frontmatter.py values <file>
+frontmatter.py rules
+```
+
+| Input | Required | Default | Meaning |
+|---|---|---|---|
+| `check <file>...` | | | Checks each file. |
+| `spans <file>` | | | Prints the first and last line of each top-level key. |
+| `values <file>` | | | Prints the frontmatter as JSON, with each value read as the app's validator reads it. |
+| `rules` | | | Prints each rule and the written form it asks for, tab-separated. |
+
+| Behavior | Detail |
+|---|---|
+| Reads | The files named. |
+| Writes | Nothing. |
+| Git | Not touched. |
+| Output | `check`: nothing for a file in the written form, and one line `<path>:<line>: <rule>: <the written form>` for each file outside it. `spans`: one line per top-level key, `<key>`, its first line and its last line, tab-separated, where line 1 is the opening `---`. `values`: one line of JSON. For a file outside the written form, `spans` and `values` print its `check` line instead. |
+
+| Exit code | Meaning | Left on disk |
+|---|---|---|
+| `0` | Every file is in the written form. | Nothing. |
+| `1` | One or more files are outside it. | Nothing. |
+| `2` | A usage error, or a file that cannot be read (named on standard error). | Nothing. |
+
+- The written form: UTF-8 with no byte-order mark, `---` on line 1 and a later `---` line to close the frontmatter, and all LF or all CRLF line ends. Each key is bare, followed by a colon and a space, and appears once. A value is one plain, double-quoted or single-quoted scalar, or a flow `{...}` or `[...]`, or a block indented two spaces per level.
+- A scalar may wrap onto following lines indented deeper than its key, which is how older versions of the app wrote long titles. A flow `{...}` or `[...]` must close on the line where it starts.
+- Refused: a `#` comment anywhere, including ` #` inside a plain title; a blank line; a tab in the indent; a quoted key; a block scalar (`|` or `>`); an anchor, alias or tag; a `? ` key; a repeated key; an invalid escape in double quotes; single quotes inside a flow collection; and any value the validator cannot read.
+- A refused file stays refused until the named line is edited by hand. The message gives the form to write it in.
+
 ## `heal-board.py`
 
 Finds, and with `--apply` repairs, known kinds of damage on a board: retired spellings, bare values, uneven layouts and the like. You run it when the validator complains about files you did not write, or after a board was edited without the app. Run it as a dry run first.
@@ -218,6 +254,9 @@ A library of shell helpers that the other scripts load with `. lib.sh`. It is so
 | `stamp_lines_ok` | `<file> <key>...` | Returns 1 if the named top-level frontmatter keys, with their indented continuation lines, hold `}}}` or unequal counts of `{` and `}`. Text inside double quotes is not counted. |
 | `render` | `<template> key value ...` | Prints the template with each `{{key}}` filled. Fails if a slot has no value. |
 | `comment_file` | `<path> <created-at> <by> [in-reply-to] [ask-file]`, body on stdin | Writes a comment `index.md` with created and modified stamps. When an ask file is given, its lines (the comment's `ask` key) are written whole after `modified`. |
+| `fm_gate` | `<file>...` | Runs `frontmatter.py check` on the files: nothing and `0` when every file is in the written form, one line per refused file and `1`, `2` when a file cannot be read. No script calls it yet. |
+| `fm_spans` | `<file>` | Runs `frontmatter.py spans` on the file. No script calls it yet. |
+| `fm_json` | `<file>` | Runs `frontmatter.py values` on the file. No script calls it yet. |
 | `compact_fm` | `<file>` | Rewrites the file's frontmatter lists and mappings into the compact layout, using `heal-board.py`. A key with a comment inside its value is left as written, in whatever layout it has: the one comment it still rewrites around is the one on the key's own line, which stays there. A quote left open counts as a comment. A key the reader did not read in full is left as written too, its lines byte for byte, with no message and no refusal: a read that stops before the key's last line or yields a second key, a key twice in one mapping (block or flow), an unquoted value inside it that holds `: `, ends in `:` or starts with `%`, `@` or a backtick, or a flow-list item written `a: b`. The file keeps failing the board validator, which is the signal. What is left: a shape those tests do not name (a nested `- - x` item, a flow item starting with `?`, a tab after spaces in an indent, a stray line inside a wrapped flow value) is still rewritten from what the reader took, and `union_labels` still rewrites `labels` as before. |
 | `union_labels` | `[--strict] [--json] [--card <path>] <staged-fm> <board> <entry>...` | Adds labels to a staged file's `labels`, after the entries it already has, stamped from the board's label settings. An entry is `Text` for a free label or `Text:kind` for a kinded one, split at the last colon, so a free label whose text holds a colon is written `Text:text`. With `--json`, each entry is one JSON value instead. An entry the card already has, or a second value of a `single` kind, is skipped. In the `Text:kind` form, a kind the board does not define always prints a message and returns 1; with `--json`, such an entry is kept as written. With `--strict`, a value a closed kind does not list, a conflicting value of a `single` kind, or an entry the card holds only in a spelling the app cannot read also prints a message and returns 1, with nothing written. Without `--strict` that last match is skipped silently. When it writes, existing entries are stamped again from the board; an entry it cannot read goes to the end with its values and order kept, not byte for byte. Comments in the list are kept: the one on the `labels:` line stays there, and the others go directly under it; a comment that came straight after a `,` or a `]` stays a comment, with a blank put before it. A `#` opens a comment at the start of a line, after a blank or tab, straight after `{`, `[` or `,` inside a flow value, and straight after a closing quote, `]`, `}` or, in a flow, the colon of a quoted key; inside quotes, inside a word (`a#b`) and under a `\|` or `>` it is text. The board's `config.labels` is read with its comments out, by the same rule. A comment that cuts a value short (text, then the comment, then more of the same value with no separator: `[a # why` then `b]`, or an unquoted block value with a deeper line under it) makes the card or the board unreadable and returns 1, with nothing written. `--card` is the name its messages give the card in place of the staged file; with it, a card that cannot be read or written prints one line naming that path and the reason and returns 1, where without it Python prints a traceback. |
 | `union_lane_defaults` | `<lane> <board> <staged-fm>` | Adds the lane's default labels to a new card's staged frontmatter, by passing them to `union_labels` without `--strict`. The lane's `card-defaults` is read with its comments out, by the rule `union_labels` states; a default a comment cuts short is a malformed one. Returns 1 with a message on a malformed default. |
