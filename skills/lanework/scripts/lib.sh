@@ -7,9 +7,10 @@ LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # flat_str <s>: a title on one line: each CRLF, CR and LF becomes one space. Markdown headings use it as is.
 flat_str() { local s="${1//$'\r\n'/ }"; s="${s//$'\n'/ }"; printf '%s' "${s//$'\r'/ }"; }
 
-# title_str <s>: a title's text for use inside double quotes (no outer quotes, so a prefix like "Q3: " can precede it):
-# flat_str, then backslash and quote are escaped. Every title a script writes goes through it.
-title_str() { local s; s="$(flat_str "$1")"; s="${s//\\/\\\\}"; printf '%s' "${s//\"/\\\"}"; }
+# title_str <s>: a title's text for use inside double quotes (no outer quotes, so a prefix like "Q3: " can precede it): flat_str, then
+# frontmatter.py's quote (the one quoting function: backslash and quote escaped, a control character an escape). Every title a script
+# writes goes through it. A title that is not UTF-8 prints nothing and returns 1: a script checks its title with input_free first.
+title_str() { local s; s="$(flat_str "$1")"; s=$(python3 -I -B "$LIB_DIR/frontmatter.py" quote "$s") || return 1; s=${s#\"}; printf '%s' "${s%\"}"; }
 
 # merge_kinds <list> <have> <new>: a repeated --labels. Appends <new>'s kinds to <list> (comma list; <have> non-empty once a --labels was given),
 # skipping a kind an earlier flag already named. An empty name is kept, so found-board.sh rejects it.
@@ -48,6 +49,19 @@ has_bom() { [ "$(head -c 3 "$1" 2>/dev/null)" = $'\xef\xbb\xbf' ]; }
 bom_note() { printf '%s: %s starts with a UTF-8 byte-order mark, which the validator fails: heal the board, or where the heal leaves the file, save it as UTF-8 without the mark, then run again; nothing written\n' "$(basename "$0")" "$1" >&2; }
 bom_free() { local f; for f in "$@"; do if has_bom "$f"; then bom_note "$f"; return 1; fi; done; }
 
+# fm_free <file>...: the writers' frontmatter gate, called after bom_free and the script's other refusals, before anything is written: the first
+# file outside the written form (frontmatter.py) -> `<script>: <path>:<line>: <rule>: <the written form>; nothing written` on stderr and 1,
+# else 0. A writer names the files it writes and the files it decides from (the board's and the lane's index.md where it reads them); a
+# sibling it only scans is skipped and named by the reader (next_order, lane_by_title). A file that cannot be read is not named here.
+fm_free() { fm_lib free "$@"; }
+
+# input_free --file <path> [--as <name>]... | input_free <label> <value> [<label> <value>]...: the input gate, for what a script writes from
+# its arguments (--as: the name the message gives a staged copy). The first body file or value that is not UTF-8 -> `<script>: <path>:<line>:
+# not-utf8: every byte UTF-8; nothing written`
+# (a value: `<script>: <label>: not-utf8: ...`) on stderr and 1. stamp_args_ok runs it on the stamp values; a script runs it on its
+# body files and titles before it writes.
+input_free() { fm_lib input "$@"; }
+
 # A CR anywhere in a file a script would restamp and append LF text to (resolve-ticket.sh, settle-question.sh) refuses it: the readers read a
 # CRLF file, but such a write would mix line ends. label-card.sh keeps its own check. has_cr, cr_note, cr_free: has_bom, bom_note, bom_free's
 # shapes, called where those are.
@@ -68,45 +82,215 @@ sys.exit(1)' "$1"; }
 utf8_note() { printf '%s: %s is not valid UTF-8, which the app and the validator refuse: save it as UTF-8, then run again; nothing written\n' "$(basename "$0")" "$1" >&2; }
 utf8_free() { local f; for f in "$@"; do if has_non_utf8 "$f"; then utf8_note "$f"; return 1; fi; done; }
 
-# FM_KEY_FN: the one key rule, readers' and writers'. fm_key(line): the text before the first colon, blanks before the colon and one pair
-# of quotes round it dropped, so `title : x` and `"title": x` are `title`; "" with no colon. A value is what follows the colon, so
-# `key:value` reads as `key`. Accepted limit: a quoted key holding an escape (or a colon) is not decoded, so it matches no key.
+# FM_KEY_FN: the key rule of the scripts that still match keys by hand (part 3 of the frontmatter-reader card moves them onto
+# frontmatter.py; the lib.sh readers below no longer use it). fm_key(line): the text before the first colon, blanks before the colon and
+# one pair of quotes round it dropped, so `title : x` and `"title": x` are `title`; "" with no colon.
 # A writer that restamps `order` or `modified` splices this function alone: with FM_KEY_AWK's line rule it would rewrite a CRLF file as LF.
 FM_KEY_FN='function fm_key(l,   n, k) { n = index(l, ":"); if (!n) return ""; k = substr(l, 1, n - 1); sub(/[ \t]+$/, "", k)
   if (k ~ /^"[^"]*"$/ || k ~ /^\x27[^\x27]*\x27$/) k = substr(k, 2, length(k) - 2); return k }
 '
-# FM_KEY_AWK: the one line and key rule of fm_value, fm_last and fm_title, spliced after BOM_AWK (read-board.sh's Python fm_value mirrors
-# it): the CR before each LF is dropped, the `---` fences included (a CR elsewhere stays: the validator fails such a file), then FM_KEY_FN.
+# FM_KEY_AWK: FM_KEY_FN with its line rule (the CR before each LF dropped, the `---` fences included), spliced after BOM_AWK by the
+# scripts that read keys by hand (read-board.sh's Python fm_value mirrors it). Goes with part 3.
 FM_KEY_AWK='{ sub(/\r$/, "") }
 '"$FM_KEY_FN"
 
-# fm_value <file> <key>: raw scalar of a top-level frontmatter key, from its first line (FM_KEY_AWK). Byte-wise (LC_ALL=C); a leading mark read through.
-fm_value() {
-  LC_ALL=C awk -v key="$2" "$BOM_AWK$FM_KEY_AWK"'
-    NR==1 && $0=="---" { fm=1; next }
-    fm && $0=="---" { exit }
-    fm && fm_key($0) == key { v = substr($0, index($0, ":") + 1); sub(/^[ \t]+/, "", v); print v; exit }
-  ' "$1"
-}
+# The readers and writers on the frontmatter gate (frontmatter.py beside this file). FM_LIB_PY is one Python program, run as fm_lib <command>
+# <arg>...; it loads the module by path. A file outside the written form is never read: a reader prints nothing for it and names it on stderr,
+# `<script>: <path>:<line>: <rule>: <the written form>; unread`, and returns as it would for a file without the key; a writer's guard
+# (fm_free) and a scan whose answer is written as a name (next_cite) refuse with `...; nothing written` and 1. A file that cannot be read
+# is read as empty, silently, as before.
+IFS= read -r -d '' FM_LIB_PY <<'FM_LIB_EOF' || true
+import glob, importlib.util, math, os, re, sys
+spec = importlib.util.spec_from_file_location("frontmatter", sys.argv[1]); fm = importlib.util.module_from_spec(spec); spec.loader.exec_module(fm)
+script, cmd, args = sys.argv[2], sys.argv[3], sys.argv[4:]
+ONE_LINE = str.maketrans({"\t": " ", "\n": " ", "\r": " ", "\x85": " ", " ": " ", " ": " "})   # scalar_text's: a title stays one line
+def out(text):
+    try:
+        sys.stdout.buffer.write(text.encode("utf-8", "surrogateescape"))
+    except UnicodeEncodeError:
+        sys.stdout.buffer.write(text.encode("utf-8", "backslashreplace"))   # a lone surrogate an escape decoded: as written
+def say(path, refusal, tail):
+    sys.stderr.buffer.write(("%s: %s; %s\n" % (script, fm.refusal_line(path, refusal), tail)).encode("utf-8", "surrogateescape"))
+def read(path):
+    try:
+        with open(path, "rb") as handle:
+            data = handle.read()
+    except OSError:
+        return None, None, None
+    refusal, spans = fm.gate(data)
+    return data, refusal, spans
+def doc(path, tail="unread"):
+    """(text, spans, values) of a file in the written form; None for one that cannot be read, or, named on stderr, a refused one."""
+    data, refusal, spans = read(path)
+    if data is None:
+        return None
+    if refusal:
+        say(path, refusal, tail)
+        return None
+    text = data.decode("utf-8")
+    return text, spans, fm.parse_document(text)
+def raw_value(d, key):
+    """fm_value: the value as written on the key's line; a scalar folded onto the lines below, its reading, quoted (scalar_text decodes it)."""
+    text, spans, values = d
+    span = next((s for s in spans if s[0] == key), None)
+    if span is None:
+        return ""
+    raw = text.split("\n")[span[1] - 1].rstrip("\r")[len(key) + 1:].strip(" \t")
+    if span[2] > span[1] and raw and raw[0] not in "[{":
+        v = values.get(key)
+        return fm.quote(v) if isinstance(v, str) else fm.emit_scalar(v)
+    return raw
+def title_of(d):
+    v = d[2].get("title")
+    return v.translate(ONE_LINE) if isinstance(v, str) else raw_value(d, "title")
+def number(v):
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
+if cmd in ("value", "last"):   # fm_value: a line when the key is there; fm_last: always a line (the old awk's print and END print)
+    d = doc(args[0])
+    if d and any(s[0] == args[1] for s in d[1]):
+        out(raw_value(d, args[1]) + "\n")
+    elif cmd == "last":
+        out("\n")
+elif cmd == "text":
+    s = args[0]
+    if s[:1] in "\"'":
+        try:
+            v, end = fm.read_quoted_scalar(s, 0)
+            if s[end:].strip(" \t\r") and not re.match(r"[ \t]+#", s[end:]):   # a comment after the closing quote is no text
+                raise fm.YAMLError("text after the closing quote")
+            v = v.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "surrogatepass")   # an escaped surrogate pair: one character
+        except fm.YAMLError:
+            v = s.rstrip(" \t\r")
+            v = v[1:] if v.startswith('"') else v
+            v = v[:-1] if v.endswith('"') else v
+    else:
+        v = re.sub(r"(?:\A|[ \t])#.*\Z", "", s, flags=re.S).rstrip(" \t\r")
+    out(v.replace("\r\n", " ").translate(ONE_LINE))
+elif cmd == "title":
+    d = doc(args[0])
+    if d and "title" in d[2]:
+        v = d[2]["title"]
+        out(" ".join((v if isinstance(v, str) else raw_value(d, "title")).split()))
+elif cmd == "facts":
+    d = doc(args[0])
+    if not d:
+        sys.exit(0)
+    text, spans, values = d
+    created, kind = values.get("created"), "human"
+    if isinstance(created, dict) and "by" in created:
+        k = created["by"].get("kind") if isinstance(created["by"], dict) else None
+        k = k.strip().lower() if isinstance(k, str) else ""
+        kind = k if k in ("agent", "human") else "other"
+    irt = values.get("in-reply-to")
+    irt = "-" if irt is None or irt == "" else str(irt)
+    close = spans[-1][2] if spans else 1
+    body = "\n".join(l[:-1] if l.endswith("\r") else l for l in text.split("\n")[close + 1:]).replace("﻿", "").strip(" \t\n")
+    out("%s\t%d\t%s\t%d\n" % (kind, "ask" in values, irt, body == args[1]))
+elif cmd == "next-order":
+    best = None
+    for f in sorted(glob.glob(glob.escape(args[0]) + "/*/index.md")):
+        d = doc(f) if os.path.isfile(f) else None
+        v = number(d[2].get("order")) if d else None
+        if v is not None and (best is None or v > best):
+            best = v
+    r = 1024 if best is None else best + 1024
+    out((str(int(r)) if float(r).is_integer() and abs(r) < 1e15 else "%.6g" % r) + "\n")
+elif cmd == "lane":
+    board, want = args
+    for name in sorted(os.listdir(board)):
+        path = board + "/" + name
+        if name.startswith(".") or not os.path.isfile(path + "/index.md"):
+            continue
+        d = doc(path + "/index.md")
+        if d and d[2].get("kind") == "lane" and title_of(d) == want:
+            out(path)
+            sys.exit(0)
+    sys.exit(1)
+elif cmd == "next-cite":
+    board, prefix = args
+    files = [p for g in ("/*/*/index.md", "/.trash/*/index.md", "/.trash/*/*/index.md") for p in sorted(glob.glob(glob.escape(board) + g))]
+    top = 0
+    for f in files:
+        data, refusal, _ = read(f) if os.path.isfile(f) else (None, None, None)
+        if data is None:
+            continue
+        if refusal:
+            say(f, refusal, "nothing written")
+            sys.exit(1)
+        d = doc(f)
+        c = d[2].get("cite-as")
+        m = re.fullmatch(re.escape(prefix.upper()) + "([0-9]+)", str(c).strip().upper()) if c is not None else None
+        t = re.match(re.escape(prefix) + "([0-9]+): ", title_of(d))
+        for hit in (m, t):
+            if hit:
+                top = max(top, int(hit.group(1)))
+    out("%s%d" % (prefix, top + 1))
+elif cmd == "free":
+    for f in args:
+        data, refusal, _ = read(f)
+        if refusal:
+            say(f, refusal, "nothing written")
+            sys.exit(1)
+elif cmd == "index-gate":
+    with open(args[0], "rb") as handle:
+        paths = [p for p in handle.read().split(b"\0") if p]
+    kept, bad = [], 0
+    for p in paths:
+        data, refusal, _ = read(p)
+        if refusal:
+            say(os.fsdecode(p), refusal, "unread"); bad = 1
+        else:
+            kept.append(p)
+    with open(args[0], "wb") as handle:
+        handle.write(b"".join(p + b"\0" for p in kept))
+    sys.exit(2 if bad else 0)
+elif cmd == "input":
+    # the input gate: --file <path>... (a body file read whole) or <label> <value> pairs (an argument); the first that is not UTF-8 is refused
+    if args[:1] == ["--file"]:
+        files, rest = [], args[1:]
+        while rest:   # `--as <name>` after a file: the name its message gives (a body read once into a staged copy names the caller's path)
+            if rest[0] == "--as" and files and len(rest) > 1:
+                files[-1][1] = rest[1]; rest = rest[2:]
+            else:
+                files.append([rest[0], rest[0]]); rest = rest[1:]
+        for f, shown in files:
+            try:
+                with open(f, "rb") as handle:
+                    data = handle.read()
+                data.decode("utf-8")
+            except OSError:
+                continue
+            except UnicodeDecodeError as error:
+                say(shown, ("not-utf8", data[:error.start].count(b"\n") + 1), "nothing written")
+                sys.exit(1)
+    else:
+        for label, value in zip(args[0::2], args[1::2]):
+            try:
+                os.fsencode(value).decode("utf-8")
+            except UnicodeDecodeError:
+                sys.stderr.buffer.write(("%s: %s: not-utf8: %s; nothing written\n" % (script, label, fm.WRITTEN["not-utf8"])).encode())
+                sys.exit(1)
+else:
+    sys.exit("lib.sh: fm_lib: no command %s" % cmd)
+FM_LIB_EOF
+fm_lib() {   # no frontmatter.py beside lib.sh (a partial install): one line, 2; a writer refuses on it (fm_free || exit 1)
+  [ -f "$LIB_DIR/frontmatter.py" ] || { printf '%s: no frontmatter.py beside lib.sh in %s: install the lanework skills together\n' "$(basename "$0")" "$LIB_DIR" >&2; return 2; }
+  python3 -I -B -c "$FM_LIB_PY" "$LIB_DIR/frontmatter.py" "$(basename "$0")" "$@"; }
 
-# fm_last <file> <key>: fm_value for a key written twice: the raw scalar from the last matching line, as the app reads it ('' if none). `order`
-# (arm-pass.sh; read-board.sh agrees) and `cite-as` (cite_of, next_cite) read this way; fm_title has its own awk for the last `title:`;
-# every other read is fm_value, first-wins (next_order's `order`, lane lookup and next_cite's `title` included).
-fm_last() {
-  LC_ALL=C awk -v key="$2" "$BOM_AWK$FM_KEY_AWK"'
-    NR==1 && $0=="---" { fm=1; next }
-    fm && $0=="---" { exit }
-    fm && fm_key($0) == key { v = substr($0, index($0, ":") + 1); sub(/^[ \t]+/, "", v) }
-    END { print v }
-  ' "$1"
-}
+# fm_value <file> <key>: a top-level key's value as written on its line (trailing blanks dropped); a scalar folded onto the lines below
+# it, the validator's reading of it, double-quoted (scalar_text decodes it); '' for a key with no value on its line (a block) or no such
+# key. A refused file: nothing, and it is named unread. Returns 0.
+fm_value() { fm_lib value "$1" "$2" || true; }
 
-# scalar_text <raw>: the text of a one-line YAML scalar, as fm_value returns it. Double-quoted: escapes decoded (YAML table: \\ \" \/ \xNN
-# \uNNNN \UNNNNNNNN, a \u surrogate pair, the one-letter ones); an unknown escape or a lone surrogate stays as written. Single-quoted: '' -> '.
-# Plain: a trailing ` # comment` and trailing blanks dropped; a value that is only a comment is empty. After a closing quote, the same.
-# A decoded line break or tab (\r\n counts once) -> one space: a title stays one line. A quote never closed (a broken file): as written, less
-# trailing blanks and one " at each end, so a listing still names the card.
-# Fast path, no process: "<text with no \ or ">", or a plain value with no quote, no # and no trailing blank. Else one perl call (bytes in, UTF-8 out).
+# fm_last <file> <key>: fm_value. A key written twice is refused (repeated-key), so the first line is the last; kept for its callers
+# (arm-pass.sh's `order`, cite_of, next_cite).
+fm_last() { fm_lib last "$1" "$2" || true; }
+
+# scalar_text <raw>: the text of a scalar as fm_value returns it, decoded by the validator's reader (frontmatter.py read_quoted_scalar):
+# double-quoted escapes and single-quoted '' decoded, a quoted scalar folded across lines read as YAML folds it. Plain: trailing blanks
+# (and a ` # comment`, which the gate refuses in a file anyway) dropped. A decoded line break or tab -> one space: a title stays one line.
+# A quote never closed: as written, less trailing blanks and one " at each end. A lone surrogate escape stays as written.
+# Fast path, no process: "<text with no \ or ">", or a plain value with no quote, no # and no trailing blank. Else one Python run.
 scalar_text() {
   local s="$1" in
   case "$s" in
@@ -114,45 +298,12 @@ scalar_text() {
     \'*) ;;
     *) case "$s" in *[\"\'#]*|*[[:space:]]) ;; *) printf '%s' "$s"; return 0 ;; esac ;;
   esac
-  perl -e '
-    sub u8 { my $c = chr($_[0]); utf8::encode($c); $c }
-    sub cp { my $n = $_[0]; return " " if $n == 9 || $n == 10 || $n == 13 || $n == 0x85 || $n == 0x2028 || $n == 0x2029; u8($n) }
-    my %one = ("0" => "\0", a => "\a", b => "\b", t => " ", "\t" => " ", n => " ", v => "\x0b", f => "\f", r => " ", e => "\e",
-      " " => " ", "\"" => "\"", "/" => "/", "\\" => "\\", N => " ", _ => u8(0xA0), L => " ", P => " ");
-    sub esc {
-      my ($all, $hi, $lo, $x, $u, $U, $c) = @_;
-      return " " if $all eq "\\r\\n";
-      return u8(0x10000 + ((hex($hi) - 0xD800) << 10) + (hex($lo) - 0xDC00)) if defined $hi;
-      return cp(hex $x) if defined $x;
-      if (defined $u) { my $n = hex $u; return ($n >= 0xD800 && $n <= 0xDFFF) ? $all : cp($n); }
-      if (defined $U) { my $n = hex $U; return ($n > 0x10FFFF || ($n >= 0xD800 && $n <= 0xDFFF)) ? $all : cp($n); }
-      return exists $one{$c} ? $one{$c} : $all;
-    }
-    my $s = $ARGV[0]; my $tail = qr/(?:[ \t]+#.*)?[ \t\r]*\z/s;
-    if ($s =~ /\A"((?:[^"\\]|\\.)*)"$tail/s) {
-      ($s = $1) =~ s{(\\(?:r\\n|u([dD][89abAB][0-9a-fA-F]{2})\\u([dD][c-fC-F][0-9a-fA-F]{2})|x([0-9a-fA-F]{2})|u([0-9a-fA-F]{4})|U([0-9a-fA-F]{8})|(.)))}{esc($1, $2, $3, $4, $5, $6, $7)}gse;
-    } elsif ($s =~ /\A\x27((?:[^\x27]|\x27\x27)*)\x27$tail/s) {
-      ($s = $1) =~ s/\x27\x27/\x27/g;
-    } elsif ($s =~ /\A["\x27]/) {
-      $s =~ s/[ \t\r]+\z//; $s =~ s/\A"//; $s =~ s/"\z//;
-    } else {
-      $s =~ s/(?:\A|[ \t])#.*\z//s; $s =~ s/[ \t\r]+\z//;
-    }
-    print $s;
-  ' -- "$s"
+  fm_lib text "$s"
 }
 
-# lane_by_title <board> <title>: path of the lane with that title (scalar_text: its real title, whatever form it is written in).
-lane_by_title() {
-  local d
-  for d in "$1"/*/; do
-    d="${d%/}"
-    [ -f "$d/index.md" ] || continue
-    [ "$(fm_value "$d/index.md" kind)" = lane ] || continue
-    [ "$(scalar_text "$(fm_value "$d/index.md" title)")" = "$2" ] && { printf '%s' "$d"; return 0; }
-  done
-  return 1
-}
+# lane_by_title <board> <title>: path of the lane with that title (its title as the validator reads it, a line break or tab a space). A
+# refused lane is skipped and named unread (fm_lib). Exit 1 when none.
+lane_by_title() { fm_lib lane "$1" "$2"; }
 
 # WORKING_LANES: the titles of the lanes a card enters as a session starts building it, one per line (references/board-kinds.md:
 # pipeline Active, also a datapoint board's optional task lane; plan Working, claim-ticket.sh's). Exact title, as lane_by_title. Nothing
@@ -168,17 +319,9 @@ working_lane() { local t; while IFS= read -r t; do lane_by_title "$1" "$t" && re
 START_ERE='^(\*\*)?START'
 SHAPE_ERE='^(\*\*)?start( \(shaping\)|:[[:blank:]]*shaping)'
 
-# next_order <lane>: bottom of the lane (max order + 1024, or 1024 when empty).
-next_order() {
-  local f o max=""
-  for f in "$1"/*/index.md; do
-    [ -f "$f" ] || continue
-    o=$(fm_value "$f" order)
-    case "$o" in ''|*[!0-9.-]*) continue ;; esac
-    if [ -z "$max" ] || awk -v a="$o" -v b="$max" 'BEGIN{exit !(a>b)}'; then max="$o"; fi
-  done
-  if [ -z "$max" ]; then echo 1024; else awk -v m="$max" 'BEGIN{print m+1024}'; fi
-}
+# next_order <lane>: bottom of the lane (max order + 1024, or 1024 when empty): each card's `order` as the validator reads it, a number
+# only. A refused card is skipped and named unread (fm_lib): a scanned sibling never blocks the write (the frontmatter-reader card, call 2).
+next_order() { fm_lib next-order "$1"; }
 
 # owner_handle <board>: from the guide's "human answers to `@handle`" line; empty + exit 1 if none.
 owner_handle() {
@@ -241,29 +384,10 @@ relation_targets() {
   done
 }
 
-# fm_title <file>: a title as one line, for a listing or link text. The last `title:` (the app's reading; fm_last) value plus every following line that starts with a space or
-# tab (a folded continuation), up to the next key or the closing ---, joined by one space; scalar_text decodes it; every whitespace run is one
-# space, ends trimmed. Whitespace = Python's str.split set, as read-board.sh reads it, literal or decoded: tab, LF, VT, FF, CR, U+001C..U+001F,
-# space, U+0085, U+00A0, U+1680, U+2000..U+200A, U+2028, U+2029, U+202F, U+205F, U+3000. Matched as bytes, so every locale reads the same.
-# Linear in the title: awk (LC_ALL=C) folds space and tab runs (YAML blanks, so a ` #` comment still reads as one) and flags a title holding a
-# backslash or another whitespace byte; only a flagged title takes one perl pass after scalar_text. The line and key rule is FM_KEY_AWK's, a
-# leading mark read through. fm_value stays the one-line reader for lane lookup and the citation-prefix scans.
-fm_title() {
-  local t
-  t=$(LC_ALL=C awk "$BOM_AWK$FM_KEY_AWK"'
-    NR==1 && $0=="---" { fm=1; next }
-    fm && $0=="---" { exit }
-    got { if ($0 ~ /^[ \t]/) { sub(/^[ \t]+/, ""); v = v " " $0; next } got = 0 }
-    fm && fm_key($0) == "title" { v = substr($0, index($0, ":") + 1); sub(/^[ \t]+/, "", v); got = 1; seen = 1 }
-    END { if (!seen) exit
-      f = match(v, /[\\\013\014\015\034-\037]|\302[\205\240]|\341\232\200|\342\200[\200-\212\250\251\257]|\342\201\237|\343\200\200/) ? 1 : 0
-      gsub(/[ \t]+/, " ", v); print f v }
-  ' "$1")
-  case "$t" in
-    1*) scalar_text "${t#1}" | perl -0777 -ne 's/(?:[\t\n\x0b\f\r\x1c-\x1f ]|\xc2[\x85\xa0]|\xe1\x9a\x80|\xe2\x80[\x80-\x8a\xa8\xa9\xaf]|\xe2\x81\x9f|\xe3\x80\x80)+/ /g; s/\A //; s/ \z//; print' ;;
-    *) t=$(scalar_text "${t#0}"); t=${t# }; printf '%s' "${t% }" ;;
-  esac
-}
+# fm_title <file>: a title as one line, for a listing or link text: the validator's reading of `title`, every whitespace run one space
+# (Python's str.split set: tab, LF, VT, FF, CR, U+001C..U+001F, space, U+0085, U+00A0, U+1680, U+2000..U+200A, U+2028, U+2029, U+202F,
+# U+205F, U+3000), ends trimmed. No title: nothing. A refused file: nothing, named unread (fm_lib).
+fm_title() { fm_lib title "$1" || true; }
 
 # cite_of <index.md>: the card's `cite-as`, from its last line (the app's reading), quotes stripped; empty when it has none.
 cite_of() { fm_last "$1" cite-as | sed -E "s/[[:space:]]+\$//; s/^[\"']//; s/[\"']\$//"; }
@@ -275,48 +399,31 @@ card_ref() {
 }
 
 # next_cite <board> <prefix>: the next citation for a prefix (`Q`, `T`, `ADR`, `PDR`): the highest trailing number over every card, `.trash/`
-# flat and in trashed lanes included, plus one. Counts a card's last `cite-as: <prefix><n>` (any case, a trailing `# comment` ignored) and a legacy `<prefix><n>: ` title prefix. Call it as late as possible.
-next_cite() {
-  local f c t max=0 re_c="^$(printf '%s' "$2" | tr a-z A-Z)([0-9]+)\$" re_t="^$2([0-9]+): "
-  for f in "$1"/*/*/index.md "$1"/.trash/*/index.md "$1"/.trash/*/*/index.md; do
-    [ -f "$f" ] || continue
-    c=$(fm_last "$f" cite-as | sed -E "s/[[:space:]]+#.*\$//; s/[[:space:]]+\$//; s/^[\"']//; s/[\"']\$//" | tr a-z A-Z); t=$(scalar_text "$(fm_value "$f" title)")
-    if [[ "$c" =~ $re_c ]] && [ "$((10#${BASH_REMATCH[1]}))" -gt "$max" ]; then max=$((10#${BASH_REMATCH[1]})); fi   # 10#: a zero-padded number is decimal
-    if [[ "$t" =~ $re_t ]] && [ "$((10#${BASH_REMATCH[1]}))" -gt "$max" ]; then max=$((10#${BASH_REMATCH[1]})); fi
-  done
-  printf '%s%s' "$2" $((max + 1))
-}
+# flat and in trashed lanes included, plus one. Counts a card's `cite-as: <prefix><n>` (any case) and a legacy `<prefix><n>: ` title prefix,
+# as the validator reads them. Its answer is written as a name, so a refused card anywhere it scans refuses it: the card named
+# (`...; nothing written`) and exit 1 (the frontmatter-reader card, call 2). Call it as late as possible.
+next_cite() { fm_lib next-cite "$1" "$2"; }
 
 # stamp_cite <staged frontmatter> <board> <prefix>: a gated filing script renders `cite-as: CITEPENDING`; this scans (next_cite) and fills it in,
 # so the scan runs after everything slow and just before the card is written. Prints the citation.
-stamp_cite() {   # dies if the prefix gave no citation or the placeholder survived (no `cite-as: CITEPENDING` line to fill)
-  local c; [ -n "$3" ] && c=$(next_cite "$2" "$3") || { echo "stamp_cite: no citation for prefix '$3'" >&2; return 1; }
+stamp_cite() {   # dies if the prefix gave no citation (next_cite names a refused card itself) or the placeholder survived
+  local c; [ -n "$3" ] || { echo "stamp_cite: no citation for prefix ''" >&2; return 1; }
+  c=$(next_cite "$2" "$3") || return 1
   perl -pi -e "s/^cite-as: CITEPENDING\$/cite-as: $c/" "$1"
   if grep -qx 'cite-as: CITEPENDING' "$1" || ! grep -qxF "cite-as: $c" "$1"; then echo "stamp_cite: $c not stamped into $1" >&2; return 1; fi
   printf '%s' "$c"
 }
 
-# yaml_scalar <v>: the one quoting rule for a stamp value; yaml_quote <v>: always double-quoted, \ and " escaped.
-# merge/scripts/lanework-merge.py signer() and heal/scripts/heal-descriptors.py scalar() apply the same rule.
-yaml_quote() {
-  local v=$1 bs='\' dq='"'
-  v=${v//"$bs"/"$bs$bs"}; v=${v//"$dq"/"$bs$dq"}; printf '"%s"' "$v"
-}
-# Bare only when the value reads back as the same string: [A-Za-z0-9._-]+ with at least one letter, not null/true/false/yes/no/on/off (any case)
-# and not number-shaped (sign, digits, `1e3`, `0x1F`, `0o17`, `.inf`, `.nan`). Anything else is quoted. Plain ids (`claude`, `claude-fable-5-2`) stay bare.
-YAML_NUM='^[-+]?(0[xob][0-9a-f_]+|[0-9._]+(e[-+]?[0-9]+)?|\.?(inf|nan))$'
-yaml_scalar() {
-  local v=$1 l
-  if [[ $v =~ ^[A-Za-z0-9._-]+$ ]] && [[ $v =~ [A-Za-z] ]]; then
-    l=$(printf '%s' "$v" | tr 'A-Z' 'a-z')
-    case $l in null|true|false|yes|no|on|off) yaml_quote "$v"; return ;; esac
-    if [[ $l =~ $YAML_NUM ]]; then yaml_quote "$v"; else printf '%s' "$v"; fi
-  else yaml_quote "$v"; fi
-}
+# yaml_scalar <v>: a stamp value, bare where it reads back as itself, else quoted; yaml_quote <v>: always double-quoted. Both are
+# frontmatter.py's quote, the one quoting function (its bare rule: letters, digits and `._-` with a letter, not null/true/false/yes/no/on/off
+# in any case, not number-shaped; or a timestamp). merge/scripts/lanework-merge.py signer() and heal/scripts/heal-descriptors.py scalar()
+# copy that bare rule. A value that is not UTF-8 prints nothing and returns 1 (stamp_args_ok refuses one first).
+yaml_quote() { python3 -I -B "$LIB_DIR/frontmatter.py" quote "$1"; }
+yaml_scalar() { python3 -I -B "$LIB_DIR/frontmatter.py" quote --plain "$1"; }
 
 # by_of <name> <model> [session]: the stamp's `by` mapping. The one writer: name and model through yaml_scalar, session always yaml_quote'd.
 by_of() {
-  local n m; n=$(yaml_scalar "$1"); m=$(yaml_scalar "$2")
+  local nm n m; nm=$(python3 -I -B "$LIB_DIR/frontmatter.py" quote --plain "$1" "$2") || return 1; n=${nm%%$'\n'*}; m=${nm#*$'\n'}
   if [ -n "${3:-}" ]; then printf '{name: %s, kind: agent, model: %s, session: %s}' "$n" "$m" "$(yaml_quote "$3")"
   else printf '{name: %s, kind: agent, model: %s}' "$n" "$m"; fi
 }
@@ -335,12 +442,13 @@ deprecated_new() {
 }
 
 # stamp_args_ok <name> <model> [session]: call right after require_model. The exit-2 causes every stamping script shares, listed here only,
-# each "nothing written": an empty --name or --model; a control character (newline, tab, a C1 control) in any value, which no quoting carries;
+# each "nothing written": a value that is not UTF-8 (input_free's line); an empty --name or --model; a control character (newline, tab, a C1 control) in any value, which no quoting carries;
 # a name with leading or trailing whitespace (refused, never trimmed: a stamp is written as given); a name the guide reserves
 # (RESERVED_NAMES, any case; heal-board.py and heal/scripts/heal-descriptors.py hold the same set).
 RESERVED_NAMES='anyone board healer shortcuts tracker'
 stamp_args_ok() {
   local w v i=0 LC_ALL=C   # bytes: a C1 control (U+0080-U+009F, UTF-8 C2 80-9F) is caught like the ASCII ones
+  input_free --name "$1" --model "$2" ${3:+--session "$3"} || exit 2   # the input gate: a value that is not UTF-8
   for w in name model session; do
     i=$((i + 1)); [ $i -le $# ] || break; v=${!i}
     if [ -z "$v" ] && [ "$w" != session ]; then printf '%s: empty --%s; nothing written\n' "$(basename "$0")" "$w" >&2; exit 2; fi
@@ -392,261 +500,65 @@ render() {
 # frontmatter_of <file>: the frontmatter block, both --- lines included.
 frontmatter_of() { LC_ALL=C awk "$BOM_AWK"'NR==1 && $0=="---" {print; fm=1; next} fm {print} fm && $0=="---" {exit}' "$1"; }
 
-# COMMENT_RULE_PY: the one comment rule, as Python source. compact_fm, union_labels and union_lane_defaults load heal-board.py as `hb`, then exec it
-# (LW_COMMENT_RULE) beside it; nothing else defines `uncomment`. heal-board.py joins a value's lines before it parses them and its flow parser has
-# no comments, so a comment left inside a value became a key or a label (`{glyph: star, # why` then `tint: x}` a key `# why tint`). Where a comment opens
-# (what the app reads): at the line start, after a blank or tab, straight after `{`, `[` or `,` inside a flow value, and straight after a closing quote,
-# a counted `]` or `}`, or the `:` of a quoted key. `a#c` in a plain value and `key:#c` are no comment, nor is anything inside quotes or under a `|` or `>`
-# (those lines are text). uncomment(lines) -> (code, notes, cut, open_quote): the lines with their comments out; each comment as (line number, blanks
-# before it, text); cut = a comment falls inside a value and the next content follows with no separator (the app refuses it): in a flow value the text
-# before the comment does not end in `{ [ , :` and the next content does not start with `, ] }`; in a block value an unquoted scalar whose next content
-# line is indented deeper than the key or dash holding it; open_quote = a quote still open at the end. read_value(path, key) -> the first `key` read with
-# its comments out, as Doc.get reads it, hb.ParseError when a comment cuts it short. hide_commented(doc): the compaction guard.
-IFS= read -r -d '' COMMENT_RULE_PY <<'COMMENT_RULE_EOF' || true
-import re
-def uncomment(lines):
-    """-> (code, notes, cut, open_quote). code: the lines with their comments out. notes: each comment as (line number, blanks before it, text).
-    cut: a comment falls inside a value and the next content follows with no separator. open_quote: a quote still open at the end."""
-    code, notes, marks, text, fresh = [], [], [], [], []
-    q, depth, start, hashok, qc, last, bs, cont = None, 0, True, False, False, "", None, None
-    def holder(k):   # the column of the key or dash that holds line k's value, and whether that value is a plain scalar
-        ln = code[k]; col = len(ln) - len(ln.lstrip(" ")); body = ln.strip(); dash = None
-        while body[:1] == "-" and body[1:2] in ("", " "):
-            rest = body[1:]; dash, col = col, col + 1 + len(rest) - len(rest.lstrip(" ")); body = rest.strip()
-        try:
-            kv = hb.split_key(body) if body else None
-        except hb.ParseError:
-            return None, False
-        if kv:
-            v = kv[1].strip(); return col, bool(v) and v[0] not in "\"'[{|>"
-        if dash is None:   # a bare scalar: the lines at its own indent and deeper go on with it
-            return (col - 1, bool(body) and body[0] not in "\"'[{|>") if col else (None, False)
-        return dash, bool(body) and body[0] not in "\"'[{|>"
-    for n, line in enumerate(lines):
-        if bs is not None:
-            if not line.strip() or len(line) - len(line.lstrip(" ")) > bs:   # the lines under a | or > are text
-                code.append(line); text.append(True); fresh.append(False); continue
-            bs = None
-        text.append(False); fresh.append(not q and not depth)
-        again = False   # a line under a plain scalar, deeper than its key or dash, goes on with that scalar: nothing opens in it
-        if not q and not depth:
-            start = True   # a quote opens only where a scalar starts
-            again = cont is not None and bool(line.strip()) and line.lstrip()[:1] != "#" and len(line) - len(line.lstrip(" ")) > cont
-            if again:
-                start = False
-        hashok, qc, i, cut, nbs = False, False, 0, None, None
-        while i < len(line):
-            c, after = line[i], line[i + 1:i + 2]
-            nh, nq = False, False
-            if q:
-                if q == '"' and c == "\\":
-                    i += 1
-                elif c == q and q == "'" and after == "'":
-                    i += 1
-                elif c == q:
-                    q, nh, nq = None, True, True   # a comment may follow the closing quote at once
-            elif c == "#" and (i == 0 or line[i - 1] in " \t" or hashok):
-                cut = i; break
-            elif c in "\"'" and start:
-                q, start = c, False
-            elif c in "[{" and (start or depth):
-                depth, start, nh = depth + 1, True, True
-            elif c in "]}" and depth:
-                depth, start, nh = depth - 1, False, True
-            elif c == "," and depth:
-                start, nh = True, True
-            elif c == ":" and (depth or after in ("", " ", "\t", "\r")):
-                start, nh = True, bool(depth and qc)   # in a flow, the colon of a quoted key takes a comment at once
-            elif c in "|>" and start and not depth and re.match(r"[|>][-+0-9]*(?:[ \t]*#.*|[ \t]*)\r?$", line[i:]):
-                nbs, start = parent_col(line, i), False
-            elif c not in " \t\r" and not (c == "-" and start and after in ("", " ")):
-                start = False
-            if c not in " \t\r":
-                last = c
-            hashok, qc = nh, nq
-            i += 1
-        if cut is not None:
-            before = line[:cut].rstrip(" \t")
-            notes.append((n, line[len(before):cut], line[cut:].rstrip()))
-            marks.append((n, depth > 0, last))
-            line = before
-        code.append(line)
-        bs = nbs
-        if line.strip() and not q and not depth and not again and fresh[-1]:
-            col, plain = holder(n)
-            cont = col if plain else None
-        elif q or depth:
-            cont = None
-    def content(m):
-        return next((k for k in range(m, len(code)) if not text[k] and code[k].strip()), None)
-    cut_short = False
-    for n, in_flow, prev in marks:
-        m = content(n + 1)
-        if m is None:
-            continue
-        nxt = code[m].lstrip()[0]
-        if in_flow:
-            cut_short = cut_short or (prev not in "{[,:" and nxt not in ",]}")
-        else:
-            k = n if code[n].strip() else max((j for j in range(n) if not text[j] and code[j].strip()), default=None)
-            if k is not None and fresh[k]:
-                col, plain = holder(k)
-                cut_short = cut_short or (plain and len(code[m]) - len(code[m].lstrip(" ")) > col)
-    return code, notes, cut_short, q is not None
-def parent_col(line, i):   # the column of the key, or of the last dash, that holds a block scalar opening at line[i]
-    m = re.match(r"( *)((?:- +)*)(.*)", line[:i])
-    ind, dashes, rest = len(m.group(1)), m.group(2), m.group(3)
-    if rest.strip():
-        return ind + len(dashes)
-    return ind + len(dashes) - len(re.findall(r"- +", dashes)[-1]) if dashes else ind
-
-
-def read_value(path, key):
-    ls = hb.Doc(path).raw_lines(key)
-    if ls is None:
-        return None
-    code, _, cut, _ = uncomment(ls)
-    if cut:
-        raise hb.ParseError("%s: a comment cuts a value short" % key)
-    return hb.block([l for l in code if l.strip()], 0, 0)[0][key]
-
-
-def hide_commented(doc):   # a key with a comment inside its value is left as written, every span of a key written twice: its name is set aside
-    hidden = set()
-    for key, ls in doc.spans:
-        if key is None:
-            continue
-        try:
-            _, notes, _, open_quote = uncomment(ls)
-        except hb.ParseError:
-            hidden.add(key); continue   # any doubt leaves the key
-        carried = bool(notes) and all(n == 0 for n, _, _ in notes) and bool(hb.key_comment(ls))   # the key line's own comment: Doc.set carries it
-        if open_quote or (notes and not carried):
-            hidden.add(key)
-    for span in doc.spans:
-        if span[0] in hidden:
-            span[0] = None
-COMMENT_RULE_EOF
-
-# HIDDEN_KEYS_PY: the compaction guard for a key the reader did not read in full. compact_fm execs it beside COMMENT_RULE_PY; `hb` is heal-board.py's
-# copy. heal_layout rewrites a collection from what the reader got out of it, so a key the reader took short or took wrongly lost text and the write
-# still landed. Five tests over the key's own lines (blank and comment lines out, as heal_layout reads them), run on the functions of that copy
-# (block, scalar, Flow.mapping, Flow.value, Flow.sequence), patched for the one read and restored before heal_layout reads anything:
-#   1 a read stops before its last line (the key's own, or a `- ` entry's: a call that starts at line 0 of its lines)
-#   2 the lines yield a second key (a tab-indented line, a `- ` line at column 0 holding a `: `)
-#   3 one mapping holds a key twice, block or flow
-#   4 an unquoted value inside the collection holds `:` before a blank or ends in `:`, or starts with `%`, `@` or a backtick
-#   5 a flow list holds an item written `a: b` (the one shape 4 leaves to this test)
-# A key is judged only where heal_layout would rewrite it: a non-empty list or mapping, no comment line inside it (hide_commented has those), no block
-# scalar, anchor, alias or tag (heal_layout leaves those). A top-level one-line value is never tested. A read that raises hb.ParseError is left to heal_layout, which skips
-# it; any other error hides the key, as 0. hide_unread(doc) -> {key: [tests]}: the guard's answer for a caller that wants it, no output of its own.
-# Every span of a hidden key is set aside: its name is blanked, as hide_commented does.
-IFS= read -r -d '' HIDDEN_KEYS_PY <<'HIDDEN_KEYS_EOF' || true
-import re
-PAIR_MARK = re.compile(r":(?:\s|$)")
-def judge_key(key, content):
-    """-> the tests (1 to 5) the read of this key fails, sorted, or None when the read raises hb.ParseError."""
-    fired, plains, pairs, flow_keys = set(), [], set(), []
-    o_block, o_scalar, o_mapping, o_value, o_sequence = hb.block, hb.scalar, hb.Flow.mapping, hb.Flow.value, hb.Flow.sequence
-    def w_scalar(t):
-        v = o_scalar(t)
-        if isinstance(v, hb.Plain):
-            plains.append(v)
-        return v
-    def w_block(ls, i, ind):
-        v, j = o_block(ls, i, ind)
-        if i == 0 and j < len(ls):   # the top call, or a `- ` entry's mapping (whose end the reader drops)
-            fired.add(1)
-        if isinstance(v, dict):
-            ks = [kv[0] for kv in (hb.split_key(l[ind:]) for l in ls[i:j] if hb.indent(l) == ind and not (l[ind:].startswith("- ") or l[ind:] == "-")) if kv]
-            if len(ks) != len(set(ks)):
-                fired.add(3)
-        return v, j
-    def w_mapping(self):
-        flow_keys.append([])
-        try:
-            return o_mapping(self)
-        finally:
-            ks = flow_keys.pop()
-            if len(ks) != len(set(ks)):
-                fired.add(3)
-    def w_value(self, in_map_key=False):
-        v = o_value(self, in_map_key)
-        if in_map_key and flow_keys:
-            flow_keys[-1].append(str(v))
-        return v
-    def w_sequence(self):
-        out = o_sequence(self)
-        for x in out:
-            if isinstance(x, hb.Plain) and PAIR_MARK.search(x):
-                fired.add(5); pairs.add(id(x))
-        return out
-    hb.block, hb.scalar, hb.Flow.mapping, hb.Flow.value, hb.Flow.sequence = w_block, w_scalar, w_mapping, w_value, w_sequence
-    try:
-        try:
-            got, _ = hb.block(content, 0, 0)
-        except hb.ParseError:
-            return None
-    finally:
-        hb.block, hb.scalar, hb.Flow.mapping, hb.Flow.value, hb.Flow.sequence = o_block, o_scalar, o_mapping, o_value, o_sequence
-    val = got.get(key) if isinstance(got, dict) else None
-    if not isinstance(val, (dict, list)) or not val:
-        return []   # heal_layout rewrites a non-empty collection only
-    if len(got) > 1:
-        fired.add(2)
-    if any(id(p) not in pairs and (PAIR_MARK.search(p) or p[:1] in ("%", "@", "`")) for p in plains):
-        fired.add(4)
-    return sorted(fired)
-
-def hide_unread(doc):
-    hidden = {}
-    for key, ls in doc.spans:
-        if key is None:
-            continue
-        try:
-            content = [l for l in ls if l.strip() and not l.lstrip().startswith("#")]
-            if any(l.lstrip().startswith("#") for l in ls[1:]) or any(hb.UNREAD.search(hb.QUOTED.sub("", l)) for l in content):
-                continue   # a comment inside it, a block scalar, an anchor, an alias or a tag: left already
-            tests = judge_key(key, content)
-        except Exception:
-            tests = [0]   # any doubt leaves the key
-        if tests:
-            hidden[key] = sorted(set(hidden.get(key, [])) | set(tests))
-    for span in doc.spans:
-        if span[0] in hidden:
-            span[0] = None
-    return hidden
-HIDDEN_KEYS_EOF
+# FM_HB_PY: the head of the Python of compact_fm, union_labels and union_lane_defaults: frontmatter.py as `fm` and heal-board.py as `hb`, both
+# loaded by path (LW_FM, LW_HB), and hb.emit_str replaced by fm.quote, so every string the heal's emitter writes goes through the one quoting
+# function. refused_line(path, refusal): the writers' refusal line. The file each writes is gated first and written by fm.splice and
+# fm.replace_file: every other line byte for byte, the result back through the gate before the rename.
+IFS= read -r -d '' FM_HB_PY <<'FM_HB_EOF' || true
+import importlib.util, json, os, sys
+def _load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod); return mod
+fm, hb = _load("frontmatter", os.environ["LW_FM"]), _load("heal_board", os.environ["LW_HB"])
+hb.emit_str = fm.quote
+def refused_line(path, refusal):
+    return "%s: %s; nothing written" % (os.environ.get("LW_SCRIPT", "lib.sh"), fm.refusal_line(path, refusal))
+FM_HB_EOF
+# fm_hb_py <python program> <arg>...: FM_HB_PY, then the program
+fm_hb_py() { local p=$1; shift; LW_FM="$LIB_DIR/frontmatter.py" LW_HB="$LIB_DIR/heal-board.py" LW_SCRIPT="$(basename "$0")" python3 -I -B -c "$FM_HB_PY$p" "$@"; }   # -B: no __pycache__ in the skill tree
 
 # compact_fm <file>: rewrite a staged file's frontmatter collections in the writer's compact form (guide § Frontmatter):
 # one flow line while it fits 120 characters, else a block whose entries stay on one line where theirs fit.
-# heal-board.py's compact-collection pass, so a script's write is never a heal's next repair. Lines already compact stay.
-# A key with a comment inside its value (COMMENT_RULE_PY) is left as written, whatever its layout; the one exception is a comment on the key's own
-# line that Doc.set carries. A quote left open counts as a comment: any doubt leaves the key.
-# A key the reader did not read in full (HIDDEN_KEYS_PY: a line it dropped, a second key, a key twice in one mapping, a value it took for text)
-# is left as written too, its lines byte for byte: no refusal, no message, the file still fails the board validator, which is the signal.
+# heal-board.py's compact-collection pass (H17), so a script's write is never a heal's next repair. Lines already compact stay.
+# A file outside the written form is refused (refused_line on stderr, exit 1, nothing written); the writing scripts refuse the card before
+# they stage it (fm_free), so this is the last guard. A key whose new lines the validator would read differently from its old ones (a value
+# the heal's reader takes otherwise) is left as written; every other line is kept byte for byte (fm.splice).
 compact_fm() {
-  LW_COMMENT_RULE="$COMMENT_RULE_PY" LW_HIDDEN_KEYS="$HIDDEN_KEYS_PY" python3 -B - "$LIB_DIR/heal-board.py" "$1" <<'EOF'   # -B: no __pycache__ in the skill tree
-import importlib.util, os, sys
-spec = importlib.util.spec_from_file_location("heal_board", sys.argv[1]); hb = importlib.util.module_from_spec(spec); spec.loader.exec_module(hb)
-exec(os.environ["LW_COMMENT_RULE"])
-exec(os.environ["LW_HIDDEN_KEYS"])
-path = sys.argv[2]; doc = hb.Doc(path)
-hide_commented(doc)
-hide_unread(doc)
-if hb.Heal(".", {}).heal_layout(doc):
-    with open(path, "w", encoding="utf-8", newline="") as f:
-        f.write(doc.text())
-EOF
+  fm_hb_py '
+path = sys.argv[1]
+with open(path, "rb") as handle:
+    data = handle.read()
+refusal, _ = fm.gate(data)
+if refusal:
+    sys.exit(refused_line(path, refusal))
+doc = hb.Doc(path)
+was = {key: list(lines) for key, lines in doc.spans if key is not None}
+if not hb.Heal(".", {}).heal_layout(doc):
+    sys.exit(0)
+same = lambda a, b: json.dumps(a, ensure_ascii=True) == json.dumps(b, ensure_ascii=True)
+before = fm.parse_document(data.decode("utf-8"))
+edits = {}
+for key, lines in doc.spans:
+    if key is None or lines == was.get(key):
+        continue
+    try:
+        after = fm.parse_document(fm.splice(data, {key: lines}).decode("utf-8"))
+    except (fm.Refused, fm.FrontmatterFailure):
+        continue
+    if same(after.get(key), before.get(key)):
+        edits[key] = lines
+if edits:
+    fm.replace_file(path, fm.splice(data, edits))
+' "$1"
 }
 
 # union_labels [--strict] [--json] [--card <path>] <staged-fm> <board> <entry>...: the one label model. Rewrites the staged file's `labels` as the app's setLabelEntries
 # does: each readable entry of the card re-stamped from the board's current config.labels (heal-board.py flattened), then each <entry> it lacks, stamped
 # the same way, entries of one kind and text (case-insensitive) folded to the first; an entry the reader cannot read (no `kind`, a bare string) keeps its
 # value and its place among such entries, at the tail (guide § Frontmatter, labels: re-stamp the whole list on a labels write). Not byte for byte: keys in
-# order, a block entry folded to one line, strings quoted, a number in its plain form (007 -> 7). Comments are kept: the `labels:` line's stays there;
-# every other one of the list (a comment line, one trailing a line) goes directly under `labels:` in file order, and the list is then a block whatever
-# its length. An extra value of a `single` kind already on the card
+# order, a block entry folded to one line, strings through frontmatter.py's quote, a number in its plain form (007 -> 7). The staged file and the
+# board's index.md are gated first: one outside the written form is its refusal line (`union_labels: <path>:<line>: <rule>: <the written form>;
+# nothing written`) and exit 1. Only the `labels` lines change (frontmatter.py splice), and the result is gated again before it replaces the
+# staged file. An extra value of a `single` kind already on the card
 # stays (trimming it is the heal's H14). An entry is `Text` (a free label) or
 # `Text:kind` (the part after the last colon names the kind; `Text:text` for a free label whose text holds a colon); with --json each is one JSON value:
 # a string (a free label as is) or a label map. An entry is dropped when the card has the same text and kind (case-insensitive), or its own value of a
@@ -659,22 +571,24 @@ EOF
 # --card <path> (label-card.sh): the name the messages give the card, in place of the staged file. With it, a card that cannot be read (the
 # document, or its `labels`) or the staged file that cannot be written is one stderr line, `<path>: unreadable card: <reason>` or
 # `<path>: cannot write the card: <reason>`, and exit 1. Without it those failures are Python's traceback (the filing scripts).
-union_labels() {
-  local flags="" card=""
-  while [ $# -gt 0 ]; do case "$1" in --strict) flags="${flags}s"; shift ;; --json) flags="${flags}j"; shift ;; --card) card="$2"; shift 2 ;; *) break ;; esac; done
-  LW_COMMENT_RULE="$COMMENT_RULE_PY" python3 -B - "$LIB_DIR/heal-board.py" "$flags" "$card" "$@" <<'EOF'   # -B: no __pycache__ in the skill tree
-import importlib.util, json, os, sys
-spec = importlib.util.spec_from_file_location("heal_board", sys.argv[1]); hb = importlib.util.module_from_spec(spec); spec.loader.exec_module(hb)
-exec(os.environ["LW_COMMENT_RULE"])
-flags, card, staged, board, args = sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6:]
+IFS= read -r -d '' UNION_LABELS_PY <<'UNION_LABELS_EOF' || true
+flags, card, staged, board, args = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5:]
 strict, asjson = "s" in flags, "j" in flags
 def die(msg):
     print("union_labels: " + msg, file=sys.stderr); sys.exit(1)
-card_errors = (OSError, hb.ParseError, ValueError) if card else ()   # ValueError: bad UTF-8, a short \u escape, a lone surrogate
+card_errors = (OSError, hb.ParseError, ValueError) if card else ()
 def card_die(what, e):   # an OSError's own text names the staged copy: its reason alone
     die("%s: %s: %s" % (card, what, getattr(e, "strerror", None) or e))
+def gated(path, name):   # the file's bytes; a file outside the written form: its refusal line, exit 1, nothing written
+    with open(path, "rb") as handle:
+        data = handle.read()
+    refusal, _ = fm.gate(data)
+    if refusal:
+        die(fm.refusal_line(name, refusal) + "; nothing written")
+    return data
 try:
-    cfg = read_value(os.path.join(board, "index.md"), "config")
+    bpath = os.path.join(board, "index.md"); gated(bpath, bpath)
+    cfg = hb.Doc(bpath).get("config")
 except (OSError, hb.ParseError, UnicodeDecodeError) as e:
     die("%s: unreadable board: %s" % (board, e))
 if isinstance(cfg, dict) and cfg.get("labels") is not None and not isinstance(cfg["labels"], list):
@@ -694,15 +608,13 @@ for a in args:
         die("%s: undefined kind %r on this board" % (a, kind.strip()))
     raw.append({"text": text.strip(), "kind": {"type": defs[t]["type"] if t in defs else "text"}})
 try:
+    data = gated(staged, card or staged)
     doc = hb.Doc(staged)
 except card_errors as e:
     card_die("unreadable card", e)
 span = doc.raw_lines("labels") or []
 try:
-    code, notes, cut, _ = uncomment(span)
-    if cut:
-        raise hb.ParseError("a comment cuts a value short in labels")
-    own = hb.block([l for l in code if l.strip()], 0, 0)[0]["labels"] if span else []
+    own = hb.block([l for l in span if l.strip()], 0, 0)[0]["labels"] if span else []
 except card_errors as e:
     card_die("unreadable card", e)
 if own is None:
@@ -761,35 +673,44 @@ for f in [hb.flattened(item, defs) for item in own if hb.entry_of(item)] + added
     if key(f) not in keys:
         keys.add(key(f)); out.append(f)
 out += [item for item in own if not hb.entry_of(item)]
-new = hb.emit_key("labels", out)
-inner = ["  " + text for n, _, text in notes if n > 0]
-if inner:   # entries are re-stamped, folded and reordered: the top of the list is the one stable place for a comment
-    new = ["labels:"] + inner + [l for x in out for l in hb.emit_item(x, 2)]
-if notes and notes[0][0] == 0 and not hb.key_comment(span):   # else Doc.set carries the key line's comment itself
-    new[0] += (notes[0][1] or " ") + notes[0][2]   # a comment straight after `,` or `]` had no blank: it needs one to stay a comment
-doc.set("labels", new)
 try:
-    with open(staged, "w", encoding="utf-8", newline="") as fh:
-        fh.write(doc.text())
+    fm.replace_file(staged, fm.splice(data, {"labels": hb.emit_key("labels", out)}))
+except fm.Refused as r:
+    die(fm.refusal_line(card or staged, (r.rule, r.line)) + "; nothing written")
 except card_errors as e:
     card_die("cannot write the card", e)
-EOF
+UNION_LABELS_EOF
+union_labels() {
+  local flags="" card=""
+  while [ $# -gt 0 ]; do case "$1" in --strict) flags="${flags}s"; shift ;; --json) flags="${flags}j"; shift ;; --card) card="$2"; shift 2 ;; *) break ;; esac; done
+  fm_hb_py "$UNION_LABELS_PY" "$flags" "$card" "$@"
 }
 
 # union_lane_defaults <lane> <board> <staged-fm>: a card born by file into <lane> starts with the lane's card-defaults.labels (guide § Frontmatter, lanes).
 # Reads the lane's labels and hands them to union_labels (the merge: own entries first, kinded ones stamped, `single` kinds resolved). No card-defaults or
 # no labels in it: the file is left untouched. A card-defaults that is not a mapping, or labels that are neither a list nor one name: message on stderr,
-# exit 1, nothing written, by this card's ruling (the app would ignore the value and still make the card). A bare number or boolean is the label's text as
-# typed. Unreadable single items are skipped. Run it after `render`, before compact_fm; never on a move.
+# exit 1, nothing written, by this card's ruling (the app would ignore the value and still make the card). A lane index.md outside the written form:
+# its refusal line and exit 1. A bare number or boolean is the label's text as typed. Unreadable single items are skipped. Run it after `render`,
+# before compact_fm; never on a move.
 union_lane_defaults() {
   local out line items=()
-  out=$(LW_COMMENT_RULE="$COMMENT_RULE_PY" python3 -B - "$LIB_DIR/heal-board.py" "$1" <<'EOF'   # -B: no __pycache__ in the skill tree
-import importlib.util, json, os, sys
-spec = importlib.util.spec_from_file_location("heal_board", sys.argv[1]); hb = importlib.util.module_from_spec(spec); spec.loader.exec_module(hb)
-exec(os.environ["LW_COMMENT_RULE"])
-lane = sys.argv[2]
+  out=$(fm_hb_py "$UNION_LANE_DEFAULTS_PY" "$1") || return 1
+  [ -n "$out" ] || return 0
+  while IFS= read -r line; do items+=("$line"); done <<<"$out"
+  union_labels --json "$3" "$2" "${items[@]}"
+}
+IFS= read -r -d '' UNION_LANE_DEFAULTS_PY <<'UNION_LANE_DEFAULTS_EOF' || true
+lane = sys.argv[1]
 def die(msg):
     print("union_lane_defaults: " + msg, file=sys.stderr); sys.exit(1)
+lpath = os.path.join(lane, "index.md")
+try:
+    with open(lpath, "rb") as handle:
+        refusal, _ = fm.gate(handle.read())
+except OSError as e:
+    die("%s: unreadable lane: %s" % (lane, e))
+if refusal:
+    die(fm.refusal_line(lpath, refusal) + "; nothing written")
 def read_lane(typed):
     # Depends on heal-board.py's `scalar` (it coerces a bare 1.10 to 1.1 and true to True, losing the text) and `Plain`: the lane is read twice,
     # once as the parser gives it, once with `scalar` keeping a bare number or boolean as its text, and only label NAME positions take the second.
@@ -797,7 +718,7 @@ def read_lane(typed):
     if typed:
         hb.scalar = lambda t: hb.Plain(t.strip()) if isinstance(orig(t), (bool, int, float)) else orig(t)
     try:
-        return read_value(os.path.join(lane, "index.md"), "card-defaults")   # comments out; a value one cuts short is hb.ParseError
+        return hb.Doc(lpath).get("card-defaults")
     finally:
         hb.scalar = orig
 def named(n, t):   # the entry as parsed, with its text and kind.type/kind.text taken from the typed read
@@ -831,12 +752,7 @@ if not isinstance(raw, list):
     die("%s: card-defaults.labels is neither a list nor one name" % lane)
 for item in raw:
     print(json.dumps(item, default=str))
-EOF
-  ) || return 1
-  [ -n "$out" ] || return 0
-  while IFS= read -r line; do items+=("$line"); done <<<"$out"
-  union_labels --json "$3" "$2" "${items[@]}"
-}
+UNION_LANE_DEFAULTS_EOF
 
 # stamp_lines_ok <file> <key>...: the guard for the stamp lines a script wrote. Reads the front matter only (line 2 to the closing ---, trailing
 # blanks allowed), keeps each top-level line whose key is listed plus its indented continuation lines, and returns 1 if the kept lines hold `}}}`
@@ -870,26 +786,10 @@ comment_file() {
 # space and a byte-order mark ignored, one extra word and it is an ordinary comment.
 CONTEXT_CLICK_BODY='Context: Add the context this record leaves out'
 
-# comment_facts <comment index.md>: one tab-separated line `<kind> <ask key 1/0> <in-reply-to or -> <body is CONTEXT_CLICK_BODY 1/0>`.
-# kind = human (no `created.by`, or by_kind human), agent, or other. The `ask` key is read by its top-level line alone, as the lints read it.
-comment_facts() {
-  LW_CB="$CONTEXT_CLICK_BODY" LC_ALL=C awk "$BY_KIND_AWK$BOM_AWK"'
-    BEGIN { cb = ENVIRON["LW_CB"] }
-    { sub(/\r$/, "") }
-    NR == 1 { if ($0 == "---") fm = 1; next }
-    fm && $0 == "---" { fm = 0; body = 1; next }
-    fm && /^["\x27]?ask["\x27]?[ \t]*:/ { haskey = 1 }
-    fm && /^[A-Za-z-]+:/ { key = $0; sub(/:.*/, "", key); if (key == "created") cr = cr " " $0
-      if (key == "in-reply-to") { irt = $0; sub(/^[^:]*:[ \t]*["\x27]?/, "", irt); sub(/["\x27 \t]*$/, "", irt) } next }
-    fm && key == "created" && /^[ \t]/ { cr = cr " " $0; next }
-    body { b = b $0 "\n" }
-    END {
-      gsub(/\357\273\277/, "", b); sub(/^[ \t\n]+/, "", b); sub(/[ \t\n]+$/, "", b)
-      kind = "human"
-      if (cr ~ /(^|[ {,])by:/) { kind = by_kind(cr); if (kind != "agent" && kind != "human") kind = "other" }
-      printf "%s\t%d\t%s\t%d\n", kind, haskey + 0, (irt == "" ? "-" : irt), (b == cb)
-    }' "$1"
-}
+# comment_facts <comment index.md>: one tab-separated line `<kind> <ask key 1/0> <in-reply-to or -> <body is CONTEXT_CLICK_BODY 1/0>`, read as
+# the validator reads the comment (fm_lib). kind = human (no `created.by`, or its kind human), agent, or other. The `ask` key: a top-level
+# `ask`. A refused comment: nothing, named unread (an author is never read from a stamp the scripts refuse).
+comment_facts() { fm_lib facts "$1" "$CONTEXT_CLICK_BODY" || true; }
 
 # is_context_click <comment index.md>: exit 0 when the comment is an Add Context click: `created.by` human or absent, the body exactly
 # CONTEXT_CLICK_BODY, and `in-reply-to` a sibling comment by an agent that carries no `ask` key. Anything else (the same body in reply to
@@ -1124,7 +1024,8 @@ function by_work(   k) {   # the one verdict: this comment is a session s work
 # (a shell variable cannot hold NULs, and a name may hold a newline). Symlinked folders, lanes and cards included, are followed (find -L; a symlink loop is skipped by find without a message, exit 0), spelled as
 # the caller wrote <dir>. A card reachable under two spellings (a lane that is a symlink to a sibling lane) is listed once, under the first spelling
 # in sort order; checked only when the board holds a symlink. Anything it could not read (a folder find cannot enter, an index.md that fails [ -r ]) ->
-# "<script>: could not read <path>" on stderr and return 2; the readable paths are still written. The lints finish their findings, then exit 2 on that.
+# "<script>: could not read <path>" on stderr and return 2; the readable paths are still written. A file outside the written form (frontmatter.py)
+# is left out too, named `<script>: <path>:<line>: <rule>: <the written form>; unread`, and is return 2. The lints finish their findings, then exit 2 on that.
 board_index_files() {
   local err rc=0 l p pre=""
   local d=$1 o=$2; case "$d" in -*) d=./$d; pre=./ ;; esac   # find reads a leading - as an option; the prefix is stripped from every path printed
@@ -1160,6 +1061,7 @@ board_index_files() {
     fi
     mv "$tmp" "$o"; rm -f "$tmp.s" "$tmp.f"
   fi
+  [ ! -s "$o" ] || fm_lib index-gate "$o" || rc=2   # a file outside the written form: left out, named unread
   return "$rc"
 }
 
@@ -1219,7 +1121,7 @@ EOF2
 priority_of() { priorities_of "$1" | cut -f2-; }
 
 # The frontmatter gate, frontmatter.py beside this file: the written form, or one refusal `<path>:<line>: <rule>: <the written form>`.
-# No script calls these yet (the frontmatter-reader card, part 1). fm_gate <file>...: nothing and 0 when every file is in the written
+# fm_gate <file>...: nothing and 0 when every file is in the written
 # form, a refusal line per refused file and 1, 2 when a file cannot be read. fm_spans <file>: `<key>\t<first line>\t<last line>` per
 # top-level key. fm_json <file>: the frontmatter as JSON, read as the board validator reads it. A refused file: its line and 1.
 fm_gate() { python3 -I -B "$LIB_DIR/frontmatter.py" check "$@"; }

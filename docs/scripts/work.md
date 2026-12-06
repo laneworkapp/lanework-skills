@@ -130,9 +130,9 @@ file-card.sh <board> <lane-title> <title> \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The card was written and is valid. | The new card. |
-| `1` | Refused: not a board, a board whose guide is older than version 130 or missing (the guide floor), no such lane, the body starts with frontmatter, a malformed `card-defaults` (one a comment cuts short, as in `[a # why` then `b]`, included), a `config` a comment cuts short, a `--label` that is empty or names a kind the board does not define, a value a closed kind does not list, two values of one `single` kind, or a brace in `--model`, `--name` or `--session`, or the lane going away while the card was being built. | Nothing. |
+| `1` | Refused: not a board, a board whose guide is older than version 130 or missing (the guide floor), no such lane, the body starts with frontmatter, a malformed `card-defaults` (one a comment cuts short, as in `[a # why` then `b]`, included), a `config` a comment cuts short, a `--label` that is empty or names a kind the board does not define, a value a closed kind does not list, two values of one `single` kind, or a brace in `--model`, `--name` or `--session`, or the lane going away while the card was being built; a file it writes or decides from outside the written form (`frontmatter.py`; see Conventions), or a title, `--label` or body that is not UTF-8. | Nothing. |
 | `1` | The board's validator rejected the card after it was moved in. | The new card. |
-| `2` | Usage error: fewer than three arguments, no model, no `--body` or an unreadable one, an empty title, a bad flag, a flag with no value, or an empty or control-character value in `--model`, `--name` or `--session`. | Nothing. |
+| `2` | Usage error: fewer than three arguments, no model, no `--body` or an unreadable one, an empty title, a bad flag, a flag with no value, or an empty or control-character or non-UTF-8 value in `--model`, `--name` or `--session`. | Nothing. |
 
 - The validator is the board's own `.schema/bin/lanework-validate.py`; if the board has none, the card is not checked and a note is printed.
 - A validator message containing `DEPRECATED` also counts as failure.
@@ -172,11 +172,11 @@ label-card.sh <board> <card-index-or-dir> <label>... \
 |---|---|---|
 | `0` | The labels were added. | The updated card. |
 | `0` | Every label was already on the card, so nothing needed doing. | Nothing. |
-| `1` | Refused: not a board, a board whose guide is older than version 130 or missing (the guide floor), not a card of that board, a card inside an `attachments` or dot folder, a card that starts with a byte-order mark, a card with Windows line endings, a card that cannot be read (no frontmatter or an unclosed one, a byte that is not UTF-8, a line the script cannot parse, a value a comment cuts short, `labels` that is not a list) or cannot be written back (such as a lone surrogate escape like `\ud800`), where one line names the card and the reason, a label that is empty or names an undefined kind, a value a closed kind does not list, a different value of a `single` kind the card already holds, two values of one `single` kind in the same call, a label the card holds only in a spelling the app cannot read (the message names it and `lanework/scripts/heal-board.py`), a brace in `--model`, `--name` or `--session`, or the lease check failed. | Nothing. |
+| `1` | Refused: not a board, a board whose guide is older than version 130 or missing (the guide floor), not a card of that board, a card inside an `attachments` or dot folder, a card that starts with a byte-order mark, a card with Windows line endings, a card that cannot be read (no frontmatter or an unclosed one, a byte that is not UTF-8, a line the script cannot parse, a value a comment cuts short, `labels` that is not a list) or cannot be written back (such as a lone surrogate escape like `\ud800`), where one line names the card and the reason, a label that is empty or names an undefined kind, a value a closed kind does not list, a different value of a `single` kind the card already holds, two values of one `single` kind in the same call, a label the card holds only in a spelling the app cannot read (the message names it and `lanework/scripts/heal-board.py`), a brace in `--model`, `--name` or `--session`, or the lease check failed; a file it writes or decides from outside the written form (`frontmatter.py`; see Conventions), or a label that is not UTF-8. | Nothing. |
 | `1` | The card changed while the script was working, so it stopped before writing. Run it again. | Nothing. |
 | `1` | The test hold was not released within about 20 seconds (`hold expired`). Only possible with `LABEL_CARD_TEST_HOLD`. | Nothing. |
 | `1` | The board's validator rejected the card as it was before the change, or rejected the updated card. A deprecated key the card already had is only a note; one the change introduced is a failure. | Nothing. |
-| `2` | Usage error: fewer than two arguments, no model, no label, a bad flag, a flag with no value, or an empty or control-character value in `--model`, `--name` or `--session`. | Nothing. |
+| `2` | Usage error: fewer than two arguments, no model, no label, a bad flag, a flag with no value, or an empty or control-character or non-UTF-8 value in `--model`, `--name` or `--session`. | Nothing. |
 | `3` | This session's lease on the card was lost. | Only the Lease lost record, which `lease.sh` posts. The card is not changed. |
 
 - A label counts as already present when the card has the same text and kind, ignoring case.
@@ -253,7 +253,7 @@ lint-leases.sh <board dir>... \
 |---|---|---|
 | `0` | No findings. | Nothing. Read-only. |
 | `1` | Findings were printed. | Nothing. |
-| `2` | A bad argument or flag value, a missing path, a folder that is not a board, a board whose guide is older than version 130 or missing (the guide floor), no board given, or a file it could not read. Findings it did read still print, and `2` wins over `1`. | Nothing. |
+| `2` | A bad argument or flag value, a missing path, a folder that is not a board, a board whose guide is older than version 130 or missing (the guide floor), no board given, or a file it could not read or that is outside the written form (named `unread`, see Conventions). Findings it did read still print, and `2` wins over `1`. | Nothing. |
 
 - Paths in the output are spelled the way you gave the board, and a board given twice by different spellings is counted once.
 - Names are printed escaped, so each finding stays on one line: a backslash is shown as `\\`, a tab as `\t`, a line break as `\n` and a carriage return as `\r`.
@@ -287,7 +287,7 @@ lint-stamps.sh <board dir | index.md> \
 |---|---|---|
 | `0` | No future stamps and no byte-order marks. | Nothing. Read-only. |
 | `1` | At least one future stamp or byte-order mark was found. | Nothing. |
-| `2` | A missing path, a bad flag or `--slack` value, no argument, or a file it could not read. Findings it did read still print, and `2` wins over `1`. | Nothing. |
+| `2` | A missing path, a bad flag or `--slack` value, no argument, or a file it could not read or that is outside the written form (named `unread`, see Conventions). Findings it did read still print, and `2` wins over `1`. | Nothing. |
 
 - Only stamps ending in `Z` (UTC) are compared, quoted or not, in flow or block form; stamps with a time zone offset are skipped.
 - The fix for a future stamp is to restamp the file from the clock. The validator fails a file with a byte-order mark. The fix is to heal the board, or where the heal leaves the file, to save it as UTF-8 without the mark. Its stamps are still read through the mark.
@@ -317,7 +317,7 @@ lint-waiting-clears.sh <board dir> \
 |---|---|---|
 | `0` | Nothing was listed, or only QUOTED cards. | Nothing. Read-only. |
 | `1` | At least one NO-QUOTE. | Nothing. |
-| `2` | A missing path, a path that is not a folder, a board whose guide is older than version 130 or missing (the guide floor), a bad flag, a bad or repeated `--since`, no argument, or a file it could not read. Listed cards still print, and `2` wins over `1`. | Nothing. |
+| `2` | A missing path, a path that is not a folder, a board whose guide is older than version 130 or missing (the guide floor), a bad flag, a bad or repeated `--since`, no argument, or a file it could not read or that is outside the written form (named `unread`, see Conventions). Listed cards still print, and `2` wins over `1`. | Nothing. |
 
 - An ask that never received any reply also shows as NO-QUOTE.
 - A comment file it cannot read is reported on standard error and skipped, and the exit code becomes `2`.
@@ -360,9 +360,9 @@ move-card.sh <board> <card-uuid-or-prefix> <lane-title> \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The card was moved. | The moved card, and the comment if one was given. |
-| `1` | Refused: not a board, a board whose guide is older than version 130 or missing (the guide floor), no such lane, the card is already in that lane (reordering within a lane is not a move), the destination already holds a folder with the card's id, an unreadable `--comment`, a card that starts with a byte-order mark, a card with no frontmatter, a card the board's validator already rejects before the move, a brace in the restamped lines, the lease check failed for another reason, or the comment was refused. | Nothing. |
+| `1` | Refused: not a board, a board whose guide is older than version 130 or missing (the guide floor), no such lane, the card is already in that lane (reordering within a lane is not a move), the destination already holds a folder with the card's id, an unreadable `--comment`, a card that starts with a byte-order mark, a card with no frontmatter, a card the board's validator already rejects before the move, a brace in the restamped lines, the lease check failed for another reason, or the comment was refused; a file it writes or decides from outside the written form (`frontmatter.py`; see Conventions), or a `--comment` that is not UTF-8. | Nothing. |
 | `1` | The board's validator rejected the card after the move, or printed a deprecated-key warning that the move introduced. | The moved card, and the comment if one was given. |
-| `2` | Usage error: fewer than three arguments, no model, a bad flag, a flag with no value, more than one of `--top`, `--bottom` and `--order`, an `--order` that is not a number, a bad prefix, no card or several matching, or an empty or control-character value in `--model`, `--name` or `--session`. | Nothing. |
+| `2` | Usage error: fewer than three arguments, no model, a bad flag, a flag with no value, more than one of `--top`, `--bottom` and `--order`, an `--order` that is not a number, a bad prefix, no card or several matching, or an empty or control-character or non-UTF-8 value in `--model`, `--name` or `--session`. | Nothing. |
 | `3` | This session's lease on the card was lost, whether found by the check before the move or by `post-comment.sh` for `--comment`. | Only the Lease lost record. The card is not moved. |
 
 - The card's `waiting` key is never touched. A question stays marked as waiting until `post-ask.sh` replaces it or the owner or a hand edit clears it. Use `lint-waiting-clears.sh` to find asks whose mark went missing.
@@ -411,9 +411,9 @@ post-ask.sh <board> <card-uuid> \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The ask was posted and the card updated. | The new comment, and the card with `waiting` set. |
-| `1` | Refused: not a board, a board whose guide is older than version 130 or missing (the guide floor), a bad UUID, an unreadable body, a card that starts with a byte-order mark, a card with a carriage return anywhere in it (the body included), a card that is not valid UTF-8 (anywhere in it, the body included), a card with no frontmatter (its first line is not exactly `---`), a card whose closing line (the first later line that starts with `---`) is missing or not exactly `---`, the key refused (the reason codes are printed, such as one option or a label that is too long), a body that opens with a handle or holds an options block, a body or comment that fails `lint-ask.sh`, a newest comment more than 30 seconds ahead of the clock, or `post-comment.sh` refused. | Nothing. |
+| `1` | Refused: not a board, a board whose guide is older than version 130 or missing (the guide floor), a bad UUID, an unreadable body, a card that starts with a byte-order mark, a card with a carriage return anywhere in it (the body included), a card that is not valid UTF-8 (anywhere in it, the body included), a card with no frontmatter (its first line is not exactly `---`), a card whose closing line (the first later line that starts with `---`) is missing or not exactly `---`, the key refused (the reason codes are printed, such as one option or a label that is too long), a body that opens with a handle or holds an options block, a body or comment that fails `lint-ask.sh`, a newest comment more than 30 seconds ahead of the clock, or `post-comment.sh` refused; a file it writes or decides from outside the written form (`frontmatter.py`; see Conventions). | Nothing. |
 | `1` | The ask landed but the card could not be restamped. Set `waiting` by hand. | The new comment. The card is unchanged. |
-| `2` | Usage error: fewer than two arguments, no model, no body, no `--for`, a bad flag, a flag with no value, a bad handle, `anyone` beside a handle, an empty or control-character value in `--model`, `--name` or `--session`, or no card or several with that UUID. | Nothing. |
+| `2` | Usage error: fewer than two arguments, no model, no body, no `--for`, a bad flag, a flag with no value, a bad handle, `anyone` beside a handle, an empty or control-character or non-UTF-8 value in `--model`, `--name` or `--session`, or no card or several with that UUID. | Nothing. |
 | `3` | This session's lease was lost. | Only the Lease lost record. `waiting` is untouched. |
 
 - `--option` never takes more than the key allows: one option is refused, and so is a label longer than 24 characters or one that does not start with a letter.
@@ -460,10 +460,10 @@ post-comment.sh <board> <card-uuid> \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The comment was posted. | The new comment. |
-| `1` | Refused: not a board, a bad card or `--in-reply-to` UUID, an unreadable body or a body with frontmatter, another comment already has the same second, `--ask` that is not an ask block, a board whose guide is older than version 130 or missing (the guide floor), a body that fails `lint-ask.sh` (with `--ask`, the key and the prose), a body that reads like a question but has no `--ask`, a brace in the stamp values, or the lease check failed for another reason. | Nothing. |
+| `1` | Refused: not a board, a bad card or `--in-reply-to` UUID, an unreadable body or a body with frontmatter, another comment already has the same second, `--ask` that is not an ask block, a board whose guide is older than version 130 or missing (the guide floor), a body that fails `lint-ask.sh` (with `--ask`, the key and the prose), a body that reads like a question but has no `--ask`, a brace in the stamp values, or the lease check failed for another reason; a card it decides from outside the written form, with a session id or `--release` (`frontmatter.py`; see Conventions), or a body that is not UTF-8. | Nothing. |
 | `1` | `--release` on a card that starts with a byte-order mark, refused before anything is written. | Nothing. |
 | `1` | The comment landed but the release failed. Release the lease by hand. | The new comment. The lease is still held. |
-| `2` | Usage error: fewer than two arguments, no model, no body, a bad flag, a flag with no value, a bad `--ahead` (not whole seconds, or over 30), an empty or control-character value in `--model`, `--name` or `--session`, or no card or several with that UUID. | Nothing. |
+| `2` | Usage error: fewer than two arguments, no model, no body, a bad flag, a flag with no value, a bad `--ahead` (not whole seconds, or over 30), an empty or control-character or non-UTF-8 value in `--model`, `--name` or `--session`, or no card or several with that UUID. | Nothing. |
 | `2` | An `--attach` refusal: `--attach` with `--ask`, a file that is missing, unreadable, empty or a directory, two files with the same name, or a body link `attach:<name>` that no `--attach` file matches. One line says what to do. | Nothing. |
 | `3` | This session's lease was lost. | Nothing, except the Lease lost record. |
 
@@ -506,9 +506,9 @@ start-card.sh <board> <card-uuid> \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The card was started. | The lease, the card in the working lane, and the START comment. |
-| `1` | Refused before anything was written: not a board, a board whose guide is older than version 130 or missing (the guide floor), not a lowercase card UUID, no such card or several, a card that starts with a byte-order mark, an unreadable `--comment` or one that is not a START record, no working lane, a plan board (one with a `Frontier` lane, whose tickets are claimed with the plan skill), a card that is not in `Approved` (on a board with an `Approved` lane) or already in the working lane, no `CLAUDE_CODE_SESSION_ID` or `CLAUDE_PID`, no `lease.sh`, or the lease refused because another session holds the card. | Nothing, except a takeover notice that `lease.sh` may already have posted. |
+| `1` | Refused before anything was written: not a board, a board whose guide is older than version 130 or missing (the guide floor), not a lowercase card UUID, no such card or several, a card that starts with a byte-order mark, an unreadable `--comment` or one that is not a START record, no working lane, a plan board (one with a `Frontier` lane, whose tickets are claimed with the plan skill), a card that is not in `Approved` (on a board with an `Approved` lane) or already in the working lane, no `CLAUDE_CODE_SESSION_ID` or `CLAUDE_PID`, no `lease.sh`, or the lease refused because another session holds the card; a file it writes or decides from outside the written form (`frontmatter.py`; see Conventions), or a `--comment` that is not UTF-8. | Nothing, except a takeover notice that `lease.sh` may already have posted. |
 | `1` | The lease was taken but the move or the record failed. The script's message names the step. | Undone as far as possible: see the notes. |
-| `2` | Usage error: a missing argument, flag or flag value, no `--comment`, no model, an unknown flag, or an empty or control-character value in `--model`, `--name` or `--session`. | Nothing. |
+| `2` | Usage error: a missing argument, flag or flag value, no `--comment`, no model, an unknown flag, or an empty or control-character or non-UTF-8 value in `--model`, `--name` or `--session`. | Nothing. |
 | `3` | This session's lease on the card is lost. | Only the Lease lost record. |
 | `129`, `130`, `143` | The script was stopped by a signal (SIGHUP, SIGINT, SIGTERM). Nothing is printed to standard output, and one line on standard error says whether the card started. | Cleaned up as described in the notes. |
 

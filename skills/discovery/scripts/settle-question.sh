@@ -62,6 +62,8 @@ CARD=$(find_card)
 [ -n "$CARD" ] && [ -f "$CARD/index.md" ] || { echo "settle-question.sh: no card $CID on the board" >&2; exit 1; }
 bom_free "$CARD/index.md" || exit 1   # a card that starts with a byte-order mark: never written (lib.sh bom_free)
 cr_free "$CARD/index.md" || exit 1    # nor one with a CR (lib.sh cr_free)
+fm_free "$CARD/index.md" "$CARD"/comments/*/index.md || exit 1   # nor one outside the written form, nor a comment it reads (lib.sh fm_free)
+input_free --file "$RULING" ${RECORD:+"$RECORD"} || exit 1   # the input gate (lib.sh input_free)
 
 # waiting_comment <card index.md>: `waiting.comment`, flow or block form; prints nothing (exit 1) when the card has no `waiting`
 waiting_comment() {
@@ -144,6 +146,7 @@ CARD=$(find_card)
 [ -n "$CARD" ] && [ -f "$CARD/index.md" ] || { echo "settle-question.sh: card $CID moved during settle; nothing written" >&2; exit 1; }
 bom_free "$CARD/index.md" || exit 1
 cr_free "$CARD/index.md" || exit 1
+fm_free "$CARD/index.md" "$CARD"/comments/*/index.md || exit 1
 mv "$STAGE/index.md" "$CARD/index.md"
 if [ -n "$COID" ]; then mkdir -p "$CARD/comments"; mv "$STAGE/comment" "$CARD/comments/$COID"; fi
 if [ "$CARD" != "$DEST/$CID" ]; then mv "$CARD" "$DEST/$CID"; fi

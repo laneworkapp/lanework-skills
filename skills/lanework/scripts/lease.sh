@@ -97,6 +97,7 @@ write_card() {
     f=$(find_card) || { rm -rf "$stage"; return 1; }
     cp "$f" "$stage/read" 2>/dev/null || continue                      # moved meanwhile: read again
     if has_bom "$stage/read"; then bom_note "$f"; rm -rf "$stage"; return 1; fi   # never written: lib.sh bom_free
+    if ! fm_free "$f"; then rm -rf "$stage"; return 1; fi                # nor one outside the written form: lib.sh fm_free
     read_claim "$stage/read"
     case "$1" in
       renew) [ -n "$CL_TEXT" ] && [ "$CL_SESS" = "$SESSION" ] || { rm -rf "$stage"; return 5; } ;;
@@ -371,5 +372,6 @@ esac
 exit 0
 }
 REDO=0; F=$(card_file)
-case "$SUB" in stake|renew|release) bom_free "$F" || exit 1 ;; esac   # a marked card: read through, never written (check reads, and refuses only a renew it must write)
+case "$SUB" in stake|renew|release) bom_free "$F" || exit 1 ;; esac
+case "$SUB" in stake|renew|release) fm_free "$F" || exit 1 ;; esac   # nor a card outside the written form (lib.sh fm_free)   # a marked card: read through, never written (check reads, and refuses only a renew it must write)
 read_claim "$F"; status_of; decide

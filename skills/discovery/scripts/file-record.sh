@@ -51,11 +51,15 @@ for S in ${SUPERSEDES[@]+"${SUPERSEDES[@]}"}; do
 done
 QCARD="$SRC/$QID"
 [ -f "$QCARD/index.md" ] || { echo "file-record.sh: $QID is not a card in $FROM (file the record before it leaves $FROM)" >&2; exit 1; }
+input_free --title "$TITLE" || exit 1   # the input gate (lib.sh input_free)
+fm_free "$BOARD/index.md" "$DEC/index.md" "$QCARD/index.md" || exit 1   # the files it decides from, outside the written form: nothing written (lib.sh fm_free)
 BOARD_ID=$(fm_value "$BOARD/index.md" id)
 QTITLE=$(card_ref "$QCARD/index.md")
 
 NOW=$(now_utc); BY=$(by_of "$NAME" "$MODEL" "$SESSION"); CARD_ID=$(uuid)
 STAGE=$(mktemp -d "${TMPDIR:-/tmp}/discovery-record.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
+cat "$BODY_FILE" > "$STAGE/body.in" || { echo "file-record.sh: --body must name a readable file" >&2; exit 2; }   # the one read of --body
+input_free --file "$STAGE/body.in" --as "$BODY_FILE" || exit 1   # the input gate (lib.sh input_free)
 C="$STAGE/$CARD_ID"; mkdir -p "$C"
 
 CITE=CITEPENDING; CTITLE=$(title_str "$TITLE"); frontmatter_of "$TEMPLATES/record.md" > "$STAGE/fm.md"   # the citation is scanned later (stamp_cite)
@@ -67,7 +71,7 @@ CITE=$(stamp_cite "$STAGE/fm.out" "$BOARD" "$KIND")   # scanned here, after the 
 {
   cat "$STAGE/fm.out"
   printf 'Question: [%s](lanework://%s/%s)\n\n' "$QTITLE" "$BOARD_ID" "$QID"
-  cat "$BODY_FILE"
+  cat "$STAGE/body.in"
 } > "$C/index.md"
 
 for S in ${SUPERSEDES[@]+"${SUPERSEDES[@]}"}; do

@@ -48,6 +48,8 @@ esac
 guide_floor "$BOARD" || exit 1
 FRONTIER=$(lane_by_title "$BOARD" Frontier) || { echo "file-ticket.sh: no Frontier lane on $BOARD" >&2; exit 1; }
 BLOCKED=$(lane_by_title "$BOARD" Blocked) || { echo "file-ticket.sh: no Blocked lane on $BOARD" >&2; exit 1; }
+input_free title "$TITLE" || exit 1   # the input gate (lib.sh input_free)
+fm_free "$BOARD/index.md" "$FRONTIER/index.md" "$BLOCKED/index.md" || exit 1   # the files it decides from, outside the written form: nothing written (lib.sh fm_free)
 BOARD_ID=$(fm_value "$BOARD/index.md" id)
 
 # ---- dependencies: this board's links to existing tickets; any not in Resolved -> Blocked ----
@@ -70,6 +72,8 @@ if [ "$OPEN" -eq 1 ]; then DEST="$BLOCKED"; DEST_TITLE=Blocked; else DEST="$FRON
 NOW=$(now_utc); BY=$(by_of "$NAME" "$MODEL" "$SESSION")
 CARD_ID=$(uuid); FOUND_ID=$(uuid)
 STAGE=$(mktemp -d "${TMPDIR:-/tmp}/plan-ticket.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
+cat "$BODY_FILE" > "$STAGE/body.in" || { echo "file-ticket.sh: --body must name a readable file" >&2; exit 2; }   # the one read of --body
+input_free --file "$STAGE/body.in" --as "$BODY_FILE" || exit 1   # the input gate (lib.sh input_free)
 C="$STAGE/$CARD_ID"; mkdir -p "$C/comments/$FOUND_ID"
 
 CITE=CITEPENDING; CARD_TITLE=$(title_str "$TITLE"); frontmatter_of "$TEMPLATES/ticket-card.md" > "$STAGE/fm.md"   # the citation is scanned later (stamp_cite)
@@ -81,7 +85,7 @@ compact_fm "$STAGE/fm.out"
 CITE=$(stamp_cite "$STAGE/fm.out" "$BOARD" T)   # scanned here, after the slow steps
 {
   cat "$STAGE/fm.out"
-  cat "$BODY_FILE"
+  cat "$STAGE/body.in"
 } > "$C/index.md"
 for link in ${DEPENDS[@]+"${DEPENDS[@]}"}; do relation_file "$C" depends-on "$link" "$NOW" "$BY" >/dev/null; done
 printf '%s\n' "$WHY" | comment_file "$C/comments/$FOUND_ID/index.md" "$(now_utc 1)" "$BY"

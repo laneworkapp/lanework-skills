@@ -8,14 +8,26 @@ usage: frontmatter.py check <file>...   nothing for a file in the written form; 
                                         A refused file: its refusal line, exit 1.
        frontmatter.py values <file>     the frontmatter as JSON, read as the validator reads it. A refused file: its refusal line, exit 1.
        frontmatter.py rules             each rule id and its written form, tab-separated.
+       frontmatter.py set <file> <key> <json>   the splice: the top-level key set to the JSON value in the compact form (emit_key), every
+                                        other line byte for byte; a key the file lacks goes in above `created`/`modified`. A refused
+                                        file, before or after: its refusal line, exit 1, nothing written. Not one JSON value: exit 2.
+       frontmatter.py drop <file> <key>  the splice: the key's lines dropped, the same way.
+       frontmatter.py quote [--plain] <text>...   each text as the one quoting function writes it (quote), one per line; --plain lets
+                                        it stay bare where it reads back as itself. A text that is not UTF-8: exit 1.
 Exit 2, the usage line on stderr: no command, an unknown command or flag, or the wrong number of files for it. Exit 2 also for a file
 that cannot be read (named on stderr), for every command.
 
-Standard library only. Python callers load it by path (importlib) and call gate(bytes), read_values(path); bash calls the lib.sh
-wrappers fm_gate, fm_spans, fm_json.
+Standard library only. Python callers load it by path (importlib) and call gate(bytes), read_values(path), quote(text), emit_key(key,
+value), splice(bytes, edits), splice_file(path, edits), replace_file(path, bytes); bash calls the lib.sh wrappers (fm_gate, fm_spans,
+fm_json, and the readers and writers built on them).
 
-Accepted, all of it: UTF-8, no byte-order mark; line 1 `---`, a later line `---` closing the frontmatter; every line end LF or every
-one CRLF. A top-level line is a bare key at column 0, `:` straight after it, then one or more spaces and a value, or nothing (a block
+Writing: quote() is the one quoting function; every string a script writes into frontmatter goes through it (lib.sh yaml_quote,
+yaml_scalar, title_str, and heal-board.py's emit_str where lib.sh loads it to write). splice() sets or drops a top-level key by its span,
+every other line byte for byte, and the result goes back through the gate before replace_file() renames a staged copy over the file:
+refused there, nothing is written.
+
+Accepted, all of it: UTF-8, no byte-order mark; line 1 `---`, a later line `---` closing the frontmatter; from line 1 through that
+`---`, every line end LF or every one CRLF (the body is not judged). A top-level line is a bare key at column 0, `:` straight after it, then one or more spaces and a value, or nothing (a block
 below it, or null). A value is a plain, double-quoted or single-quoted scalar, or a `{...}` or `[...]` whole on its line. A scalar
 may fold onto the lines below it, each indented deeper than its key or dash: the app's older writer wrapped long titles at about 80
 columns and single-quoted some (owner ruling, 2026-12-06). A block is two spaces a level: `subkey: value` lines or `- ` items, an item
@@ -31,8 +43,11 @@ app's stock validator (`lanework-validate v6`); tests/smoke.sh sec_shape holds t
 
 import json
 import math
+import os
 import re
+import shutil
 import sys
+import tempfile
 
 # ======== TRANSCRIBED from Schema/1/bin/lanework-validate.py v6 (app commit 7ffdab57d), unchanged ========
 
@@ -1058,6 +1073,8 @@ def value(text, line):
     """A value on its key's or its dash's line: a scalar, or a flow collection whole on this line. Returns how it may go on below:
     None (it is whole), "plain" (a plain scalar, which folds onto deeper lines), or the quote of a quoted scalar left open."""
     first = text[0]
+    if first == "#":
+        raise Refused("comment", line)   # `key: # note`: the validator reads a comment, not a value
     if first in "\"'":
         end = quoted_end(text, 1, first, line)
         if end is None:
@@ -1123,19 +1140,21 @@ def recognize(data):
     except UnicodeDecodeError as error:
         raise Refused("not-utf8", data[:error.start].count(b"\n") + 1)
     raw = text.split("\n")
-    crlf = None
-    for index, part in enumerate(raw[:-1]):
-        this = part.endswith("\r")
-        if crlf is None:
-            crlf = this
-        elif this != crlf:
-            raise Refused("mixed-line-ends", index + 1)
     lines = [part[:-1] if index < len(raw) - 1 and part.endswith("\r") else part for index, part in enumerate(raw)]
     if len(raw) < 2 or lines[0] != "---":
         raise Refused("frontmatter-delimiters", 1)
     close = next((index for index in range(1, len(lines)) if lines[index] == "---"), None)
     if close is None:
         raise Refused("frontmatter-delimiters", 1)
+    # line ends are judged from line 1 through the closing `---`, the frontmatter the validator reads: a body is not frontmatter, and the
+    # writers' own CR refusal (lib.sh cr_free) stays what keeps a script from mixing them
+    crlf = None
+    for index, part in enumerate(raw[:min(close + 1, len(raw) - 1)]):
+        this = part.endswith("\r")
+        if crlf is None:
+            crlf = this
+        elif this != crlf:
+            raise Refused("mixed-line-ends", index + 1)
     frames = [[0, "map", set()]]   # the open blocks: [indent, map or seq, keys seen]
     opener = None                  # the column of a key whose value is a block below it (`key:` and nothing), else None
     going = None                   # a scalar that may fold onto deeper lines: [how (see value), owner column, its first line]
@@ -1241,6 +1260,155 @@ def read_values(path):
     return parse_document(data.decode("utf-8"))
 
 
+# MARK: - Writing: the one quoting function, the compact layout, the splice
+
+# quote() writes a string bare only when it reads back as itself: a timestamp the resolver reads as one, or (the stamp rule lib.sh
+# yaml_scalar had, which lanework-merge.py signer() and heal-descriptors.py scalar() copy) letters, digits and `._-` with at least one
+# letter, not null/true/false/yes/no/on/off in any case and not number-shaped, which the validator's resolver also reads as a string.
+# Everything else is double-quoted, and every character libyaml will not read back raw is an escape: C0 controls (tab, LF and CR as
+# \t \n \r), DEL and the C1 range, U+2028, U+2029, U+FEFF, a surrogate, U+FFFE and U+FFFF, as \uNNNN.
+TIMESTAMP_TEXT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9:.]+(?:Z|[+-][0-9:]+)?)?")
+BARE_TEXT = re.compile(r"[A-Za-z0-9._-]+")
+BARE_WORDS = {"null", "true", "false", "yes", "no", "on", "off"}
+BARE_NUMBER = re.compile(r"[-+]?(0[xob][0-9a-f_]+|[0-9._]+(e[-+]?[0-9]+)?|\.?(inf|nan))")
+ESCAPED = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u2028\u2029\ufeff\ud800-\udfff\ufffe\uffff]")
+FLOW_LIMIT = 120
+STAMP_KEYS = ("created", "modified")
+
+
+def quote(text, plain_ok=False):
+    """The one quoting function: every string a script writes into frontmatter goes through it."""
+    low = text.lower()
+    if plain_ok and (
+        (TIMESTAMP_TEXT.fullmatch(text) and resolve_tag(text) == "timestamp")
+        or (BARE_TEXT.fullmatch(text) and re.search("[A-Za-z]", text) and low not in BARE_WORDS and not BARE_NUMBER.fullmatch(low)
+            and resolve_tag(text) == "str")
+    ):
+        return text
+    body = text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+    return '"' + ESCAPED.sub(lambda m: "\\u%04x" % ord(m.group()), body) + '"'
+
+
+def emit_scalar(value, plain_ok=False):
+    if value is None:
+        return "null"
+    if value is True:
+        return "true"
+    if value is False:
+        return "false"
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, float):
+        return str(int(value)) if value.is_integer() else repr(value)
+    return quote(str(value), plain_ok)
+
+
+def flow(value, plain_ok=False):
+    if isinstance(value, dict):
+        return "{" + ", ".join(quote(str(k), True) + ": " + flow(x, plain_ok) for k, x in value.items()) + "}"
+    if isinstance(value, list):
+        return "[" + ", ".join(flow(x, plain_ok) for x in value) + "]"
+    return emit_scalar(value, plain_ok)
+
+
+def emit_key(key, value, ind=0):
+    """A key's lines in the writer's compact form: one flow line while it fits FLOW_LIMIT, else a block whose entries stay on one line
+    where theirs fit (the heal's H17 layout). A stamp key is one flow line, its value at column 10."""
+    pad = " " * ind
+    if ind == 0 and key in STAMP_KEYS:
+        return [key + ":" + " " * max(1, 10 - len(key) - 1) + flow(value, plain_ok=True)]
+    one = pad + quote(key, True) + ": " + flow(value)
+    if not isinstance(value, (dict, list)) or len(one) <= FLOW_LIMIT or not value:
+        return [one]
+    out = [pad + quote(key, True) + ":"]
+    if isinstance(value, dict):
+        for k, x in value.items():
+            out += emit_key(k, x, ind + 2)
+    else:
+        for x in value:
+            out += emit_item(x, ind + 2)
+    return out
+
+
+def emit_item(x, ind):
+    pad = " " * ind
+    if isinstance(x, dict) and x and len(pad + "- " + flow(x)) > FLOW_LIMIT:
+        lines = []
+        for n, (k, y) in enumerate(x.items()):
+            sub = emit_key(k, y, ind + 2)
+            if n == 0:
+                sub[0] = pad + "- " + sub[0][ind + 2:]
+            lines += sub
+        return lines
+    if isinstance(x, list) and x and len(pad + "- " + flow(x)) > FLOW_LIMIT:
+        return [pad + "-"] + [line for y in x for line in emit_item(y, ind + 2)]
+    return [pad + "- " + flow(x)]
+
+
+def splice(data, edits):
+    """A file's bytes with top-level keys set or dropped: `edits` maps a key to its new lines (no line ends) or None to drop it. Every other
+    line is kept byte for byte and the new lines take the file's line end. A key the file lacks goes in above `created`/`modified`, else
+    last. Raises Refused for a file outside the written form, before or after: the result goes back through the gate."""
+    refusal, spans = gate(data)
+    if refusal:
+        raise Refused(*refusal)
+    lines = lines_of(data.decode("utf-8"))
+    nl = "\r\n" if lines[0].endswith("\r\n") else "\n"
+    close = spans[-1][2] if spans else 1   # the closing `---`, 0-based
+    segments = [[None, lines[:1]]] + [[key, lines[first - 1:last]] for key, first, last in spans]
+    for key, new in edits.items():
+        here = next((s for s in segments if s[0] == key), None)
+        if here is not None:
+            if new is None:
+                segments.remove(here)
+            else:
+                here[1] = [line + nl for line in new]
+        elif new is not None:
+            at = next((n for n, s in enumerate(segments) if s[0] in STAMP_KEYS), len(segments))
+            segments.insert(at, [key, [line + nl for line in new]])
+    text = "".join(line for _, part in segments for line in part) + "".join(lines[close:])
+    try:
+        out = text.encode("utf-8")
+    except UnicodeEncodeError as error:
+        raise Refused("not-utf8", text[:error.start].count("\n") + 1)
+    refusal, _ = gate(out)
+    if refusal:
+        raise Refused(*refusal)
+    return out
+
+
+def replace_file(path, data):
+    """Writes the bytes over the file through a staged copy beside it and a rename, after the gate: refused, nothing is written."""
+    refusal, _ = gate(data)
+    if refusal:
+        raise Refused(*refusal)
+    folder, name = os.path.split(os.path.abspath(path))
+    handle, staged = tempfile.mkstemp(prefix="." + name + ".", dir=folder)
+    try:
+        with os.fdopen(handle, "wb") as out:
+            out.write(data)
+        try:
+            shutil.copymode(path, staged)
+        except OSError:
+            pass
+        os.replace(staged, path)
+    except BaseException:
+        if os.path.exists(staged):
+            os.unlink(staged)
+        raise
+
+
+def splice_file(path, edits):
+    """splice() on a file, written back by replace_file() when anything changed. Returns whether it wrote."""
+    with open(path, "rb") as handle:
+        data = handle.read()
+    out = splice(data, edits)
+    if out == data:
+        return False
+    replace_file(path, out)
+    return True
+
+
 # MARK: - The command line
 
 
@@ -1261,11 +1429,37 @@ def file_bytes(path):
         return None
 
 
-USAGE = "usage: frontmatter.py check <file>... | spans <file> | values <file> | rules"
+USAGE = "usage: frontmatter.py check <file>... | spans <file> | values <file> | rules | set <file> <key> <json> | drop <file> <key> | quote [--plain] <text>..."
 
 
 def main(argv):
     command, paths = (argv[1], argv[2:]) if len(argv) >= 2 else (None, [])
+    if command == "quote" and paths:
+        plain = paths[0] == "--plain"
+        texts = paths[1:] if plain else paths
+        if texts:
+            try:
+                texts = [os.fsencode(text).decode("utf-8") for text in texts]
+            except UnicodeDecodeError:
+                emit("frontmatter.py: quote: not-utf8: %s" % WRITTEN["not-utf8"], sys.stderr)
+                return 1
+            for text in texts:
+                emit(quote(text, plain))
+            return 0
+    if (command == "set" and len(paths) == 3) or (command == "drop" and len(paths) == 2):
+        try:
+            new = None if command == "drop" else emit_key(paths[1], json.loads(paths[2]))
+        except ValueError:
+            emit("frontmatter.py: set: not one JSON value: %s" % paths[2], sys.stderr)
+            return 2
+        if file_bytes(paths[0]) is None:
+            return 2
+        try:
+            splice_file(paths[0], {paths[1]: new})
+        except Refused as refused:
+            emit(refusal_line(paths[0], (refused.rule, refused.line)))
+            return 1
+        return 0
     if command == "rules" and not paths:
         for rule, written in RULES:
             emit("%s\t%s" % (rule, written))
@@ -1294,7 +1488,13 @@ def main(argv):
             for key, first, last in spans:
                 emit("%s\t%d\t%d" % (key, first, last))
         else:
-            emit(json.dumps(parse_document(data.decode("utf-8")), ensure_ascii=False))
+            values = parse_document(data.decode("utf-8"))
+            text = json.dumps(values, ensure_ascii=False)
+            try:
+                text.encode("utf-8")
+            except UnicodeEncodeError:   # a lone surrogate an escape decoded: JSON's own \u escape for it
+                text = json.dumps(values, ensure_ascii=True)
+            emit(text)
         return 0
     emit(USAGE, sys.stderr)
     return 2

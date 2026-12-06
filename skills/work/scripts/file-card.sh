@@ -41,6 +41,9 @@ IN="$STAGE/body.in"   # the one read of --body: a pipe is drained by it
 cat "$BODY" > "$IN" 2>/dev/null || { echo "file-card.sh: cannot read --body $BODY" >&2; exit 2; }
 [ "$(head -1 "$IN")" != "---" ] || { echo "file-card.sh: --body is a bare body: no frontmatter" >&2; exit 1; }
 LANE=$(lane_by_title "$BOARD" "$LANE_TITLE") || { echo "file-card.sh: no lane \"$LANE_TITLE\" on $BOARD" >&2; exit 1; }
+input_free title "$TITLE" || exit 1; input_free --file "$IN" --as "$BODY" || exit 1   # the input gate (lib.sh input_free)
+for l_ in ${LABELS[@]+"${LABELS[@]}"}; do input_free --label "$l_" || exit 1; done
+fm_free "$BOARD/index.md" "$LANE/index.md" || exit 1   # the files it decides from, outside the written form: nothing written (lib.sh fm_free)
 
 NOW=$(now_utc); BY=$(by_of "$NAME" "$MODEL" "$SESSION"); CARD_ID=$(uuid)
 C="$STAGE/$CARD_ID"; mkdir -p "$C"

@@ -69,6 +69,7 @@ cr_free "$CARD/index.md" || exit 1
 utf8_free "$CARD/index.md" || exit 1   # a card that is not UTF-8: refused whole, before the key, the lint, the clock wait and the post (lib.sh utf8_free)
 [ "$(head -1 "$CARD/index.md")" = "---" ] || { echo "post-ask.sh: $CARD/index.md has no frontmatter; nothing written" >&2; exit 1; }
 LC_ALL=C awk 'NR > 1 && /^---/ { ok = ($0 == "---"); exit } END { exit !ok }' "$CARD/index.md" || { echo "post-ask.sh: $CARD/index.md: the closing frontmatter fence is missing or not exactly ---; nothing written" >&2; exit 1; }
+fm_free "$CARD/index.md" || exit 1   # a card outside the written form: refused whole, the same way (lib.sh fm_free)
 
 KA=(); for h in "${FORS[@]}"; do KA+=(--for "$h"); done
 for o in ${OPTS[@]+"${OPTS[@]}"}; do KA+=(--option "$o"); done

@@ -64,6 +64,7 @@ IN="$STAGE/body.in"   # the one read of --body: a pipe is drained by it
 cat "$BODY" > "$IN" 2>/dev/null || { echo "post-comment.sh: cannot read --body $BODY" >&2; exit 1; }
 [ -z "$ASKK" ] || { [ -r "$ASKK" ] && [ "$(head -1 "$ASKK")" = "ask:" ]; } || { echo "post-comment.sh: --ask is not an ask block: $ASKK" >&2; exit 1; }
 [ "$(head -1 "$IN")" != "---" ] || { echo "post-comment.sh: --body is a bare body: no frontmatter" >&2; exit 1; }
+input_free --file "$IN" --as "$BODY" || exit 1   # the input gate (lib.sh input_free)
 # attachments: each FILE checked, given a uuid and a blob name; the body's attach: links rewritten into the stage (perl, bytes kept)
 att_refuse() { echo "post-comment.sh: $1; nothing written" >&2; exit 2; }
 [ ${#ATT[@]} -eq 0 ] || [ -z "$ASKK" ] || att_refuse "--attach with --ask: an ask stays short; post the evidence as a record with --attach first, then the ask"
@@ -106,6 +107,9 @@ card() {
 }
 CARD=$(card)
 [ -z "$RELEASE" ] || bom_free "$CARD/index.md" || exit 1   # --release would write the card: refused before the comment lands (lib.sh bom_free)
+if [ -n "$RELEASE" ] || [ -n "${CLAUDE_CODE_SESSION_ID:-}" ]; then   # the card is decided from (its lease read, or released): outside the written form, nothing written (lib.sh fm_free)
+  fm_free "$CARD/index.md" || exit 1
+fi
 
 NOW=$(now_utc "$AHEAD"); BY=$(by_of "$NAME" "$MODEL" "$SESSION")
 # created.at in flow form (any spacing, by before or after at) or in block form

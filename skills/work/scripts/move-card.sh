@@ -48,6 +48,11 @@ stamp_args_ok "$NAME" "$MODEL" "$SESSION"
 [ -f "$BOARD/index.md" ] || { echo "move-card.sh: not a board: $BOARD" >&2; exit 1; }
 guide_floor "$BOARD" || exit 1
 [ -z "$COMMENT" ] || [ -r "$COMMENT" ] || { echo "move-card.sh: cannot read --comment $COMMENT" >&2; exit 1; }
+if [ -n "$COMMENT" ]; then   # the one read of --comment, gated before the move (lib.sh input_free); post-comment.sh posts the copy
+  CCOPY=$(mktemp "${TMPDIR:-/tmp}/move-comment.XXXXXX"); trap 'rm -f "$CCOPY"' EXIT
+  cat "$COMMENT" > "$CCOPY" || { echo "move-card.sh: cannot read --comment $COMMENT" >&2; exit 1; }
+  input_free --file "$CCOPY" --as "$COMMENT" || exit 1
+fi
 
 # find_card: the one card folder whose name starts with the prefix, in any lane; exit 2 unless exactly one
 find_card() {
@@ -82,6 +87,7 @@ DEST=$(lane_by_title "$BOARD" "$LANE_TITLE") || { echo "move-card.sh: no lane \"
 [ ! -e "$DEST/$CID" ] || { echo "move-card.sh: $DEST/$CID already exists" >&2; exit 1; }
 
 [ "$(head -1 "$CARD/index.md")" = "---" ] || { echo "move-card.sh: $CARD/index.md has no frontmatter; nothing written" >&2; exit 1; }   # before the validator, which would only say the delimiter is missing
+fm_free "$CARD/index.md" || exit 1   # a card outside the written form: never written (lib.sh fm_free)
 VAL="$BOARD/.schema/bin/lanework-validate.py"; BEFORE=""
 if [ -f "$VAL" ]; then   # the card as read: invalid already = refused, so a move never half-completes
   BEFORE=$(python3 -I "$VAL" "$CARD/index.md" 2>&1) || { printf '%s\n' "$BEFORE" >&2; echo "move-card.sh: the card fails the board's validator as read: $CARD; nothing moved" >&2; exit 1; }
@@ -112,9 +118,10 @@ fi
 BY=$(by_of "$NAME" "$MODEL" "$SESSION")
 
 NOW=$(now_utc)
-STAGE=$(mktemp -d "${TMPDIR:-/tmp}/work-move.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
+STAGE=$(mktemp -d "${TMPDIR:-/tmp}/work-move.XXXXXX"); trap 'rm -rf "$STAGE"; rm -f "${CCOPY:-}"' EXIT
 CARD=$(find_card)   # fresh, in the same command as the write
 bom_free "$CARD/index.md" || exit 1
+fm_free "$CARD/index.md" || exit 1
 # frontmatter only: order and modified rewritten whole (block-form continuation lines dropped);
 # a missing order or modified is added before the closing ---
 LW_O="order: $ORDER" LW_M="modified: {at: $NOW, by: $BY}" awk "$FM_KEY_FN"'   # ENVIRON, not -v: awk -v interprets backslash escapes in a stamp value
@@ -130,7 +137,7 @@ if ! stamp_lines_ok "$STAGE/index.md" order modified; then echo "move-card.sh: t
 [ "$(head -1 "$STAGE/index.md")" = "---" ] || { echo "move-card.sh: $CARD/index.md has no frontmatter; nothing written" >&2; exit 1; }
 
 if [ -n "$COMMENT" ]; then
-  rc=0; "$(dirname "${BASH_SOURCE[0]}")/post-comment.sh" "$BOARD" "$CID" --body "$COMMENT" --model "$MODEL" --name "$NAME" ${SESSION:+--session "$SESSION"} >/dev/null || rc=$?
+  rc=0; "$(dirname "${BASH_SOURCE[0]}")/post-comment.sh" "$BOARD" "$CID" --body "$CCOPY" --model "$MODEL" --name "$NAME" ${SESSION:+--session "$SESSION"} >/dev/null || rc=$?
   case $rc in
     0) ;;
     3) echo "move-card.sh: this session's lease on ${CID:0:8} is lost; nothing moved" >&2; exit 3 ;;

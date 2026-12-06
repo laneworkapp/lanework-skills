@@ -50,13 +50,16 @@ found-board.sh <board> \
 
 ## `frontmatter.py`
 
-Checks that a board file's frontmatter is in the form the app and the scripts write, and reads it the way the app's validator does. No script uses it yet: later releases route every script's frontmatter reads and writes through it.
+Checks that a board file's frontmatter is in the form the app and the scripts write, reads it the way the app's validator does, and writes one top-level key without touching the rest. The readers and writers in `lib.sh` go through it, so every script that writes refuses a file outside the written form, and the shared readers name one `unread` (see Conventions in the index).
 
 ```sh
 frontmatter.py check <file>...
 frontmatter.py spans <file>
 frontmatter.py values <file>
 frontmatter.py rules
+frontmatter.py set <file> <key> <json>
+frontmatter.py drop <file> <key>
+frontmatter.py quote [--plain] <text>...
 ```
 
 | Input | Required | Default | Meaning |
@@ -65,24 +68,29 @@ frontmatter.py rules
 | `spans <file>` | | | Prints the first and last line of each top-level key. |
 | `values <file>` | | | Prints the frontmatter as JSON, with each value read as the app's validator reads it. |
 | `rules` | | | Prints each rule and the written form it asks for, tab-separated. |
+| `set <file> <key> <json>` | | | Sets the top-level key to the JSON value, written in the compact layout. A key the file lacks goes in above `created` and `modified`, or last. |
+| `drop <file> <key>` | | | Removes the key's lines. |
+| `quote [--plain] <text>...` | | | Prints each text the way the scripts write a string. With `--plain`, a text stays bare where it reads back as itself. |
 
 | Behavior | Detail |
 |---|---|
 | Reads | The files named. |
-| Writes | Nothing. |
+| Writes | `set` and `drop`: the one key's lines of the file named, through a staged copy beside it renamed over it. Every other line stays byte for byte, and the new lines take the file's own line end. The other commands write nothing. |
 | Git | Not touched. |
-| Output | `check`: nothing for a file in the written form, and one line `<path>:<line>: <rule>: <the written form>` for each file outside it. `spans`: one line per top-level key, `<key>`, its first line and its last line, tab-separated, where line 1 is the opening `---`. `values`: one line of JSON. For a file outside the written form, `spans` and `values` print its `check` line instead. |
+| Output | `check`: nothing for a file in the written form, and one line `<path>:<line>: <rule>: <the written form>` for each file outside it. `spans`: one line per top-level key, `<key>`, its first line and its last line, tab-separated, where line 1 is the opening `---`. `values`: one line of JSON. `set` and `drop`: nothing. `quote`: one line per text. For a file outside the written form, `spans`, `values`, `set` and `drop` print its `check` line instead. |
 
 | Exit code | Meaning | Left on disk |
 |---|---|---|
-| `0` | Every file is in the written form. | Nothing. |
-| `1` | One or more files are outside it. | Nothing. |
-| `2` | A usage error, or a file that cannot be read (named on standard error). | Nothing. |
+| `0` | Every file is in the written form; for `set` and `drop`, the key is written. | `set`, `drop`: the file with the one key changed. |
+| `1` | One or more files are outside the written form, before the change or after it. For `quote`, a text that is not UTF-8. | Nothing. |
+| `2` | A usage error, a file that cannot be read (named on standard error), or a `set` value that is not one JSON value. | Nothing. |
 
-- The written form: UTF-8 with no byte-order mark, `---` on line 1 and a later `---` line to close the frontmatter, and all LF or all CRLF line ends. Each key is bare, followed by a colon and a space, and appears once. A value is one plain, double-quoted or single-quoted scalar, or a flow `{...}` or `[...]`, or a block indented two spaces per level.
+- The written form: UTF-8 with no byte-order mark, `---` on line 1 and a later `---` line to close the frontmatter, and all LF or all CRLF line ends from line 1 through the closing `---` (the body is not judged). Each key is bare, followed by a colon and a space, and appears once. A value is one plain, double-quoted or single-quoted scalar, or a flow `{...}` or `[...]`, or a block indented two spaces per level.
 - A scalar may wrap onto following lines indented deeper than its key, which is how older versions of the app wrote long titles. A flow `{...}` or `[...]` must close on the line where it starts.
 - Refused: a `#` comment anywhere, including ` #` inside a plain title; a blank line; a tab in the indent; a quoted key; a block scalar (`|` or `>`); an anchor, alias or tag; a `? ` key; a repeated key; an invalid escape in double quotes; single quotes inside a flow collection; and any value the validator cannot read.
 - A refused file stays refused until the named line is edited by hand. The message gives the form to write it in.
+- Strings are written one way everywhere: bare when the text reads back as itself (letters, digits, `.`, `_` and `-` with at least one letter, not `null`, `true`, `false`, `yes`, `no`, `on`, `off` or number-shaped, or a timestamp), otherwise in double quotes. Inside the quotes, every character the YAML reader would not read back as written is an escape such as `\u0001`: control characters, U+0085, U+2028, U+2029, U+FEFF, U+FFFE, U+FFFF and an unpaired surrogate.
+- A change the gate would refuse is never written: the new bytes are checked before the staged copy is renamed over the file.
 
 ## `heal-board.py`
 
@@ -205,7 +213,7 @@ lease.sh list <board>
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | Succeeded. For `check`, the card is held. | What the subcommand writes, as listed under Writes. |
-| `1` | Refused: held by another session (including `release` without `--force`), someone else staked first, the holder answered the takeover notice, no lease to renew, a card that starts with a byte-order mark (read, never written, for `stake`, `renew`, `release` and a `check` that has to renew), or a write that failed or kept changing under it. | Nothing, except that a `stake` that backs off after the takeover wait leaves its "Takeover notice" comment. |
+| `1` | Refused: held by another session (including `release` without `--force`), someone else staked first, the holder answered the takeover notice, no lease to renew, a card that starts with a byte-order mark (read, never written, for `stake`, `renew`, `release` and a `check` that has to renew), or a write that failed or kept changing under it; a file it writes or decides from outside the written form (`frontmatter.py`; see Conventions). | Nothing, except that a `stake` that backs off after the takeover wait leaves its "Takeover notice" comment. |
 | `2` | Bad usage: a board whose guide is older than version 130 or missing (the guide floor), an unknown subcommand or flag, a flag with no value, `--force` on anything but `release`, a missing model, session id or (for `stake`) `CLAUDE_PID`, an empty, control-character, padded or reserved name, an empty or control-character model, a session id containing a slash, backslash, quote, space, comma or closing brace, a card id that is not a lowercase uuid or does not match exactly one card, a folder that is not a board, or a wrong number of arguments. | Nothing. |
 | `3` | The lease is lost: another session holds the card, or this session already lost it (including `stake` and `release` on a card it lost). `renew` also exits `3` on another session's lease that this session never staked. | A "Lease lost" record, posted once. If posting it failed, the script says so on standard error, still exits `3`, and the next call tries again. |
 | `4` | `check` only: this session never held the card. | Nothing. |
@@ -229,11 +237,11 @@ A library of shell helpers that the other scripts load with `. lib.sh`. It is so
 | Function | Arguments | What it returns or does |
 |---|---|---|
 | `flat_str` | `<s>` | The text on one line, with each line break (CRLF, CR or LF) turned into one space. |
-| `title_str` | `<s>` | The flattened text with backslashes and double quotes escaped, for use inside double quotes. |
-| `fm_value` | `<file> <key>` | The raw value of a top-level frontmatter key, from its first occurrence, or nothing. A CRLF file is read, blanks before the colon are allowed, and a key in one pair of quotes is the same key (a quoted key holding an escape is not decoded). A leading byte-order mark is read through. |
-| `fm_last` | `<file> <key>` | The same, from the last occurrence when the key is written twice, as the app reads it. `order` and `cite-as` are read this way. |
-| `fm_title` | `<file>` | A card's or lane's title as one line, read from the last `title:` including folded continuation lines, with escapes decoded and every run of whitespace turned into one space. |
-| `scalar_text` | `<raw>` | The text of a one-line YAML scalar: quotes removed, escapes decoded, a trailing comment dropped, line breaks and tabs turned into spaces. |
+| `title_str` | `<s>` | The flattened text as `frontmatter.py quote` writes it, without the outer quotes, for use inside double quotes: backslashes and double quotes escaped, a control character an escape. Returns 1 for text that is not UTF-8. |
+| `fm_value` | `<file> <key>` | The value of a top-level frontmatter key as written on its line, or nothing. A scalar wrapped onto the lines below comes back as the validator reads it, in double quotes, for `scalar_text`. A file outside the written form prints nothing and is named `unread` on standard error. |
+| `fm_last` | `<file> <key>` | The same, always printing a line. A key written twice is refused, so its first line is also its last. |
+| `fm_title` | `<file>` | A card's or lane's title as one line, read as the validator reads it, with every run of whitespace turned into one space. A file outside the written form prints nothing and is named `unread`. |
+| `scalar_text` | `<raw>` | The text of a scalar as `fm_value` returns it, decoded by the validator's reader: quotes removed, escapes decoded, a wrapped quoted scalar joined as YAML joins it, line breaks and tabs turned into spaces. |
 | `frontmatter_of` | `<file>` | The frontmatter block, both `---` lines included. |
 | `nobom` | `<file>` | The file with a leading byte-order mark dropped. |
 | `has_bom` | `<file>` | Succeeds when the file starts with a byte-order mark. |
@@ -245,25 +253,27 @@ A library of shell helpers that the other scripts load with `. lib.sh`. It is so
 | `has_non_utf8` | `<file>` | Succeeds only when the file can be read and is not valid UTF-8, by the strict decode the validator makes (a Latin-1 byte, a cut-off sequence, an encoded surrogate, an overlong form or a code point above U+10FFFF all count). |
 | `utf8_note` | `<file>` | Prints the one refusal message about a byte that is not UTF-8 on standard error. |
 | `utf8_free` | `<file>...` | The same guard for a file that is not valid UTF-8, the body included, used by `post-ask.sh`: prints the refusal and returns 1 for the first such file, else returns 0. |
+| `fm_free` | `<file>...` | The writers' frontmatter guard, called after `bom_free` and a script's other refusals, before anything is written: prints `<script>: <path>:<line>: <rule>: <the written form>; nothing written` and returns 1 for the first file outside the written form, else returns 0. |
+| `input_free` | `--file <path> [--as <name>]...` or `<label> <value>...` | The input gate: prints `<script>: <path>:<line>: not-utf8: every byte UTF-8; nothing written` (for a value, `<script>: <label>: not-utf8: ...`) and returns 1 for the first body file or value that is not UTF-8. `--as` names a staged copy by the caller's path. |
 | `uuid` | none | A new lowercase UUID. |
 | `now_utc` | `[seconds-ahead]` | The current UTC time as `YYYY-MM-DDTHH:MM:SSZ`, optionally shifted forward. |
-| `yaml_quote` | `<v>` | The value in double quotes, with backslashes and double quotes escaped. |
-| `yaml_scalar` | `<v>` | The value as a stamp writes it: bare when it reads back as the same string (letters, digits, `.`, `_` and `-`, with at least one letter, and not `null`, `true`, `false`, `yes`, `no`, `on`, `off` or number-shaped), otherwise double-quoted. |
+| `yaml_quote` | `<v>` | The value in double quotes, as `frontmatter.py quote` writes it. |
+| `yaml_scalar` | `<v>` | The value as a stamp writes it, by `frontmatter.py quote --plain`: bare when it reads back as the same string (letters, digits, `.`, `_` and `-`, with at least one letter, and not `null`, `true`, `false`, `yes`, `no`, `on`, `off` or number-shaped, or a timestamp), otherwise double-quoted. |
 | `by_of` | `<name> <model> [session]` | The `by` mapping for a stamp. Name and model go through `yaml_scalar`, and the session, when given, is always double-quoted. |
-| `stamp_args_ok` | `<name> <model> [session]` | Call it right after `require_model`. Exits 2 with a message if the name or model is empty, if any value holds a control character, if the name has a space at either end, or if the name is one the app reserves (`anyone`, `board`, `healer`, `shortcuts`, `tracker`, in any case). |
+| `stamp_args_ok` | `<name> <model> [session]` | Call it right after `require_model`. Exits 2 with a message if any value is not UTF-8 (the `input_free` line), if the name or model is empty, if any value holds a control character, if the name has a space at either end, or if the name is one the app reserves (`anyone`, `board`, `healer`, `shortcuts`, `tracker`, in any case). |
 | `stamp_lines_ok` | `<file> <key>...` | Returns 1 if the named top-level frontmatter keys, with their indented continuation lines, hold `}}}` or unequal counts of `{` and `}`. Text inside double quotes is not counted. |
 | `render` | `<template> key value ...` | Prints the template with each `{{key}}` filled. Fails if a slot has no value. |
 | `comment_file` | `<path> <created-at> <by> [in-reply-to] [ask-file]`, body on stdin | Writes a comment `index.md` with created and modified stamps. When an ask file is given, its lines (the comment's `ask` key) are written whole after `modified`. |
-| `fm_gate` | `<file>...` | Runs `frontmatter.py check` on the files: nothing and `0` when every file is in the written form, one line per refused file and `1`, `2` when a file cannot be read. No script calls it yet. |
-| `fm_spans` | `<file>` | Runs `frontmatter.py spans` on the file. No script calls it yet. |
-| `fm_json` | `<file>` | Runs `frontmatter.py values` on the file. No script calls it yet. |
-| `compact_fm` | `<file>` | Rewrites the file's frontmatter lists and mappings into the compact layout, using `heal-board.py`. A key with a comment inside its value is left as written, in whatever layout it has: the one comment it still rewrites around is the one on the key's own line, which stays there. A quote left open counts as a comment. A key the reader did not read in full is left as written too, its lines byte for byte, with no message and no refusal: a read that stops before the key's last line or yields a second key, a key twice in one mapping (block or flow), an unquoted value inside it that holds `: `, ends in `:` or starts with `%`, `@` or a backtick, or a flow-list item written `a: b`. The file keeps failing the board validator, which is the signal. What is left: a shape those tests do not name (a nested `- - x` item, a flow item starting with `?`, a tab after spaces in an indent, a stray line inside a wrapped flow value) is still rewritten from what the reader took, and `union_labels` still rewrites `labels` as before. |
-| `union_labels` | `[--strict] [--json] [--card <path>] <staged-fm> <board> <entry>...` | Adds labels to a staged file's `labels`, after the entries it already has, stamped from the board's label settings. An entry is `Text` for a free label or `Text:kind` for a kinded one, split at the last colon, so a free label whose text holds a colon is written `Text:text`. With `--json`, each entry is one JSON value instead. An entry the card already has, or a second value of a `single` kind, is skipped. In the `Text:kind` form, a kind the board does not define always prints a message and returns 1; with `--json`, such an entry is kept as written. With `--strict`, a value a closed kind does not list, a conflicting value of a `single` kind, or an entry the card holds only in a spelling the app cannot read also prints a message and returns 1, with nothing written. Without `--strict` that last match is skipped silently. When it writes, existing entries are stamped again from the board; an entry it cannot read goes to the end with its values and order kept, not byte for byte. Comments in the list are kept: the one on the `labels:` line stays there, and the others go directly under it; a comment that came straight after a `,` or a `]` stays a comment, with a blank put before it. A `#` opens a comment at the start of a line, after a blank or tab, straight after `{`, `[` or `,` inside a flow value, and straight after a closing quote, `]`, `}` or, in a flow, the colon of a quoted key; inside quotes, inside a word (`a#b`) and under a `\|` or `>` it is text. The board's `config.labels` is read with its comments out, by the same rule. A comment that cuts a value short (text, then the comment, then more of the same value with no separator: `[a # why` then `b]`, or an unquoted block value with a deeper line under it) makes the card or the board unreadable and returns 1, with nothing written. `--card` is the name its messages give the card in place of the staged file; with it, a card that cannot be read or written prints one line naming that path and the reason and returns 1, where without it Python prints a traceback. |
-| `union_lane_defaults` | `<lane> <board> <staged-fm>` | Adds the lane's default labels to a new card's staged frontmatter, by passing them to `union_labels` without `--strict`. The lane's `card-defaults` is read with its comments out, by the rule `union_labels` states; a default a comment cuts short is a malformed one. Returns 1 with a message on a malformed default. |
-| `lane_by_title` | `<board> <title>` | Prints the path of the lane with that title; returns 1 if none. |
+| `fm_gate` | `<file>...` | Runs `frontmatter.py check` on the files: nothing and `0` when every file is in the written form, one line per refused file and `1`, `2` when a file cannot be read. |
+| `fm_spans` | `<file>` | Runs `frontmatter.py spans` on the file. |
+| `fm_json` | `<file>` | Runs `frontmatter.py values` on the file. |
+| `compact_fm` | `<file>` | Rewrites the file's frontmatter lists and mappings into the compact layout, using `heal-board.py`'s layout and `frontmatter.py quote` for every string. A file outside the written form is refused: one line `<script>: <path>:<line>: <rule>: <the written form>; nothing written` and 1. A key whose new lines the validator would read differently from its old ones is left as written. Every other line stays byte for byte, and the result is checked against the written form before it replaces the file. |
+| `union_labels` | `[--strict] [--json] [--card <path>] <staged-fm> <board> <entry>...` | Adds labels to a staged file's `labels`, after the entries it already has, stamped from the board's label settings. An entry is `Text` for a free label or `Text:kind` for a kinded one, split at the last colon, so a free label whose text holds a colon is written `Text:text`. With `--json`, each entry is one JSON value instead. An entry the card already has, or a second value of a `single` kind, is skipped. In the `Text:kind` form, a kind the board does not define always prints a message and returns 1; with `--json`, such an entry is kept as written. With `--strict`, a value a closed kind does not list, a conflicting value of a `single` kind, or an entry the card holds only in a spelling the app cannot read also prints a message and returns 1, with nothing written. Without `--strict` that last match is skipped silently. When it writes, existing entries are stamped again from the board; an entry it cannot read goes to the end with its values and order kept, not byte for byte. A card or board file outside the written form prints its refusal line, ending `nothing written`, and returns 1. Strings are written by `frontmatter.py quote`, and only the `labels` lines change; the result is checked against the written form before it replaces the staged file. `--card` is the name its messages give the card in place of the staged file; with it, a card that cannot be read or written prints one line naming that path and the reason and returns 1, where without it Python prints a traceback. |
+| `union_lane_defaults` | `<lane> <board> <staged-fm>` | Adds the lane's default labels to a new card's staged frontmatter, by passing them to `union_labels` without `--strict`. A lane file outside the written form, or a malformed default, prints a message and returns 1. |
+| `lane_by_title` | `<board> <title>` | Prints the path of the lane with that title, read as the validator reads it; returns 1 if none. A lane file outside the written form is passed by and named `unread`. |
 | `working_lane` | `<board>` | Prints the path of the board's working lane (`Active` on a pipeline board, otherwise `Working`); returns 1 if it has none. |
 | `is_working_lane` | `<title>` | Succeeds when the title is `Active` or `Working`. |
-| `next_order` | `<lane>` | The `order` for a card at the bottom of the lane: highest plus 1024, or 1024 if empty. |
+| `next_order` | `<lane>` | The `order` for a card at the bottom of the lane: highest plus 1024, or 1024 if empty. A card outside the written form is passed by and named `unread`. |
 | `owner_handle` | `<board>` | The handle the board's guide says the human answers to; returns 1 and prints nothing if none. |
 | `guide_version` | `<board>` | The number from the `lanework-agent-guide vN` stamp on line 1 of the board's guide (`CLAUDE.md`, else `AGENTS.md`); returns 1 if none. |
 | `guide_absent` | `<board>` | Succeeds when the board has neither guide file. |
@@ -271,16 +281,16 @@ A library of shell helpers that the other scripts load with `. lib.sh`. It is so
 | `relation_file` | `<card-dir> <rel> <to> <at> <by>` | Writes a relation under the card's `relations/` folder and prints its new id. |
 | `relation_canon` | `<rel>` | A relation name in the form the app compares: lower case, with each `_` or space turned into `-`. |
 | `relation_targets` | `<card-dir> <rel>` | The `to` of each live relation of that kind on the card, one per line. |
-| `cite_of` | `<index.md>` | The card's `cite-as` value, from its last occurrence, or nothing. |
+| `cite_of` | `<index.md>` | The card's `cite-as` value, or nothing. |
 | `card_ref` | `<index.md>` | The citation, or else the title, escaped for use as link text. |
-| `next_cite` | `<board> <prefix>` | The next citation for a prefix such as `Q` or `ADR` (highest number seen, counting each card's last `cite-as`, including trashed cards and old title prefixes, plus one). |
-| `stamp_cite` | `<staged-fm> <board> <prefix>` | Replaces `cite-as: CITEPENDING` in a staged file with the next citation and prints it; returns 1 on failure. |
+| `next_cite` | `<board> <prefix>` | The next citation for a prefix such as `Q` or `ADR` (highest number seen, counting each card's `cite-as`, including trashed cards and old title prefixes, plus one). A card outside the written form anywhere it looks makes it print that card's refusal line, ending `nothing written`, and return 1. |
+| `stamp_cite` | `<staged-fm> <board> <prefix>` | Replaces `cite-as: CITEPENDING` in a staged file with the next citation and prints it; returns 1 on failure, including a card `next_cite` refuses. |
 | `merge_kinds` | `<list> <have> <new>` | Merges a repeated `--labels` list, skipping kinds already named. |
 | `require_model` | `<script> <usage>` | Sets `MODEL` from `--model` or `CLAUDE_MODEL`; exits 2 with the usage line if neither. |
 | `need_value` | `"$@"` | Call it first in a flag's case arm. Exits 2 with a usage message, using the calling script's `USAGE` variable, if the flag has no value or an empty one. |
 | `show_name` | `<text>` | Prints a name for a one-line finding with tab, newline, carriage return, byte 001 and backslash escaped (`\t`, `\n`, `\r`, `\001`, `\\`). Any other name prints as it is. |
 | `unreadable_files` | paths on stdin | Prints the readable paths; reports unreadable ones on stderr and returns 2. |
-| `board_index_files` | `<dir> <outfile>` | Writes every readable `index.md` under the board (skipping dot and `attachments` folders, following symlinks), NUL-separated, to the file. A card reachable under two spellings, such as through a lane that is a symlink to another lane, is listed once, including when a folder name holds a line break. Returns 2 if any file could not be read. |
+| `board_index_files` | `<dir> <outfile>` | Writes every readable `index.md` under the board (skipping dot and `attachments` folders, following symlinks), NUL-separated, to the file. A card reachable under two spellings, such as through a lane that is a symlink to another lane, is listed once, including when a folder name holds a line break. A file outside the written form is left out and named `unread`. Returns 2 if any file could not be read or was left out. |
 | `priorities_of` | `<card index.md>...` | Starts Python once for any number of cards. For each card with a `priority` label it prints `<path>`, `<text>` and `<rank>` separated by tabs, using the entry of the lowest rank, or `-` as the rank when no priority entry has a readable rank. A card with no priority, or with unreadable labels, prints nothing. Read-only. |
 | `priority_of` | `<card index.md>` | The `<text>` and `<rank>` of one card's priority, tab-separated, or nothing when it has none. For a whole board, call `priorities_of` once instead. |
 | `deprecated_new` | `<before> <after>` | The `DEPRECATED` lines in the validator output `<after>` that `<before>` lacks, so a write script fails only on what it added. |
@@ -289,16 +299,16 @@ A library of shell helpers that the other scripts load with `. lib.sh`. It is so
 
 - `LEASE_LOST_PREFIX` holds the fixed opening text of the "Lease lost" record.
 - `SHOW_NAME_AWK` holds `show_name` as an awk function, for splicing in front of an awk program.
-- `FM_KEY_FN` holds `fm_key`, the one rule that names a frontmatter line's key, as an awk function. The frontmatter readers use it, and so do the scripts that restamp `order` or `modified`, so a key written with a blank before its colon or in quotes is replaced.
+- `FM_KEY_FN` holds `fm_key`, a rule that names a frontmatter line's key, as an awk function, and `FM_KEY_AWK` the same with its line rule. The scripts that still read or restamp keys by hand splice them; the `lib.sh` readers read through `frontmatter.py`.
 - `BOM_AWK` is an awk rule that drops a leading byte-order mark, and `BY_KIND_AWK` an awk function that reads the `kind` of a `created` stamp the way the app does.
 - `BY_READ_AWK` holds `by_read`, the one reader of a comment's `created.by.session` and `created.by.name`, used by `arm-pass.sh` and `lint-leases.sh`. It reads them as YAML does, from the entries of the `by` map only, in flow or block form, with quotes and their escapes, comments and values over two lines handled. A map that YAML could not read (a value holding `: `, a quote never closed, a key written twice, or text after a closing quote) is marked garbled, judged on every entry of `created` and `by`, as is a bare value followed by a deeper line that starts with a key. A garbled stamp is judged from its text as written: its values are kept as written, and such a comment is never taken for the app's or the merge skill's. It also gives the stamp with `session` and `name` removed, for `by_kind`; `by_app` says whether the comment is the app's or the merge skill's, and `by_work` is the one verdict both scripts use for "a session's work": an agent comment with a session that is neither the app's nor the merge skill's, or a garbled stamp that writes a `session` key and is not a human's. An anchor or tag before a map, and a block scalar (`|`, `>`), are not read as YAML reads them.
 - `KEY_TOK` and `KEY_END` hold the one key rule both readers use: a key is a quoted string or a run of non-blank characters, followed by a colon and then a blank or the end of the line.
 - `WORKING_LANES`, `START_ERE`, `SHAPE_ERE` and `RESERVED_NAMES` hold the working lane titles, the patterns that recognise a START record, and the reserved stamp names.
 - `GUIDE_FLOOR` (130) is the oldest guide version the scripts work, the first with the `ask` key.
 - `CLAUDE_MODEL` is used by `require_model`.
-- A file that starts with a byte-order mark is read through but never written to by any script, except by `heal-board.py`, which removes the mark.
-- `compact_fm`, `union_labels`, `union_lane_defaults`, `priorities_of` and `sign_board` need `python3`, and all but `sign_board` load `heal-board.py` from the same folder.
-- `render`, `scalar_text`, `nobom`, `card_ref` and `stamp_cite` need `perl`.
+- A file that starts with a byte-order mark is outside the written form: the shared readers name it `unread`, and no script writes to it except `heal-board.py`, which removes the mark. The writers keep their own byte-order-mark message.
+- The readers and writers built on `frontmatter.py` (`fm_value`, `fm_last`, `fm_title`, `scalar_text`, `lane_by_title`, `next_order`, `next_cite`, `fm_free`, `input_free`, `board_index_files`, `title_str`, `yaml_quote`, `yaml_scalar`, `by_of`), `compact_fm`, `union_labels`, `union_lane_defaults`, `priorities_of` and `sign_board` need `python3`. `compact_fm`, `union_labels`, `union_lane_defaults` and `priorities_of` also load `heal-board.py` from the same folder.
+- `render`, `nobom`, `card_ref` and `stamp_cite` need `perl`.
 
 ## `read-board.sh`
 

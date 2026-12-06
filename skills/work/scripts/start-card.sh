@@ -55,6 +55,7 @@ guide_floor "$BOARD" || exit 1
 COPY=$(mktemp "${TMPDIR:-/tmp}/start-card-comment.XXXXXX") || { echo "start-card.sh: cannot read --comment $COMMENT" >&2; exit 1; }
 trap 'rm -f "$COPY"' EXIT
 cat -- "$COMMENT" >"$COPY" 2>/dev/null || { echo "start-card.sh: cannot read --comment $COMMENT" >&2; exit 1; }
+input_free --file "$COPY" --as "$COMMENT" || exit 1   # the input gate, before the stake (lib.sh input_free)
 FIRST=$(awk 'NF { sub(/\r$/, ""); print; exit }' "$COPY")
 LOWER=$(printf '%s' "$FIRST" | tr 'A-Z' 'a-z')
 if ! [[ $FIRST =~ $START_ERE ]] || [[ $LOWER =~ $SHAPE_ERE ]]; then
@@ -67,6 +68,7 @@ N=$(ls "$BOARD"/*/"$CID"/index.md 2>/dev/null | grep -c . || true)
 [ "$N" = 1 ] || { echo "start-card.sh: $N cards $CID on the board; need exactly one" >&2; exit 1; }
 SRC=$(dirname "$(dirname "$(ls "$BOARD"/*/"$CID"/index.md)")"); SRCT=$(scalar_text "$(fm_value "$SRC/index.md" title)")
 bom_free "$SRC/$CID/index.md" || exit 1   # a card that starts with a byte-order mark: never staked, moved or recorded (lib.sh bom_free)
+fm_free "$SRC/$CID/index.md" || exit 1   # nor one outside the written form (lib.sh fm_free)
 ALREADY=""; [ "$SRC" != "$DEST" ] || ALREADY=1
 if [ -z "$ALREADY" ] && lane_by_title "$BOARD" Approved >/dev/null && [ "$SRCT" != Approved ]; then
   echo "start-card.sh: ${CID:0:8} is in ${SRCT:-a lane with no title}, not Approved: a card starts from Approved (or re-starts in $LANE); nothing written" >&2; exit 1

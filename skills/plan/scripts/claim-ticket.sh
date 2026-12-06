@@ -54,6 +54,7 @@ refuse_unless_frontier() {
 }
 refuse_unless_frontier
 bom_free "$FRONTIER/$CID/index.md" || exit 1   # a ticket that starts with a byte-order mark: never staked or moved (lib.sh bom_free)
+fm_free "$FRONTIER/$CID/index.md" || exit 1   # nor one outside the written form (lib.sh fm_free)
 
 # a lease this session held before the claim (staked by hand) is renewed by the stake, and never released by an abort here
 HOLDER=$("$LEASE" list "$BOARD" | awk -F'\t' -v c="$CID" '$1 == c { print $2 }')

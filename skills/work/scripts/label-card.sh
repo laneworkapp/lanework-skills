@@ -51,6 +51,8 @@ for seg in "$(basename "$CDIR")" "$(basename "$LDIR")"; do
 done
 bom_free "$F" || exit 1   # a card that starts with a byte-order mark: never written (lib.sh bom_free)
 grep -q $'\r' "$F" && { echo "label-card.sh: $F has CRLF line endings, which this script does not rewrite; nothing written" >&2; exit 1; }
+fm_free "$F" "$BOARD/index.md" || exit 1   # the card or the board outside the written form: nothing written (lib.sh fm_free)
+for l_ in "${LABELS[@]}"; do input_free label "$l_" || exit 1; done   # the input gate (lib.sh input_free)
 CID=$(basename "$(dirname "$F")")
 
 LEASE="$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lease.sh"

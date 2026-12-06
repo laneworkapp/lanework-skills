@@ -35,11 +35,11 @@ claim-ticket.sh <board> <card-uuid> \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The ticket was claimed. | The card in Working with its lease and the Claimed comment. |
-| `1` | Not a board, a board whose guide is older than version 130 or missing (the guide floor), a uuid that is not lowercase, a missing Frontier or Working lane, a ticket that starts with a byte order mark, a card that is not in Frontier (or not on the board), no session id or `CLAUDE_PID`, or no `lease.sh`. | Nothing. |
+| `1` | Not a board, a board whose guide is older than version 130 or missing (the guide floor), a uuid that is not lowercase, a missing Frontier or Working lane, a ticket that starts with a byte order mark, a card that is not in Frontier (or not on the board), no session id or `CLAUDE_PID`, or no `lease.sh`; a file it writes or decides from outside the written form (`frontmatter.py`; see Conventions). | Nothing. |
 | `1` | The lease was refused or lost. | Nothing, except a takeover notice that `lease.sh` already posted. |
 | `1` | Any other failure before the card reached Working, such as the card leaving Frontier or the lease no longer being this session's. A lease this run just took is released. | Nothing. |
 | `1` | A failure after the card was moved into Working. | The card in Working with its lease, at worst without the Claimed comment. |
-| `2` | A usage error: a missing positional argument or flag value, an unknown flag, no model, an empty `--name` or `--model`, or a control character in a stamp value. For an unknown flag, the usage line follows the message on stderr. | Nothing. |
+| `2` | A usage error: a missing positional argument or flag value, an unknown flag, no model, an empty `--name` or `--model`, or a control character or a byte that is not UTF-8 in a stamp value. For an unknown flag, the usage line follows the message on stderr. | Nothing. |
 
 - Taking over a lapsed lease waits for the takeover notice for up to two minutes, so give the call a timeout above that.
 - Once the card has been moved into Working the claim stands: a later failure keeps the lease.
@@ -118,8 +118,8 @@ file-ticket.sh <board> "<title>" \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The ticket was filed. | The new card in Frontier or Blocked, with its relations and its founding comment. |
-| `1` | Not a board, a board whose guide is older than version 130 or missing (the guide floor), a missing Frontier or Blocked lane, a dependency that is not on the board, a dependency in Out of scope, a Frontier or Blocked `card-defaults` or a board `config` that a comment cuts short, or a brace in the stamp values or the frontmatter. | Nothing. |
-| `2` | A usage error: a missing positional argument or flag value, an unknown flag, no model, an empty `--name` or `--model`, a control character in a stamp value, a bad `--type`, an unreadable `--body`, or a `--depends` that is not a link to this board. For an unknown flag, the usage line follows the message on stderr. | Nothing. |
+| `1` | Not a board, a board whose guide is older than version 130 or missing (the guide floor), a missing Frontier or Blocked lane, a dependency that is not on the board, a dependency in Out of scope, a Frontier or Blocked `card-defaults` or a board `config` that a comment cuts short, or a brace in the stamp values or the frontmatter; a file it writes or decides from outside the written form (`frontmatter.py`; see Conventions), or a title that is not UTF-8, or a body that is not UTF-8. | Nothing. |
+| `2` | A usage error: a missing positional argument or flag value, an unknown flag, no model, an empty `--name` or `--model`, a control character or a byte that is not UTF-8 in a stamp value, a bad `--type`, an unreadable `--body`, or a `--depends` that is not a link to this board. For an unknown flag, the usage line follows the message on stderr. | Nothing. |
 
 - File dependencies first, since each must already exist.
 - Any dependency that is not in Resolved sends the ticket to Blocked.
@@ -158,7 +158,7 @@ found-plan-board.sh "<path>/<Topic> Plan.lanework" ["Title"] \
 |---|---|---|
 | `0` | The board was created. | The board folder, with its `index.md` and one folder per lane. |
 | `1` | The folder exists and is not empty, a template is unreadable, or a brace in the stamp values. | Nothing. |
-| `2` | A usage error: no path, `--labels` without a value, an unknown argument, no model, an empty or control-character `--name` or `--model`, a label kind that is empty or unknown, a kind listed twice in one list, or a blank title. | Nothing. |
+| `2` | A usage error: no path, `--labels` without a value, an unknown argument, no model, an empty or control-character or non-UTF-8 `--name` or `--model`, a label kind that is empty or unknown, a kind listed twice in one list, or a blank title. | Nothing. |
 
 - The topic used inside the board text is the title minus a trailing ` Plan`.
 
@@ -225,10 +225,10 @@ resolve-ticket.sh <board> <card-uuid> \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The ticket was resolved or ruled out. | The card in the destination lane with its resolution, any unblocked tickets moved to Frontier, and this session's lease released if it held one. |
-| `1` | Not a board, a board whose guide is older than version 130 or missing (the guide floor), a uuid that is not lowercase, a missing destination lane, a card that is not on the board, the card in the wrong lane, the card moved during the run, a triple brace after restamping, the ticket (or a Blocked ticket this would unblock) starting with a byte order mark or holding a carriage return (CRLF line endings), another session's lease on the card, or the lease check failing. | Nothing. |
+| `1` | Not a board, a board whose guide is older than version 130 or missing (the guide floor), a uuid that is not lowercase, a missing destination lane, a card that is not on the board, the card in the wrong lane, the card moved during the run, a triple brace after restamping, the ticket (or a Blocked ticket this would unblock) starting with a byte order mark or holding a carriage return (CRLF line endings), another session's lease on the card, or the lease check failing; a file it writes or decides from outside the written form (`frontmatter.py`; see Conventions), or a `--resolution` that is not UTF-8. | Nothing. |
 | `1` | This session's lease on the card was lost. | Nothing from this script, except the Lease lost record that `lease.sh` posted. |
 | `1` | The card was moved but releasing the lease failed. Release it by hand with `lease.sh release`. | The resolved card and any unblocked tickets; the lease is still held. |
-| `2` | A usage error: a missing positional argument or flag value, an unknown flag, no model, an empty `--name` or `--model`, a control character in a stamp value, a missing or unreadable resolution file, or an invalid `--to`. For an unknown flag, the usage line follows the message on stderr. | Nothing. |
+| `2` | A usage error: a missing positional argument or flag value, an unknown flag, no model, an empty `--name` or `--model`, a control character or a byte that is not UTF-8 in a stamp value, a missing or unreadable resolution file, or an invalid `--to`. For an unknown flag, the usage line follows the message on stderr. | Nothing. |
 
 - The lease is checked only when `CLAUDE_CODE_SESSION_ID` is set. A card with no lease, or a voided one, resolves normally. A live or lapsed lease held by another session refuses the run: stake it first.
 - If `lease.sh` is not installed beside the plan skill, a note is printed and the lease is not checked.

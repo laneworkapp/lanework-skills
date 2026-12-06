@@ -43,9 +43,9 @@ file-question.sh <board> "<title>" \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The card was filed. | The new card in Asked, with its two comments. |
-| `1` | Not a board, a board whose guide is older than version 130 or missing (the guide floor), no Asked lane, an Asked `card-defaults` or a board `config` that a comment cuts short, or a brace in the stamp values. | Nothing. |
+| `1` | Not a board, a board whose guide is older than version 130 or missing (the guide floor), no Asked lane, an Asked `card-defaults` or a board `config` that a comment cuts short, or a brace in the stamp values; a file it writes or decides from outside the written form (`frontmatter.py`; see Conventions), or a title or body that is not UTF-8. | Nothing. |
 | `1` | The body's options make a malformed ask (a single option, a bad or repeated label, or an empty option text; the reason codes are printed to stdout), the `--ask` text opens with a handle or carries an options list, or the work skill's `ask-key.py` is missing. | Nothing. |
-| `2` | A usage error: a missing positional argument or flag value, an unknown flag, no `--round`, an unreadable `--body` or `--ask`, no model, an empty `--name` or `--model`, or a control character in a stamp value. For an unknown flag, the usage line follows the message on stderr. | Nothing. |
+| `2` | A usage error: a missing positional argument or flag value, an unknown flag, no `--round`, an unreadable `--body` or `--ask`, no model, an empty `--name` or `--model`, or a control character or a byte that is not UTF-8 in a stamp value. For an unknown flag, the usage line follows the message on stderr. | Nothing. |
 
 - The card gets `cite-as: Q<n>` and a bare title.
 - The ask is for `@anyone`. The same name goes into the ask and into the card's `waiting` field.
@@ -91,8 +91,8 @@ file-record.sh <board> <question-card-uuid> \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The record was filed. | The new card in Decisions, with one relation file per `--supersedes`. |
-| `1` | Not a board, a board whose guide is older than version 130 or missing (the guide floor), no Decisions or source lane, a question uuid that is not lowercase, a question not in the source lane, a `--supersedes` target that is not a full uuid of a card in Decisions, a Decisions `card-defaults` or a board `config` that a comment cuts short, or a brace in the frontmatter. | Nothing. |
-| `2` | A usage error: a missing positional argument or flag value, an unknown flag, a `--record` that is not `ADR` or `PDR`, no `--title`, an unreadable `--body`, no model, an empty `--name` or `--model`, or a control character in a stamp value. For an unknown flag, the usage line follows the message on stderr. | Nothing. |
+| `1` | Not a board, a board whose guide is older than version 130 or missing (the guide floor), no Decisions or source lane, a question uuid that is not lowercase, a question not in the source lane, a `--supersedes` target that is not a full uuid of a card in Decisions, a Decisions `card-defaults` or a board `config` that a comment cuts short, or a brace in the frontmatter; a file it writes or decides from outside the written form (`frontmatter.py`; see Conventions), or a `--title` that is not UTF-8, or a body that is not UTF-8. | Nothing. |
+| `2` | A usage error: a missing positional argument or flag value, an unknown flag, a `--record` that is not `ADR` or `PDR`, no `--title`, an unreadable `--body`, no model, an empty `--name` or `--model`, or a control character or a byte that is not UTF-8 in a stamp value. For an unknown flag, the usage line follows the message on stderr. | Nothing. |
 
 - The question must still be in the source lane, because a settled card is never edited.
 - The card gets `cite-as: ADR<n>` or `PDR<n>` and a bare title.
@@ -127,7 +127,7 @@ found-discovery-board.sh "<path>/<Topic> Discovery.lanework" ["Title"] \
 |---|---|---|
 | `0` | The board was created. | The board folder, with its `index.md` and one folder per lane. |
 | `1` | The folder exists and is not empty, a folder or lane cannot be written, the label catalog is missing, or a brace in the stamp values. | Nothing. |
-| `2` | A usage error: no path, `--labels` without a value, an unknown argument, no model, an empty or control-character `--name` or `--model`, a label kind that is empty or unknown, a kind listed twice in one list, a blank title, or a template that is unreadable or does not render. | Nothing. |
+| `2` | A usage error: no path, `--labels` without a value, an unknown argument, no model, an empty or control-character or non-UTF-8 `--name` or `--model`, a label kind that is empty or unknown, a kind listed twice in one list, a blank title, or a template that is unreadable or does not render. | Nothing. |
 
 - The topic used inside the board text is the title minus a trailing ` Discovery`.
 - The `round` label is always included, so you only name extra kinds. A `round` in `--labels` is ignored.
@@ -168,8 +168,8 @@ settle-question.sh <board> <card-uuid> \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The card was settled. | The card, rewritten and moved to the destination lane, and the record comment if one was given. |
-| `1` | A board whose guide is older than version 130 or missing (the guide floor), no such lane or card, the card moved during the run, the card starts with a byte order mark or holds a carriage return (CRLF line endings), the waiting check could not run, the waiting check script is missing or not executable, the card is waiting (or had `waiting` cleared after a `Recap:` click) and no owner answer is on it, or a triple brace after restamping. | Nothing. |
-| `2` | A usage error: a missing positional argument or flag value, an unknown flag, no model, an empty `--name` or `--model`, a control character in a stamp value, a missing or unreadable ruling or record file, a record missing its `>` or `**Given**` line, or an invalid `--to`. For an unknown flag, the usage line follows the message on stderr. | Nothing. |
+| `1` | A board whose guide is older than version 130 or missing (the guide floor), no such lane or card, the card moved during the run, the card starts with a byte order mark or holds a carriage return (CRLF line endings), the waiting check could not run, the waiting check script is missing or not executable, the card is waiting (or had `waiting` cleared after a `Recap:` click) and no owner answer is on it, or a triple brace after restamping; a file it writes or decides from outside the written form (`frontmatter.py`; see Conventions), or a `--ruling` or `--record` that is not UTF-8; also a comment on the card it reads outside the written form. | Nothing. |
+| `2` | A usage error: a missing positional argument or flag value, an unknown flag, no model, an empty `--name` or `--model`, a control character or a byte that is not UTF-8 in a stamp value, a missing or unreadable ruling or record file, a record missing its `>` or `**Given**` line, or an invalid `--to`. For an unknown flag, the usage line follows the message on stderr. | Nothing. |
 
 - When the card has `waiting` set, the script runs the work skill's `lint-waiting-clears.sh` first and refuses unless an owner comment, or the record you pass, answers the ask. That script must be present and executable, so install the work skill beside discovery.
 - The same check runs when `waiting` was already cleared by the app after a click on the card: such a card still needs `--record` or a real owner answer to its newest ask. A card with no `waiting` and no click settles as before.

@@ -49,6 +49,8 @@ cat "$BODY_FILE" > "$IN" 2>/dev/null || { echo "file-question.sh: --body must na
 guide_floor "$BOARD" || exit 1
 
 ASKED=$(lane_by_title "$BOARD" Asked) || { echo "file-question.sh: no Asked lane on $BOARD" >&2; exit 1; }
+input_free title "$TITLE" || exit 1; input_free --file "$IN" --as "$BODY_FILE" || exit 1   # the input gate (lib.sh input_free)
+fm_free "$BOARD/index.md" "$ASKED/index.md" || exit 1   # the files it decides from, outside the written form: nothing written (lib.sh fm_free)
 BOARD_ID=$(fm_value "$BOARD/index.md" id)
 HANDLE=anyone
 

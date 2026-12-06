@@ -76,13 +76,15 @@ esac
 
 bom_free "$CARD/index.md" || exit 1   # a ticket that starts with a byte-order mark: never written (lib.sh bom_free)
 cr_free "$CARD/index.md" || exit 1    # nor one with a CR (lib.sh cr_free)
+fm_free "$CARD/index.md" || exit 1    # nor one outside the written form (lib.sh fm_free)
+input_free --file "$RESOLUTION" || exit 1   # the input gate (lib.sh input_free)
 if [ "$TO" = resolved ]; then   # and no Blocked ticket this resolve would unblock: each is refused before anything is written
   BL=$(lane_by_title "$BOARD" Blocked || true)
   for g in ${BL:+"$BL"/*/index.md}; do
-    [ -f "$g" ] && { has_bom "$g" || has_cr "$g"; } || continue
+    [ -f "$g" ] && { has_bom "$g" || has_cr "$g" || ! fm_lib free "$g" 2>/dev/null; } || continue
     deps=$(deps_of "$BOARD" "$(dirname "$g")"); [ -n "$deps" ] || continue
     all=1; while IFS= read -r d; do [ "$d" = "$CID" ] || [ "$(lane_of "$BOARD" "$d" || true)" = Resolved ] || { all=0; break; }; done <<<"$deps"
-    [ "$all" -eq 0 ] || { bom_free "$g" && cr_free "$g"; exit 1; }
+    [ "$all" -eq 0 ] || { bom_free "$g" && cr_free "$g" && fm_free "$g"; exit 1; }
   done
 fi
 
