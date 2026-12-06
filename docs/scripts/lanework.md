@@ -226,7 +226,7 @@ A library of shell helpers that the other scripts load with `. lib.sh`. It is so
 | `guide_version` | `<board>` | The number from the `lanework-agent-guide vN` stamp on line 1 of the board's guide (`CLAUDE.md`, else `AGENTS.md`); returns 1 if none. |
 | `guide_absent` | `<board>` | Succeeds when the board has neither guide file. |
 | `guide_gate` | `<board> <min>` | Succeeds when the guide's version is at least `<min>`, or when the board has no guide file yet. A guide with no readable number counts as older. |
-| `guide_words` | `<board>` | The guide's state in words for a refusal message: `guide line is N`, `has no guide file` or `guide has no readable version number`. |
+| `guide_words` | `<board>` | The guide's state in words for a refusal message: `guide line is N` or `guide has no readable version number`. |
 | `ask_handle` | `<board>` | `anyone` on boards with guide version 117 or later (or no guide file), else the owner handle. |
 | `key_only_asks` | `<board>` | Succeeds when the guide is version 130 or later, or absent. From there a comment is a question exactly when its frontmatter has the `ask` key. |
 | `waiting_lists_ok` | `<board>` | Succeeds when the guide is version 105 or later, or absent, meaning a card's `waiting.for` may name several people. |

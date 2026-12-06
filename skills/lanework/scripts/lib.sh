@@ -204,10 +204,10 @@ guide_absent() { local f; for f in "$1/CLAUDE.md" "$1/AGENTS.md"; do [ ! -e "$f"
 # or no guide file exists (a board no app has opened: the first open installs today's guide). A guide file with no readable number, or
 # that cannot be read: false (older; every build reads the older form). cite_enabled and relations_enabled read only the number.
 guide_gate() { local v; v=$(guide_version "$1" || true); if [ -n "$v" ]; then [ "$v" -ge "$2" ]; else guide_absent "$1"; fi; }
-# guide_words <board>: the board's guide as a refusal names it: `guide line is N`, `guide has no readable version number`, or `has no guide file`.
+# guide_words <board>: the guide of a board its gate refused, as the refusal names it: `guide line is N` or `guide has no readable version number`.
 guide_words() {
   local v; v=$(guide_version "$1" || true)
-  if [ -n "$v" ]; then printf 'guide line is %s' "$v"; elif guide_absent "$1"; then printf 'has no guide file'; else printf 'guide has no readable version number'; fi
+  if [ -n "$v" ]; then printf 'guide line is %s' "$v"; else printf 'guide has no readable version number'; fi
 }
 
 # ask_handle <board>: whom an ask addresses by default. `anyone` on a board whose guide has `@anyone` (guide_gate 117; older builds draw no

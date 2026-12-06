@@ -119,7 +119,7 @@ The owner's standing exception to the in-board guide, on trial (card "Let an age
 
 - A newer or different ask stays marked. A human comment already after `since` → leave it to the app.
 - Not a ruling, the mark stays: a lean ("inclined"), a Recap click, an answer to another question, your own summary with no owner words.
-- Nothing else clears it. `move-card.sh` and `resolve-ticket.sh` keep it. `discovery/scripts/settle-question.sh` drops it, and refuses without owner words.
+- Nothing else clears it. `move-card.sh` and `resolve-ticket.sh` keep it. `discovery/scripts/settle-question.sh` clears it, and refuses without owner words.
 - Cleared before the reply you needed → set it again.
 - `scripts/lint-waiting-clears.sh <board>` lists every agent clear.
 

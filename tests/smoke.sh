@@ -2363,6 +2363,13 @@ FC="$(ls "$FQN"/*/"$(head -1 <<<"$O" | sed 's#.*/##')"/index.md)"; FA="$(dirname
 grep -q "^waiting: {for: kim, " "$FC" && grep -q "^@kim Is sync free" "$FA" && grep -qx -- '- A: free' "$FA" && ! grep -q '^ask:' "$FA" \
   || { echo "file-question.sh on a numberless guide: want the old form for kim, no key"; head -12 "$FC"; cat "$FA"; exit 1; }
 ok "guide gates: no guide file reads as current (true, true, anyone); a guide with no readable number, or both guide files unreadable, reads as older (false, false, the guide's handle or none); AGENTS.md's number behind an unstamped CLAUDE.md still wins; file-question.sh on a numberless guide writes the old form for the guide's handle"
+# a guide file that is a dangling symlink, or a directory, exists (lib.sh guide_absent): older, no handle. The directory's read error on stderr is silenced
+GDL="$T/GDangling.lanework"; mkdir -p "$GDL"; ln -s "$T/no-such-guide.md" "$GDL/CLAUDE.md"
+GDD="$T/GDirectory.lanework"; mkdir -p "$GDD/CLAUDE.md"
+rl=$(gg3 "$GDL" 2>/dev/null); rd=$(gg3 "$GDD" 2>/dev/null)
+[ "$rl" = "false false " ] && [ "$rd" = "false false " ] \
+  || { echo "guide gates on a guide file that is a dangling symlink or a directory: want 'false false ' (no handle) for each, got symlink '$rl', directory '$rd'"; exit 1; }
+ok "guide gates: a guide file that is a dangling symlink, or a directory, reads as older (false, false, no handle)"
 printf '@anyone Is sync free?\n\nOptions:\n- A: free\n- B: paid\n- Recap: Explain this in plain terms first\n' > "$T/fq-oldask.md"
 rc=0; O=$("$SK/discovery/scripts/file-question.sh" "$FQ" "Old" --round 1 --body "$T/fq-any.md" --ask "$T/fq-oldask.md" --model smoke 2>&1) || rc=$?
 [ "$rc" = 1 ] && grep -q '^body-shape: ' <<<"$O" && [ "$S0" = "$(sum "$FQ")" ] || { echo "file-question --ask with an old-form body at the gate: rc $rc, $O"; exit 1; }
