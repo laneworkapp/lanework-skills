@@ -1,7 +1,8 @@
 #!/bin/bash
 # start-card.sh: start a work order in one call: stake the card's lease, move it into the board's working lane, post its START.
 # usage: start-card.sh <board> <card-uuid> --comment F --model m [--name n] [--session s]
-# F = the START record (references/writing.md § START), a bare body: its first non-blank line opens with START
+# F = the START record (references/writing.md § START), a bare body: its first non-blank line opens with START. F is read once,
+# into a temp copy (start-card-comment.*, removed on every exit; a SIGKILL leaves it), so a pipe or /dev/stdin lands whole.
 # (lanework/scripts/lib.sh START_ERE), not a shaping start. The working lane: the first of lib.sh WORKING_LANES the board has (Active).
 # The source lane: on a board with an Approved lane, the card must be in Approved, or already in the working lane (a re-start); a
 # board with no Approved lane: any lane, unchecked (a board that renames its queue loses this gate). Steps, each by the existing
@@ -49,7 +50,11 @@ stamp_args_ok "$NAME" "$MODEL" "$SESSION"
 [ -f "$BOARD/index.md" ] || { echo "start-card.sh: not a board: $BOARD" >&2; exit 1; }
 [[ "$CID" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || { echo "start-card.sh: not a lowercase card uuid: $CID" >&2; exit 1; }
 [ -r "$COMMENT" ] || { echo "start-card.sh: cannot read --comment $COMMENT" >&2; exit 1; }
-FIRST=$(awk 'NF { sub(/\r$/, ""); print; exit }' "$COMMENT")
+# the one read of --comment: a pipe or /dev/stdin is drained by it, so the first-line test and post-comment.sh read the copy
+COPY=$(mktemp "${TMPDIR:-/tmp}/start-card-comment.XXXXXX") || { echo "start-card.sh: cannot read --comment $COMMENT" >&2; exit 1; }
+trap 'rm -f "$COPY"' EXIT
+cat -- "$COMMENT" >"$COPY" 2>/dev/null || { echo "start-card.sh: cannot read --comment $COMMENT" >&2; exit 1; }
+FIRST=$(awk 'NF { sub(/\r$/, ""); print; exit }' "$COPY")
 LOWER=$(printf '%s' "$FIRST" | tr 'A-Z' 'a-z')
 if ! [[ $FIRST =~ $START_ERE ]] || [[ $LOWER =~ $SHAPE_ERE ]]; then
   echo "start-card.sh: --comment is no START record (its first line opens with START:, work/references/writing.md § START); nothing written" >&2; exit 1
@@ -98,6 +103,7 @@ cleanup() {
   trap '' INT TERM HUP   # an undo once begun finishes: a second signal is ignored
   rm -f "${OUTF:-}"
   [ -z "$CHILD" ] || wait "$CHILD" 2>/dev/null || true   # a signal mid-step: the step finishes first, then the board is read
+  rm -f "$COPY"   # after the wait: post-comment.sh may not have opened the copy yet
   [ -n "$STAKING" ] && [ -z "$LANDED" ] || return 0
   local r=0 st note="" back=1
   if st=$(my_start); then
@@ -134,7 +140,7 @@ if [ -z "$ALREADY" ]; then
   wait "$CHILD" || rc=$?; CHILD=""
 fi
 if [ "$rc" -eq 0 ]; then
-  STEP=record; "$HERE/post-comment.sh" "$BOARD" "$CID" --body "$COMMENT" --model "$MODEL" --name "$NAME" ${SESSION:+--session "$SESSION"} >/dev/null & CHILD=$!
+  STEP=record; "$HERE/post-comment.sh" "$BOARD" "$CID" --body "$COPY" --model "$MODEL" --name "$NAME" ${SESSION:+--session "$SESSION"} >/dev/null & CHILD=$!
   wait "$CHILD" || rc=$?; CHILD=""
 fi
 case $rc in

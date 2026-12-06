@@ -494,7 +494,7 @@ start-card.sh <board> <card-uuid> \
 |---|---|---|---|
 | `<board>` | Yes | | The `.lanework` folder. |
 | `<card-uuid>` | Yes | | Full lowercase card UUID. |
-| `--comment F` | Yes | | File holding the START record, a bare body with no frontmatter. Its first non-blank line must open with `START` (bold is fine) and must not be a shaping start. |
+| `--comment F` | Yes | | File holding the START record, a bare body with no frontmatter. Its first non-blank line must open with `START` (bold is fine) and must not be a shaping start. It is read once, whole, so a pipe or `/dev/stdin` works. |
 | `--model m` | Yes | `CLAUDE_MODEL` | Model name for the stamp. |
 | `--name n` | No | `claude` | Author name for the stamp. |
 | `--session s` | No | | Session id added to the stamp. It is only a label. The lease holder is always `CLAUDE_CODE_SESSION_ID`. |
