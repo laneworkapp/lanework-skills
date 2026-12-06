@@ -1652,6 +1652,26 @@ done
 { vo=$(validate "$RKD"); } || RKF="${RKF}the board after settle: $vo"$'\n'
 [ -z "$RKF" ] || { echo "restamps of spelled order and modified keys:"; printf '%s' "$RKF"; exit 1; }
 ok "settle-question.sh replaces a spaced, quoted or block order and modified: each written once, canonical, the board validates"
+# sp_key <file> <key> <spaced|quoted> <flow|block>: the key's line spelled as the validator passes it and the app reads it (`key :` or "key":),
+# a flow line opened out into block lines when asked; a key already in block form is renamed only
+sp_key() { SPK="$2" SPS="$3" SPF="$4" perl -0pi -e 's~^\Q$ENV{SPK}\E:[ \t]*\{(.*)\}[ \t]*$~my $in = $1; my ($d, $cur, @p) = (0, ""); foreach my $c (split //, $in) { if ($c eq "{" || $c eq "[") { $d++ } elsif ($c eq "}" || $c eq "]") { $d-- } if ($c eq "," && $d == 0) { push @p, $cur; $cur = "" } else { $cur .= $c } } push @p, $cur; s/^\s+// for @p; my $k = ($ENV{SPS} eq "quoted") ? "\"" . $ENV{SPK} . "\":" : $ENV{SPK} . " :"; ($ENV{SPF} eq "block") ? join("\n", $k, map { "  " . $_ } @p) : $k . " {" . $in . "}"~me; s~^\Q$ENV{SPK}\E:[ \t]*$~(($ENV{SPS} eq "quoted") ? "\"" . $ENV{SPK} . "\":" : $ENV{SPK} . " :")~me' "$1"; }
+# settle-question.sh over a card whose waiting key is spelled `waiting :` or "waiting": (flow or block): read as the app reads it
+SPB="$T/SettleSpell.lanework"; rm -rf "$SPB"; "$SK/discovery/scripts/found-discovery-board.sh" "$SPB" --model smoke >/dev/null; mkguide "$SPB" 130
+SPF2=""
+for v in 'spaced flow' 'spaced block' 'quoted flow' 'quoted block'; do
+  read -r sps spf <<<"$v"; o=$("$SK/discovery/scripts/file-question.sh" "$SPB" "Spelled $v" --round 1 --body "$T/q1.md" --model smoke 2>&1)
+  c=$(head -1 <<<"$o" | sed 's#.*/##'); a=$(sed -n 's/^ask comment //p' <<<"$o"); f=$(ls "$SPB"/*/"$c"/index.md)
+  sp_key "$f" waiting "$sps" "$spf"; s0=$(sum "$SPB"); rc=0
+  "$SK/discovery/scripts/settle-question.sh" "$SPB" "$c" --ruling "$T/r1.md" --model smoke >/dev/null 2>"$T/sp-err" || rc=$?
+  { [ "$rc" = 1 ] && grep -q -- '--record' "$T/sp-err" && [ "$(sum "$SPB")" = "$s0" ]; } || { SPF2="${SPF2}$v: no record, no owner answer: want exit 1 naming --record, nothing written (rc $rc)"$'\n'; continue; }
+  rc=0; "$SK/discovery/scripts/settle-question.sh" "$SPB" "$c" --ruling "$T/r1.md" --record "$T/rec.md" --reply "$a" --model smoke >/dev/null 2>"$T/sp-err" || rc=$?
+  f=$(ls "$SPB"/*/"$c"/index.md)
+  { [ "$rc" = 0 ] && [ -z "$(rk_keys "$f" waiting)" ] && fm_parses "$f" && ! grep -qE '^[ ]+(for|since|comment):' "$f"; } \
+    || SPF2="${SPF2}$v: settled with a record: want exit 0 and no waiting in any spelling (rc $rc): $(rk_keys "$f" waiting | tr '\n' '|') $(cat "$T/sp-err")"$'\n'
+done
+validate "$SPB" >/dev/null || SPF2="${SPF2}the board does not validate"$'\n'
+[ -z "$SPF2" ] || { echo "settle-question.sh over spelled waiting keys:"; printf '%s' "$SPF2"; exit 1; }
+ok "settle-question.sh reads a waiting key spelled with a space or quoted (flow or block): a no-owner-answer card is refused, a settled card holds no waiting in any spelling"
 }
 
 sec_plan() {
@@ -1981,6 +2001,42 @@ c=$(rkt "Byte resolution"); rkclaim "$c"; printf 'caf\351 stays\r\n' > "$T/rk-by
 rc=0; PE env LC_ALL=en_US.UTF-8 "$PS/resolve-ticket.sh" "$RKB" "$c" --resolution "$T/rk-byte.md" --model smoke >/dev/null 2>"$T/rk-err" || rc=$?
 { [ "$rc" = 0 ] && LC_ALL=C grep -qx $'caf\351 stays' "$(rkf "$c")"; } || { echo "resolve-ticket.sh, a --resolution with a byte that is not UTF-8 (rc $rc)"; cat "$T/rk-err"; exit 1; }
 ok "resolve-ticket.sh writes a --resolution with no CR, a byte that is not UTF-8 kept, under en_US.UTF-8"
+# sp_key <file> <key> <spaced|quoted> <flow|block>: the key's line spelled as the validator passes it and the app reads it (`key :` or "key":),
+# a flow line opened out into block lines when asked; a key already in block form is renamed only
+sp_key() { SPK="$2" SPS="$3" SPF="$4" perl -0pi -e 's~^\Q$ENV{SPK}\E:[ \t]*\{(.*)\}[ \t]*$~my $in = $1; my ($d, $cur, @p) = (0, ""); foreach my $c (split //, $in) { if ($c eq "{" || $c eq "[") { $d++ } elsif ($c eq "}" || $c eq "]") { $d-- } if ($c eq "," && $d == 0) { push @p, $cur; $cur = "" } else { $cur .= $c } } push @p, $cur; s/^\s+// for @p; my $k = ($ENV{SPS} eq "quoted") ? "\"" . $ENV{SPK} . "\":" : $ENV{SPK} . " :"; ($ENV{SPF} eq "block") ? join("\n", $k, map { "  " . $_ } @p) : $k . " {" . $in . "}"~me; s~^\Q$ENV{SPK}\E:[ \t]*$~(($ENV{SPS} eq "quoted") ? "\"" . $ENV{SPK} . "\":" : $ENV{SPK} . " :")~me' "$1"; }
+# frontier.sh and resolve-ticket.sh over waiting and claimed keys spelled `key :` or "key": (flow or block)
+SPQ="$T/Spelled Plan.lanework"; rm -rf "$SPQ"; "$PS/found-plan-board.sh" "$SPQ" --model smoke >/dev/null; mkguide "$SPQ" 130
+printf 'Spell me.\n' > "$T/sq-t.md"; printf 'Done.\n' > "$T/sq-res.md"; SQF=""
+sqt() { local n="$1"; shift; bfirst "$PS/file-ticket.sh" "$SPQ" "$n" --type task --body "$T/sq-t.md" --model smoke "$@"; }
+sqf() { ls "$SPQ"/*/"$1"/index.md; }
+sqwait() { local f; f=$(sqf "$1"); perl -0pi -e 's/\n---\n/\nwaiting: {for: anyone, since: 2026-01-01T00:00:00Z, comment: 11111111-1111-4111-8111-111111111111}\n---\n/' "$f"; }
+for v in 'spaced flow' 'spaced block' 'quoted flow' 'quoted block'; do
+  read -r sps spf <<<"$v"; c=$(sqt "Waits $v"); sqwait "$c"; sp_key "$(sqf "$c")" waiting "$sps" "$spf"
+done
+validate "$SPQ" >/dev/null || SQF="${SQF}the board with spelled waiting keys does not validate"$'\n'
+for v in 'spaced flow' 'spaced block' 'quoted flow' 'quoted block'; do
+  "$PS/frontier.sh" "$SPQ" 2>/dev/null | grep -F "Waits $v" | grep -q '(waiting)$' || SQF="${SQF}frontier.sh: a waiting key spelled $v is not marked (waiting)"$'\n'
+done
+for sps in spaced quoted; do
+  c=$(sqt "Empty $sps"); f=$(sqf "$c"); perl -0pi -e 's/\n---\n/\nwaiting:\n---\n/' "$f"; sp_key "$f" waiting "$sps" block
+  "$PS/frontier.sh" "$SPQ" 2>/dev/null | grep -F "Empty $sps" | grep -q . || SQF="${SQF}frontier.sh: the card with an empty $sps waiting is not listed"$'\n'
+  ! "$PS/frontier.sh" "$SPQ" 2>/dev/null | grep -F "Empty $sps" | grep -q '(waiting)$' || SQF="${SQF}frontier.sh: an empty $sps waiting is marked (waiting)"$'\n'
+  rm -rf "$(dirname "$f")"
+done
+sqclaim() { PE "$PS/claim-ticket.sh" "$SPQ" "$1" --model smoke >/dev/null 2>"$T/sq-err"; }
+for v in 'spaced flow' 'spaced block' 'quoted flow' 'quoted block'; do
+  read -r sps spf <<<"$v"
+  c=$(sqt "Own $v"); sqclaim "$c" || { echo "claim-ticket.sh failed:"; cat "$T/sq-err"; exit 1; }; f=$(sqf "$c"); sp_key "$f" claimed "$sps" "$spf"
+  rc=0; PE "$PS/resolve-ticket.sh" "$SPQ" "$c" --resolution "$T/sq-res.md" --model smoke >/dev/null 2>"$T/sq-err" || rc=$?; f=$(sqf "$c")
+  { [ "$rc" = 0 ] && [ -z "$(rk_keys "$f" claimed)" ] && fm_parses "$f"; } || SQF="${SQF}resolve-ticket.sh, own lease spelled $v: want exit 0 and no claimed left (rc $rc): $(rk_keys "$f" claimed | tr '\n' '|') $(cat "$T/sq-err")"$'\n'
+  c=$(sqt "Other $v"); sqclaim "$c" || { echo "claim-ticket.sh failed:"; cat "$T/sq-err"; exit 1; }; f=$(sqf "$c")
+  perl -pi -e 's/session: "S-plan"/session: "S-other"/' "$f"; sp_key "$f" claimed "$sps" "$spf"; s0=$(sum "$SPQ")
+  rc=0; PE "$PS/resolve-ticket.sh" "$SPQ" "$c" --resolution "$T/sq-res.md" --model smoke >/dev/null 2>"$T/sq-err" || rc=$?
+  { [ "$rc" = 1 ] && grep -q 'S-other' "$T/sq-err" && [ "$(sum "$SPQ")" = "$s0" ]; } || SQF="${SQF}resolve-ticket.sh, another session's lease spelled $v: want exit 1 naming it, nothing written (rc $rc): $(cat "$T/sq-err")"$'\n'
+done
+validate "$SPQ" >/dev/null || SQF="${SQF}the board after the resolves does not validate"$'\n'
+[ -z "$SQF" ] || { echo "spelled waiting and claimed keys:"; printf '%s' "$SQF"; exit 1; }
+ok "frontier.sh marks a waiting key spelled with a space or quoted (flow or block) and not an empty one; resolve-ticket.sh drops its own spelled claimed key and refuses another session's"
 }
 
 sec_braces() {
@@ -2769,6 +2825,19 @@ for L in $BOM_LOCALES; do
   [ "$rc" = 1 ] && [ "$out" = "$plain" ] && [ "$(cat "$T/bom-tally")" = "$ptally" ] || { echo "lint-leases on a marked card and comment ($L): want the unmarked findings (rc $rc): $out / $(cat "$T/bom-tally")"; exit 1; }
 done
 ok "lint-leases reads a card and a comment through a byte-order mark: the unmarked findings and tally (C and UTF-8)"
+# sp_key <file> <key> <spaced|quoted> <flow|block>: the key's line spelled as the validator passes it and the app reads it (`key :` or "key":),
+# a flow line opened out into block lines when asked; a key already in block form is renamed only
+sp_key() { SPK="$2" SPS="$3" SPF="$4" perl -0pi -e 's~^\Q$ENV{SPK}\E:[ \t]*\{(.*)\}[ \t]*$~my $in = $1; my ($d, $cur, @p) = (0, ""); foreach my $c (split //, $in) { if ($c eq "{" || $c eq "[") { $d++ } elsif ($c eq "}" || $c eq "]") { $d-- } if ($c eq "," && $d == 0) { push @p, $cur; $cur = "" } else { $cur .= $c } } push @p, $cur; s/^\s+// for @p; my $k = ($ENV{SPS} eq "quoted") ? "\"" . $ENV{SPK} . "\":" : $ENV{SPK} . " :"; ($ENV{SPF} eq "block") ? join("\n", $k, map { "  " . $_ } @p) : $k . " {" . $in . "}"~me; s~^\Q$ENV{SPK}\E:[ \t]*$~(($ENV{SPS} eq "quoted") ? "\"" . $ENV{SPK} . "\":" : $ENV{SPK} . " :")~me' "$1"; }
+# claimed and waiting keys spelled `key :` or "key": (flow or block) read as the plain keys: the same findings and tally
+llfresh; llworked "claimed: {by: {name: claude, kind: agent, model: smoke, session: \"S-held\"}, until: $(llahead 1200)}"
+lint "$LLB"; LP_R=$LR; LP_O=$LO; LP_E=$LE
+[ "$LP_R" = 1 ] && [ -n "$LP_O" ] || llfail "lint-leases on the plain keys: want findings (the plain run of the comparison)"
+for v in 'spaced flow' 'spaced block' 'quoted flow' 'quoted block'; do
+  read -r sps spf <<<"$v"; llfresh; llworked "claimed: {by: {name: claude, kind: agent, model: smoke, session: \"S-held\"}, until: $(llahead 1200)}"
+  for u in $LU1 $LU2 $LU3 $LS1; do sp_key "$LLB/$LLWN/$u/index.md" claimed "$sps" "$spf"; done; sp_key "$LLB/$LLWN/$LW1/index.md" waiting "$sps" "$spf"
+  lint "$LLB"; [ "$LR" = "$LP_R" ] && [ "$LO" = "$LP_O" ] && [ "$LE" = "$LP_E" ] || llfail "lint-leases with claimed and waiting spelled $v: want the plain findings and tally"
+done
+ok "lint-leases reads a claimed or waiting key spelled with a space or quoted (flow or block) as the plain key: the same findings and tally"
 }
 
 sec_lint_waiting() {
@@ -2969,6 +3038,17 @@ wl_card 4; wl_com 4 ${WA}1 10:00:00 agent - "$WASK"; wl_com 4 ${WA}2 10:10:00 ag
 wl_silent
 ok "lint-waiting-clears: the click body in reply to a human comment, at the top level, or with one more word is an ordinary human comment: silent"
 ok "lint-waiting-clears reads a keyed ask comment through a byte-order mark: the unmarked output (C and UTF-8)"
+# sp_key <file> <key> <spaced|quoted> <flow|block>: the key's line spelled as the validator passes it and the app reads it (`key :` or "key":),
+# a flow line opened out into block lines when asked; a key already in block form is renamed only
+sp_key() { SPK="$2" SPS="$3" SPF="$4" perl -0pi -e 's~^\Q$ENV{SPK}\E:[ \t]*\{(.*)\}[ \t]*$~my $in = $1; my ($d, $cur, @p) = (0, ""); foreach my $c (split //, $in) { if ($c eq "{" || $c eq "[") { $d++ } elsif ($c eq "}" || $c eq "]") { $d-- } if ($c eq "," && $d == 0) { push @p, $cur; $cur = "" } else { $cur .= $c } } push @p, $cur; s/^\s+// for @p; my $k = ($ENV{SPS} eq "quoted") ? "\"" . $ENV{SPK} . "\":" : $ENV{SPK} . " :"; ($ENV{SPF} eq "block") ? join("\n", $k, map { "  " . $_ } @p) : $k . " {" . $in . "}"~me; s~^\Q$ENV{SPK}\E:[ \t]*$~(($ENV{SPS} eq "quoted") ? "\"" . $ENV{SPK} . "\":" : $ENV{SPK} . " :")~me' "$1"; }
+# a waiting key spelled `waiting :` or "waiting": (flow or block) is a mark, as the plain key is: the ask with it is not listed
+for v in 'spaced flow' 'spaced block' 'quoted flow' 'quoted block'; do
+  read -r sps spf <<<"$v"; wl_reset
+  wl_card 1 'waiting: {for: anyone, since: 2026-11-17T10:00:00Z, comment: '${WA}1'}\n'; wl_com 1 ${WA}1 10:00:00 agent - "$WASK"; sp_key "$WLANE/${WC}1/index.md" waiting "$sps" "$spf"
+  wl_silent
+done
+wl_reset
+ok "lint-waiting-clears: a waiting key spelled with a space or quoted (flow or block) marks its card: an ask with it is not listed"
 }
 
 sec_lint_symlinks() {
@@ -3302,6 +3382,24 @@ fence_case() { # fence_case <label> <guide> <message on stderr> <perl program ov
   n=$({ ls "$(dirname "$c")/comments" 2>/dev/null || true; } | wc -l | tr -d ' ')
   [ "$rc" = 1 ] && [ "$n" = 0 ] && cmp -s "$c" "$T/fence-card.md" && [ "$s0" = "$(sum "$b")" ] && grep -qF -- "$3" "$T/gate-err.txt" && return 0
   echo "post-ask, $1: want exit 1 '$3', nothing written; got rc $rc, $n comment(s), card $(cmp -s "$c" "$T/fence-card.md" && echo unchanged || echo written), waiting lines $(grep -c '^waiting:' "$c" || true), stderr: $(cat "$T/gate-err.txt")"; FB=1
+# sp_key <file> <key> <spaced|quoted> <flow|block>: the key's line spelled as the validator passes it and the app reads it (`key :` or "key":),
+# a flow line opened out into block lines when asked; a key already in block form is renamed only
+sp_key() { SPK="$2" SPS="$3" SPF="$4" perl -0pi -e 's~^\Q$ENV{SPK}\E:[ \t]*\{(.*)\}[ \t]*$~my $in = $1; my ($d, $cur, @p) = (0, ""); foreach my $c (split //, $in) { if ($c eq "{" || $c eq "[") { $d++ } elsif ($c eq "}" || $c eq "]") { $d-- } if ($c eq "," && $d == 0) { push @p, $cur; $cur = "" } else { $cur .= $c } } push @p, $cur; s/^\s+// for @p; my $k = ($ENV{SPS} eq "quoted") ? "\"" . $ENV{SPK} . "\":" : $ENV{SPK} . " :"; ($ENV{SPF} eq "block") ? join("\n", $k, map { "  " . $_ } @p) : $k . " {" . $in . "}"~me; s~^\Q$ENV{SPK}\E:[ \t]*$~(($ENV{SPS} eq "quoted") ? "\"" . $ENV{SPK} . "\":" : $ENV{SPK} . " :")~me' "$1"; }
+# post-ask.sh over a card whose waiting key is spelled `waiting :` or "waiting": (flow or block): one waiting, canonical, naming the new ask
+PSB="$T/PostSpell.lanework"; rm -rf "$PSB"; "$SK/discovery/scripts/found-discovery-board.sh" "$PSB" --model smoke >/dev/null; mkguide "$PSB" 130
+printf 'Is sync free?\n\n## Options\n\n- A: free\n- B: paid\n\n## Recommended\n\nA. Simple.\n' > "$T/ps-q.md"
+printf 'Ship it today?\n\nWhy now: it is ready.\nIf no answer: blocked.\nContext: the comment above.\n' > "$T/ps-ask.md"
+PSF=""
+for v in 'spaced flow' 'spaced block' 'quoted flow' 'quoted block'; do
+  read -r sps spf <<<"$v"; c=$(bfirst "$SK/discovery/scripts/file-question.sh" "$PSB" "Spelled $v" --round 1 --body "$T/ps-q.md" --model smoke); f=$(ls "$PSB"/*/"$c"/index.md)
+  sp_key "$f" waiting "$sps" "$spf"; rk_keys "$f" waiting | grep -qv '^waiting:' || { echo "post-ask spellings: the fixture's waiting is not spelled ($v)"; cat "$f"; exit 1; }
+  rc=0; au=$("$SK/work/scripts/post-ask.sh" "$PSB" "$c" --body "$T/ps-ask.md" --for anyone --option "A: Ship it." --option "B: Hold it." --model smoke 2>"$T/ps-err") || rc=$?
+  { [ "$rc" = 0 ] && [ "$(rk_keys "$f" waiting | grep -c .)" = 1 ] && rk_keys "$f" waiting | grep -q "^waiting: {for: anyone, since: .*, comment: $au}\$" && fm_parses "$f"; } \
+    || PSF="${PSF}$v: want exit 0 and one canonical waiting naming the new ask (rc $rc): $(rk_keys "$f" waiting | tr '\n' '|') $(cat "$T/ps-err")"$'\n'
+done
+validate "$PSB" >/dev/null || PSF="${PSF}the board does not validate"$'\n'
+[ -z "$PSF" ] || { echo "post-ask.sh over spelled waiting keys:"; printf '%s' "$PSF"; exit 1; }
+ok "post-ask.sh replaces a waiting key spelled with a space or quoted (flow or block): one canonical waiting naming the new ask, the board validates"
 }
 CRM='holds a carriage return'; NFM='has no frontmatter; nothing written'; CFM='closing frontmatter fence is missing or not exactly ---; nothing written'
 CLOSE='s/\A(---\n.*?\n)---\n/$1--- \n/s'; NOMOD='s/^modified:.*\n//m; '
@@ -3900,6 +3998,30 @@ import sys
 p, lab = sys.argv[1:]; head, fm, body = open(p).read().split("---\n", 2)
 open(p, "w").write("---\n".join([head, fm.rstrip("\n") + "\nlabels: [" + lab + "]\n", body]))
 PY
+# sp_key <file> <key> <spaced|quoted> <flow|block>: the key's line spelled as the validator passes it and the app reads it (`key :` or "key":),
+# a flow line opened out into block lines when asked; a key already in block form is renamed only
+sp_key() { SPK="$2" SPS="$3" SPF="$4" perl -0pi -e 's~^\Q$ENV{SPK}\E:[ \t]*\{(.*)\}[ \t]*$~my $in = $1; my ($d, $cur, @p) = (0, ""); foreach my $c (split //, $in) { if ($c eq "{" || $c eq "[") { $d++ } elsif ($c eq "}" || $c eq "]") { $d-- } if ($c eq "," && $d == 0) { push @p, $cur; $cur = "" } else { $cur .= $c } } push @p, $cur; s/^\s+// for @p; my $k = ($ENV{SPS} eq "quoted") ? "\"" . $ENV{SPK} . "\":" : $ENV{SPK} . " :"; ($ENV{SPF} eq "block") ? join("\n", $k, map { "  " . $_ } @p) : $k . " {" . $in . "}"~me; s~^\Q$ENV{SPK}\E:[ \t]*$~(($ENV{SPS} eq "quoted") ? "\"" . $ENV{SPK} . "\":" : $ENV{SPK} . " :")~me' "$1"; }
+# a waiting key spelled `waiting :` or "waiting": (flow or block) is a mark: no unmarked line for its ask, no unstaked line for its worked card
+AB="$T/Spelled Pipeline.lanework"; AN="${AB##*/}"
+"$SK/lanework/scripts/found-board.sh" "$AB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Spelled --var verified=make --model smoke >/dev/null; mkguide "$AB" 130
+AWS='{name: claude, kind: agent, model: x, session: "Lanework Pitwall"}'; SPAF=""; spn=0
+for v in 'spaced flow' 'spaced block' 'quoted flow' 'quoted block' plain; do
+  spn=$((spn + 1)); read -r sps spf <<<"$v"
+  SU=e6000000-0000-4000-8000-00000000000$spn; SW=e6000000-0000-4000-8000-0000000000a$spn
+  acard Ideas $SU "Ideas: ask, waiting $v" $((spn * 1024)); acom Ideas $SU f6000000-0000-4000-8000-00000000000$spn "$OLD2H" "$AGENT" "" "@anyone Which one?"
+  AW_SINCE="$OLD2H" AW_C=f6000000-0000-4000-8000-00000000000$spn perl -0pi -e 's/\n---\nBody/\nwaiting: {for: anyone, since: $ENV{AW_SINCE}, comment: $ENV{AW_C}}\n---\nBody/' "$(alane Ideas)/$SU/index.md"
+  acard Active $SW "Active: worked, asked, waiting $v" $((spn * 1024)); acom Active $SW f6000000-0000-4000-8000-0000000000a$spn "$OLD2H" "$AWS" "" "@kim Which one?"
+  AW_SINCE="$OLD2H" AW_C=f6000000-0000-4000-8000-0000000000a$spn perl -0pi -e 's/\n---\nBody/\nwaiting: {for: kim, since: $ENV{AW_SINCE}, comment: $ENV{AW_C}}\n---\nBody/' "$(alane Active)/$SW/index.md"
+  [ "$v" = plain ] || { sp_key "$(alane Ideas)/$SU/index.md" waiting "$sps" "$spf"; sp_key "$(alane Active)/$SW/index.md" waiting "$sps" "$spf"; }
+done
+validate "$AB" >/dev/null || SPAF="${SPAF}the board does not validate"$'\n'
+SPO=$("$AP" "$AB") || { echo "arm-pass.sh on the spelled-waiting board failed"; exit 1; }
+for spn in 1 2 3 4 5; do
+  ! grep -q "^unmarked	$AN	e6000000-0000-4000-8000-00000000000$spn	" <<<"$SPO" || SPAF="${SPAF}card $spn: a waiting key marks its ask, yet unmarked is printed"$'\n'
+  ! grep -q "^unstaked	$AN	e6000000-0000-4000-8000-0000000000a$spn	" <<<"$SPO" || SPAF="${SPAF}card $spn: a waiting key marks its worked card, yet unstaked is printed"$'\n'
+done
+[ -z "$SPAF" ] || { echo "arm-pass.sh over spelled waiting keys:"; printf '%s' "$SPAF"; echo "$SPO"; exit 1; }
+ok "arm-pass.sh reads a waiting key spelled with a space or quoted (flow or block) as the plain key: its ask is no unmarked line, its worked card no unstaked line"
 }
 X1=$(PFB="$XB" pfile Approved "Overflow first"); X2=$(PFB="$XB" pfile Approved "Normal second"); X3=$(PFB="$XB" pfile Approved "Huge third")
 xlabel "$X1" '{text: "Big", rank: "1e400", kind: {type: "priority"}}'; xlabel "$X2" '{text: "High", rank: 1, kind: {type: "priority"}}'
@@ -7399,6 +7521,29 @@ lease_cleanup() {
   local p; for p in ${LSP[@]+"${LSP[@]}"}; do stop_standin "$p"; done
   for p in $(timers_left); do kill "$p" 2>/dev/null || true; done
   [ -z "${LB:-}" ] || chmod -R u+w "$LB" 2>/dev/null || true   # a case makes a comments folder read-only
+# sp_key <file> <key> <spaced|quoted> <flow|block>: the key's line spelled as the validator passes it and the app reads it (`key :` or "key":),
+# a flow line opened out into block lines when asked; a key already in block form is renamed only
+sp_key() { SPK="$2" SPS="$3" SPF="$4" perl -0pi -e 's~^\Q$ENV{SPK}\E:[ \t]*\{(.*)\}[ \t]*$~my $in = $1; my ($d, $cur, @p) = (0, ""); foreach my $c (split //, $in) { if ($c eq "{" || $c eq "[") { $d++ } elsif ($c eq "}" || $c eq "]") { $d-- } if ($c eq "," && $d == 0) { push @p, $cur; $cur = "" } else { $cur .= $c } } push @p, $cur; s/^\s+// for @p; my $k = ($ENV{SPS} eq "quoted") ? "\"" . $ENV{SPK} . "\":" : $ENV{SPK} . " :"; ($ENV{SPF} eq "block") ? join("\n", $k, map { "  " . $_ } @p) : $k . " {" . $in . "}"~me; s~^\Q$ENV{SPK}\E:[ \t]*$~(($ENV{SPS} eq "quoted") ? "\"" . $ENV{SPK} . "\":" : $ENV{SPK} . " :")~me' "$1"; }
+# 14. a claimed key spelled `claimed :` or "claimed": (flow or block) is another session's lease, as the app reads it
+SPKF=""; SPU=$(iso $(( $(date -u +%s) + 1200 )))
+for v in 'spaced flow' 'spaced block' 'quoted flow' 'quoted block'; do
+  read -r sps spf <<<"$v"; c=$(lcard "Spelled $v"); f=$(lcf "$c")
+  SPU="$SPU" SPC="$c" perl -0pi -e 's/\A(---\n.*?\n)(---\n)/$1claimed: {by: {name: claude, kind: agent, model: smoke, session: "S-spell"}, until: $ENV{SPU}}\n$2/s' "$f"
+  sp_key "$f" claimed "$sps" "$spf"; h0=$(shasum < "$f")
+  rc=0; L S-newer stake "$LB" "$c" --model smoke >/dev/null 2>"$T/sp-err" || rc=$?
+  { [ "$rc" = 1 ] && [ "$h0" = "$(shasum < "$f")" ]; } || { SPKF="${SPKF}$v: stake over a live lease: want exit 1 and the file byte-identical (rc $rc, claimed keys $(rk_keys "$f" claimed | grep -c .))"$'\n'; continue; }
+  L S-newer list "$LB" | grep -F "$c" | grep -q 'S-spell' || SPKF="${SPKF}$v: list does not show the holder"$'\n'
+  rc=0; o=$(L S-spell check "$LB" "$c" --model smoke 2>/dev/null) || rc=$?
+  { [ "$rc" = 0 ] && [ "$o" = held ]; } || SPKF="${SPKF}$v: check by the holder: want held, exit 0 (rc $rc, '$o')"$'\n'
+  rc=0; L S-spell renew "$LB" "$c" --model smoke >/dev/null 2>&1 || rc=$?
+  { [ "$rc" = 0 ] && [ "$(rk_keys "$f" claimed | grep -c .)" = 1 ] && rk_keys "$f" claimed | grep -q '^claimed:'; } || SPKF="${SPKF}$v: renew by the holder: want exit 0 and one canonical claimed (rc $rc, keys: $(rk_keys "$f" claimed | tr '\n' '|'))"$'\n'
+  rc=0; L S-spell release "$LB" "$c" --model smoke >/dev/null 2>&1 || rc=$?
+  { [ "$rc" = 0 ] && [ -z "$(rk_keys "$f" claimed)" ]; } || SPKF="${SPKF}$v: release by the holder: want exit 0 and no claimed in any spelling (rc $rc)"$'\n'
+done
+validate "$LB" >/dev/null || SPKF="${SPKF}the board does not validate"$'\n'
+waitfor '[ -z "$(timers_left 0 " S-spell ")" ] && [ -z "$(timers_left 0 " S-newer ")" ]' || SPKF="${SPKF}a timer of these cases is left"$'\n'
+[ -z "$SPKF" ] || { echo "claimed key spellings:"; printf '%s' "$SPKF"; exit 1; }
+ok "lease.sh: another session's live claimed key, spelled with a space or quoted (flow or block), refuses a stake (exit 1, file byte-identical), is listed with its holder, and is checked, renewed (written once, canonical) and released by that holder"
 }
 trap lease_cleanup EXIT
 standin() { sleep "$STANDIN_SECS" </dev/null >/dev/null 2>&1 & SP=$!; disown "$SP"; LSP+=("$SP"); echo "$SP" >> "$STANDINS"; }
