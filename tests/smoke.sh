@@ -4866,7 +4866,49 @@ GO="$T/mg/GateOldLib.lanework"; mg_build "$GO" "$T/mg/GateOldLibodd.lanework"; m
 rc=0; python3 -B "$OLD/migrate/scripts/migrate-asks.py" "$GO" >"$T/mg/g.out" 2>"$T/mg/g.err" || rc=$?
 [ "$rc" = 1 ] && [ "$G0" = "$(mg_digest "$GO")" ] && grep -q 'lib\.sh' "$T/mg/g.err" && ! grep -qi 'guide line\|Lanework app' "$T/mg/g.err" \
   || { echo "migrate with a lib.sh lacking key_only_asks: want exit 1, nothing written, lib.sh named, no gate line or app remedy (rc $rc)"; cat "$T/mg/g.out" "$T/mg/g.err"; exit 1; }
-ok "migrate-asks.py tells the gate's faults apart: no lib.sh beside it refuses naming lib.sh and no app remedy; a guide with no readable number says so without a '?'; each leaves the board untouched, and --dry-run keeps its plan, exit 0 and a would-refuse note"
+# a hand-broken lib.sh, cut from the live one at run time: one that prints when sourced gives the clean one's verdict (below the gate: the same
+# line; at it: converts); one lacking a function the gate calls is a broken install. Every failing shape is printed before the exit
+MGL="$SK/lanework/scripts/lib.sh"; MGF=""
+mg_lib() { mkdir -p "$1/migrate/scripts" "$1/work/scripts" "$1/lanework/scripts"; cp "$MA" "$1/migrate/scripts/"; cp "$SK/work/scripts/ask-key.py" "$1/work/scripts/"; cat > "$1/lanework/scripts/lib.sh"; }
+mg_has() { bash -c '. "$1" >/dev/null; type "$2" >/dev/null 2>&1' _ "$1" "$2"; }
+mg_try() { rc=0; python3 -B "$1/migrate/scripts/migrate-asks.py" "${@:2}" >"$T/mg/g.out" 2>"$T/mg/g.err" || rc=$?; }
+mg_bad() { MGF=1; echo "$1 (rc $rc)"; cat "$T/mg/g.out" "$T/mg/g.err"; }
+{ printf 'echo "a line from lib.sh"\n'; cat "$MGL"; } | mg_lib "$T/mg/noisylib"
+[ "$(bash -c '. "$1"' _ "$T/mg/noisylib/lanework/scripts/lib.sh")" = "a line from lib.sh" ] || { echo "migrate: the noisy lib.sh copy prints no line when sourced"; exit 1; }
+for f in guide_gate guide_version; do
+  { cat "$MGL"; printf '\nunset -f %s\n' "$f"; } | mg_lib "$T/mg/no_$f"
+  mg_has "$MGL" "$f" && ! mg_has "$T/mg/no_$f/lanework/scripts/lib.sh" "$f" || { echo "migrate: the lib.sh copy without $f was not cut (is $f still in lib.sh?)"; exit 1; }
+done
+for g in 129 130; do mg_build "$T/mg/Lib$g.lanework" "$T/mg/Lib${g}odd.lanework"; mkguide "$T/mg/Lib$g.lanework" "$g"; done
+L9="$T/mg/Lib129.lanework"; L0="$T/mg/Lib130.lanework"; G9=$(mg_digest "$L9"); G0=$(mg_digest "$L0")
+for d in "" --dry-run; do
+  rc=0; "$MA" "$L9" $d >"$T/mg/c.out" 2>"$T/mg/c.err" || rc=$?; want=$rc
+  mg_try "$T/mg/noisylib" "$L9" $d
+  [ "$rc" = "$want" ] && [ "$G9" = "$(mg_digest "$L9")" ] && grep -q 'guide line is 129, below 130' "$T/mg/c.err" && cmp -s "$T/mg/c.out" "$T/mg/g.out" && cmp -s "$T/mg/c.err" "$T/mg/g.err" \
+    || mg_bad "migrate $d with a noisy lib.sh on a v129 board: want the clean run's exit and output byte for byte, nothing written"
+done
+LN="$T/mg/LibNoisy130.lanework"; cp -R "$L0" "$LN"
+mg_try "$T/mg/noisylib" "$LN" --dry-run
+[ "$rc" = 0 ] && [ "$G0" = "$(mg_digest "$LN")" ] && grep -q '^would convert [1-9]' "$T/mg/g.out" && [ ! -s "$T/mg/g.err" ] || mg_bad "migrate --dry-run with a noisy lib.sh on a v130 board: want the plan, no note, nothing written"
+mg_try "$T/mg/noisylib" "$LN"
+[ "$rc" = 0 ] && [ "$G0" != "$(mg_digest "$LN")" ] && grep -q '^converted [1-9]' "$T/mg/g.out" && [ ! -s "$T/mg/g.err" ] || mg_bad "migrate with a noisy lib.sh on a v130 board: want it converted"
+# mg_refused <tree> <board> <digest> <lib|any>: apply and --dry-run leave the board as it was, apply refuses, the dry run keeps its plan and
+# notes it; `lib`: the refusal is the lib.sh one, with no gate line and no app remedy
+mg_refused() { local d w
+  for d in "" --dry-run; do
+    mg_try "$1" "$2" $d; w=1; [ -z "$d" ] || w=0
+    if [ "$rc" != "$w" ] || [ "$3" != "$(mg_digest "$2")" ]; then mg_bad "migrate $d, ${1##*/} on ${2##*/}: want exit $w, nothing written"
+    elif [ -z "$d" ] && [ -s "$T/mg/g.out" ]; then mg_bad "migrate, ${1##*/} on ${2##*/}: want a refusal with no stdout"
+    elif [ -n "$d" ] && ! { grep -q '^would convert [1-9]' "$T/mg/g.out" && grep -q 'applying would refuse' "$T/mg/g.err"; }; then mg_bad "migrate $d, ${1##*/} on ${2##*/}: want the plan and a would-refuse note"
+    elif [ "$4" = lib ] && { ! grep -q 'cannot read lanework/scripts/lib\.sh' "$T/mg/g.err" || grep -qi 'guide line\|Lanework app' "$T/mg/g.err"; }; then mg_bad "migrate $d, ${1##*/} on ${2##*/}: want the lib.sh refusal, no gate line or app remedy"
+    fi
+  done; }
+mg_refused "$T/mg/no_guide_gate" "$L0" "$G0" lib
+mg_refused "$T/mg/no_guide_gate" "$L9" "$G9" any
+mg_refused "$T/mg/no_guide_version" "$L0" "$G0" lib
+mg_refused "$T/mg/no_guide_version" "$L9" "$G9" lib
+[ -z "$MGF" ] || exit 1
+ok "migrate-asks.py tells the gate's faults apart: no lib.sh and a lib.sh lacking a function refuse naming lib.sh and no app remedy; a noisy lib.sh changes no verdict; a guide with no number and a guide stamped twice say no readable number without a '?'; a refusal and --dry-run leave the board untouched"
 }
 
 sec_lane_actors() {
