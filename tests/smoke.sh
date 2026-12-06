@@ -4995,6 +4995,84 @@ printf -- '---\nschema: 1\nkind: lane\ntitle: "Ideas"\norder: 1024\n---\n' > "$T
 cp "$T/mcm/card.md" "$T/mcm/V.lanework/aaaa0000-0000-4000-8000-0000000000c1/c0000000-0000-4000-8000-0000000000c1/index.md"
 validate "$T/mcm/V.lanework" >/dev/null || { echo "merged card with a commented-out item fails the validator"; exit 1; }
 ok "lanework-merge.py reads a comment in a value as a comment: no key or item holds a # or is empty, both sides' labels, reactions and kinds survive, an unreadable value keeps the later side's lines"
+# lanework-merge.py and a respelled frontmatter key (`"modified":`, `'modified':`, `modified :`): a key is named by lib.sh's fm_key rule, so
+# the later-stamp read, the restamp and the per-key rules see the one key; a repeated key reads from its last entry; lines stay as written
+rm -rf "${T:?}/mkq"; mkdir -p "$T/mkq"
+python3 -B - "$MP" "$T/mkq" <<'PY'
+import importlib.util, re, sys
+spec = importlib.util.spec_from_file_location("lwm", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+bad = []
+
+def check(name, fn, want):
+    try:
+        got = fn()
+    except Exception as e:
+        got = "%s: %s" % (type(e).__name__, e)
+    if got != want:
+        bad.append(name); print("FAIL %s: got %r, want %r" % (name, got, want))
+
+HEAD = "---\nschema: 1\nkind: card\n"
+def stamp(at):
+    return "{at: %s, by: {name: o, kind: human}}" % at
+def doc(note, mod, extra=""):   # mod: the whole modified line(s)
+    return "%s%snote: %s\n%s\n---\nBody.\n" % (HEAD, extra, note, mod)
+def mods(text):   # every line that names `modified`, however spelled
+    return [l for l in text.split("\n") if re.match(r"""["']?modified["']?\s*:""", l)]
+def merge(b, o, t):
+    return m.merge_doc(b, o, t, "card", set())[0]
+
+T1, T2, T3 = "2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z", "2026-01-03T00:00:00Z"
+spell = (("a quoted key", '"modified": ' + stamp(T3)), ("a single-quoted key", "'modified': " + stamp(T3)),
+         ("a spaced key", "modified : " + stamp(T3)), ("a spaced quoted key", '"modified" : ' + stamp(T3)),
+         ("a quoted block key", '"modified":\n  at: %s\n  by: {name: o, kind: human}' % T3))
+for name, line in spell:
+    # the later side carries the respelled key: it is judged later, its state wins, and the file holds one `modified`
+    got = merge(doc("a", "modified: " + stamp(T1)), doc("b", "modified: " + stamp(T2)), doc("c", line))
+    check("later side, " + name + ": its state wins", lambda: "note: c\n" in got, True)
+    check("later side, " + name + ": one modified key", lambda: len(mods(got)), 1)
+    # a restamp (a trash arrival) replaces the key, never writes a second
+    r = m.restamp(doc("a", line).encode(), "smoke").decode()
+    check("restamp, " + name + ": one modified key", lambda: len(mods(r)), 1)
+    check("restamp, " + name + ": the canonical line", lambda: [l[:14] for l in mods(r)], ["modified: {at:"])
+    check("restamp, " + name + ": the block lines go with it", lambda: "\n  at: " in r, False)
+
+# one key twice: judged by its last entry, as the validator and the readers read it
+old, new = "modified: " + stamp(T1), '"modified": ' + stamp(T3)
+check("modified above \"modified\": the last entry is the stamp",
+      lambda: m.later(m.split_doc(doc("o", old + "\n" + new))[0], m.split_doc(doc("t", "modified: " + stamp(T2)))[0]), "ours")
+check("modified above \"modified\": the later side wins the merge",
+      lambda: "note: o\n" in merge(doc("a", "modified: " + stamp(T1)), doc("o", old + "\n" + new), doc("t", "modified: " + stamp(T2))), True)
+# green before and after: the reverse order (what a restamp wrote) is judged by the new stamp
+rev = '"modified": ' + stamp(T1) + "\nmodified: " + stamp(T3)
+check("\"modified\" above modified: judged by the new stamp",
+      lambda: m.later(m.split_doc(doc("o", rev))[0], m.split_doc(doc("t", "modified: " + stamp(T2)))[0]), "ours")
+
+# a plain key written twice on every side: the last value on both lines, no collapse
+tw = lambda note: doc(note, "modified: " + stamp(T2), "order: 1\norder: 2\n")
+got = merge(doc("a", "modified: " + stamp(T1), "order: 1\norder: 2\n"), tw("b"), doc("c", "modified: " + stamp(T3), "order: 1\norder: 2\n"))
+check("order twice on every side: the last value on both lines", lambda: [l for l in got.split("\n") if l.startswith("order")], ["order: 2", "order: 2"])
+
+# a quoted `"labels"` with one label added on each side: both kept
+lab = lambda *x: '"labels":\n' + "".join("  - {text: %s, kind: {type: text}}\n" % t for t in x)
+got = merge(doc("n", "modified: " + stamp(T1), lab("a")), doc("n", "modified: " + stamp(T2), lab("a", "b")), doc("n", "modified: " + stamp(T3), lab("a", "c")))
+check("quoted labels, each side adds one", lambda: sorted(re.findall(r"text: (\w)", got)), ["a", "b", "c"])
+
+# guard, green before and after: a leading comment line and a `"#":` key both come through a merge as written
+g = lambda note, at: "---\n# lead\n\"#\": x\nschema: 1\nkind: card\nnote: %s\nmodified: %s\n---\nBody.\n" % (note, stamp(at))
+got = merge(g("a", T1), g("b", T2), g("c", T3))
+check("a leading comment and a \"#\": key survive a merge", lambda: (got.split("\n")[1:3], got.count("# lead"), got.count('"#": x')),
+      (["# lead", '"#": x'], 1, 1))
+if bad:
+    sys.exit("lanework-merge.py and a respelled key: %d cases failed" % len(bad))
+PY
+# the driver, the later side carrying a quoted modified: its state wins, one modified key, exit 0
+kq() { printf -- '---\nschema: 1\nkind: card\ntitle: "X"\norder: 1024\ncreated:  {at: 2026-01-01T00:00:00Z, by: {name: owner, kind: human}}\nnote: %s\n%s\n---\nBody.\n' "$@"; }
+kq a 'modified: {at: 2026-01-01T00:00:00Z, by: {name: o, kind: human}}' > "$T/mkq/b"; kq b 'modified: {at: 2026-01-02T00:00:00Z, by: {name: o, kind: human}}' > "$T/mkq/o"
+kq c '"modified": {at: 2026-01-03T00:00:00Z, by: {name: o, kind: human}}' > "$T/mkq/t"
+rc=0; (cd "$T/mkq" && python3 -B "$MP" driver "$T/mkq/b" "$T/mkq/o" "$T/mkq/t" "$BMP" 2>"$T/mkq/err") || rc=$?
+{ [ "$rc" = 0 ] && grep -qx 'note: c' "$T/mkq/o" && [ "$(grep -cE "^[\"']?modified[\"']? *:" "$T/mkq/o")" = 1 ]; } \
+  || { echo "lanework-merge.py driver, the later side with a quoted modified: want its state and one modified key, exit 0 (rc $rc)"; cat "$T/mkq/err" "$T/mkq/o"; exit 1; }
+ok "lanework-merge.py names a key by one rule (quotes and blanks before the colon dropped): a quoted or spaced modified is judged, replaced by a restamp and never written twice, a repeated key reads from its last entry, a quoted labels merges, and a leading comment and a \"#\": key survive"
 }
 
 sec_migrate() {
@@ -7292,6 +7370,21 @@ O=$(python3 "$SK/heal/scripts/heal-descriptors.py" "$HDL/b.lanework" --apply --m
 grep -qx "skip lane $HDN: a symbolic link, never followed: left as written" <<<"$O" && grep -qx 'skip board sheet: a symbolic link, never followed: left as written' <<<"$O" \
   && ! grep -q 'lane Ideas:' <<<"$O" && [ "$HD0" = "$(sum "$HDL/out")" ] || { echo "heal-descriptors over a linked lane and board sheet:"; echo "$O"; exit 1; }
 ok "heal-descriptors never goes through a link: a linked lane and a linked board sheet are skips, nothing outside written"
+# heal-descriptors --apply and a respelled `modified` key (`modified :`, `"modified":`, `'modified':`, one line or block): the stamp is
+# replaced, never written beside it; exactly one `modified` key, canonical, and the validator passes
+for hq in "spaced|modified : {at: 2026-01-01T00:00:00Z, by: {name: x, kind: human}}" "quoted|\"modified\": {at: 2026-01-01T00:00:00Z, by: {name: x, kind: human}}" \
+          "single|'modified': {at: 2026-01-01T00:00:00Z, by: {name: x, kind: human}}" \
+          "block|\"modified\":@  at: 2026-01-01T00:00:00Z@  by: {name: x, kind: human}"; do
+  HQD="$T/hd-key-${hq%%|*}"; bom_pipeline "$HQD.lanework"; HQI=$(lane_of "$HQD.lanework" Ideas)
+  awk -v mod="${hq#*|}" 'BEGIN { gsub(/@/, "\n", mod) } /^---$/ && ++n == 2 { exit } /^modified:/ { print mod; next } { print }' "$HQI" > "$HQI.new" && mv "$HQI.new" "$HQI"
+  printf -- '---\n' >> "$HQI"
+  python3 -B "$SK/heal/scripts/heal-descriptors.py" "$HQD.lanework" | grep -q '^lane Ideas: fill-body' || { echo "heal-descriptors, $hq: want a fill-body on the respelled lane"; exit 1; }
+  python3 -B "$SK/heal/scripts/heal-descriptors.py" "$HQD.lanework" --apply --model smoke >/dev/null
+  n=$(grep -cE "^[\"']?modified[\"']? *:" "$HQI"); c=$(grep -c '^modified: {at: ' "$HQI")
+  { [ "$n" = 1 ] && [ "$c" = 1 ] && ! grep -q '^  at: 2026-01-01' "$HQI" && validate "$HQD.lanework" >/dev/null; } \
+    || { echo "heal-descriptors --apply over a ${hq%%|*} modified key: want one canonical modified key and a passing validator (keys $n, canonical $c)"; cat "$HQI"; exit 1; }
+done
+ok "heal-descriptors --apply replaces a modified key however it is spelled (spaced, quoted, single-quoted, block): one canonical key, the validator passes"
 }
 
 sec_lease() {
