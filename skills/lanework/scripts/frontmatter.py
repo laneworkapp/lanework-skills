@@ -912,7 +912,7 @@ RULES = (
     ("anchor-alias-tag", "the value written out, no `&`, `*` or `!`"),
     ("question-key", "a bare key: `key: value`, no `? `"),
     ("repeated-key", "each key once in its mapping"),
-    ("continued-value", "a `{...}` or `[...]` whole on its key's line; only a scalar folds, onto lines deeper than its key"),
+    ("continued-value", "close each quote, on its line or a folded line deeper than its key, and each `{...}` or `[...]` on its key's line"),
     ("bad-escape", "YAML escapes only inside double quotes: `\\\\` for a backslash"),
     ("stray-text", "`key: value` lines, and `- ` items in a block below a key"),
     ("unreadable", "a value the validator reads: text holding `: ` or opening with an indicator goes inside double quotes"),

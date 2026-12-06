@@ -9019,6 +9019,11 @@ for c in "spans:refused/blank-line.md" "values:refused/quoted-key.md"; do
 done
 rc=0; o=$(PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" check "$SHAPES/no-such-file.md" 2>&1) || rc=$?; [ "$rc" = 2 ] || { echo "frontmatter.py check on a missing file: want rc 2 (rc $rc): $o"; exit 1; }
 rc=0; o=$(PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" 2>&1) || rc=$?; [ "$rc" = 2 ] || { echo "frontmatter.py with no command: want rc 2 (rc $rc): $o"; exit 1; }
+# a value left open (a quote never closed, a flow list run onto the next line) is told to close it
+for c in continued-value flow-beside-block continued-flow; do
+  o=$(PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" check "$SHAPES/refused/$c.md" || true)
+  [[ "$o" == *": continued-value: close each quote"* ]] || { echo "frontmatter.py on refused/$c.md: want a continued-value message telling to close the quote or the flow value: $o"; exit 1; }
+done
 ok "fm_spans gives each top-level key's first and last line, fm_json the validator's values, fm_gate one line per refused file and exit 1; spans and values refuse a refused file; a missing file or no command is exit 2"
 
 # part 1 changes no script's behaviour: no script under skills/ calls the gate yet, other than lib.sh defining its wrappers (comment lines
