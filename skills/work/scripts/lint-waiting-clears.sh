@@ -19,6 +19,7 @@
 # A comment with no UTC stamp (none, or an offset) is no ask and orders nothing.
 # A leading UTF-8 byte-order mark on a card or comment is read through (lib.sh BOM_AWK).
 # Agent = a `created.by` with `kind: agent`; human = no `by`, or `kind: human` (lib.sh by_kind: `kind` found, and a bare value ended, by one key rule: a key, a quoted one too, is followed by a colon, then a blank or the end, so `kind:human` is no kind; case, surrounding spaces, tabs and Unicode spaces ignored, a ` #` comment cut, in any locale, as the app reads it); any other kind, or a `by` with no kind (a shortcut), is neither an ask nor an answer.
+# An Add Context click (lib.sh is_context_click) is not a human comment here: it neither answers nor orders after an ask.
 # A quote is a `>` line with text after it, a Given line starts `**Given**:`; both count outside a code fence only.
 set -u
 . "$(dirname "$0")/../../lanework/scripts/lib.sh"
@@ -81,7 +82,9 @@ while IFS= read -r -d '' idx; do   # a card is <board>/<lane>/<card>/index.md; t
   rows=""
   for c in "$card"/comments/*/index.md; do
     [ -f "$c" ] && [ -r "$c" ] || continue   # an unreadable one: the helper already printed its could-not-read line
-    rows="$rows$(comment_row "$c")"$'\n'
+    r=$(comment_row "$c")
+    case "$r" in *$'\thuman\t'*) ! is_context_click "$c" || r=${r/$'\thuman\t'/$'\tclick\t'} ;; esac   # an Add Context click is no answer: neither human nor agent
+    rows="$rows$r"$'\n'
   done
   [ -n "$rows" ] || continue
   res=$(printf '%s' "$rows" | awk -F'\t' '

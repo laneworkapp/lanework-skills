@@ -1279,6 +1279,28 @@ agent_recap "$(rcard "$RL")" "Recap: the owner chose A"; owner_comment "$(rcard 
 ok "settle-question settles on an agent-authored Recap: comment that quotes the owner (QUOTED), not read as a click"
 "$SK/discovery/scripts/settle-question.sh" "$R" "$RL" --ruling "$T/r1.md" --model smoke >/dev/null
 ok "settle-question settles a card with an agent Recap: comment beside a real owner answer"
+# an Add Context click (a human comment, the fixed body, in reply to an agent record that carries no ask key) is no owner answer, as a Recap: click is none
+# ctx_click <card dir> [<body>]: an agent record in reply to the card's ask, then a human comment in reply to that record
+ctx_click() { local c="$1" body="${2:-Context: Add the context this record leaves out}" a1 a2 ask rid cid; a1=$(date -u -v+5S +%FT%TZ); a2=$(date -u -v+6S +%FT%TZ)
+  ask=$(sed -n 's/^waiting:.*comment: "\{0,1\}\([0-9a-f-]*\).*/\1/p' "$c/index.md" | head -1); [ -n "$ask" ] || ask=$(basename "$(ls -d "$c"/comments/*/ | head -1)")
+  rid=$(uuidgen | tr A-Z a-z); cid=$(uuidgen | tr A-Z a-z); mkdir -p "$c/comments/$rid" "$c/comments/$cid"
+  printf -- '---\nschema: 1\nkind: comment\nin-reply-to: %s\ncreated:  {at: %s, by: {name: claude, kind: agent, model: smoke}}\nmodified: {at: %s, by: {name: claude, kind: agent, model: smoke}}\n---\nA record the owner may want more of.\n' "$ask" "$a1" "$a1" > "$c/comments/$rid/index.md"
+  printf -- '---\nschema: 1\nkind: comment\nin-reply-to: %s\ncreated:  {at: %s, by: {name: owner, kind: human}}\nmodified: {at: %s, by: {name: owner, kind: human}}\n---\n%s\n' "$rid" "$a2" "$a2" "$body" > "$c/comments/$cid/index.md"; }
+RX1=$(rq "Context click, waiting set"); RX2=$(rq "Context click, waiting cleared"); RX3=$(rq "Context click, then a record"); RX4=$(rq "Context body, extra word")
+for x in $RX1 $RX2 $RX3 $RX4; do ctx_click "$(rcard "$x")"; done
+ctx_click "$(rcard "$RX4")" "Context: Add the context this record leaves out, please"
+for x in $RX2 $RX3; do perl -0pi -e 's/^waiting: [^\n]*\n//m' "$(rcard "$x")/index.md"; ! grep -q '^waiting:' "$(rcard "$x")/index.md"; done
+SR=$(sum "$R")
+for x in "$RX1:waiting set" "$RX2:waiting cleared"; do
+  RC=0; "$SK/discovery/scripts/settle-question.sh" "$R" "${x%%:*}" --ruling "$T/r1.md" --model smoke >/dev/null 2>"$T/err.txt" || RC=$?
+  [ "$RC" = 1 ] && grep -q -- '--record' "$T/err.txt" && [ "$(sum "$R")" = "$SR" ] || { echo "settle on a lone Add Context click (${x#*:}): want exit 1, --record in the message, nothing written; got rc $RC"; cat "$T/err.txt"; exit 1; }
+done
+ok "settle-question refuses a card whose only later human comment is an Add Context click, waiting set or cleared: exit 1, message names --record, nothing written"
+"$SK/discovery/scripts/settle-question.sh" "$R" "$RX3" --ruling "$T/r1.md" --record "$T/rec.md" --model smoke >/dev/null || { echo "settle with an Add Context click and --record: refused"; exit 1; }
+ok "settle-question settles a card with an Add Context click when --record quotes the owner"
+# the same body with one extra word is an ordinary owner comment: it answers the ask, so the card settles
+"$SK/discovery/scripts/settle-question.sh" "$R" "$RX4" --ruling "$T/r1.md" --model smoke >/dev/null || { echo "settle with an owner comment that only resembles the click: refused"; exit 1; }
+ok "settle-question counts a comment with the click body plus one more word as an owner answer"
 # --record with no --reply, CRLF line ends: in reply to waiting.comment, written LF, read QUOTED
 printf '**Owner ruled off the board.**\r\n\r\n> Later.\r\n\r\n**Given**: chat, 2026-09-27\r\n' > "$T/rec-crlf.md"; printf '**2026-09-27**: Parked. "Later."\r\n' > "$T/r-crlf.md"
 "$SK/discovery/scripts/settle-question.sh" "$D" "$C2" --ruling "$T/r-crlf.md" --to parked --record "$T/rec-crlf.md" --model smoke >/dev/null
@@ -2799,6 +2821,18 @@ for L in $BOM_LOCALES; do
   rc=0; out=$(LC_ALL=$L "$SK/work/scripts/lint-waiting-clears.sh" "$BWK") || rc=$?
   [ "$rc" = 1 ] && [ "$out" = "$plain" ] || { echo "lint-waiting-clears, marked keyed ask ($L): want the unmarked output (rc $rc): $out"; exit 1; }
 done
+# an Add Context click (the fixed body, human, in reply to an agent comment with no ask key) is no later human comment: the ask stays listed
+CTXB='Context: Add the context this record leaves out'
+mkguide "$WB" 128   # below the gate: the key-less handle-led asks of these cases count (the cases above left the guide at 130)
+wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WASK"; wl_com 1 ${WA}2 10:10:00 agent ${WA}1 'What the ask left out.\n'; wl_com 1 ${WH}1 10:30:00 human ${WA}2 "$CTXB\n"
+wl_expect 1 "NO-QUOTE ${WC}1 ${WA}1\nQUOTED 0, NO-QUOTE 1"
+ok "lint-waiting-clears: an ask, a record, then an Add Context click on the record with waiting absent is NO-QUOTE, not silent"
+wl_reset
+wl_card 2; wl_com 2 ${WA}1 10:00:00 agent - "$WASK"; wl_com 2 ${WH}1 10:30:00 human - "$CTXB\n"
+wl_card 3; wl_com 3 ${WA}1 10:00:00 agent - "$WASK"; wl_com 3 ${WH}2 10:20:00 human - 'Hm.\n'; wl_com 3 ${WH}1 10:30:00 human ${WH}2 "$CTXB\n"
+wl_card 4; wl_com 4 ${WA}1 10:00:00 agent - "$WASK"; wl_com 4 ${WA}2 10:10:00 agent ${WA}1 'What the ask left out.\n'; wl_com 4 ${WH}1 10:30:00 human ${WA}2 "$CTXB please\n"
+wl_silent
+ok "lint-waiting-clears: the click body in reply to a human comment, at the top level, or with one more word is an ordinary human comment: silent"
 ok "lint-waiting-clears reads a keyed ask comment through a byte-order mark: the unmarked output (C and UTF-8)"
 }
 
@@ -3964,6 +3998,41 @@ except Exception: sys.exit(0)
 sys.exit(1)
 PY
 crsame $CR6 70 Mirror
+# an Add Context click (human or no by, the fixed body, in reply to an agent comment with no ask key) still prints comment, but covers no ask: unmarked
+AB="$T/Context Pipeline.lanework"; AN="${AB##*/}"
+"$SK/lanework/scripts/found-board.sh" "$AB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Context --var verified=make --model smoke >/dev/null
+mkguide "$AB" 130
+CK='Context: Add the context this record leaves out'; CBOM=$(printf '\xef\xbb\xbf'); CT1=$(date -u -v-1H +%FT%TZ)
+# ctxcard <n> <title>: an Ideas card with a keyed ask (f5..1), an agent record in reply to it (f5..2) and a human comment (f5..3), all in reply order
+ctxcard() { acard Ideas "e5000000-0000-4000-8000-00000000000$1" "$2" "$((1024 * $1))"; akom Ideas "e5000000-0000-4000-8000-00000000000$1" "f500000$1-0000-4000-8000-000000000001" "$OLD3H" "$AGENT" "$HK" "Which route?"
+  acom Ideas "e5000000-0000-4000-8000-00000000000$1" "f500000$1-0000-4000-8000-000000000002" "$OLD2H" "$AGENT" "" "What the ask left out."; }
+# ctxclick <n> <by or ""> <in-reply-to> <body> [<before the frontmatter>]: the click, written by hand so a mark or a missing by can be given
+ctxclick() { local d; d="$(alane Ideas)/e5000000-0000-4000-8000-00000000000$1/comments/f500000$1-0000-4000-8000-000000000003"; mkdir -p "$d"
+  printf -- '%s---\nschema: 1\nkind: comment\n%screated:  {at: %s%s}\nmodified: {at: %s%s}\n---\n%b' "${5:-}" "${3:+in-reply-to: $3
+}" "$CT1" "${2:+, by: $2}" "$CT1" "${2:+, by: $2}" "$4" > "$d/index.md"; }
+for n in 1 2 3 4 5 6 7 8; do ctxcard $n "Context $n"; done
+R2="f500000%s-0000-4000-8000-000000000002"; R1="f500000%s-0000-4000-8000-000000000001"
+ctxclick 1 "$HUMAN" "$(printf "$R2" 1)" "$CK\n"                                  # the click
+ctxclick 2 "$HUMAN" "$(printf "$R1" 2)" "$CK\n"                                  # in reply to the ask itself
+acom Ideas e5000000-0000-4000-8000-000000000003 f5000003-0000-4000-8000-000000000009 "$OLD2H" "$HUMAN" "" "Hm."
+ctxclick 3 "$HUMAN" f5000003-0000-4000-8000-000000000009 "$CK\n"                 # in reply to a human comment
+ctxclick 4 "$HUMAN" "" "$CK\n"                                                   # at the top level
+ctxclick 5 "" "$(printf "$R2" 5)" "$CK\n\n\n\n" "$CBOM"                          # no by, a mark before the frontmatter, trailing blank lines
+ctxclick 6 "$HUMAN" "$(printf "$R2" 6)" "$CK extra\n"                            # one extra word
+ctxclick 7 "$HUMAN" "$(printf "$R2" 7)" "\n  $CK  \n"                            # blank space around it
+ctxclick 8 "$HUMAN" "$(printf "$R2" 8)" "$CBOM$CK\n"                             # a mark before the body
+CXO=$("$AP" "$AB") || { echo "arm-pass.sh on the Add Context board failed"; exit 1; }
+cxid() { printf 'e5000000-0000-4000-8000-00000000000%s' "$1"; }
+for n in 1 5 7 8; do
+  grep -q "^unmarked	$AN	$(cxid $n)	" <<<"$CXO" && grep -q "^comment	$AN	$(cxid $n)	" <<<"$CXO" || { echo "arm-pass.sh: an Add Context click on card $n: want comment and unmarked:"; echo "$CXO"; exit 1; }
+done
+for n in 2 3 4 6; do
+  ! grep -q "^unmarked	$AN	$(cxid $n)	" <<<"$CXO" || { echo "arm-pass.sh: card $n (not a click) must not print unmarked:"; echo "$CXO"; exit 1; }
+done
+ok "arm-pass.sh: an Add Context click on a record (a mark, no by, blank space round it all read) prints comment and unmarked; the same body in reply to the ask or to a human comment, at the top level, or with an extra word covers the ask (no unmarked)"
+CXL=$("$SK/work/scripts/lint-waiting-clears.sh" "$AB" || true)
+[ "$(awk '$1 == "NO-QUOTE" { print $2 }' <<<"$CXL" | sort)" = "$(awk -F'\t' '$1 == "unmarked" { print $3 }' <<<"$CXO" | sort)" ] && [ "$(grep -c '^unmarked	' <<<"$CXO")" = 4 ] || { echo "lint-waiting-clears.sh and arm-pass.sh disagree on the Add Context board:"; echo "$CXL"; echo "$CXO"; exit 1; }
+ok "lint-waiting-clears.sh and arm-pass.sh name the same four cards on the Add Context board"
 ok "read-board.sh's Python fm_value, on a card its parser cannot read (CRLF, a quoted and a spaced key), prints what the lib.sh readers print"
 }
 

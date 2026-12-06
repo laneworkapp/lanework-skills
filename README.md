@@ -35,9 +35,9 @@ Every script that writes to a board also leaves a small signature file in it, so
 | skill | files | `SKILL.md` words | words an agent reads |
 |---|---|---|---|
 | `lanework` | 10 | 382 | 6,244 |
-| `work` | 23 | 591 | 11,810 |
-| `watch` | 4 | 182 | 2,528 |
-| `discovery` | 14 | 526 | 3,062 |
+| `work` | 23 | 591 | 11,977 |
+| `watch` | 4 | 182 | 2,548 |
+| `discovery` | 14 | 526 | 3,075 |
 | `plan` | 9 | 467 | 2,942 |
 | `merge` | 2 | 379 | 2,664 |
 | `migrate` | 2 | 526 | 1,877 |
@@ -75,11 +75,11 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 | `references/researcher.md` | 574 |
 | `references/reviewer.md` | 463 |
 | `references/shaper.md` | 413 |
-| `references/sweep.md` | 1,077 |
+| `references/sweep.md` | 1,086 |
 | `references/team.md` | 683 |
 | `references/tiers.md` | 145 |
 | `references/traps.md` | 445 |
-| `references/writing.md` | 2,069 |
+| `references/writing.md` | 2,227 |
 | `templates/ask.md` | 338 |
 | `templates/counsel-prompt.md` | 255 |
 | `templates/counsel-record.md` | 196 |
@@ -89,7 +89,7 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 | `templates/research-record.md` | 88 |
 | `templates/result-record.md` | 219 |
 | `templates/review-verdict.md` | 492 |
-| **total** | **11,810** |
+| **total** | **11,977** |
 
 #### `watch`
 
@@ -98,8 +98,8 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 | `SKILL.md` | 182 |
 | `references/arming.md` | 1,014 |
 | `references/events.md` | 688 |
-| `references/responding.md` | 644 |
-| **total** | **2,528** |
+| `references/responding.md` | 664 |
+| **total** | **2,548** |
 
 #### `discovery`
 
@@ -107,7 +107,7 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 |---|---|
 | `SKILL.md` | 526 |
 | `references/board.md` | 353 |
-| `references/conduct.md` | 166 |
+| `references/conduct.md` | 179 |
 | `references/corners.md` | 171 |
 | `references/records.md` | 573 |
 | `references/rounds.md` | 394 |
@@ -119,7 +119,7 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 | `templates/record.md` | 91 |
 | `templates/ruling.md` | 86 |
 | `templates/topic-card.md` | 66 |
-| **total** | **3,062** |
+| **total** | **3,075** |
 
 #### `plan`
 

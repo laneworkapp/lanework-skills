@@ -175,6 +175,7 @@ settle-question.sh <board> <card-uuid> \
 - When the card has `waiting` set, the script runs the work skill's `lint-waiting-clears.sh` first and refuses unless an owner comment, or the record you pass, answers the ask. That script must be present and executable, so install the work skill beside discovery.
 - The same check runs when `waiting` was already cleared by the app after a click on the card: such a card still needs `--record` or a real owner answer to its newest ask. A card with no `waiting` and no click settles as before.
 - A comment whose first body line starts with `Recap:`, written by a person (the click on the Recap option), is not counted as an owner answer. A byte order mark at a line start is ignored, and the comment may be of any size.
+- An Add Context click (a person's comment whose body is exactly `Context: Add the context this record leaves out`, in reply to an agent comment with no `ask` key) is not counted as an owner answer either, and it starts the waiting-clear lint as a Recap click does.
 - When a `--record` does not answer the card's newest ask, the message names that ask and says the quote may be a bare `>`, may sit inside a code fence, or `--reply` may name a different ask.
 - A card's newest ask is its newest agent comment that has an `ask` key. On a board with a guide older than version 130, a comment whose first line starts with `@` also counts.
 - This is the one script that clears a card's `waiting` mark for you. The others leave it alone.

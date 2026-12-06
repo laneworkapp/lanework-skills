@@ -7,6 +7,7 @@
 # `waiting.comment`, or its newest ask when `waiting` is gone), moves the card to the bottom of Settled or Parked. --ruling and --record are written with LF line ends.
 # `waiting` set, or cleared with a `Recap:` click on the card (and the lint present): the staged card and its comments are run through work/scripts/lint-waiting-clears.sh first; a NO-QUOTE
 # (no owner comment answers the newest ask, and no record in reply to it) = exit 1, nothing written. So a click that left `waiting` cleared still needs --record or a real answer.
+# An Add Context click (lib.sh is_context_click) is no owner answer either: it stays out of the lint's copy and counts as a click that cleared `waiting`.
 # A `Recap:` click (a human comment whose first body line starts `Recap:`, a UTF-8 BOM ignored; any size) is not an owner answer: it stays out of the lint's copy.
 # Exit 2, nothing written: usage (a missing positional, flag or flag value, an unknown flag, an unreadable --ruling or --record, a --record without its quote and Given lines, a bad --to, no model (--model, else CLAUDE_MODEL)).
 # Exit 1, nothing written: no such lane or card, a card that starts with a UTF-8 byte-order mark (lib.sh bom_free; a marked comment is read through) or holds a carriage return (lib.sh cr_free), a NO-QUOTE, the lint missing or failing, the card moved during the settle, a brace in the stamp values.
@@ -92,7 +93,7 @@ newest_ask() {
 if [ -z "$REPLY" ] && [ "$WAITING" = 0 ]; then REPLY=$(newest_ask || true); fi   # waiting cleared (by the app after a click): --record answers the newest ask
 LINT=$WAITING   # waiting cleared by the app after a click: the lint still runs, when it is there (a card with no waiting and no click settles as before)
 if [ "$LINT" = 0 ] && [ -x "$LINT_CLEARS" ]; then
-  for ci in "$CARD"/comments/*/index.md; do [ -f "$ci" ] && is_recap_click "$ci" && { LINT=1; break; }; done
+  for ci in "$CARD"/comments/*/index.md; do [ -f "$ci" ] && { is_recap_click "$ci" || is_context_click "$ci"; } && { LINT=1; break; }; done
 fi
 if [ "$WAITING" = 1 ] && [ ! -e "$LINT_CLEARS" ]; then echo "settle-question.sh: waiting is set and $LINT_CLEARS is missing (install work beside discovery); nothing written" >&2; exit 1; fi
 if [ "$WAITING" = 1 ] && [ ! -x "$LINT_CLEARS" ]; then echo "settle-question.sh: waiting is set and $LINT_CLEARS is not executable; nothing written" >&2; exit 1; fi
@@ -123,7 +124,7 @@ if [ "$LINT" = 1 ]; then   # the waiting-clear lint on the card as it will land:
     if [ -e "$BOARD/$g_" ] || [ -L "$BOARD/$g_" ]; then cp "$BOARD/$g_" "$STAGE/lint/" 2>/dev/null || : > "$STAGE/lint/$g_"; fi   # one that cannot be read: staged empty, still a guide file with no number
   done
   for ci in "$CARD"/comments/*/index.md; do   # the lint reads only each comment's index.md: attachments stay out
-    [ -f "$ci" ] || continue; ! is_recap_click "$ci" || continue; cd_=$(basename "$(dirname "$ci")"); mkdir -p "$LC/comments/$cd_"; cp "$ci" "$LC/comments/$cd_/index.md"
+    [ -f "$ci" ] || continue; ! is_recap_click "$ci" || continue; ! is_context_click "$ci" || continue; cd_=$(basename "$(dirname "$ci")"); mkdir -p "$LC/comments/$cd_"; cp "$ci" "$LC/comments/$cd_/index.md"
   done
   [ -z "$COID" ] || cp -R "$STAGE/comment" "$LC/comments/$COID"
   LRC=0; LO=$("$LINT_CLEARS" "$STAGE/lint" 2>&1) || LRC=$?
@@ -133,7 +134,7 @@ if [ "$LINT" = 1 ]; then   # the waiting-clear lint on the card as it will land:
                  NASK=$(printf '%s\n' "$LO" | awk '$1 == "NO-QUOTE" { print $3; exit }')
                  if [ -n "$NASK" ]; then echo "settle-question.sh: newest ask is $NASK and the record has no answer to it: the quote may be a bare > or sit inside a code fence, or --reply may name another ask; nothing written" >&2
                  else echo "settle-question.sh: the record does not answer the card's newest ask (--reply ${REPLY:-none}); nothing written" >&2; fi
-               else echo "settle-question.sh: the card's newest ask has no owner answer (a Recap: click is none): pass --record with the owner's words (templates/ruling.md); nothing written" >&2; fi
+               else echo "settle-question.sh: the card's newest ask has no owner answer (a Recap: or Add Context click is none): pass --record with the owner's words (templates/ruling.md); nothing written" >&2; fi
                exit 1 ;;
     ""|QUOTED*) ;;
     *) echo "settle-question.sh: lint-waiting-clears.sh failed: $LO" >&2; exit 1 ;;

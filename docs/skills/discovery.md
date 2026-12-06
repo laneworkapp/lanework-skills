@@ -54,6 +54,7 @@ You never move cards: a comment or a chat reply is the whole gesture. Only the a
 
 - Your ruling is your own words, never a paraphrase. "Yes" is recorded as "as recommended".
 - Clicking the Recap option on an ask is not an answer. The agent re-posts the question rather than treating the click as a ruling.
+- Clicking Add Context on a record is not an answer either. The agent replies with what the record left out, and the open question stays open.
 - A question's waiting mark is cleared by the app when you answer. The scripts clear it themselves in one case only: when the agent settles a discovery question, and then only with your words on the card or in chat.
 - Rulings are recorded as you give them, and decision records are written from rulings, never ahead of one.
 - Settled, Decisions, Facts and Brief cards never leave their lanes. A wrong fact gets a dated correction comment.

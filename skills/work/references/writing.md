@@ -100,6 +100,16 @@ Every ask with options ends in the Recap option. A click on it is a request, not
 
 A second click gets a second recap.
 
+### Context
+
+The app's Add Context action on an agent record posts a human comment, body exactly `Context: Add the context this record leaves out`, `in-reply-to` that record (an agent comment with no `ask` key). A click is a request for more, never a ruling or a pick. Same pass:
+
+1. Record, `in-reply-to` the click: what the record leaves out, from the body, the thread and the commits it only links. No options. Nothing the record already says.
+2. The card's newest ask unanswered → set `waiting` on it again (`sweep.md` "Ask, no mark"). Do not re-post the ask.
+3. Change nothing else: no body edit, no lane exit.
+
+A second click gets a second record. Any watching session answers, whoever wrote the record. The same body anywhere else (in reply to an ask or a human comment, top level) is an ordinary comment. `lanework/scripts/lib.sh is_context_click` is the one test; the scripts that count owner comments call it.
+
 ### Rulings given off the board
 
 The owner's standing exception to the in-board guide, on trial (card "Let an agent clear waiting when it records an owner ruling given off the board"). When the owner rules in chat, on a call or in a note:

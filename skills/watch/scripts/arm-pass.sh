@@ -28,6 +28,7 @@
 #            no agent comment `in-reply-to` it that quotes (the trial's ruling record: a `>` line with text and a `**Given**:` line,
 #            outside a code fence), and whose front matter has no `waiting:` key: an ask posted without its mark. Author `-`, paths = the ask's path. Printed
 #            after `comment`, before `held`/`stale`/`unstaked`, and in place of `arm`: the card waits on the owner, marked or not.
+#            An Add Context click (lib.sh is_context_click) is no owner comment here: it still prints `comment`, and covers no ask.
 #            Report-only. The lint's NO-QUOTE line only (not QUOTED), minus Done and the `none` lanes; a smoke case keeps them equal.
 # Leases are read once, through the read-only `lease.sh list <board>`, and joined to cards by uuid. Its state column decides:
 # live = held, lapsed = stale, voided (the clock guard) or no row = no lease. No lease rule is restated here, and nothing is
@@ -130,12 +131,15 @@ done | sort -n | while IFS=$'\t' read -r _ lane; do
       cn="${c##*/}"; [ "${cn#.}" = "$cn" ] || continue   # a dot-folder (.draft)
       printf '%s|%s|%s\n' "$(basename "$c")" "$c" "$(row "$c/index.md")"
     done | LC_ALL=C awk -F'|' '{ print $3 "|" $0 }' | LC_ALL=C sort | LC_ALL=C cut -d'|' -f2-)   # bytes, as row(): a byte that is not UTF-8 stops a UTF-8 sort or cut
+    clicks=$'\n'; for c in "$card"/comments/*/; do c="${c%/}"; is_context_click "$c/index.md" && clicks+="${c##*/}"$'\n'; done   # Add Context clicks (lib.sh is_context_click)
     own_uuid=; own_path=; st_sess=; st_path=; ask_uuid=; ask_at=; ask_path=
     declare -a replies=() own_ats=() own_reps=() trial_reps=()
     while IFS='|' read -r uuid path at uat who rep ses isag qt isq first; do
       [ -n "$uuid" ] || continue
       if [ "$isag" = 1 ] && [ -n "$uat" ] && [ "$isq" = 1 ]; then ask_uuid=$uuid; ask_at=$uat; ask_path="${path#"$BOARD"/}/index.md"; fi   # rows are in (at, uuid) order: the last ask is the newest
-      if [ "$who" = owner ] && [ -n "$uat" ]; then own_ats+=("$uat"); own_reps+=("$rep"); fi
+      if [ "$who" = owner ] && [ -n "$uat" ]; then   # an Add Context click still gets its `comment` line, but covers no ask
+        case "$clicks" in *$'\n'"$uuid"$'\n'*) ;; *) own_ats+=("$uat"); own_reps+=("$rep") ;; esac
+      fi
       [ -z "$ses" ] || { st_sess=$ses; st_path="${path#"$BOARD"/}/index.md"; }   # the latest agent comment with a session, rows in time order
       [ "$isag" = 1 ] && [ "$qt" = 1 ] && [ -n "$uat" ] && [ -n "$rep" ] && trial_reps+=("$rep")   # the trial's ruling record, in reply to an ask
       [ "$who" = board ] && continue   # the app'"'"'s move receipt: no reply

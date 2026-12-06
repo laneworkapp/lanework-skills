@@ -654,6 +654,47 @@ comment_file() {
   } > "$1"
 }
 
+# CONTEXT_CLICK_BODY: the body the app's Add Context action writes (work/references/writing.md § Context). Matched whole: surrounding blank
+# space and a byte-order mark ignored, one extra word and it is an ordinary comment.
+CONTEXT_CLICK_BODY='Context: Add the context this record leaves out'
+
+# comment_facts <comment index.md>: one tab-separated line `<kind> <ask key 1/0> <in-reply-to or -> <body is CONTEXT_CLICK_BODY 1/0>`.
+# kind = human (no `created.by`, or by_kind human), agent, or other. The `ask` key is read by its top-level line alone, as the lints read it.
+comment_facts() {
+  LW_CB="$CONTEXT_CLICK_BODY" LC_ALL=C awk "$BY_KIND_AWK$BOM_AWK"'
+    BEGIN { cb = ENVIRON["LW_CB"] }
+    { sub(/\r$/, "") }
+    NR == 1 { if ($0 == "---") fm = 1; next }
+    fm && $0 == "---" { fm = 0; body = 1; next }
+    fm && /^["\x27]?ask["\x27]?[ \t]*:/ { haskey = 1 }
+    fm && /^[A-Za-z-]+:/ { key = $0; sub(/:.*/, "", key); if (key == "created") cr = cr " " $0
+      if (key == "in-reply-to") { irt = $0; sub(/^[^:]*:[ \t]*["\x27]?/, "", irt); sub(/["\x27 \t]*$/, "", irt) } next }
+    fm && key == "created" && /^[ \t]/ { cr = cr " " $0; next }
+    body { b = b $0 "\n" }
+    END {
+      gsub(/\357\273\277/, "", b); sub(/^[ \t\n]+/, "", b); sub(/[ \t\n]+$/, "", b)
+      kind = "human"
+      if (cr ~ /(^|[ {,])by:/) { kind = by_kind(cr); if (kind != "agent" && kind != "human") kind = "other" }
+      printf "%s\t%d\t%s\t%d\n", kind, haskey + 0, (irt == "" ? "-" : irt), (b == cb)
+    }' "$1"
+}
+
+# is_context_click <comment index.md>: exit 0 when the comment is an Add Context click: `created.by` human or absent, the body exactly
+# CONTEXT_CLICK_BODY, and `in-reply-to` a sibling comment by an agent that carries no `ask` key. Anything else (the same body in reply to
+# an ask, to a human comment, to nothing, or a comment that is not there) is an ordinary comment. The one reader: arm-pass.sh,
+# lint-waiting-clears.sh and settle-question.sh call it.
+is_context_click() {
+  local f=$1 kind hk irt ex t
+  [ -f "$f" ] || return 1
+  grep -qF -- "$CONTEXT_CLICK_BODY" "$f" 2>/dev/null || return 1   # cheap pre-filter: most comments end here
+  IFS=$'\t' read -r kind hk irt ex < <(comment_facts "$f")
+  [ "$ex" = 1 ] && [ "$kind" = human ] || return 1
+  case "$irt" in -|*/*|.*) return 1 ;; esac
+  t="${f%/*}/../$irt/index.md"; [ -f "$t" ] || return 1
+  IFS=$'\t' read -r kind hk _ _ < <(comment_facts "$t")
+  [ "$kind" = agent ] && [ "$hk" = 0 ]
+}
+
 # unreadable_files: paths on stdin, one per line. Each that passes [ -r ] prints on stdout; each that fails -> "<script>: could not read <path>"
 # on stderr. Returns 2 if any failed.
 unreadable_files() {
