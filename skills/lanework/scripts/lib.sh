@@ -413,7 +413,7 @@ if hb.Heal(".", {}).heal_layout(doc):
 EOF
 }
 
-# union_labels [--strict] [--json] <staged-fm> <board> <entry>...: the one label model. Rewrites the staged file's `labels` as the app's setLabelEntries
+# union_labels [--strict] [--json] [--card <path>] <staged-fm> <board> <entry>...: the one label model. Rewrites the staged file's `labels` as the app's setLabelEntries
 # does: each readable entry of the card re-stamped from the board's current config.labels (heal-board.py flattened), then each <entry> it lacks, stamped
 # the same way, entries of one kind and text (case-insensitive) folded to the first; an entry the reader cannot read (no `kind`, a bare string) keeps its
 # value and its place among such entries, at the tail (guide § Frontmatter, labels: re-stamp the whole list on a labels write). Not byte for byte: keys in
@@ -429,16 +429,22 @@ EOF
 # that reads after normalizing (the app draws none: the line names it and heal-board.py; a readable entry of that text and kind beside it: a no-op) is
 # stderr and exit 1, nothing written, the owner's value never overwritten. Without --strict that match is a silent skip. The heal's label model, loaded
 # by path. The filing scripts run compact_fm after it (run it first); label-card.sh runs no compact_fm: it relays out no other key.
+# --card <path> (label-card.sh): the name the messages give the card, in place of the staged file. With it, a card that cannot be read (the
+# document, or its `labels`) or the staged file that cannot be written is one stderr line, `<path>: unreadable card: <reason>` or
+# `<path>: cannot write the card: <reason>`, and exit 1. Without it those failures are Python's traceback (the filing scripts).
 union_labels() {
-  local flags=""
-  while [ $# -gt 0 ]; do case "$1" in --strict) flags="${flags}s"; shift ;; --json) flags="${flags}j"; shift ;; *) break ;; esac; done
-  python3 -B - "$LIB_DIR/heal-board.py" "$flags" "$@" <<'EOF'   # -B: no __pycache__ in the skill tree
+  local flags="" card=""
+  while [ $# -gt 0 ]; do case "$1" in --strict) flags="${flags}s"; shift ;; --json) flags="${flags}j"; shift ;; --card) card="$2"; shift 2 ;; *) break ;; esac; done
+  python3 -B - "$LIB_DIR/heal-board.py" "$flags" "$card" "$@" <<'EOF'   # -B: no __pycache__ in the skill tree
 import importlib.util, json, os, sys
 spec = importlib.util.spec_from_file_location("heal_board", sys.argv[1]); hb = importlib.util.module_from_spec(spec); spec.loader.exec_module(hb)
-flags, staged, board, args = sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5:]
+flags, card, staged, board, args = sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6:]
 strict, asjson = "s" in flags, "j" in flags
 def die(msg):
     print("union_labels: " + msg, file=sys.stderr); sys.exit(1)
+card_errors = (OSError, hb.ParseError, ValueError) if card else ()   # ValueError: bad UTF-8, a short \u escape, a lone surrogate
+def card_die(what, e):   # an OSError's own text names the staged copy: its reason alone
+    die("%s: %s: %s" % (card, what, getattr(e, "strerror", None) or e))
 try:
     cfg = hb.Doc(os.path.join(board, "index.md")).get("config")
 except (OSError, hb.ParseError, UnicodeDecodeError) as e:
@@ -459,7 +465,10 @@ for a in args:
     if t != "text" and t not in defs:
         die("%s: undefined kind %r on this board" % (a, kind.strip()))
     raw.append({"text": text.strip(), "kind": {"type": defs[t]["type"] if t in defs else "text"}})
-doc = hb.Doc(staged)
+try:
+    doc = hb.Doc(staged)
+except card_errors as e:
+    card_die("unreadable card", e)
 def uncomment(lines):   # the lines without their comments, and each comment as (line number, blanks before it, text)
     code, notes, q, depth, start = [], [], None, 0, True
     for n, line in enumerate(lines):
@@ -496,11 +505,14 @@ def uncomment(lines):   # the lines without their comments, and each comment as 
     return code, notes
 span = doc.raw_lines("labels") or []
 code, notes = uncomment(span)
-own = hb.block([l for l in code if l.strip()], 0, 0)[0]["labels"] if span else []
+try:
+    own = hb.block([l for l in code if l.strip()], 0, 0)[0]["labels"] if span else []
+except card_errors as e:
+    card_die("unreadable card", e)
 if own is None:
     own = []
 if not isinstance(own, list):
-    die("%s: labels is not a list" % staged)
+    die("%s: labels is not a list" % (card or staged))
 def key(e):
     return (hb.canon(e["text"]), hb.canon(e["kind"]["type"]))
 have, single_have, readable, hidden = set(), {}, set(), {}   # hidden: reads only after normalizing, so the app draws none
@@ -560,8 +572,11 @@ if inner:   # entries are re-stamped, folded and reordered: the top of the list 
 if notes and notes[0][0] == 0 and not hb.key_comment(span):   # else Doc.set carries the key line's comment itself
     new[0] += notes[0][1] + notes[0][2]
 doc.set("labels", new)
-with open(staged, "w", encoding="utf-8", newline="") as fh:
-    fh.write(doc.text())
+try:
+    with open(staged, "w", encoding="utf-8", newline="") as fh:
+        fh.write(doc.text())
+except card_errors as e:
+    card_die("cannot write the card", e)
 EOF
 }
 
