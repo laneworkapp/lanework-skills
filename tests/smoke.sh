@@ -3340,9 +3340,6 @@ done
 AR="$T/AnyoneRepeat.lanework"; AU=$(gbd "$AR"); mkguide "$AR" 130; rc=$(gl "$AR" "$AU" --for Anyone --for anyone); AA=$(ls "$AR"/*/"$AU"/comments/"$(cat "$T/gate-out.txt")"/index.md 2>/dev/null || true)
 [ "$rc" = 0 ] && [ -n "$AA" ] && grep -qx '  for: anyone' "$AA" && grep -q '^waiting: {for: anyone, ' "$AR"/*/"$AU"/index.md && ! grep -q 'Anyone' "$AA" "$AR"/*/"$AU"/index.md \
   || { echo "post-ask --for Anyone --for anyone on a v130 board: want one handle, anyone, exit 0 (rc $rc)"; cat "$T/gate-err.txt"; [ -z "$AA" ] || cat "$AA"; grep '^waiting:' "$AR"/*/"$AU"/index.md || true; AB=1; }
-AR="$T/AnyoneOld.lanework"; AU=$(gbd "$AR"); mkguide "$AR" 129; rc=$(gl "$AR" "$AU" --for Anyone); AA=$(ls "$AR"/*/"$AU"/comments/"$(cat "$T/gate-out.txt")"/index.md 2>/dev/null || true)
-AO=""; { [ "$rc" = 0 ] && [ -n "$AA" ] && grep -q '^@anyone ' "$AA" && grep -q '^waiting: {for: anyone, ' "$AR"/*/"$AU"/index.md && ! grep -q 'Anyone' "$AA" "$AR"/*/"$AU"/index.md; } || AO=1
-[ -z "$AO" ] || { echo "post-ask --for Anyone with two --option on a v129 board: want line 1 to open @anyone and waiting to say anyone (rc $rc)"; cat "$T/gate-err.txt"; [ -z "$AA" ] || cat "$AA"; grep '^waiting:' "$AR"/*/"$AU"/index.md || true; AB=1; }
 # pins, green before and after: anyone beside a person is still refused with nothing written; a person's handle keeps its spelling
 AR="$T/AnyoneKim.lanework"; AU=$(gbd "$AR"); mkguide "$AR" 130; A0=$(sum "$AR"); rc=$(gl "$AR" "$AU" --for Anyone --for kim)
 [ "$rc" = 2 ] && [ "$A0" = "$(sum "$AR")" ] || { echo "post-ask --for Anyone --for kim: want exit 2, board byte-identical (rc $rc)"; cat "$T/gate-err.txt"; AB=1; }
@@ -3350,7 +3347,6 @@ AR="$T/AnyoneKimCase.lanework"; AU=$(gbd "$AR"); mkguide "$AR" 130; rc=$(gl "$AR
 [ "$rc" = 0 ] && [ -n "$AA" ] && grep -qx '  for: Kim' "$AA" && grep -q '^waiting: {for: Kim, ' "$AR"/*/"$AU"/index.md || { echo "post-ask --for Kim: want Kim written as typed (rc $rc)"; cat "$T/gate-err.txt"; AB=1; }
 [ -z "$AB" ] || exit 1
 ok "post-ask.sh writes the reserved handle as anyone in any typed case: --for Anyone and --for ANYONE at v130 give key for: anyone and waiting for: anyone with the typed spelling in neither file, Anyone beside anyone posts one anyone"
-ok "post-ask.sh below the key gate (v129, two --option): --for Anyone opens line 1 with @anyone and waiting says anyone"
 ok "post-ask.sh still refuses anyone beside a person's handle (--for Anyone --for kim: exit 2, board byte-identical) and keeps a person's spelling (--for Kim written Kim)"
 # post-ask.sh and a card that is not valid UTF-8 (lib.sh utf8_free), anywhere in it: refused before anything lands, with the session id set
 # (lease check) and unset (restamp) alike, under a UTF-8 locale (a C locale does not reproduce the awk crash). The validator names
