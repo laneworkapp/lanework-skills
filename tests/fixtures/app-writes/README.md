@@ -6,7 +6,7 @@ Paths below are under the board folder of that commit. `git show <sha>:"<board>/
 
 | file | what the app did | before | after |
 |---|---|---|---|
-| `lane-rewrite.*.md` | rewrote the Shaping lane file with no `by`, adding `width: 3` | `aef92c7d`, `64531dfc-77d6-4c1d-b07f-214c4d0d7658/index.md` | `15435304`, `64531dfc-77d6-4c1d-b07f-214c4d0d7658/index.md` |
+| `lane-rewrite.*.md` | rewrote the Shaping lane file with no `by` into the new lane layout: `presentation: list`, `stack` and `group` added, `collapsed` removed, `icon` tinted and quoted | `e5aaa64a`, `64531dfc-77d6-4c1d-b07f-214c4d0d7658/index.md` | `b88d88c3`, `64531dfc-77d6-4c1d-b07f-214c4d0d7658/index.md` |
 | `card-move.*.md` | the owner moved a card from Issues to Shaping under guide v120: new `order`, unstamped `modified` | `2df78e44`, `11a646f0-…/28c22261-3d84-4e72-8620-8cc2eb3c7cc2/index.md` | `d7b4f7ac`, `64531dfc-…/28c22261-3d84-4e72-8620-8cc2eb3c7cc2/index.md` |
 | `card-title-edit.*.md` | retitled a card and moved it from Issues to Approved. The same commit also carries an agent's rewrite of its body, so the app's bytes and the body are one file | `3e233b24`, `11a646f0-…/4ff216a4-e8d1-4d7a-b5f4-ae4c34773e03/index.md` | `72b87dcc`, `f2d53041-…/4ff216a4-e8d1-4d7a-b5f4-ae4c34773e03/index.md` |
 | `comment-posted.md` | posted an option-button answer: quoted `{name: "Rouslan Z", kind: "human"}` stamp, unstamped `modified`, `in-reply-to`, no final newline | none (new file) | `d1300afc`, `301eb20d-…/f322abdb-5f60-40c0-80df-da30b2a03b33/comments/2bbea8c7-8147-4bcc-aa8a-ce8dd41e9598/index.md` |
