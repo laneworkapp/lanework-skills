@@ -92,13 +92,14 @@ heal-board.py -h
 | `H18` | `filter-days` | A lane filter's date clause that still uses the retired `value` duration, rewritten as whole `days`. |
 | `H19` | `filter-attachments` | A lane filter's attachments clause that still uses the retired `op` and `any` or `none`, rewritten as `value: true` or `value: false`. |
 | `H20` | `stack-weights` | A stack of lanes with a weight above 12, every weight rewritten to the stack's fit. This is the one rule that reads several files, and it runs after the others. |
+| `H21` | `bom-strip` | A byte-order mark at the start of an `index.md`, removed. It runs before the other rules, and the rest of the file heals as usual. A file that cannot be read or parsed is skipped and keeps its mark. Attachment files are never changed. |
 
 | Behavior | Detail |
 |---|---|
-| Reads | The board's `index.md`, lanes, cards, comments, attachment and relation entries, and `templates/label-kinds.md` for the suggested `priority` definition (a built-in copy is used if that file is missing). It also reads, for the label settings, a board file that starts with a byte-order mark, but never repairs it. |
+| Reads | The board's `index.md`, lanes, cards, comments, attachment and relation entries, and `templates/label-kinds.md` for the suggested `priority` definition (a built-in copy is used if that file is missing). It also reads, for the label settings, a board file that starts with a byte-order mark. |
 | Writes | A dry run writes nothing. With `--apply` it rewrites each repaired `index.md`, staged outside the board and then moved in, without restamping `modified`. Where a repair discards information (`single-kind`, `root-key-dropped`, `retired-key`), it first adds a comment to the card quoting what was dropped, signed with `--name` and `--model`. A repair that drops a value where no card can hold the record (on the board or a lane, or in the board's own settings) is left as written and listed as a skip. It posts each record only once, even if an interrupted run is repeated. After writing it signs the board, as `sign-board.py` describes. It never touches `.trash/` folders, comment drafts, comment or relation trash, unknown keys or foreign label entries, and it never follows a lane, card, comment, attachment or relation folder that is a symbolic link. |
 | Git | Not touched. |
-| Output | One line per repair, `<file>: <rule> <code> <what>`; then `skip <file>: <reason>` lines for files it left alone (unreadable or unparseable, starting with a byte-order mark, reached through a symbolic link, a title that reads as empty, contains ` #` or is not a scalar, or a repair that has nowhere to leave a record); then a summary, `N repairs in M files`, with `(dry run: --apply to write)` appended on a dry run that found repairs. |
+| Output | One line per repair, `<file>: <rule> <code> <what>`; then `skip <file>: <reason>` lines for files it left alone (unreadable or unparseable, reached through a symbolic link, a title that reads as empty, contains ` #` or is not a scalar, or a repair that has nowhere to leave a record); then a summary, `N repairs in M files`, with `(dry run: --apply to write)` appended on a dry run that found repairs. |
 
 | Exit code | Meaning | Left on disk |
 |---|---|---|
@@ -255,7 +256,7 @@ A library of shell helpers that the other scripts load with `. lib.sh`. It is so
 - `WORKING_LANES`, `START_ERE`, `SHAPE_ERE` and `RESERVED_NAMES` hold the working lane titles, the patterns that recognise a START record, and the reserved stamp names.
 - `ASK_KEY_ONLY_GUIDE` (130) and `WAITING_LIST_GUIDE` (105) are the guide versions the gates above check.
 - `CLAUDE_MODEL` is used by `require_model`.
-- A file that starts with a byte-order mark is read through but never written to by any script.
+- A file that starts with a byte-order mark is read through but never written to by any script, except by `heal-board.py`, which removes the mark.
 - `compact_fm`, `union_labels`, `union_lane_defaults`, `priorities_of` and `sign_board` need `python3`, and all but `sign_board` load `heal-board.py` from the same folder.
 - `render`, `scalar_text`, `nobom`, `card_ref` and `stamp_cite` need `perl`.
 

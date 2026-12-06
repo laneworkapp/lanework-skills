@@ -55,6 +55,8 @@ Rules (`.schema/HEAL.md` has each one in full, with its before and after):
                         `value: true|false`
   H20 stack-weights     a stack of lanes holding a `stack.weight` above 12, every weight rewritten as the
                         stack's fit; the one rule that reads several files, run after every file's own rules
+  H21 bom-strip         a leading UTF-8 byte-order mark on an `index.md`, removed (runs first: it works on
+                        the bytes)
 
 Never followed: a lane, card, comment, attachment or relation folder (or its `index.md`, or an
 `attachments`, `comments` or `relations` folder) that is a symbolic link, wherever it points, or whose
@@ -71,10 +73,9 @@ A repair that drops a value on a card (H03, H04's third case, H07 to H14) posts 
 card, signed as the running agent, quoting what was dropped; it posts before the file is rewritten.
 A value a repair would drop where no card can hold the record (a board or lane, and the board's own
 settings: H03, H04, H05, H15, H16) is left as written, as a `skip` line. Also listed as `skip`, never
-rewritten: a file that can't be read or parsed, a title that reads as null, carries ` #` (YAML reads
-the rest as a comment) or isn't a scalar, and a file that starts with a UTF-8 byte-order mark (read
-through, so the board's label definitions and a lane's stack settings still count; never healed, and a stack
-whose fit would change a marked lane's weight is left as written whole).
+rewritten: a file that can't be read or parsed (one that starts with a byte-order mark included, with
+no H21 line), a title that reads as null, carries ` #` (YAML reads the rest as a comment) or isn't a
+scalar.
 
 Every rewritten list or mapping comes back in the compact form, and a comment on its key's line
 stays on it. Known limitations: every string in it comes back double-quoted, untouched entries
@@ -94,7 +95,7 @@ from datetime import datetime, timezone
 
 # The board heal's version this copy is ported from (its line 2, `# lanework-heal vN`). A board copy at
 # this version or later wins.
-HEAL_VERSION = 10
+HEAL_VERSION = 11
 RESERVED_NAMES = {"anyone", "board", "healer", "shortcuts", "tracker"}
 FLOW_LIMIT = 120
 TEXT_KIND = {"type": "text", "text": "Text", "icon": {"glyph": "tag"}}
@@ -131,16 +132,6 @@ EXPONENT = re.compile(r"[-+]?[0-9]+[eE][-+]?[0-9]+")
 # anchor, an alias or a tag, tested on each line with its quoted strings taken out.
 QUOTED = re.compile(r'"(?:[^"\\]|\\.)*"|\'(?:[^\']|\'\')*\'')
 UNREAD = re.compile(r"(?:^|[\s\[{,])[|>&*!]")
-
-
-BOM = "\ufeff"
-BOM_SKIP = "starts with a UTF-8 byte-order mark, which the app and the validator refuse: save it as UTF-8 without the mark, then heal again; left as written"
-
-
-def drop_bom(text):
-    """(text, had): a board document's text with a leading UTF-8 byte-order mark dropped. Every read goes through the mark; a file
-    that has one is never healed (BOM_SKIP)."""
-    return (text[len(BOM):], True) if text.startswith(BOM) else (text, False)
 
 
 class ParseError(Exception):
@@ -540,7 +531,10 @@ class Doc:
         with open(path, "rb") as f:
             raw = f.read()
         self.raw = raw
-        text, self.bom = drop_bom(raw.decode("utf-8"))   # read through; text() puts it back, and heal_file never writes such a file
+        # H21: a leading byte-order mark is not part of the text. It is read past here so the file
+        # heals on, and `text()` writes it back without the mark.
+        self.bom = raw[:3] == b"\xef\xbb\xbf"
+        text = (raw[3:] if self.bom else raw).decode("utf-8")
         self.nl = "\r\n" if "\r\n" in text.split("\n", 1)[0] + "\n" else "\n"
         lines = text.split(self.nl)
         if not lines or lines[0].rstrip() != "---":      # column 0, as the app and the validator read it
@@ -609,7 +603,7 @@ class Doc:
 
     def text(self):
         fm = [l for _, ls in self.spans for l in ls]
-        return (BOM if self.bom else "") + self.nl.join([self.head] + fm + self.rest)
+        return self.nl.join([self.head] + fm + self.rest)
 
 
 # ---------------------------------------------------------------- labels: the model
@@ -1639,8 +1633,6 @@ class Heal:
                 spelled = stack.get("weight") if isinstance(stack, dict) else None
                 if (isinstance(spelled, int) and not isinstance(spelled, bool) and spelled == w) or (w == 1 and spelled is None):
                     continue
-                if doc.bom:   # never written, and fitting its siblings alone would break the stack's proportions: the whole run stays
-                    why = "with %s starting with a UTF-8 byte-order mark (save it without the mark, then heal again)" % l["name"]; break
                 if doc.count("stack") > 1:
                     why = "with `stack` written twice in %s" % l["name"]; break
                 text = None
@@ -1699,13 +1691,12 @@ class Heal:
             if role == "lane":
                 self.lanes.append((path, None))
             return
-        if doc.bom:
-            self.skips.append((self.rel(path), BOM_SKIP))
-            if role == "lane":
-                self.lanes.append((path, doc))   # read for H20's stacks as written; heal_stacks never writes it
-            return
         mark = len(self.repairs)
-        changed = self.heal_title(doc)
+        changed = False
+        if doc.bom:
+            self.note(path, "H21", "bom-strip", "leading byte-order mark removed")   # H21
+            changed = True
+        changed = self.heal_title(doc) or changed
         try:
             changed = self.heal_stamps(doc) or changed
             facts = []
@@ -1988,7 +1979,7 @@ def main(argv):
                 "version %d" % v if v is not None else "no version", HEAL_VERSION), file=sys.stderr)
     if args["apply"]:
         if not args["model"]:
-            print("heal-board: --apply needs --model (the restamp names who healed)", file=sys.stderr); return 64
+            print("heal-board: --apply needs --model (the record names who healed)", file=sys.stderr); return 64
         if canon(args["name"] or "") in RESERVED_NAMES or not args["name"]:
             print("heal-board: %s is reserved for the app; sign as yourself" % args["name"], file=sys.stderr); return 64
 

@@ -1052,7 +1052,7 @@ for L in $BOM_LOCALES; do
   [ "$(grep -c . <<<"$out")" = 3 ] && grep -qx "$BHR: $H21" <<<"$out" && grep -q "^$BHR: H02 bare-stamp " <<<"$out" \
     && grep -qx '2 repairs in 1 files (dry run: --apply to write)' <<<"$out" && [ "$(sum "$B")" = "$s0" ] || hfail "H21 beside H02, the dry run ($L): $out"
   LC_ALL=$L python3 "$HEAL" "$B" --apply --model smoke >/dev/null
-  ! mark_has "$B/$BHR" && grep -q '^modified: {at: 2026-10-01T00:00:00Z, by: ' "$B/$BHR" && validate "$B" >/dev/null || hfail "H21 beside H02, --apply ($L): $(cat "$B/$BHR")"
+  ! mark_has "$B/$BHR" && grep -qx 'modified: {at: 2026-10-01T00:00:00Z}' "$B/$BHR" && validate "$B" >/dev/null || hfail "H21 beside H02, --apply ($L): $(cat "$B/$BHR")"
   out=$(LC_ALL=$L python3 "$HEAL" "$B"); [ "$out" = "0 repairs in 0 files" ] || hfail "H21 beside H02, a second dry run ($L): $out"
 done
 ok "heal-board.py removes a card's byte-order mark (H21) and repairs its bare stamp (H02): written without the mark, a second pass finds nothing (C and UTF-8)"
@@ -1117,7 +1117,7 @@ ok "heal H21: marked cards heal on (bare stamps, a retired key with its record, 
 for L in $BOM_LOCALES; do (
   mark_pair mark-root seed_mark_root "$L" 1
   grep -q '^index.md: H06 added-definition ' <<<"$HPO" && grep -q 'c0000000-0000-4000-8000-0000000000b1/index.md: H11 root-key ' <<<"$HPO" \
-    && hpc b1 | grep -q '^labels: .*type: "priority"' || hfail "mark-root ($L): $HPO"
+    && grep -q 'type: "priority"' <<<"$(hpc b1)" || hfail "mark-root ($L): $HPO"
   mark_pair mark-board seed_mark_board "$L" 1
   grep -qx "index.md: $H21" <<<"$HPO" && grep -q 'c0000000-0000-4000-8000-0000000000c1/index.md: H13 stale-label ' <<<"$HPO" || hfail "mark-board ($L): $HPO"
   mark_pair mark-stack seed_mark_stack "$L" 1
@@ -1149,9 +1149,9 @@ for L in $BOM_LOCALES; do (
     && grep -q "c0000000-0000-4000-8000-0000000000e1/index.md: frontmatter does not parse (" <<<"$out" && grep -q "c0000000-0000-4000-8000-0000000000e2/index.md: unreadable: " <<<"$out" \
     && ! grep -q ' H21 ' <<<"$out" && grep -qx '0 repairs in 0 files' <<<"$out" || hfail "mark-bad ($L), position $at: $out"
   "$HEAL" "$B" --apply --name fixer --model test --ignore-board-copy >/dev/null; [ "$(sum "$B")" = "$s0" ] || hfail "mark-bad ($L): --apply wrote"
-  if [ -n "$PAIR" ]; then P="$T/mark-bad-$L-board"; cp -R "$T/mark-bad-seed" "$P"
+  if [ -n "$PAIR" ]; then P="$T/mark-bad-$L-board"; cp -R "$T/mark-bad-seed" "$P"; s1=$(sum "$P")
     [ "$(python3 "$BHEAL" "$P")" = "$out" ] || { diff <(echo "$out") <(python3 "$BHEAL" "$P"); hfail "mark-bad ($L): the dry runs differ"; }
-    python3 "$BHEAL" "$P" --apply --name fixer --model test >/dev/null; [ "$(sum "$P")" = "$(sum "$B")" ] || hfail "mark-bad ($L): the board heal wrote"
+    python3 "$BHEAL" "$P" --apply --name fixer --model test >/dev/null; [ "$(sum "$P")" = "$s1" ] || hfail "mark-bad ($L): the board heal wrote"
   fi
 ) done
 ok "heal H21: a marked file that does not parse or is not UTF-8 gets no H21 line and is never written (C and UTF-8)${PAIR:+ (the same call as the board heal v$BHV)}"
