@@ -61,6 +61,7 @@ lanework-merge.py install <repo>
 - `resolve` with no merge, rebase or cherry-pick in progress only places, re-homes and restores left-behind files.
 - A card deleted for good on one side and an existing file of it edited on the other (a comment alone counts) comes back as the surviving side's whole card: every file, with its own removals and additions held. A file removed inside a card both sides kept still follows the usual three-way rule. A comment or attachment added against the delete is not handled: git merges it without a conflict and it can sit in a folder with no `index.md`.
 - `resolve` writes every final file of a card before it removes any path, so an interruption leaves at worst a second copy, and a rerun resolves it.
+- A key is read by the text before its first colon, with blanks before the colon and one pair of quotes dropped, so `"modified":`, `'modified':` and `modified :` are all `modified`. A key written twice is read from its last entry. Lines keep their spelling, except where the merge rewrites a key itself.
 - A `modified` stamp may use any timestamp form the schema allows. One with no zone is read as UTC. A quoted `name` in a stamp is read whole, including escaped quotes and backslashes.
 - Conflicts in files outside any board are left for you and listed.
 - A lane folder with no `index.md` that still holds files git does not track is named in the report as left on disk; the app skips that folder, so move the files into a card or delete it. This does not change the exit code.

@@ -403,8 +403,22 @@ def drop_bom(text):
     return text[len(BOM):] if text.startswith(BOM) else text
 
 
+def fm_key(line):
+    """A frontmatter line's key by the rule of lanework/scripts/lib.sh fm_key: the text before the first colon, blanks before the
+    colon dropped, one pair of quotes dropped; '' with no colon. Accepted limit: a quoted key holding an escape or a colon is not decoded."""
+    if ':' not in line:
+        return ''
+    k = line.split(':', 1)[0].rstrip(' \t')
+    if len(k) >= 2 and k[0] == k[-1] and k[0] in '"\'' and k[0] not in k[1:-1]:
+        k = k[1:-1]
+    return k
+
+
+LEAD = None   # the name of the lines before the first key: no key is named None, so a quoted "#": key never meets them
+
+
 def split_doc(text):
-    """-> (list of (key, [lines]) or None, body). Frontmatter keys keep their raw lines; a leading byte-order mark is read through."""
+    """-> (list of (key, [lines]) or None, body). Frontmatter keys keep their raw lines (named by fm_key); a leading byte-order mark is read through."""
     text = drop_bom(text)
     if not text.startswith('---\n'):
         return None, text
@@ -417,11 +431,11 @@ def split_doc(text):
     entries = []
     for l in lines[1:j]:
         if l and l[0] not in ' \t-#' and ':' in l:
-            entries.append((l.split(':', 1)[0].strip(), [l]))
+            entries.append((fm_key(l), [l]))
         elif entries:
             entries[-1][1].append(l)
         else:
-            entries.append(('#', [l]))
+            entries.append((LEAD, [l]))
     return entries, '\n'.join(lines[j + 1:])
 
 
@@ -430,10 +444,12 @@ def join_doc(entries, body):
 
 
 def fm_get(entries, key):
+    """The lines of the last entry named `key` (a repeated key reads from its last, as the validator and the readers do)."""
+    found = None
     for k, ls in entries or []:
         if k == key:
-            return ls
-    return None
+            found = ls
+    return found
 
 
 # The schema's `timestamp` pattern (YAML 1.1): a day, or a day with a time and an optional zone. No zone reads as UTC.
@@ -618,7 +634,7 @@ def merge_doc(base, ours, theirs, kind, singles):
             pick = lo
         elif ro == rb:
             pick = lt
-        elif k in OURS_KEYS or k == '#':
+        elif k in OURS_KEYS or k is LEAD:
             pick = lo
         elif k == 'labels' and lo and lt:
             try:

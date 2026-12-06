@@ -5055,7 +5055,7 @@ check("order twice on every side: the last value on both lines", lambda: [l for 
 # a quoted `"labels"` with one label added on each side: both kept
 lab = lambda *x: '"labels":\n' + "".join("  - {text: %s, kind: {type: text}}\n" % t for t in x)
 got = merge(doc("n", "modified: " + stamp(T1), lab("a")), doc("n", "modified: " + stamp(T2), lab("a", "b")), doc("n", "modified: " + stamp(T3), lab("a", "c")))
-check("quoted labels, each side adds one", lambda: sorted(re.findall(r"text: (\w)", got)), ["a", "b", "c"])
+check("quoted labels, each side adds one", lambda: sorted(re.findall(r"text: \"?(\w)", got)), ["a", "b", "c"])
 
 # guard, green before and after: a leading comment line and a `"#":` key both come through a merge as written
 g = lambda note, at: "---\n# lead\n\"#\": x\nschema: 1\nkind: card\nnote: %s\nmodified: %s\n---\nBody.\n" % (note, stamp(at))

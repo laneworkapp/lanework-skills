@@ -292,6 +292,17 @@ def drop_bom(text):
     return (text[len(BOM):], True) if text.startswith(BOM) else (text, False)
 
 
+def fm_key(line):
+    """A frontmatter line's key by the rule of lanework/scripts/lib.sh fm_key: the text before the first colon, blanks before it
+    dropped, one pair of quotes dropped; a line that starts with a blank is never a key. Accepted limit: an escape or a colon inside a quoted key is not decoded."""
+    if line[:1] in (" ", "\t") or ":" not in line:
+        return ""
+    k = line.split(":", 1)[0].rstrip(" \t")
+    if len(k) >= 2 and k[0] == k[-1] and k[0] in "\"'" and k[0] not in k[1:-1]:
+        k = k[1:-1]
+    return k
+
+
 class Document:
     """A board file: frontmatter lines, a body, the file's own line ending."""
 
@@ -354,7 +365,7 @@ class Document:
         fm, out, skipping = self.fm, [], False
         replaced = False
         for line in fm:
-            if line.startswith("modified:"):
+            if fm_key(line) == "modified":
                 out.append(stamp_line); replaced = True; skipping = True; continue
             if skipping and line[:1] in (" ", "\t"):
                 continue                      # a block-style modified: its continuation lines go with it

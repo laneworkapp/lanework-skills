@@ -8,6 +8,7 @@ The single source for what `scripts/lanework-merge.py` does.
 
 - Content = bodies, comments, labels, attachments: kept from both sides, in place or in a merge comment.
 - State = lane, `order`, a card's priority label, `waiting`, trash: the side with the later `modified.at`. Equal stamps → ours.
+- A key is named by the text before its first colon, blanks before the colon and one pair of quotes dropped (`"modified":` = `modified`); a key written twice reads from its last entry. Lines stay as written.
 - No conflict marker survives. The board validates after every merge. A retired key (a `DEPRECATED` line) already on either side's commit is left as written and does not fail it (`lanework/references/writes.md` § Every write).
 - **Stop on loss**: a merge that loses nothing finishes with no stop. One that would lose text stops, so the pass keeps it on the board.
 
