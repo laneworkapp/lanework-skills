@@ -3,9 +3,11 @@ schema: 1
 kind: card
 title: "A heal drops comments inside values it rewrites outside labels"
 order: 13312
-labels: [{text: "heal", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "heal", kind: {type: "skill", text: "Skill"}}
+  - {text: "Medium", rank: 2, kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}}
 created:  {at: 2026-12-05T16:09:37Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-05T22:18:48Z}
+modified: {at: 2026-12-06T02:11:56Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
 ---
 A heal that rewrites a value outside `labels` keeps the comments a person wrote there: on a card the comment is quoted in a record before the rewrite, and on a board or a lane the value is left as written with a skip line.
 

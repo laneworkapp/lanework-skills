@@ -3,9 +3,12 @@ schema: 1
 kind: card
 title: "The two Python restamps add a second modified key beside a spaced or quoted one"
 order: 16384
-labels: [{text: "heal", kind: {type: "skill", text: "Skill"}}, {text: "merge", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "heal", kind: {type: "skill", text: "Skill"}}
+  - {text: "merge", kind: {type: "skill", text: "Skill"}}
+  - {text: "Medium", rank: 2, kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}}
 created:  {at: 2026-12-05T22:27:59Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T01:33:52Z}
+modified: {at: 2026-12-06T02:12:01Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
 ---
 Both Python programs that restamp `modified` read a frontmatter key by the readers' rule, so a spaced or quoted key is replaced instead of written twice, and the merge judges its side by it.
 

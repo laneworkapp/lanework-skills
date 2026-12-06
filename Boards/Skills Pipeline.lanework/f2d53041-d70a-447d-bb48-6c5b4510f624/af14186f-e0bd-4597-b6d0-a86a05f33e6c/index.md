@@ -3,9 +3,15 @@ schema: 1
 kind: card
 title: "start-card loses a piped --comment"
 order: 6144
-labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "work", kind: {type: "skill", text: "Skill"}}
+  - text: "High"
+    rank: 1
+    color: "#E07A1F"
+    icon: {glyph: "exclamationmark"}
+    kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-06T01:41:42Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T02:03:19Z}
+modified: {at: 2026-12-06T02:11:44Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
 ---
 `start-card.sh` reads `--comment` once, so a piped START lands whole.
 

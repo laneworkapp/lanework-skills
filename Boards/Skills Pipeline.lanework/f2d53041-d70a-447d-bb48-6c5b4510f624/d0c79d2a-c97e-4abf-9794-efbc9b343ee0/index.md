@@ -3,9 +3,14 @@ schema: 1
 kind: card
 title: "A name, model or session that is not UTF-8 reaches the board or crashes the script"
 order: 26624
-labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "lanework", kind: {type: "skill", text: "Skill"}}
+  - text: "Low"
+    rank: 3
+    icon: {glyph: "arrow.down"}
+    kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-06T01:23:09Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T01:42:00Z}
+modified: {at: 2026-12-06T02:12:16Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
 ---
 Every script that stamps a name, model or session refuses a value that is not valid UTF-8: exit 2, nothing written, one line naming the value.
 

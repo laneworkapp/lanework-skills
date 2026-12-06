@@ -3,9 +3,16 @@ schema: 1
 kind: card
 title: "A labels write loses or alters text in lines it does read, on a board with no validator"
 order: 10240
-labels: [{text: "work", kind: {type: "skill", text: "Skill"}}, {text: "lanework", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "work", kind: {type: "skill", text: "Skill"}}
+  - {text: "lanework", kind: {type: "skill", text: "Skill"}}
+  - text: "High"
+    rank: 1
+    color: "#E07A1F"
+    icon: {glyph: "exclamationmark"}
+    kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-06T01:28:06Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T01:42:00Z}
+modified: {at: 2026-12-06T02:11:50Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
 ---
 `label-card.sh` refuses a card whose `labels` it would misread, naming the card and the fault, instead of rewriting it with the text lost or changed.
 

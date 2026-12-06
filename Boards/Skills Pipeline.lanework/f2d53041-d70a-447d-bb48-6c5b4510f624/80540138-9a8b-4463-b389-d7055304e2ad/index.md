@@ -3,9 +3,15 @@ schema: 1
 kind: card
 title: "Move the skills to guide v131"
 order: 1024
-labels: [{text: "repo", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "repo", kind: {type: "skill", text: "Skill"}}
+  - text: "High"
+    rank: 1
+    color: "#E07A1F"
+    icon: {glyph: "exclamationmark"}
+    kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-04T16:40:24Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T01:38:43Z}
+modified: {at: 2026-12-06T02:11:38Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
 ---
 This card moves the skills' guide stamp to v131 and rewords what a marked file draws: the reason becomes the validator, and the remedy for a file on a board becomes the heal.
 

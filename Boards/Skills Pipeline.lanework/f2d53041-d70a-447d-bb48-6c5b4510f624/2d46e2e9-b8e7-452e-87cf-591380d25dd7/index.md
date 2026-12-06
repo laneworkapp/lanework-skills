@@ -3,9 +3,16 @@ schema: 1
 kind: card
 title: "A script write drops frontmatter lines it cannot read"
 order: 4096
-labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}, {text: "work", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "lanework", kind: {type: "skill", text: "Skill"}}
+  - {text: "work", kind: {type: "skill", text: "Skill"}}
+  - text: "High"
+    rank: 1
+    color: "#E07A1F"
+    icon: {glyph: "exclamationmark"}
+    kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-06T01:43:50Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T02:05:34Z}
+modified: {at: 2026-12-06T02:11:42Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
 ---
 A script write leaves a frontmatter key it did not read in full exactly as written, and the write still lands.
 

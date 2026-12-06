@@ -3,9 +3,14 @@ schema: 1
 kind: card
 title: "file-record writes supersedes relations without the relations check file-ticket makes"
 order: 32768
-labels: [{text: "discovery", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "discovery", kind: {type: "skill", text: "Skill"}}
+  - text: "Low"
+    rank: 3
+    icon: {glyph: "arrow.down"}
+    kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-06T01:33:06Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T02:03:19Z}
+modified: {at: 2026-12-06T02:12:25Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
 ---
 `file-record.sh --supersedes` refuses a board whose guide predates relations, as `file-ticket.sh --depends` does.
 

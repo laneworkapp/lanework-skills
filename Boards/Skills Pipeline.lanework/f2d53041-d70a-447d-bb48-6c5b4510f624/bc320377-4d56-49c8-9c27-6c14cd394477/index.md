@@ -3,9 +3,14 @@ schema: 1
 kind: card
 title: "Small leftovers from the fix reviews"
 order: 24576
-labels: [{text: "repo", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "repo", kind: {type: "skill", text: "Skill"}}
+  - text: "Low"
+    rank: 3
+    icon: {glyph: "arrow.down"}
+    kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-05T17:10:56Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T01:50:19Z}
+modified: {at: 2026-12-06T02:12:13Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
 ---
 Three one-line fixes from the fix reviews: a wrong script name in a comment, two gaps in a helper doc, and a test pipe that can stop a smoke run without a message.
 

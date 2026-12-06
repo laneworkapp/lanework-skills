@@ -3,9 +3,11 @@ schema: 1
 kind: card
 title: "heal-descriptors reads title and order only in the plain spelling"
 order: 15360
-labels: [{text: "heal", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "heal", kind: {type: "skill", text: "Skill"}}
+  - {text: "Medium", rank: 2, kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}}
 created:  {at: 2026-12-06T01:24:06Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T01:38:43Z}
+modified: {at: 2026-12-06T02:11:59Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
 ---
 `heal-descriptors.py` reads a lane's `title` and `order` by the same key rule as the board readers, so a lane with a spaced or quoted key is no longer passed over.
 

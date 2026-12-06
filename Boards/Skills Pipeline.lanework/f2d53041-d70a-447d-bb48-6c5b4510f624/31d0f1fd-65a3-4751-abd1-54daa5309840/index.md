@@ -3,9 +3,15 @@ schema: 1
 kind: card
 title: "Leftovers from the title-reading reviews: two one-line readers, an undecoded citation, a quadratic trim"
 order: 25600
-labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}, {text: "plan", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "lanework", kind: {type: "skill", text: "Skill"}}
+  - {text: "plan", kind: {type: "skill", text: "Skill"}}
+  - text: "Low"
+    rank: 3
+    icon: {glyph: "arrow.down"}
+    kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-04T22:35:40Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T01:42:00Z}
+modified: {at: 2026-12-06T02:12:15Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
 ---
 Titles and citations read the same in the ticket listing, link text and the board outline, and a very long title no longer stalls a watch pass.
 

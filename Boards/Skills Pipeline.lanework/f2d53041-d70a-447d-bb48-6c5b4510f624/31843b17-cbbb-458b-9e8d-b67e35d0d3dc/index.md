@@ -11,8 +11,9 @@ labels:
   - {text: "plan", kind: {type: "skill", text: "Skill"}}
   - {text: "discovery", kind: {type: "skill", text: "Skill"}}
   - {text: "lanework", kind: {type: "skill", text: "Skill"}}
+  - {text: "Medium", rank: 2, kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}}
 created:  {at: 2026-12-05T10:57:12Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "docs"}}
-modified: {at: 2026-12-06T01:42:00Z}
+modified: {at: 2026-12-06T02:11:53Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
 ---
 `docs/` is committed; a new `tests/check-docs.sh` will hold what a machine can read in it, and six header and reference texts that disagree with their code get corrected.
 

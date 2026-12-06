@@ -3,9 +3,16 @@ schema: 1
 kind: card
 title: "A comment inside a multi-line brace value is read as part of a key name"
 order: 2048
-labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}, {text: "heal", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "lanework", kind: {type: "skill", text: "Skill"}}
+  - {text: "heal", kind: {type: "skill", text: "Skill"}}
+  - text: "High"
+    rank: 1
+    color: "#E07A1F"
+    icon: {glyph: "exclamationmark"}
+    kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-05T16:38:25Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-05T22:46:52Z}
+modified: {at: 2026-12-06T02:11:39Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
 ---
 A comment inside a `{…}` or `[…]` value written over several lines is read as a comment, as the app reads it, so no heal writes it into the file as part of a key or an item.
 

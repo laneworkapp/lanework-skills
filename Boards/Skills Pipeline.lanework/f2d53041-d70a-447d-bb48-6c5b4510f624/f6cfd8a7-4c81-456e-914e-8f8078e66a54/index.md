@@ -3,9 +3,11 @@ schema: 1
 kind: card
 title: "The merge pass's lane and board loop removes the other side's change and drops a loss text"
 order: 17408
-labels: [{text: "merge", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "merge", kind: {type: "skill", text: "Skill"}}
+  - {text: "Medium", rank: 2, kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}}
 created:  {at: 2026-12-06T01:50:47Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T02:03:19Z}
+modified: {at: 2026-12-06T02:12:02Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
 ---
 A merge no longer deletes one side's change to a lane or board file, and every copy it reports is on disk.
 

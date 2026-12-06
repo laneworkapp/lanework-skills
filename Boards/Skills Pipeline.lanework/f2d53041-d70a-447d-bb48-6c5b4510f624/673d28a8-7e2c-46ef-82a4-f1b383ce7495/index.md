@@ -3,9 +3,15 @@ schema: 1
 kind: card
 title: "A refused start-card leaves the card with a rewritten modified stamp"
 order: 7168
-labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "work", kind: {type: "skill", text: "Skill"}}
+  - text: "High"
+    rank: 1
+    color: "#E07A1F"
+    icon: {glyph: "exclamationmark"}
+    kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-04T14:58:10Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
-modified: {at: 2026-12-06T01:33:52Z}
+modified: {at: 2026-12-06T02:11:45Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
 ---
 `start-card.sh` makes every refusal it can know from the board and the START file before it stakes, so a refused start leaves the card as it was.
 

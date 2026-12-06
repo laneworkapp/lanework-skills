@@ -3,9 +3,15 @@ schema: 1
 kind: card
 title: "lease.sh crashes on a card with a byte that is not UTF-8"
 order: 31744
-labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}, {text: "work", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "lanework", kind: {type: "skill", text: "Skill"}}
+  - {text: "work", kind: {type: "skill", text: "Skill"}}
+  - text: "Low"
+    rank: 3
+    icon: {glyph: "arrow.down"}
+    kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-05T22:34:34Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T01:45:11Z}
+modified: {at: 2026-12-06T02:12:23Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
 ---
 `lease.sh` reads a card's bytes the same way in every locale, and refuses to write a card that is not valid UTF-8.
 

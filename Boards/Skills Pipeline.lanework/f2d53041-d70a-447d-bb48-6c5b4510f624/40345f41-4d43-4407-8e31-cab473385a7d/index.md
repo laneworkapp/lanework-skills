@@ -3,9 +3,14 @@ schema: 1
 kind: card
 title: "Write the fold marker in agent records once the app folds comments"
 order: 33792
-labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "work", kind: {type: "skill", text: "Skill"}}
+  - text: "Low"
+    rank: 3
+    icon: {glyph: "arrow.down"}
+    kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-05T16:47:31Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
-modified: {at: 2026-12-05T19:44:30Z}
+modified: {at: 2026-12-06T02:12:26Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
 ---
 Once the app folds a comment at `<!-- fold -->`, the skills write the marker, so a thread shows one line per agent record.
 

@@ -3,9 +3,14 @@ schema: 1
 kind: card
 title: "The heal order sub-case stops before its message when a lane line is missing"
 order: 23552
-labels: [{text: "repo", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "repo", kind: {type: "skill", text: "Skill"}}
+  - text: "Low"
+    rank: 3
+    icon: {glyph: "arrow.down"}
+    kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-04T17:17:57Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T01:50:19Z}
+modified: {at: 2026-12-06T02:12:12Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
 ---
 A missing lane line in the heal order sub-case should fail with the assertion's message instead of stopping the run with none.
 
