@@ -1038,57 +1038,126 @@ rm "$LS/b/a0000000-0000-4000-8000-0000000000f2"; cp -R "$LS/out/mid" "$LS/b/a000
 [ -n "$S20" ] && [ "$L20" = "$S20" ] && [ "$F20" != "$S20" ] && grep -qx 'skip a0000000-0000-4000-8000-0000000000f2: a symbolic link, never followed: left as written' <<<"$LSO" \
   || hfail "a linked lane in the stack fit: alone $S20 / linked $L20 / a folder $F20"
 ok "heal: a linked lane is a skip and stays out of H20's stack fit"
-# heal-board.py and a UTF-8 byte-order mark, in both locales: a marked card with a bare stamp (H02) is a skip line naming the mark, never
-# healed, nothing written by --apply; unmarked, the same card is the H02 repair
+# heal-board.py and a UTF-8 byte-order mark, the board heal's H21 bom-strip: the mark is removed and the file heals on, under every rule, as
+# an unmarked one. Every case runs under both BOM_LOCALES. mark_has <file>: its first three bytes are the mark
+mark_has() { [ "$(head -c 3 "$1" | od -An -tx1 | tr -d ' \n')" = efbbbf ]; }
+H21='H21 bom-strip leading byte-order mark removed'
+# a marked card with a bare stamp (H02): both repairs listed, the card written without the mark, a second dry run finds nothing
 BH="$T/bom-heal.lanework"; bom_pipeline "$BH"; BHF="$BC/index.md"; BHR="${BHF#"$BH/"}"
 sed -i '' -E 's/^modified: \{.*$/modified: 2026-10-01T00:00:00Z/' "$BHF"
-python3 "$HEAL" "$BH" | grep -q "^$BHR: H02" || { echo "heal-board.py on the unmarked bare stamp: want an H02 repair"; exit 1; }
+out=$(python3 "$HEAL" "$BH"); grep -q "^$BHR: H02" <<<"$out" && ! grep -q ' H21 ' <<<"$out" || hfail "H21: the unmarked bare stamp: $out"
 bomify "$BHF"
 for L in $BOM_LOCALES; do
-  out=$(LC_ALL=$L python3 "$HEAL" "$BH") || { echo "heal-board.py dry run on a marked card ($L) failed"; exit 1; }
-  { grep -q "^skip $BHR: starts with a UTF-8 byte-order mark" <<<"$out" && ! grep -q "^$BHR: " <<<"$out"; } || { echo "heal-board.py on a marked card ($L): want one skip line naming the mark, no repair:"; echo "$out"; exit 1; }
-  s0=$(sum "$BH"); LC_ALL=$L python3 "$HEAL" "$BH" --apply --model smoke >/dev/null || { echo "heal-board.py --apply ($L) failed"; exit 1; }
-  [ "$(sum "$BH")" = "$s0" ] || { echo "heal-board.py --apply wrote to a board whose only damage is on a marked card ($L)"; exit 1; }
+  B="$T/bom-heal-$L.lanework"; cp -R "$BH" "$B"; s0=$(sum "$B"); out=$(LC_ALL=$L python3 "$HEAL" "$B")
+  [ "$(grep -c . <<<"$out")" = 3 ] && grep -qx "$BHR: $H21" <<<"$out" && grep -q "^$BHR: H02 bare-stamp " <<<"$out" \
+    && grep -qx '2 repairs in 1 files (dry run: --apply to write)' <<<"$out" && [ "$(sum "$B")" = "$s0" ] || hfail "H21 beside H02, the dry run ($L): $out"
+  LC_ALL=$L python3 "$HEAL" "$B" --apply --model smoke >/dev/null
+  ! mark_has "$B/$BHR" && grep -q '^modified: {at: 2026-10-01T00:00:00Z, by: ' "$B/$BHR" && validate "$B" >/dev/null || hfail "H21 beside H02, --apply ($L): $(cat "$B/$BHR")"
+  out=$(LC_ALL=$L python3 "$HEAL" "$B"); [ "$out" = "0 repairs in 0 files" ] || hfail "H21 beside H02, a second dry run ($L): $out"
 done
-ok "heal-board.py skips a card that starts with a byte-order mark with a line naming the mark, and --apply writes nothing (C and UTF-8)"
-# heal-board.py H20 and a lane that starts with a UTF-8 byte-order mark, in both locales: Shaping and Proposed stacked with weight 20, Done
-# marked. The marked lane is read for the stacks and skipped by name; the two stacked lanes get their H20 repairs as on an unmarked board
-BHS="$T/bom-stack.lanework"; bom_pipeline "$BHS"
-for t in Shaping Proposed; do f=$(lane_of "$BHS" "$t"); awk '{ print } /^order:/ && !d { print "stack: {weight: 20}"; d = 1 }' "$f" > "$f.new" && mv "$f.new" "$f"; done
-plain=$(python3 "$HEAL" "$BHS" | grep ': H20 ' | sort); [ "$(grep -c . <<<"$plain")" = 2 ] || { echo "heal-board.py H20, unmarked: want 2 repairs: $plain"; exit 1; }
-BHSD=$(lane_of "$BHS" Done); bomify "$BHSD"; BHSR="${BHSD#"$BHS/"}"
-for L in $BOM_LOCALES; do
-  out=$(LC_ALL=$L python3 "$HEAL" "$BHS") || { echo "heal-board.py with a marked lane ($L) failed"; exit 1; }
-  { [ "$(grep ': H20 ' <<<"$out" | sort)" = "$plain" ] && grep -q "^skip $BHSR: starts with a UTF-8 byte-order mark" <<<"$out" && ! grep -q 'does not parse' <<<"$out"; } \
-    || { echo "heal-board.py H20 beside a marked lane ($L): want the 2 unmarked repairs and the mark's skip line:"; echo "$out"; exit 1; }
-done
-h0=$(shasum < "$BHSD"); python3 "$HEAL" "$BHS" --apply --model smoke >/dev/null && [ "$(shasum < "$BHSD")" = "$h0" ] && [ "$(python3 "$HEAL" "$BHS" | grep -c ': H20 ' || true)" = 0 ] \
-  || { echo "heal-board.py --apply beside a marked lane: want the stack fitted, the marked lane untouched"; exit 1; }
-ok "heal-board.py reads a marked lane for H20's stacks: the other lanes get their repairs as unmarked, the marked lane is skipped by name and never written (C and UTF-8)"
-# heal-board.py H20 with a marked lane inside the stack, in both locales. Shaping 20, Proposed 20, Approved 3, Proposed marked: the fit would
-# change the marked lane's weight, so the whole stack is left as written (a skip naming the mark and the lane), every lane file byte-identical
-# after --apply, and a second pass the same. Approved 1 instead and Approved marked: its weight is unchanged by the fit, so its siblings are
-# fitted and a second pass finds nothing
-BHT="$T/bom-stack2.lanework"; bom_pipeline "$BHT"
-bhw() { local f; f=$(lane_of "$BHT" "$1"); awk -v w="$2" '/^stack:/ { next } { print } /^order:/ && !d { print "stack: {weight: " w "}"; d = 1 }' "$f" > "$f.new" && mv "$f.new" "$f"; }
-bhw Shaping 20; bhw Proposed 20; bhw Approved 3; BHTP=$(lane_of "$BHT" Proposed); bomify "$BHTP"; BHTN=$(basename "$(dirname "$BHTP")")
-lanes_sum() { cat "$BHT"/*/index.md | shasum; }
-for L in $BOM_LOCALES; do
-  dry=$(LC_ALL=$L python3 "$HEAL" "$BHT"); l0=$(lanes_sum)
-  { ! grep -q ': H20 ' <<<"$dry" && grep -q "stack weights above 12 with $BHTN starting with a UTF-8 byte-order mark" <<<"$dry"; } \
-    || { echo "heal-board.py H20, marked lane the fit would change ($L): want no repair, a skip naming the mark and the lane:"; echo "$dry"; exit 1; }
-  for pass in 1 2; do
-    out=$(LC_ALL=$L python3 "$HEAL" "$BHT" --apply --model smoke) && [ "$(lanes_sum)" = "$l0" ] && [ "$out" = "$dry" ] \
-      || { echo "heal-board.py --apply pass $pass, marked lane in the stack ($L): want the dry run's lines, every lane file byte-identical:"; echo "$out"; exit 1; }
-  done
-done
-tail -c +4 "$BHTP" > "$BHTP.new" && mv "$BHTP.new" "$BHTP"; bhw Approved 1; bomify "$(lane_of "$BHT" Approved)"
-for L in $BOM_LOCALES; do
-  BHU="$(mktemp -d "$T/bom-stack2-copy.XXXXXX")/B.lanework"; cp -R "$BHT" "$BHU"
-  LC_ALL=$L python3 "$HEAL" "$BHU" --apply --model smoke | grep -q ': H20 ' || { echo "heal-board.py, marked lane unchanged by the fit ($L): want its siblings fitted"; exit 1; }
-  [ "$(LC_ALL=$L python3 "$HEAL" "$BHU" | grep -c ': H20 ' || true)" = 0 ] || { echo "heal-board.py second pass, marked lane unchanged by the fit ($L): want 0 H20 repairs"; exit 1; }
-done
-ok "heal-board.py leaves a stack whole when its fit would change a marked lane (skip naming the mark, nothing written, a second pass the same), and fits it when the marked lane keeps its weight (C and UTF-8)"
+ok "heal-board.py removes a card's byte-order mark (H21) and repairs its bare stamp (H02): written without the mark, a second pass finds nothing (C and UTF-8)"
+# bom_stack <name> <board> <marked lane title> <H20 lines>: the marked board lists H21 on that lane and the H20 lines of the unmarked board,
+# skips nothing, --apply lands every lane file byte for byte where the unmarked board's does, and a second pass finds nothing
+bom_stack() { local plain f r P="$2" U="$T/$1-unmarked.lanework" B L out
+  plain=$(python3 "$HEAL" "$P" | grep ': H20 '); [ "$(grep -c . <<<"$plain")" = "$4" ] || hfail "$1, unmarked: want $4 H20 repairs: $plain"
+  cp -R "$P" "$U"; python3 "$HEAL" "$U" --apply --model smoke >/dev/null
+  f=$(lane_of "$P" "$3"); r="${f#"$P/"}"; bomify "$f"
+  for L in $BOM_LOCALES; do
+    B="$T/$1-$L.lanework"; cp -R "$P" "$B"; out=$(LC_ALL=$L python3 "$HEAL" "$B")
+    [ "$(grep ': H20 ' <<<"$out")" = "$plain" ] && grep -qx "$r: $H21" <<<"$out" && [ "$(grep -c . <<<"$out")" = $(($4 + 2)) ] && ! grep -q '^skip ' <<<"$out" \
+      || hfail "$1 ($L): want H21 on the marked lane and the unmarked board's $4 H20 lines: $out"
+    LC_ALL=$L python3 "$HEAL" "$B" --apply --model smoke >/dev/null
+    for f in "$U"/*/index.md; do cmp -s "$f" "$B/${f#"$U/"}" || hfail "$1 --apply ($L): $(diff "$f" "$B/${f#"$U/"}")"; done
+    out=$(LC_ALL=$L python3 "$HEAL" "$B"); [ "$out" = "0 repairs in 0 files" ] || hfail "$1, a second pass ($L): $out"
+  done; }
+bom_weight() { local f; f=$(lane_of "$1" "$2"); awk -v w="$3" '{ print } /^order:/ && !d { print "stack: {weight: " w "}"; d = 1 }' "$f" > "$f.new" && mv "$f.new" "$f"; }
+BHS="$T/bom-stack.lanework"; bom_pipeline "$BHS"; bom_weight "$BHS" Shaping 20; bom_weight "$BHS" Proposed 20
+bom_stack bom-beside "$BHS" Done 2
+ok "heal-board.py: a marked lane beside a stack over 12 lists H21, the stack its H20 repairs, and every lane lands as on the unmarked board (C and UTF-8)"
+BHT="$T/bom-stack2.lanework"; bom_pipeline "$BHT"; bom_weight "$BHT" Shaping 20; bom_weight "$BHT" Proposed 20; bom_weight "$BHT" Approved 3
+bom_stack bom-inside "$BHT" Proposed 3
+ok "heal-board.py: a marked lane inside a stack over 12 is fitted with its siblings and written without the mark; a second pass finds nothing (C and UTF-8)"
+
+# H21 side by side with the board's heal. mlane: the lane's index.md in HPL; mdoc <dir> <kind>: a marked document in a new folder
+mlane() { printf -- '---\nschema: 1\nkind: lane\ntitle: "Lane"\norder: 1024\ncreated:  %s\nmodified: %s\n---\nLane.\n' "$hst" "$hst" > "$HPL/index.md"; }
+mdoc() { mkdir -p "$1"; printf -- '---\nschema: 1\nkind: %s\ncreated:  %s\nmodified: %s\n---\nText.\n' "$2" "$hst" "$hst" > "$1/index.md"; bomify "$1/index.md"; }
+mcard() { echo "$HPL/c0000000-0000-4000-8000-0000000000$1/index.md"; }
+# bare stamps, a retired key dropped with a record, and a CRLF file, as an editor that writes the mark saves it
+seed_mark_stamps() { hboard "$1" 1 'config: {show-card-body: 3}'; mlane; local f
+  printf 'title: "Bare stamps"\n' | hpcard a1; sed -i '' -E 's/^(created|modified): .*/\1: 2026-10-01T00:00:00Z/' "$(mcard a1)"
+  printf 'title: "Retired key"\nmodified-by: someone\n' | hpcard a2
+  printf 'title: "CRLF"\n' | hpcard a3; f=$(mcard a3); sed -i '' -E 's/^created: .*/created: 2026-10-01T00:00:00Z/' "$f"; awk '{ printf "%s\r\n", $0 }' "$f" > "$f.new" && mv "$f.new" "$f"
+  for f in a1 a2 a3; do bomify "$(mcard $f)"; done; }
+seed_mark_root() { hboard "$1" 2 $'config:\n  labels:\n    - {type: size, text: Size, values: [{text: S, rank: 1}]}'; mlane
+  printf 'title: "Root priority"\npriority: High\n' | hpcard b1; bomify "$(mcard b1)"; }
+seed_mark_board() { hboard "$1" 3 'config: {labels: [{type: size, text: Size, icon: {glyph: ruler}, values: [{text: S, rank: 1}]}]}'; mlane
+  printf 'title: "Stale stamp"\nlabels: [{text: S, rank: 9, kind: {type: size, text: Size}}]\n' | hpcard c1; bomify "$1/index.md"; }
+seed_mark_stack() { hboard "$1" 4 'config: {show-card-body: 3}'; mkdir -p "$1/aaaa0000-0000-4000-8000-000000000042" "$1/aaaa0000-0000-4000-8000-000000000043"
+  lstack "$HPL" Top 1024 20; lstack "$1/aaaa0000-0000-4000-8000-000000000042" Middle 2048 20; lstack "$1/aaaa0000-0000-4000-8000-000000000043" Bottom 3072 3
+  bomify "$1/aaaa0000-0000-4000-8000-000000000042/index.md"; }
+# a marked comment, card, comment and lane attachment, and relation; each attachment's blob starts with the mark bytes too
+seed_mark_docs() { hboard "$1" 5 'config: {show-card-body: 3}'; mlane; printf 'title: "Threads"\n' | hpcard d1; local c a; c=$(dirname "$(mcard d1)")
+  mdoc "$c/comments/f5000000-0000-4000-8000-000000000001" comment
+  mdoc "$c/relations/b5000000-0000-4000-8000-000000000001" relation
+  for a in "$c/attachments/e5000000-0000-4000-8000-000000000001" "$c/comments/f5000000-0000-4000-8000-000000000001/attachments/e5000000-0000-4000-8000-000000000002" \
+      "$HPL/attachments/e5000000-0000-4000-8000-000000000003"; do mdoc "$a" attachment; printf 'bytes\n' > "$a/blob.txt"; bomify "$a/blob.txt"; done; }
+# mark_pair <name> <seed> <L> <repair lines>: heal_pair under <L>; the port's dry run is that many H21 lines with no skip, every file named
+# on one is written without the mark, and a second pass finds nothing. MS: the seed
+mark_pair() { local n="$1-$3" out r
+  export LC_ALL="$3"; heal_pair "$n" "$2"; MS="$T/$n-seed"
+  [ "$(grep -c ": $H21\$" <<<"$HPO")" = "$4" ] && ! grep -q '^skip ' <<<"$HPO" || hfail "$n: want $4 H21 lines and no skip: $HPO"
+  while read -r r; do mark_has "$MS/$r" && ! mark_has "$HPS/$r" || hfail "$n: $r is not written without its mark"; done < <(sed -n "s/: $H21\$//p" <<<"$HPO")
+  out=$("$HEAL" "$HPS" --ignore-board-copy); [ "$out" = "0 repairs in 0 files" ] || hfail "$n, a second pass: $out"; }
+for L in $BOM_LOCALES; do (
+  mark_pair mark-stamps seed_mark_stamps "$L" 3
+  [ "$(grep -c ': H02 bare-stamp ' <<<"$HPO")" = 3 ] && grep -q "c0000000-0000-4000-8000-0000000000a2/index.md: H04 retired-key " <<<"$HPO" && [ "$(hpn a2)" = 1 ] \
+    && [ "$(grep -c $'\r$' "$HPS"/*/c*a3/index.md)" = "$(grep -c '' "$HPS"/*/c*a3/index.md)" ] || hfail "mark-stamps ($L): $HPO"
+) done
+ok "heal H21: marked cards heal on (bare stamps, a retired key with its record, CRLF endings kept), written without the mark (C and UTF-8)${PAIR:+ (the same call as the board heal v$BHV)}"
+for L in $BOM_LOCALES; do (
+  mark_pair mark-root seed_mark_root "$L" 1
+  grep -q '^index.md: H06 added-definition ' <<<"$HPO" && grep -q 'c0000000-0000-4000-8000-0000000000b1/index.md: H11 root-key ' <<<"$HPO" \
+    && hpc b1 | grep -q '^labels: .*type: "priority"' || hfail "mark-root ($L): $HPO"
+  mark_pair mark-board seed_mark_board "$L" 1
+  grep -qx "index.md: $H21" <<<"$HPO" && grep -q 'c0000000-0000-4000-8000-0000000000c1/index.md: H13 stale-label ' <<<"$HPO" || hfail "mark-board ($L): $HPO"
+  mark_pair mark-stack seed_mark_stack "$L" 1
+  grep -qx "aaaa0000-0000-4000-8000-000000000042/index.md: $H21" <<<"$HPO" && [ "$(grep -c ': H20 stack-weights ' <<<"$HPO")" = 3 ] || hfail "mark-stack ($L): $HPO"
+) done
+ok "heal H21: a marked card with a root priority key, a marked board index.md whose definitions re-stamp a card, and a marked lane in a stack over 12 (C and UTF-8)${PAIR:+ (the same call as the board heal v$BHV)}"
+for L in $BOM_LOCALES; do (
+  mark_pair mark-docs seed_mark_docs "$L" 5
+  grep -qx '5 repairs in 5 files' <<<"${HPO% (dry run*}" || hfail "mark-docs ($L): $HPO"
+  n=0; while read -r f; do r="${f#"$MS/"}"; cmp -s "$f" "$HPS/$r" || hfail "mark-docs ($L): the blob $r changed"
+    [ -z "$PAIR" ] || cmp -s "$f" "$T/mark-docs-$L-board/$r" || hfail "mark-docs ($L): the board heal changed the blob $r"; n=$((n + 1)); done < <(find "$MS" -name blob.txt)
+  [ "$n" = 3 ] || hfail "mark-docs: $n blobs"
+  # heal_tree leaves out comments/: the comment and its attachment are compared here
+  [ -z "$PAIR" ] || diff -r "$HPS" "$T/mark-docs-$L-board" -x .plugin.lanework-signature || hfail "mark-docs ($L): the healed boards differ"
+) done
+ok "heal H21: a marked comment, relation, and card, comment and lane attachment index.md lose the mark; an attachment's file keeps its bytes (C and UTF-8)${PAIR:+ (as the board heal v$BHV)}"
+# a marked file the heal can't read gets no H21 line and is never written: a card whose frontmatter does not parse (its H21 is taken back
+# with its other lines), and a lane and a card that are not UTF-8, the position counted after the mark. Not heal_pair: its sed can't read them
+seed_mark_bad() { hboard "$1" 6 'config: {show-card-body: 3}'; local l="$1/aaaa0000-0000-4000-8000-000000000062" f; mkdir -p "$l"
+  printf -- '---\nschema: 1\nkind: lane\ntitle: "Not UTF-8 \377"\norder: 2048\n---\nLane.\n' > "$l/index.md"; mlane
+  printf 'title: "Unclosed list"\nlabels: [{text: a\n' | hpcard e1
+  printf 'title: "Not UTF-8 \377"\n' | hpcard e2
+  for f in "$l/index.md" "$(mcard e1)" "$(mcard e2)"; do bomify "$f"; done; }
+seed_mark_bad "$T/mark-bad-seed"
+for L in $BOM_LOCALES; do (
+  export LC_ALL="$L"; B="$T/mark-bad-$L"; cp -R "$T/mark-bad-seed" "$B"; s0=$(sum "$B"); out=$("$HEAL" "$B" --ignore-board-copy)
+  at=$(python3 -c 'import sys; print(open(sys.argv[1], "rb").read().index(b"\xff") - 3)' "$B/aaaa0000-0000-4000-8000-000000000062/index.md")
+  grep -q "^skip aaaa0000-0000-4000-8000-000000000062/index.md: unreadable: .* in position $at: " <<<"$out" \
+    && grep -q "c0000000-0000-4000-8000-0000000000e1/index.md: frontmatter does not parse (" <<<"$out" && grep -q "c0000000-0000-4000-8000-0000000000e2/index.md: unreadable: " <<<"$out" \
+    && ! grep -q ' H21 ' <<<"$out" && grep -qx '0 repairs in 0 files' <<<"$out" || hfail "mark-bad ($L), position $at: $out"
+  "$HEAL" "$B" --apply --name fixer --model test --ignore-board-copy >/dev/null; [ "$(sum "$B")" = "$s0" ] || hfail "mark-bad ($L): --apply wrote"
+  if [ -n "$PAIR" ]; then P="$T/mark-bad-$L-board"; cp -R "$T/mark-bad-seed" "$P"
+    [ "$(python3 "$BHEAL" "$P")" = "$out" ] || { diff <(echo "$out") <(python3 "$BHEAL" "$P"); hfail "mark-bad ($L): the dry runs differ"; }
+    python3 "$BHEAL" "$P" --apply --name fixer --model test >/dev/null; [ "$(sum "$P")" = "$(sum "$B")" ] || hfail "mark-bad ($L): the board heal wrote"
+  fi
+) done
+ok "heal H21: a marked file that does not parse or is not UTF-8 gets no H21 line and is never written (C and UTF-8)${PAIR:+ (the same call as the board heal v$BHV)}"
+S0=$(sum "$AN"); rc=0; "$HEAL" "$AN" --apply >/dev/null 2>"$T/an.err" || rc=$?
+[ "$rc" = 64 ] && [ "$(tail -1 "$T/an.err")" = "heal-board: --apply needs --model (the record names who healed)" ] && [ "$S0" = "$(sum "$AN")" ] || hfail "--apply with no --model: rc $rc, $(cat "$T/an.err")"
+ok "heal-board.py --apply with no --model exits 64, writes nothing and says the record names who healed"
 }
 
 sec_discovery() {
