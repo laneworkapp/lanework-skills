@@ -96,7 +96,7 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 | file | words |
 |---|---|
 | `SKILL.md` | 182 |
-| `references/arming.md` | 1,014 |
+| `references/arming.md` | 1,069 |
 | `references/events.md` | 688 |
 | `references/responding.md` | 664 |
 | **total** | **2,548** |

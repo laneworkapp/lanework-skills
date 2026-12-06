@@ -50,14 +50,15 @@ arm-pass.sh <board> [<agent lane title>...]
 Watches one or more boards for file changes and prints one line per changed file, so the watch session can react to owner comments and card moves. With `--skills` it also tells the session when the rule files it follows have changed. It runs until stopped, normally under a Monitor.
 
 ```sh
-watch-boards.sh [--skills <skills-root>] \
+watch-boards.sh [--check] [--skills <skills-root>] \
   <state-file> \
   <board-path>...
 ```
 
 | Input | Required | Default | Meaning |
 |---|---|---|---|
-| `--skills <skills-root>` | No | Off | The folder holding the `watch`, `work` and `lanework` skill folders, each of which may be a symlink. It must come first and must contain `watch/SKILL.md`. Turns on skill-change detection. |
+| `--check` | No | Off | Makes the start refusals and stops: exit `0`, no output, no state file, no fingerprint file, no fswatch process. The watch session runs it before the arming pass, so a watch that would be refused writes nothing to a board. It must be the first argument. |
+| `--skills <skills-root>` | No | Off | The folder holding the `watch`, `work` and `lanework` skill folders, each of which may be a symlink. It must come first, or right after `--check`, and must contain `watch/SKILL.md`. Turns on skill-change detection. |
 | `<state-file>` | Yes | | Where the snapshot of board files is kept between changes. |
 | `<board-path>...` | Yes | | One or more board folders. Each must contain an `index.md`. Two boards with the same folder name are refused. |
 
@@ -71,8 +72,9 @@ watch-boards.sh [--skills <skills-root>] \
 
 | Exit code | Meaning | Left on disk |
 |---|---|---|
+| `0` | `--check` only: no start refusal. Nothing is printed. | Nothing. |
 | `2` | A usage problem (no state file or board, or `--skills` with no value), a `--skills` folder without `watch/SKILL.md`, a path that is not a board, duplicate board folder names, or `fswatch` not installed. A message goes to stderr. This happens before anything is watched. | Nothing. |
-| None | Otherwise it runs until it is stopped or fswatch ends, so it has no success exit code. | The state file, and with `--skills` the fingerprint file. |
+| None | Without `--check` it runs until it is stopped or fswatch ends, so it has no success exit code. | The state file, and with `--skills` the fingerprint file. |
 
 - Watch boards with the same folder name in separate Monitors.
 - Paths are printed from the board folder down, for example `<Board>.lanework/<lane uuid>/index.md`.

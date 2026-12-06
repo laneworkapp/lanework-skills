@@ -16,6 +16,13 @@ Each `/watch` argument is a board name or path:
 
 Then, **per board, now**: read the guide, the board body and **every lane body**, so later wake-ups act without re-reading, until one changes (`events.md` item 9). A lane body is the only place a lane says it's out of scope for agents.
 
+## Check
+
+Before the arming pass: the § Monitor command with `--check` as its first argument, once per Monitor to be armed (two boards with one folder name = two). Writes and watches nothing.
+
+- Exit 0 → go on.
+- Exit 2 → give the user the message; no arming pass, nothing armed. `needs fswatch` → tell them to `brew install fswatch`; arm nothing in its place.
+
 ## Arming pass
 
 Once per board, after the reads. No event fires for what is already sitting, so classify every card now: `scripts/arm-pass.sh <board>`, passing every agent lane title when the board's bodies name lanes other than the `agent` rows of `lanework/references/board-kinds.md` (titles passed replace those rows, not add to them). A lane whose body puts it out of scope: its lines are skipped. Per line:
@@ -40,7 +47,7 @@ One persistent Monitor (`persistent: true`) for all boards:
 ```
 
 - `<skills root>` = the folder holding `watch/`, `work/` and `lanework/`, each a real folder or a symlink (a root without `watch/SKILL.md` is refused). Symlinked and in-place installs only; plugin installs re-read on a new `/watch`. The watcher fingerprints the rule files and emits `SKILLS CHANGED` when they change, live or since the last arm (`events.md` item 8).
-- Needs homebrew `fswatch`. Absent → `watch-boards.sh` exits 2 (`watch-boards.sh: needs fswatch (brew install fswatch)`): watch not armed. Tell the user to `brew install fswatch`; arm nothing in its place.
+- Needs homebrew `fswatch`. Without it the script exits 2 with `watch-boards.sh: needs fswatch (brew install fswatch)`.
 - Two boards with the same folder name → refused. Give each its own Monitor and state file.
 - **Don't "improve" the watcher by filtering fswatch paths.** Why: the script's header. That header is load-bearing history.
 

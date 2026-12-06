@@ -1,13 +1,16 @@
 #!/bin/zsh
 # Watch board watcher: fswatch-triggered snapshot diff over one or more boards.
 #
-# Usage: watch-boards.sh [--skills <skills-root>] <state-file> <board-path>...
+# Usage: watch-boards.sh [--check] [--skills <skills-root>] <state-file> <board-path>...
 # Needs zsh and fswatch (brew install fswatch).
 #
 # Exit 2 = nothing watched: usage (no state file or board, `--skills` with no value), a bad --skills
 # root (see below), a path that is not a board, two boards sharing a folder name, or fswatch missing
 # (`watch-boards.sh: needs fswatch (brew install fswatch)`, checked before the first snapshot).
 # Otherwise it runs until fswatch ends.
+#
+# --check (the first argument, ahead of --skills): makes every refusal above and stops there. Exit 0, silent, right after
+# the fswatch check: no state file, no .skills file, no fswatch process. The arming pass runs it before any board write.
 #
 # Per burst, per board: `CHANGED <Board>.lanework/<path>` for each changed file, or
 # `BULK: <n> files changed in <Board>.lanework` when more than 20 changed.
@@ -36,8 +39,9 @@
 # fires the diff); -l 0.5 batches a burst so a lane move lands as one diff.
 set -u
 LC_ALL=C
-USAGE="usage: watch-boards.sh [--skills <skills-root>] <state-file> <board-path>..."
-SKILLS=
+USAGE="usage: watch-boards.sh [--check] [--skills <skills-root>] <state-file> <board-path>..."
+SKILLS=; CHECK=
+if [[ ${1:-} == --check ]]; then CHECK=1; shift; fi
 if [[ ${1:-} == --skills ]]; then
   SKILLS=${2:-}; [[ -n $SKILLS ]] || { echo "$USAGE" >&2; exit 2 }
   shift 2
@@ -86,6 +90,7 @@ skills_check() {
 }
 
 command -v fswatch >/dev/null || { echo "watch-boards.sh: needs fswatch (brew install fswatch)" >&2; exit 2 }
+[[ -z $CHECK ]] || exit 0
 snap > "$STATE"
 skills_check
 fswatch -r -o -l 0.5 "${BOARDS[@]}" "${SKDIRS[@]}" | while IFS= read -r _; do

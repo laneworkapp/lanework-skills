@@ -14,17 +14,18 @@ Name each board or give its path. With no board named, it watches the project's 
 
 ## What it does
 
-1. **Arms.** It reads each board's guide, the board body and every lane body, so later it can act without re-reading. Lane bodies matter because that is where a lane says it is out of scope for agents.
-2. **Catches up.** Nothing fires for cards that are already sitting there, so it catches up on what happened while no one was watching and classifies every card once. It sorts them as follows:
+1. **Checks.** Before it writes anything to a board, it runs the watcher with `--check`, which makes the watcher's start refusals (such as a missing `fswatch`) and stops. If one fires, it shows you the message and arms nothing.
+2. **Arms.** It reads each board's guide, the board body and every lane body, so later it can act without re-reading. Lane bodies matter because that is where a lane says it is out of scope for agents.
+3. **Catches up.** Nothing fires for cards that are already sitting there, so it catches up on what happened while no one was watching and classifies every card once. It sorts them as follows:
    - A newest comment from you with no agent reply is answered, unless a later record or the body already covers it.
    - A card in an agent lane with no lease, and no `waiting` mark, is work to pick up (in Approved, only the first card in pick order: lowest priority rank, then lane order, with unranked cards last).
    - A card held by a live lease is reported with the minutes left, and never worked, whoever holds it.
    - A lapsed lease is reported with the minutes since it lapsed. It is never taken over or released. You free it, or ask an agent to take it over through `work`.
    - A question left on a card with no `waiting` mark is reported, and the agent sets the mark on it if the question is still open. It never posts the question again.
    - A card in a working lane that was worked without a lease is reported.
-3. **Tells you.** It says which boards it watches and reports the held cards, lapsed leases and other lines it left alone.
-4. **Watches.** A background monitor reports each changed file. It needs `fswatch` and does not run without it: the watch stops with a message saying to install it. The agent skips its own writes and lanes marked out of scope. It also reacts when a board's instruction sheet, a lane's description or the board's guide is edited: it re-reads the file before its next write, and checks the cards again if the change alters which lanes agents work. If you edit a lane out of scope while the agent holds a card in it, the agent stops at the next safe point and releases the card.
-5. **Responds to you only.** A comment counts as yours when it has no agent stamp, or is stamped as human. Comments from agents and other sessions are read for context and never answered. A move receipt written by the app is a record, not something to reply to.
+4. **Tells you.** It says which boards it watches and reports the held cards, lapsed leases and other lines it left alone.
+5. **Watches.** A background monitor reports each changed file. It needs `fswatch` and does not run without it: the watch stops with a message saying to install it. The agent skips its own writes and lanes marked out of scope. It also reacts when a board's instruction sheet, a lane's description or the board's guide is edited: it re-reads the file before its next write, and checks the cards again if the change alters which lanes agents work. If you edit a lane out of scope while the agent holds a card in it, the agent stops at the next safe point and releases the card.
+6. **Responds to you only.** A comment counts as yours when it has no agent stamp, or is stamped as human. Comments from agents and other sessions are read for context and never answered. A move receipt written by the app is a record, not something to reply to.
 
 ### How it responds
 
