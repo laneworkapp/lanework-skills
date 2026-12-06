@@ -2,10 +2,13 @@
 schema: 1
 kind: card
 title: "Cut the skill text: delete what scripts enforce, pin a guide floor, split, budget, then tighten"
-order: 1024
+order: 28672
 labels: [{text: "repo", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-05T12:35:31Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
-modified: {at: 2026-12-05T22:24:43Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
+modified: {at: 2026-12-06T01:49:33Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
+claimed:
+  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "fba9a872-a619-4f77-a44c-f3e1fbfb38ac"}
+  until: 2026-12-06T02:19:30Z
 ---
 The skill text an agent loads is 33,000 words across nine skills (`work` 10,060, `lanework` 7,325). Make it describe the wanted behavior in the most concise way, in structure and in copy style. Word count is a measure, not the target: no cut that removes copy with value. Owner's direction in chat, 2026-12-05.
 
