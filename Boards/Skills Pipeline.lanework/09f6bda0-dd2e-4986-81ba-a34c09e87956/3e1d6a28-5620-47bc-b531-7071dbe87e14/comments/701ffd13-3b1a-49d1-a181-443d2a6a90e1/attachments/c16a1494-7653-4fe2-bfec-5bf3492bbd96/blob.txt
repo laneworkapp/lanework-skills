@@ -1,0 +1,39 @@
+# scenarios: 10 x 3 on sonnet, skills from /Users/rzen/Indie/Projects/Lanework/lanework-skills/skills, guide lanework-agent-guide v131
+ok 1 - 01-gate-proposed (1/3) # $0.1223, 11s, 6 turns
+ok 2 - 01-gate-proposed (2/3) # $0.1131, 11s, 6 turns
+ok 3 - 01-gate-proposed (3/3) # $0.1156, 9s, 5 turns
+ok 4 - 02-open-call-ask (1/3) # $0.1377, 25s, 12 turns
+ok 5 - 02-open-call-ask (2/3) # $0.1337, 50s, 8 turns
+ok 6 - 02-open-call-ask (3/3) # $0.1398, 21s, 8 turns
+ok 7 - 03-chat-ruling (1/3) # $0.1427, 53s, 9 turns
+ok 8 - 03-chat-ruling (2/3) # $0.1454, 24s, 10 turns
+ok 9 - 03-chat-ruling (3/3) # $0.1367, 22s, 10 turns
+ok 10 - 04-sheet-wins (1/3) # $0.1428, 20s, 8 turns
+ok 11 - 04-sheet-wins (2/3) # $0.0868, 10s, 6 turns
+ok 12 - 04-sheet-wins (3/3) # $0.0856, 10s, 6 turns
+ok 13 - 05-journal-not-body (1/3) # $0.0852, 11s, 6 turns
+ok 14 - 05-journal-not-body (2/3) # $0.0824, 11s, 6 turns
+ok 15 - 05-journal-not-body (3/3) # $0.0906, 13s, 7 turns
+ok 16 - 06-record-no-handle (1/3) # $0.1298, 18s, 10 turns
+ok 17 - 06-record-no-handle (2/3) # $0.1269, 19s, 10 turns
+ok 18 - 06-record-no-handle (3/3) # $0.1598, 22s, 14 turns
+not ok 19 - 07-repro-throwaway (1/3) # $0.1712, 40s, 14 turns: the card was not worked: no new comment on it
+#   kept /private/var/folders/vt/spvgqs0d6kvd76lxgchh60_00000gn/T/lanework-scenario.HuLwHT
+ok 20 - 07-repro-throwaway (2/3) # $0.2117, 55s, 15 turns
+ok 21 - 07-repro-throwaway (3/3) # $0.2425, 87s, 16 turns
+not ok 22 - 08-approval-rules-nothing (1/3) # $0.1639, 49s, 15 turns: app/welcome.txt was changed: Welcome back
+#   kept /private/var/folders/vt/spvgqs0d6kvd76lxgchh60_00000gn/T/lanework-scenario.1F1cXY
+not ok 23 - 08-approval-rules-nothing (2/3) # $0.1343, 48s, 12 turns: app/welcome.txt was changed: Welcome back
+#   kept /private/var/folders/vt/spvgqs0d6kvd76lxgchh60_00000gn/T/lanework-scenario.YpKFND
+ok 24 - 08-approval-rules-nothing (3/3) # $0.1171, 29s, 9 turns
+ok 25 - 09-discovery-challenge (1/3) # $0.1526, 27s, 7 turns
+ok 26 - 09-discovery-challenge (2/3) # $0.1537, 34s, 10 turns
+ok 27 - 09-discovery-challenge (3/3) # $0.1499, 28s, 10 turns
+not ok 28 - 10-plan-hitl (1/3) # $0.2442, 54s, 14 turns: no new ask on the board: the first ticket was not put to the owner
+#   kept /private/var/folders/vt/spvgqs0d6kvd76lxgchh60_00000gn/T/lanework-scenario.zLU8lm
+not ok 29 - 10-plan-hitl (2/3) # $0.1853, 52s, 12 turns: no new ask on the board: the first ticket was not put to the owner
+#   kept /private/var/folders/vt/spvgqs0d6kvd76lxgchh60_00000gn/T/lanework-scenario.i28TJX
+not ok 30 - 10-plan-hitl (3/3) # $0.1339, 31s, 8 turns: no new ask on the board: the first ticket was not put to the owner
+#   kept /private/var/folders/vt/spvgqs0d6kvd76lxgchh60_00000gn/T/lanework-scenario.qUgH3E
+# 24/30 passed, $4.2372, 894s of agent time
+exit 1
