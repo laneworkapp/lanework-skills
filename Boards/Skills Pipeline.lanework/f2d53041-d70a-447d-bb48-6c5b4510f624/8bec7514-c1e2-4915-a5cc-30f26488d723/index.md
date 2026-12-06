@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "The filing and founding scripts mishandle input that is not UTF-8"
-order: 44032
+order: 29696
 labels:
   - {text: "plan", kind: {type: "skill", text: "Skill"}}
   - {text: "discovery", kind: {type: "skill", text: "Skill"}}

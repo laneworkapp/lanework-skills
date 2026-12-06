@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "Refuse a body file that is not UTF-8 in six comment and ruling scripts"
-order: 46080
+order: 28672
 labels:
   - {text: "work", kind: {type: "skill", text: "Skill"}}
   - {text: "discovery", kind: {type: "skill", text: "Skill"}}

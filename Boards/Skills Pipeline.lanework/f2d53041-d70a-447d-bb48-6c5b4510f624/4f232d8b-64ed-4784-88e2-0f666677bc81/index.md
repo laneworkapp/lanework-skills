@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "A heal drops comments inside values it rewrites outside labels"
-order: 16384
+order: 13312
 labels: [{text: "heal", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-05T16:09:37Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 modified: {at: 2026-12-05T22:18:48Z}

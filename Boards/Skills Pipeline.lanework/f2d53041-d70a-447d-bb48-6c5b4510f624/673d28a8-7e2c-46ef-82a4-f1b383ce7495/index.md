@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "A refused start-card leaves the card with a rewritten modified stamp"
-order: 29696
+order: 7168
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T14:58:10Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "lanework-skills Pitwall"}}
 modified: {at: 2026-12-06T01:33:52Z}

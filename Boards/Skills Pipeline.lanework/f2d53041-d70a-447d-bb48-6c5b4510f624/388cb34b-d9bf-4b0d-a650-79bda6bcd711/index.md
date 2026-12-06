@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "The two Python restamps add a second modified key beside a spaced or quoted one"
-order: 26624
+order: 16384
 labels: [{text: "heal", kind: {type: "skill", text: "Skill"}}, {text: "merge", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-05T22:27:59Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 modified: {at: 2026-12-06T01:33:52Z}

@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "Script writes put a wrong key into a file where a value holds a comment over several lines"
-order: 28672
+order: 3072
 labels:
   - {text: "lanework", kind: {type: "skill", text: "Skill"}}
   - {text: "work", kind: {type: "skill", text: "Skill"}}

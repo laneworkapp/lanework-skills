@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "lease.sh crashes on a card with a byte that is not UTF-8"
-order: 47104
+order: 31744
 labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}, {text: "work", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-05T22:34:34Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 modified: {at: 2026-12-06T01:45:11Z}

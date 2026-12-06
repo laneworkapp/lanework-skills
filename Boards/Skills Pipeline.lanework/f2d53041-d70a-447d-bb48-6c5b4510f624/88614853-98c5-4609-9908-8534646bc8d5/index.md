@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "The heal order sub-case stops before its message when a lane line is missing"
-order: 50176
+order: 23552
 labels: [{text: "repo", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T17:17:57Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 modified: {at: 2026-12-06T01:50:19Z}

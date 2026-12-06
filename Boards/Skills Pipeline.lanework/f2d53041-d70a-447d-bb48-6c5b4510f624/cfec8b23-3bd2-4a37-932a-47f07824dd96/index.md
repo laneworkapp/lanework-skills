@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "A file added on both sides keeps only the other side's body: its title, labels and other keys are gone"
-order: 53589.333333333336
+order: 19456
 labels: [{text: "merge", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-06T01:43:48Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 modified: {at: 2026-12-06T02:05:34Z}

@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "Write the fold marker in agent records once the app folds comments"
-order: 1024
+order: 33792
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-05T16:47:31Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
-modified: {at: 2026-12-05T16:49:34Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
+modified: {at: 2026-12-05T19:44:30Z}
 ---
 Once the app folds a comment at `<!-- fold -->`, the skills write the marker, so a thread shows one line per agent record.
 

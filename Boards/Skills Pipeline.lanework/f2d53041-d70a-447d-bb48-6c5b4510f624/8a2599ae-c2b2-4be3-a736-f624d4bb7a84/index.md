@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "The Python signing scripts crash on a name or session that is not UTF-8"
-order: 54272
+order: 27648
 labels:
   - {text: "lanework", kind: {type: "skill", text: "Skill"}}
   - {text: "heal", kind: {type: "skill", text: "Skill"}}

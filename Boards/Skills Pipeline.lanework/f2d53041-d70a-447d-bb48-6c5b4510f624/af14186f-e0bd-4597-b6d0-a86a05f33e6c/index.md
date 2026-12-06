@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "start-card loses a piped --comment"
-order: 59392
+order: 6144
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-06T01:41:42Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 modified: {at: 2026-12-06T02:03:19Z}

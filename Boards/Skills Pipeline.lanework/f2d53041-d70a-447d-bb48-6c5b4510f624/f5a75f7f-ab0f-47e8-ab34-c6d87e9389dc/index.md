@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "A comment inside a multi-line brace value is read as part of a key name"
-order: 21504
+order: 2048
 labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}, {text: "heal", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-05T16:38:25Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 modified: {at: 2026-12-05T22:46:52Z}

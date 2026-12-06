@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "A script write drops frontmatter lines it cannot read"
-order: 53930.666666666664
+order: 4096
 labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}, {text: "work", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-06T01:43:50Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 modified: {at: 2026-12-06T02:05:34Z}

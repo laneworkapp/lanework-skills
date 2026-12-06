@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "label-card silently drops a labels line it does not read, on a board with no validator"
-order: 23552
+order: 9216
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}, {text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-05T22:25:50Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 modified: {at: 2026-12-06T01:33:52Z}

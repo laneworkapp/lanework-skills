@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "Check docs/ against the scripts, and correct six header and reference texts"
-order: 43008
+order: 5120
 labels:
   - {text: "repo", kind: {type: "skill", text: "Skill"}}
   - {text: "import", kind: {type: "skill", text: "Skill"}}

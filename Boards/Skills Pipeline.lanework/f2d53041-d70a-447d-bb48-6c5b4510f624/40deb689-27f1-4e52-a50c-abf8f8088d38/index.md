@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "post-ask writes the reserved handle as typed, so --for Anyone lands as Anyone"
-order: 31744
+order: 8192
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T22:35:41Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 modified: {at: 2026-12-06T01:34:30Z}

@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "A heal drops or rewrites frontmatter it cannot read"
-order: 49152
+order: 14336
 labels: [{text: "heal", kind: {type: "skill", text: "Skill"}}, {text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-06T01:22:54Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 modified: {at: 2026-12-06T01:50:19Z}

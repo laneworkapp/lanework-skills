@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "Leftovers from the title-reading reviews: two one-line readers, an undecoded citation, a quadratic trim"
-order: 40960
+order: 25600
 labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}, {text: "plan", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T22:35:40Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 modified: {at: 2026-12-06T01:42:00Z}
