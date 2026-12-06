@@ -2076,6 +2076,10 @@ p, lab = sys.argv[1:]; t = open(p).read(); head, fm, body = t.split("---\n", 2)
 lines = fm.split("\n")
 for i, l in enumerate(lines):
     if l.startswith("labels: ["): lines[i] = l[:-1] + ", " + lab + "]"; break
+    if l == "labels:":   # a block list (file-ticket.sh writes one): one more item after its last, never a second labels key
+        j = i + 1
+        while j < len(lines) and lines[j].startswith("  "): j += 1
+        lines.insert(j, "  - " + lab); break
 else: lines.insert(len(lines) - 1, "labels: [" + lab + "]")
 open(p, "w").write(head + "---\n" + "\n".join(lines) + "---\n" + body.rstrip("\n") + '\n\n```json\n{"a": {"b": {"c": 1}}}\n```\n')
 PY
