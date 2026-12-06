@@ -1433,6 +1433,40 @@ O5=$("$SK/discovery/scripts/file-question.sh" "$D" 'C:\path "x"
 tail' --round 2 --body "$T/q5.md" --model smoke 2>&1); C5=$(head -1 <<<"$O5" | sed 's#.*/##')
 grep -qxF 'title: "Q5: C:\\path \"x\" tail"' "$D"/*/"$C5"/index.md || { echo "question title not escaped:"; grep -m1 '^title:' "$D"/*/"$C5"/index.md; exit 1; }
 validate "$D" >/dev/null; ok "file-question.sh: a title with a backslash, a quote and a newline round-trips and the board validates"
+# --body from a pipe or /dev/stdin, under and over 64 KB: file-record.sh (reads it once: a pin) and file-question.sh land it byte for byte
+printf 'Is sync free?\n\n## Options\n\n- A: free\n- B: paid\n\n## Recommended\n\nA. Simple.\n' > "$T/pipe-small.md"
+{ cat "$T/pipe-small.md"; printf '\n## Notes\n\n'; awk 'BEGIN { for (i = 1; i <= 1000; i++) printf "row %04d %090d\n", i, i }'; } > "$T/pipe-big.md"
+[ "$(wc -c < "$T/pipe-big.md")" -gt 65536 ] || { echo "the big body is not over 64 KB"; exit 1; }
+PQB="$T/PipeQ Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$PQB" --model smoke >/dev/null
+PQT="$T/pipe-q-tmp"; mkdir -p "$PQT" "$T/pipe-dir"
+# pq <body path>: file one question, PQC its card folder, PQA its ask file
+pq() { local o rc=0; o=$(TMPDIR="$PQT" "$SK/discovery/scripts/file-question.sh" "$PQB" "Pipe" --round 1 --body "$1" --model smoke 2>"$T/pipe-err") || rc=$?
+  [ "$rc" = 0 ] || { echo "file-question --body $1: rc $rc"; cat "$T/pipe-err"; exit 1; }
+  PQC=$(head -1 <<<"$o" | sed 's#.*/##'); PQC=$(dirname "$(ls "$PQB"/*/"$PQC"/index.md)"); PQA="$PQC/comments/$(sed -n 's/^ask comment //p' <<<"$o")/index.md"; }
+unstamped() { grep -v '^created:\|^modified:' "$1"; }
+pq "$T/pipe-small.md"; unstamped "$PQA" > "$T/pipe-ask-small"; PQ1=${PQC##*/}
+pq "$T/pipe-big.md"; unstamped "$PQA" > "$T/pipe-ask-big"
+for n in small big; do for how in pipe stdin; do
+  src="$T/pipe-$n.md"; rc=0
+  if [ $how = pipe ]; then got=$(TMPDIR="$PQT" "$SK/discovery/scripts/file-record.sh" "$PQB" "$PQ1" --record ADR --title "Pipe" --body <(cat "$src") --model smoke) || rc=$?
+  else got=$(TMPDIR="$PQT" "$SK/discovery/scripts/file-record.sh" "$PQB" "$PQ1" --record ADR --title "Pipe" --body /dev/stdin --model smoke < "$src") || rc=$?; fi
+  got=$(head -1 <<<"$got"); got=$(ls "$PQB"/*/"${got##*/}"/index.md)
+  [ "$rc" = 0 ] && sed '1,/^---$/d' "$got" | sed '1,2d' | cmp -s - "$src" || { echo "file-record --body from $how ($n): rc $rc, the record text differs"; exit 1; }
+done; done
+ok "file-record.sh: --body from a pipe and from /dev/stdin, under and over 64 KB, lands byte for byte"
+for n in small big; do for how in pipe stdin; do
+  src="$T/pipe-$n.md"
+  if [ $how = pipe ]; then pq <(cat "$src"); else pq /dev/stdin < "$src"; fi
+  sed '1,/^---$/d' "$PQC/index.md" | cmp -s - "$src" || { echo "file-question --body from $how ($n): card body $(sed '1,/^---$/d' "$PQC/index.md" | wc -c | tr -d ' ') bytes, source $(wc -c < "$src" | tr -d ' ')"; exit 1; }
+  unstamped "$PQA" | cmp -s - "$T/pipe-ask-$n" || { echo "file-question --body from $how ($n): the ask differs from the one a file gives"; unstamped "$PQA" | diff "$T/pipe-ask-$n" - | head -20; exit 1; }
+done; done
+S0=$(sum "$PQB"); rc=0
+TMPDIR="$PQT" "$SK/discovery/scripts/file-question.sh" "$PQB" "Pipe" --round 1 --body "$T/pipe-dir" --model smoke >"$T/pipe-out" 2>"$T/pipe-err" || rc=$?
+[ "$rc" = 2 ] && [ ! -s "$T/pipe-out" ] && [ "$(cat "$T/pipe-err")" = "file-question.sh: --body must name a readable file: $T/pipe-dir" ] && [ "$S0" = "$(sum "$PQB")" ] \
+  || { echo "file-question, a directory as --body: want exit 2, the one unreadable line, nothing written (rc $rc)"; cat "$T/pipe-err"; exit 1; }
+[ -z "$(ls -A "$PQT")" ] || { echo "file-question or file-record left a stage folder:"; ls -A "$PQT"; exit 1; }
+validate "$PQB" >/dev/null
+ok "file-question.sh: --body from a pipe and from /dev/stdin, under and over 64 KB, lands byte for byte and asks what a file asks; a directory exits 2 with the unreadable line; no stage folder left"
 # a question with no waiting settles with no record, as before
 O6=$("$SK/discovery/scripts/file-question.sh" "$D" "No waiting" --round 1 --body "$T/q1.md" --model smoke 2>&1); C6=$(head -1 <<<"$O6" | sed 's#.*/##')
 CF6="$(ls "$D"/*/"$C6"/index.md)"; perl -ni -e 'print unless /^waiting:/' "$CF6"; ! grep -q '^waiting:' "$CF6" || { echo "the no-waiting card still has a waiting line"; exit 1; }
@@ -1624,6 +1658,19 @@ done
 if "$PS/file-ticket.sh" "$PL" "Bad" --type nope --body "$T/t.md" --model smoke 2>/dev/null; then echo "accepted a bad type"; exit 1; fi
 [ "$S3" = "$(sum "$PL")" ] || { echo "a refused file-ticket wrote something"; exit 1; }
 ok "file-ticket.sh refuses another board's link, a non-link, a missing card and a bad type, writing nothing"
+# --body from a pipe or /dev/stdin, under and over 64 KB: file-ticket.sh reads it once (a pin)
+printf 'one\ntwo\n' > "$T/pipe-small.md"
+{ printf 'one\ntwo\n'; awk 'BEGIN { for (i = 1; i <= 1000; i++) printf "row %04d %090d\n", i, i }'; } > "$T/pipe-big.md"
+[ "$(wc -c < "$T/pipe-big.md")" -gt 65536 ] || { echo "the big body is not over 64 KB"; exit 1; }
+PTB="$T/PipeT Plan.lanework"; "$PS/found-plan-board.sh" "$PTB" --model smoke >/dev/null
+for n in small big; do for how in pipe stdin; do
+  src="$T/pipe-$n.md"; rc=0
+  if [ $how = pipe ]; then got=$("$PS/file-ticket.sh" "$PTB" "Pipe" --type task --body <(cat "$src") --model smoke) || rc=$?
+  else got=$("$PS/file-ticket.sh" "$PTB" "Pipe" --type task --body /dev/stdin --model smoke < "$src") || rc=$?; fi
+  got=$(head -1 <<<"$got"); got=$(ls "$PTB"/*/"${got##*/}"/index.md)
+  [ "$rc" = 0 ] && sed '1,/^---$/d' "$got" | cmp -s - "$src" || { echo "file-ticket --body from $how ($n): rc $rc, the ticket body differs"; exit 1; }
+done; done
+ok "file-ticket.sh: --body from a pipe and from /dev/stdin, under and over 64 KB, lands byte for byte"
 if PE "$PS/claim-ticket.sh" "$PL" "$T3" --model smoke 2>"$T/err.txt"; then echo "claimed a Blocked ticket"; exit 1; fi
 grep -q 'is in Blocked, not Frontier' "$T/err.txt" || { cat "$T/err.txt"; exit 1; }
 PE "$PS/claim-ticket.sh" "$PL" "$T1" --model smoke --session s1 >/dev/null
@@ -3134,6 +3181,38 @@ printf 'Which lane do we build?\n\nWhat each does:\n\n- Keep: the bar stays\n- M
 PQ=$("$SK/work/scripts/post-ask.sh" "$PK" "$PCARD" --body "$T/prosebullets.md" --model smoke --for anyone --option "A: Keep" --option "B: Move") \
   && grep -qxF -- '- Keep: the bar stays' "$(ls "$PK"/*/"$PCARD"/comments/"$PQ"/index.md)" || { echo "post-ask at the gate refused a prose body with an ordinary bullet list"; exit 1; }
 ok "post-ask.sh at the gate refuses a body that opens with a handle or carries an Options: block (exit 1, body-shape lines naming --for and --option, the board byte-identical), and posts a prose body with an ordinary bullet list"
+# --body from a pipe or /dev/stdin, under and over 64 KB: post-ask.sh (reads it once: a pin) and post-comment.sh land it byte for byte
+printf 'one\ntwo\n' > "$T/pipe-small.md"
+{ printf 'one\ntwo\n'; awk 'BEGIN { for (i = 1; i <= 1000; i++) printf "row %04d %090d\n", i, i }'; } > "$T/pipe-big.md"
+[ "$(wc -c < "$T/pipe-big.md")" -gt 65536 ] || { echo "the big body is not over 64 KB"; exit 1; }
+PP="$T/PipePost.lanework"; bom_pipeline "$PP"; PPC=$(basename "$BC"); PPT="$T/pipe-post-tmp"; mkdir -p "$PPT" "$T/pipe-dir"
+# pposts <script path> <big body> [args...]: the four posts (an ask stays under 80 words, so its big body is one 70 KB word); each comment is checked, then removed, so no two posts meet one second
+pposts() { local n how src rc id got s=$1 w big=$2; w=${1##*/}; shift 2
+  for n in small big; do for how in pipe stdin; do
+    src="$T/pipe-$n.md"; [ $n = small ] || src=$big; rc=0
+    if [ $how = pipe ]; then id=$(TMPDIR="$PPT" "$s" "$PP" "$PPC" --body <(cat "$src") --model smoke "$@" 2>"$T/pipe-err") || rc=$?
+    else id=$(TMPDIR="$PPT" "$s" "$PP" "$PPC" --body /dev/stdin --model smoke "$@" < "$src" 2>"$T/pipe-err") || rc=$?; fi
+    [ "$rc" = 0 ] && [ -n "$id" ] || { echo "$w --body from $how ($n): rc $rc"; cat "$T/pipe-err"; exit 1; }
+    got="$BC/comments/$id/index.md"
+    sed '1,/^---$/d' "$got" | cmp -s - "$src" || { echo "$w --body from $how ($n): comment $(sed '1,/^---$/d' "$got" | wc -c | tr -d ' ') bytes, source $(wc -c < "$src" | tr -d ' ')"; exit 1; }
+    rm -rf "${BC:?}/comments/${id:?}"
+  done; done; }
+{ printf 'Ship the thing today?\n\n'; awk 'BEGIN { for (i = 0; i < 70000; i++) printf "x"; print "" }'; } > "$T/pipe-ask-big.md"
+pposts "$SK/work/scripts/post-ask.sh" "$T/pipe-ask-big.md" --for anyone
+ok "post-ask.sh: --body from a pipe and from /dev/stdin, under and over 64 KB, lands byte for byte"
+pposts "$SK/work/scripts/post-comment.sh" "$T/pipe-big.md"
+printf 'See [the log](attach:pipe-log.txt).\n\nIs it done?\n' > "$T/pipe-att.md"; printf 'raw\n' > "$T/pipe-log.txt"; rc=0
+id=$(TMPDIR="$PPT" "$SK/work/scripts/post-comment.sh" "$PP" "$PPC" --body <(cat "$T/pipe-att.md") --attach "$T/pipe-log.txt" --model smoke 2>"$T/pipe-err") || rc=$?
+[ "$rc" = 0 ] && grep -qx 'post-comment.sh: warning: line 3 asks a question: a record asks nothing, post it with post-ask.sh' "$T/pipe-err" \
+  && grep -q '^See \[the log\](attachments/[0-9a-f-]*/blob\.txt)\.$' "$BC/comments/$id/index.md" && grep -qx 'Is it done?' "$BC/comments/$id/index.md" \
+  || { echo "post-comment, a piped body with an attach: link and a question: want the link rewritten and the warning (rc $rc)"; cat "$T/pipe-err" "$BC/comments/$id/index.md"; exit 1; }
+S0=$(sum "$PP"); rc=0; TMPDIR="$PPT" "$SK/work/scripts/post-comment.sh" "$PP" "$PPC" --body <(printf -- '---\nkind: comment\n---\nx\n') --ahead 5 --model smoke >/dev/null 2>"$T/pipe-err" || rc=$?
+[ "$rc" = 1 ] && grep -q 'bare body: no frontmatter' "$T/pipe-err" && [ "$S0" = "$(sum "$PP")" ] || { echo "post-comment, piped body with frontmatter: want exit 1, nothing written (rc $rc)"; cat "$T/pipe-err"; exit 1; }
+rc=0; TMPDIR="$PPT" "$SK/work/scripts/post-comment.sh" "$PP" "$PPC" --body "$T/pipe-dir" --ahead 5 --model smoke >"$T/pipe-out" 2>"$T/pipe-err" || rc=$?
+[ "$rc" = 1 ] && [ ! -s "$T/pipe-out" ] && [ "$(cat "$T/pipe-err")" = "post-comment.sh: cannot read --body $T/pipe-dir" ] && [ "$S0" = "$(sum "$PP")" ] \
+  || { echo "post-comment, a directory as --body: want exit 1, the one unreadable line, nothing written (rc $rc)"; cat "$T/pipe-err"; exit 1; }
+[ -z "$(ls -A "$PPT")" ] || { echo "post-comment or post-ask left a stage folder:"; ls -A "$PPT"; exit 1; }
+ok "post-comment.sh: --body from a pipe and from /dev/stdin, under and over 64 KB, lands byte for byte; through a pipe attach: links and warnings work and frontmatter is refused; a directory exits 1 with the unreadable line; no stage folder left"
 printf '\xef\xbb\xbfWhich lane do we build?\n' > "$T/bombody.md"; rc=0
 "$SK/work/scripts/post-ask.sh" "$PK" "$PCARD" --body "$T/bombody.md" --model smoke --for anyone >"$T/out.txt" 2>&1 || rc=$?
 [ "$rc" = 1 ] && grep -q 'byte-order mark' "$T/out.txt" || { echo "post-ask at the gate: a body opening with a byte-order mark must be refused (rc $rc)"; cat "$T/out.txt"; exit 1; }
@@ -5470,6 +5549,25 @@ setdef "$DP" Frontier nope; rc=0; "$FC" "$DP" Frontier "x" --body "$T/fc.md" --m
 ok "file-card.sh: a missing lane and a malformed card-defaults exit 1, no --body and no --model exit 2, a body with frontmatter exits 1; nothing written"
 rc=0; "$FC" "$WB" Approved "x" --body "$T/no-such-body.md" --model smoke >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 2 ] && [ "$S9" = "$(sum "$WB")" ] || { echo "file-card, unreadable --body: want exit 2 and nothing written, got $rc"; exit 1; }
 ok "file-card.sh: an unreadable --body exits 2 (as in the other scripts that read one), nothing written"
+# file-card: --body from a pipe or /dev/stdin is read once and lands whole, under and over 64 KB; a directory is an unreadable body
+printf 'one\ntwo\n' > "$T/pipe-small.md"
+{ printf 'one\ntwo\n'; awk 'BEGIN { for (i = 1; i <= 1000; i++) printf "row %04d %090d\n", i, i }'; } > "$T/pipe-big.md"
+[ "$(wc -c < "$T/pipe-big.md")" -gt 65536 ] || { echo "the big body is not over 64 KB"; exit 1; }
+PW="$T/PipeCard.lanework"; cp -R "$WB" "$PW"; PT="$T/pipe-card-tmp"; mkdir -p "$PT" "$T/pipe-dir"
+for n in small big; do for how in pipe stdin; do
+  src="$T/pipe-$n.md"; rc=0
+  if [ $how = pipe ]; then got=$(TMPDIR="$PT" "$FC" "$PW" Approved "Pipe $n $how" --body <(cat "$src") --model smoke) || rc=$?
+  else got=$(TMPDIR="$PT" "$FC" "$PW" Approved "Pipe $n $how" --body /dev/stdin --model smoke < "$src") || rc=$?; fi
+  [ "$rc" = 0 ] && sed '1,/^---$/d' "$got/index.md" | cmp -s - "$src" \
+    || { echo "file-card --body from $how ($n): rc $rc, body $(sed '1,/^---$/d' "$got/index.md" | wc -c | tr -d ' ') bytes, source $(wc -c < "$src" | tr -d ' ')"; exit 1; }
+done; done
+S0=$(sum "$PW"); rc=0; TMPDIR="$PT" "$FC" "$PW" Approved x --body <(printf -- '---\nkind: card\n---\nx\n') --model smoke >/dev/null 2>"$T/pipe-err" || rc=$?
+[ "$rc" = 1 ] && grep -q 'bare body: no frontmatter' "$T/pipe-err" && [ "$S0" = "$(sum "$PW")" ] || { echo "file-card, piped body with frontmatter: want exit 1, nothing written (rc $rc)"; cat "$T/pipe-err"; exit 1; }
+rc=0; TMPDIR="$PT" "$FC" "$PW" Approved x --body "$T/pipe-dir" --model smoke >"$T/pipe-out" 2>"$T/pipe-err" || rc=$?
+[ "$rc" = 2 ] && [ ! -s "$T/pipe-out" ] && [ "$(cat "$T/pipe-err")" = "file-card.sh: cannot read --body $T/pipe-dir" ] && [ "$S0" = "$(sum "$PW")" ] \
+  || { echo "file-card, a directory as --body: want exit 2, the one unreadable line, nothing written (rc $rc)"; cat "$T/pipe-err"; exit 1; }
+[ -z "$(ls -A "$PT")" ] || { echo "file-card left a stage folder:"; ls -A "$PT"; exit 1; }
+ok "file-card.sh: --body from a pipe and from /dev/stdin, under and over 64 KB, lands byte for byte; piped frontmatter is refused; a directory exits 2 with the unreadable line; no stage folder left"
 
 # label-card: a hand-written label would land as a block list the heal flags (H17); the script writes the compact form
 LC="$SK/work/scripts/label-card.sh"
@@ -5626,6 +5724,18 @@ grep -qxF "waiting: {for: anyone, since: 2026-10-01T00:00:00Z, comment: $AQ}" "$
 MCF=$(ls "$PR/$OW2"/comments/*/index.md); [ "$(echo "$MCF" | wc -l | tr -d ' ')" -eq 1 ] && grep -q "^created:  {at: [^,]*, by: $BYF}\$" "$MCF" && grep -q 'Shaped: scope settled' "$MCF" || { echo "--comment did not carry the caller's by"; cat "$MCF"; exit 1; }
 validate "$WB" >/dev/null && "$LST" "$WB" || exit 1
 ok "move-card.sh: an owner-filed card (no by) comes out stamped by the caller, created untouched; waiting kept byte for byte, --clear-waiting refused (exit 2, nothing written); --comment posts with the same by; validates, lint-stamps clean"
+# move-card: --comment only passes the path on, so a pipe lands whole through post-comment.sh
+printf 'one\ntwo\n' > "$T/pipe-small.md"
+{ printf 'one\ntwo\n'; awk 'BEGIN { for (i = 1; i <= 1000; i++) printf "row %04d %090d\n", i, i }'; } > "$T/pipe-big.md"
+[ "$(wc -c < "$T/pipe-big.md")" -gt 65536 ] || { echo "the big body is not over 64 KB"; exit 1; }
+PM="$T/PipeMove.lanework"; cp -R "$WB" "$PM"
+for n in small big; do
+  src="$T/pipe-$n.md"; mc=$("$FC" "$PM" Approved "Pipe move $n" --body "$T/pipe-small.md" --model smoke); mc=${mc##*/}
+  "$MC" "$PM" "$mc" Shaping --comment <(cat "$src") --model smoke >/dev/null 2>"$T/pipe-err" || { echo "move-card --comment from a pipe ($n) failed"; cat "$T/pipe-err"; exit 1; }
+  got=$(ls "$PM"/*/"$mc"/comments/*/index.md)
+  sed '1,/^---$/d' "$got" | cmp -s - "$src" || { echo "move-card --comment from a pipe ($n): comment $(sed '1,/^---$/d' "$got" | wc -c | tr -d ' ') bytes, source $(wc -c < "$src" | tr -d ' ')"; exit 1; }
+done
+ok "move-card.sh: --comment from a pipe, under and over 64 KB, posts the comment byte for byte"
 WG="$T/helpers-git"; mkdir -p "$WG"; cp -R "$WB" "$WG/Helpers.lanework"; gw() { GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$WG" "$@"; }
 gw init -q -b main && gw config user.name smoke && gw config user.email smoke@example.com && gw add -A && gw commit -q -m seed; h0=$(gw rev-parse HEAD)
 "$MC" "$WG/Helpers.lanework" "$OW1" Proposed --model smoke >/dev/null
