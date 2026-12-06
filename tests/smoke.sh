@@ -5824,6 +5824,42 @@ cp "$LBI/$(lbid f8)/index.md" "$T/lb-was.md"; rc=0; "$LC" "$LB" "$LBI/$(lbid f8)
 [ -z "$LBF" ] || { echo "label-card.sh on commented lists and unreadable matches:"; printf '%s' "$LBF"; exit 1; }
 ok "label-card.sh keeps every comment of a labels list (the key line's on that line, the rest in order under it, a block however short; quoted # text untouched): the board validates, heal finds nothing"
 ok "label-card.sh refuses an add matching only an entry the app cannot read (kindless, bare string, string kind, value:), the whole call, naming it and heal-board.py; a readable match, a lane default and the healed card stay silent no-ops"
+# label-card on a card it cannot read or write (card 87be3b6d): one line naming the card and the reason, then "nothing written";
+# no traceback, no staged temp path, the card byte for byte as before. UR: a copy of ULB, which ships the validator
+UR="$T/Unreadable.lanework"; rm -rf "${UR:?}"; cp -R "$ULB" "$UR"; URI=$(lanedir "$UR" Ideas); URF=""; URN=0
+# ur_run <name> <card uuid> <what> <reason>: label the card as written; <what> and <reason> are fixed strings the one line holds
+ur_run() { local f="$URI/$2/index.md" rc=0 line; URN=$((URN + 1)); cp "$f" "$T/ur-was.md"
+  env -u CLAUDE_CODE_SESSION_ID "$LC" "$UR" "$f" newone --model smoke >"$T/ur-out" 2>"$T/ur-err" || rc=$?
+  line=$(LC_ALL=C grep -F -- "$f" "$T/ur-err" || true)
+  { [ "$rc" = 1 ] && cmp -s "$T/ur-was.md" "$f" && [ ! -s "$T/ur-out" ] && [ "$(LC_ALL=C grep -c '' "$T/ur-err")" = 2 ] \
+      && [ "$(LC_ALL=C grep -c . <<<"$line")" = 1 ] && LC_ALL=C grep -qF -- "union_labels: $f: $3" <<<"$line" && LC_ALL=C grep -qF -- "$4" <<<"$line" \
+      && [ "$(tail -n 1 "$T/ur-err")" = "label-card.sh: nothing written" ] && ! LC_ALL=C grep -qE 'Traceback|work-label\.' "$T/ur-err"; } \
+    || URF="$URF$1: want exit 1, the card as before and one line '$3 ... $4'; got $rc:"$'\n'"$(tail -n 4 "$T/ur-err")"$'\n'; }
+# ur_labels <name> <id suffix> <labels lines> <what> <reason>
+ur_labels() { lb_card "$URI" "$(lbid "$2")" "$3"; ur_run "$1" "$(lbid "$2")" "$4" "$5"; }
+# ur_raw <name> <id suffix> <printf format of the whole file> <reason>
+ur_raw() { mkdir -p "$URI/$(lbid "$2")"; printf -- "$3" > "$URI/$(lbid "$2")/index.md"; ur_run "$1" "$(lbid "$2")" "unreadable card: " "$4"; }
+ur_labels "hash in a flow list" a1 'labels: [{text: a #b, kind: {type: text}}]' "unreadable card: " "flow mapping: expected"
+ur_labels "hash in a block list" a2 $'labels:\n  - {text: a #b, kind: {type: text}}' "unreadable card: " "flow mapping: expected"
+ur_labels "unclosed flow entry" a3 'labels: [{text: a, kind: {type: text}' "unreadable card: " "flow mapping: expected"
+ur_labels "text after a quoted value" a4 'labels: [{text: "a" b, kind: {type: text}}]' "unreadable card: " "flow mapping: expected"
+ur_labels "text after the list" a5 'labels: [] x' "unreadable card: " "trailing text after value"
+ur_labels "bad block line" a6 $'labels:\n  - text: a\n    nonsense\n    kind: {type: text}' "unreadable card: " "expected key: nonsense"
+ur_labels "unknown escape" a7 'labels: [{text: "\q", kind: {type: text}}]' "unreadable card: " "bad escape"
+ur_labels "short u escape" a8 'labels: [{text: "\u12", kind: {type: text}}]' "unreadable card: " "invalid literal for int()"
+ur_raw "no frontmatter" a9 'Body only.\n' "no frontmatter"
+ur_raw "empty file" b1 '' "no frontmatter"
+ur_raw "frontmatter never closed" b2 '---\ntitle: "x"\n' "frontmatter never closes"
+ur_raw "non-UTF-8 byte in the frontmatter" b3 '---\ntitle: "\377"\n---\nBody.\n' "can't decode byte 0xff"
+ur_raw "non-UTF-8 byte in the body" b4 '---\ntitle: "x"\n---\n\377\n' "can't decode byte 0xff"
+ur_labels "labels not a list" b5 'labels: nope' "labels is not a list" "labels is not a list"
+ur_labels "lone surrogate" b6 'labels: [{text: "\ud800", kind: {type: text}}]' "cannot write the card: " "surrogates not allowed"
+[ "$URN" = 15 ] && [ -z "$URF" ] || { echo "label-card.sh on cards it cannot read or write ($URN run):"; printf '%s' "$URF"; exit 1; }
+ok "label-card.sh on 15 cards it cannot read or write (13 unreadable shapes, labels not a list, a lone surrogate): exit 1, one line naming the card and the reason then nothing written, no traceback, no staged path, the card byte for byte"
+lb_card "$URI" "$(lbid b7)" "labels: [{text: kept, $TXT}]"
+rc=0; env -u CLAUDE_CODE_SESSION_ID "$LC" "$UR" "$URI/$(lbid b7)" newone --model smoke >/dev/null 2>"$T/ur-err" || rc=$?
+[ "$rc" = 0 ] && [ "$(labels_of "$UR" "$(lbid b7)")" = "labels: [{text: kept, $TXT}, {text: newone, $TXT}]" ] || { echo "label-card.sh on a readable card beside them: rc $rc:"; cat "$T/ur-err" "$URI/$(lbid b7)/index.md"; exit 1; }
+ok "label-card.sh still labels a readable card on the same board"
 # a CRLF lane is a lane: move-card.sh moves an LF card into it and rewrites the card only
 CRM="$T/CrlfLane.lanework"; cp -R "$P" "$CRM"; rm -rf "${CRM:?}/.schema"; cp -R "$VAL" "$CRM/.schema"; mkguide "$CRM" 118
 CRMC=$(basename "$("$FC" "$CRM" Ideas "Into CRLF" --body "$T/fc.md" --model smoke)"); CRML=$(lane_of "$CRM" Approved); CRMD=$(dirname "$CRML")
