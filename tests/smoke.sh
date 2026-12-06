@@ -4790,6 +4790,157 @@ h0=$(shasum < "$BMG/$BMP"); rc=0; out=$(python3 -B "$MP" resolve "$BMG" 2>&1) ||
 { [ "$rc" = 1 ] && grep -q 'byte-order mark' <<<"$out" && [ "$(shasum < "$BMG/$BMP")" = "$h0" ] && [ -n "$(git -C "$BMG" ls-files -u -- "$BMP")" ]; } \
   || { echo "lanework-merge.py resolve, marked ours: want exit 1 naming the mark, the card unmerged and untouched (rc $rc): $out"; exit 1; }
 ok "lanework-merge.py reads a marked base or theirs through the mark, never merges over a marked ours (driver: exit 1, ours kept; pass: left unmerged, the mark named), C and UTF-8"
+# lanework-merge.py and a comment in a value: the merge's own reader takes it as a comment (by the rule of lib.sh uncomment, and a `#`
+# straight after {, [ or , inside a flow value), never writes it into a key or an item, never writes an empty item, and keeps the later
+# side's bytes for a value it cannot read. Expected readings are written out as YAML gives them; merged files are read back with PyYAML
+rm -rf "${T:?}/mcm"; mkdir -p "$T/mcm"
+python3 -B - "$MP" "$T/mcm" <<'PY'
+import importlib.util, os, sys, yaml
+spec = importlib.util.spec_from_file_location("lwm", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+OUT, bad = sys.argv[2], []
+
+def check(name, fn, want):
+    try:
+        got = fn()
+    except Exception as e:
+        got = "%s: %s" % (type(e).__name__, e)
+    if got != want:
+        bad.append(name); print("FAIL %s: got %r, want %r" % (name, got, want))
+
+def read(text):   # one key's text -> its value, by the reader under test
+    return m.parse_value(text.split("\n"))
+
+def doc(kind, keys, at="2026-01-01T00:00:00Z"):
+    return "---\nschema: 1\nkind: %s\n%s\nmodified: {at: %s, by: {name: o, kind: human}}\n---\nBody.\n" % (kind, keys, at)
+
+def merged(kind, base, ours, theirs, singles=("priority",)):
+    docs = [doc(kind, base), doc(kind, ours, "2026-01-02T00:00:00Z"), doc(kind, theirs, "2026-01-03T00:00:00Z")]
+    return m.merge_doc(*docs, kind, set(singles))[0]
+
+def value(text, key):   # the merged file's key as PyYAML reads it
+    return yaml.safe_load(text.split("---\n")[1]).get(key, "no key")
+
+def add(shape, entry):   # a block or flow list with one more entry
+    return shape.replace("]END", ", %s]" % entry) if "]END" in shape else shape + "\n  - " + entry
+def sides(kind, key, shape, o, t):
+    return value(merged(kind, shape.replace("]END", "]"), add(shape, o), add(shape, t)), key)
+
+A = {"text": "a", "kind": {"type": "text"}}
+B, C = {"text": "b"}, {"text": "c"}
+# a comment inside a flow value, on its way to a line break: both sides add a label
+for name, lab in (("after a blank", "labels: [{text: a, # why\n  kind: {type: text}}]END"),
+                  ("straight after a comma", "labels: [{text: a,# why\n  kind: {type: text}}]END"),
+                  ("straight after a brace", "labels: [{# why\n  text: a, kind: {type: text}}]END"),
+                  ("straight after a bracket", "labels: [# why } ,\n  {text: a, kind: {type: text}}]END"),
+                  ("holding a brace and a comma", "labels: [{text: a, # why }, ] x\n  kind: {type: text}}]END")):
+    check("labels, comment " + name, lambda: sides("card", "labels", lab, "{text: b}", "{text: c}"), [A, B, C])
+for name, sep in (("after a blank", " # the scale"), ("straight after a comma", "# the scale")):
+    cfg = "config: {labels: [{type: prio,%s\n  single: true}]END}" % sep
+    check("config, comment " + name,
+          lambda: value(merged("board", cfg.replace("]END", "]"), add(cfg, "{type: b}"), add(cfg, "{type: c}")), "config"),
+          {"labels": [{"type": "prio", "single": True}, {"type": "b"}, {"type": "c"}]})
+    os.makedirs(OUT + "/singles/B.lanework", exist_ok=True)
+    open(OUT + "/singles/B.lanework/index.md", "w").write(doc("board", cfg.replace("]END", "]")))
+    check("board_singles, comment " + name, lambda: sorted(m.board_singles(OUT + "/singles", "B.lanework")), ["prio", "priority"])
+rx = "reactions: [{emoji: x, # c\n  by: {name: a}}]END"
+check("reactions, comment in an entry", lambda: sides("comment", "reactions", rx, "{emoji: y}", "{emoji: z}"),
+      [{"emoji": "x", "by": {"name": "a"}}, {"emoji": "y"}, {"emoji": "z"}])
+
+# a comment on a key line over a block list
+over = "labels: # why\n  - {text: a}"
+check("labels: # why, both sides add", lambda: sides("card", "labels", over, "{text: b}", "{text: c}"), [{"text": "a"}, B, C])
+plain = "labels:\n  - {text: a}\n  - {text: d}"
+check("labels: # why on one side only",
+      lambda: value(merged("card", plain, "labels: # why\n  - {text: a}\n  - {text: d}\n  - {text: b}",
+                           "labels:\n  - {text: a}\n  - {text: c}"), "labels"), [{"text": "a"}, B, C])
+check("config: # why over labels: # why",
+      lambda: value(merged("board", "config: # why\n  labels: # why\n    - {type: a}",
+                           "config: # why\n  labels: # why\n    - {type: a}\n    - {type: b}",
+                           "config: # why\n  labels: # why\n    - {type: a}\n    - {type: c}"), "config"),
+      {"labels": [{"type": "a"}, {"type": "b"}, {"type": "c"}]})
+
+# a comment on a dash line
+check("- # why over a mapping entry", lambda: read("labels:\n  - # why\n    text: a\n    kind: {type: text}\n  - {text: b}"), [A, B])
+check("a dash holding only a comment, siblings stay", lambda: read("labels:\n  - # why\n  - {text: a}\n  - {text: b}"),
+      [None, {"text": "a"}, B])
+check("a dash holding only a comment, at its key's indent", lambda: read("labels:\n- # why\n- {text: a}"), [None, {"text": "a"}])
+check("a dash holding only a comment, last", lambda: read("labels:\n  - {text: a}\n  - # why"), [{"text": "a"}, None])
+check("a bare dash at its key's indent under config", lambda: read("config:\n  labels:\n  -\n  - {type: a}\n  other: 1"),
+      {"labels": [None, {"type": "a"}], "other": 1})
+
+# a merge never writes an empty item
+old = "labels:\n  - # {text: old}\n  - {text: a}"
+got = merged("card", old, old + "\n  - {text: b}", old + "\n  - {text: c}")
+check("- # {text: old}, both sides add: real entries only", lambda: value(got, "labels"), [{"text": "a"}, B, C])
+open(OUT + "/card.md", "w").write(got.replace("kind: card\n",
+    'kind: card\ntitle: "X"\norder: 1024\ncreated:  {at: 2026-01-01T00:00:00Z, by: {name: o, kind: human}}\n'))
+rold = "reactions:\n  - # {emoji: w}\n  - {emoji: x}"
+check("a comment's reactions with a commented-out item",
+      lambda: value(merged("comment", rold, rold + "\n  - {emoji: y}", rold + "\n  - ~"), "reactions"), [{"emoji": "x"}, {"emoji": "y"}])
+def kinds(extra, value_extra):
+    return "config:\n  labels:\n    - # {type: old}\n    - type: a\n      values:\n        - # {text: old}\n        - {text: one}%s%s" % (
+        "".join("\n        - " + v for v in value_extra), "".join("\n    - " + k for k in extra))
+check("config.labels and its values with commented-out items",
+      lambda: value(merged("board", kinds([], []), kinds(["{type: b}"], ["{text: two}"]), kinds(["{type: c}"], ["{text: three}"])), "config"),
+      {"labels": [{"type": "a", "values": [{"text": "one"}, {"text": "two"}, {"text": "three"}]}, {"type": "b"}, {"type": "c"}]})
+
+# a comment after a quoted scalar, and a quoted scalar over lines whose continuation starts with `#`
+check('type: "skill" # c', lambda: read('config:\n  type: "skill" # c'), {"type": "skill"})
+check('title: "abc" # note', lambda: read('title: "abc" # note'), "abc")
+check("title: 'abc' # note", lambda: read("title: 'abc' # note"), "abc")
+check("the loss line quotes the title without its comment",
+      lambda: m.merge_doc(doc("card", 'title: "t"'), doc("card", 'title: "abc" # note', "2026-01-02T00:00:00Z"),
+                          doc("card", 'title: "z"', "2026-01-03T00:00:00Z"), "card", set())[1][0]["line"],
+      'Title: kept "z"; the other side\'s was "abc".')
+check("double-quoted scalar, a continuation line starting with #", lambda: read('title: "p\n  # q"'), "p # q")
+check("single-quoted scalar, a continuation line starting with #", lambda: read("title: 'p\n  # q' # c"), "p # q")
+
+# values that cannot be read, even with the comments out: the merge keeps the later side's lines byte for byte
+for name, text in (("{a: 1 # why / b: 2}", "{a: 1 # why\n  b: 2}"), ("{color: #ff0000, / b: 1}", "{color: #ff0000,\n  b: 1}"),
+                   ("{a: b: c}", "{a: b: c}"), ("{glyph: star, # why tint: x}", "{glyph: star, # why tint: x}")):
+    def unread():
+        try:
+            return "read as %r" % (m.parse_value(("labels: [%s]" % text).split("\n")),)
+        except ValueError:
+            return "unreadable"
+    check("unreadable: " + name, unread, "unreadable")
+    for kind, key in (("card", "labels"), ("comment", "reactions"), ("board", "config")):
+        v = "%s: [%s]" % (key, text) if key != "config" else "config: {labels: [%s]}" % text
+        later = v.replace("[", "[{text: late}, ", 1)
+        check("unreadable %s keeps the later side's lines: %s" % (key, name),
+              lambda: "\n%s\n" % later in merged(kind, "%s: []" % key, v.replace("[", "[{text: early}, ", 1), later), True)
+
+# unchanged, before and after: a `#` inside quotes or without a blank outside a flow value, a comment on its own line or after a
+# one-line value, a stamp, and a label entry and config as the app writes them
+for name, text, want in (
+        ("# inside double quotes", 'title: "a # b, {# c"', "a # b, {# c"),
+        ("# inside single quotes", "title: 'it''s # b'", "it's # b"),
+        ("# inside quotes in a flow value", 'labels: [{text: "x,#y {#z", color: \'# w\'}]', [{"text": "x,#y {#z", "color": "# w"}]),
+        ("a#b and x#c", "labels: [a#b, {text: x#c}]", ["a#b", {"text": "x#c"}]),
+        ("a#b outside a flow value", "title: a#b,#c", "a#b,#c"),
+        ("quoted over two lines, # mid-line", 'title: "p\n  q # r"', "p q # r"),
+        ("a comment on its own line", "labels:\n# one\n  - {text: a}\n    # two\n  - {text: b}", [{"text": "a"}, B]),
+        ("a comment after a one-line value", "title: abc # note", "abc"),
+        ("a comment after a one-line {…}", "labels: [{text: a}] # note", [{"text": "a"}]),
+        ("a stamp", "created:  {at: 2026-01-01T10:00:00Z, by: {name: claude, kind: agent, session: \"s:1\"}}",
+         {"at": "2026-01-01T10:00:00Z", "by": {"name": "claude", "kind": "agent", "session": "s:1"}}),
+        ("an unquoted colon with no blank", "labels: [{text: a:b, url: http://x/y}]", [{"text": "a:b", "url": "http://x/y"}]),
+        ("an app-written label entry", 'labels: [{text: "merge", kind: {type: "skill", text: "Skill"}}]',
+         [{"text": "merge", "kind": {"type": "skill", "text": "Skill"}}]),
+        ("an app-written config", 'config:\n  labels:\n    - type: "priority"\n      text: "Priority"\n      single: true\n      values:\n'
+         '        - {text: "High", color: "#ff0000"}\n        - {text: "Low"}',
+         {"labels": [{"type": "priority", "text": "Priority", "single": True,
+                      "values": [{"text": "High", "color": "#ff0000"}, {"text": "Low"}]}]})):
+    check("unchanged: " + name, lambda: read(text), want)
+if bad:
+    sys.exit("lanework-merge.py and comments in a value: %d cases failed" % len(bad))
+PY
+mkdir -p "$T/mcm/V.lanework/aaaa0000-0000-4000-8000-0000000000c1/c0000000-0000-4000-8000-0000000000c1"
+printf -- '---\nschema: 1\nkind: board\ntitle: "V"\nid: aaaa0000-0000-4000-8000-0000000000c0\n---\n' > "$T/mcm/V.lanework/index.md"
+printf -- '---\nschema: 1\nkind: lane\ntitle: "Ideas"\norder: 1024\n---\n' > "$T/mcm/V.lanework/aaaa0000-0000-4000-8000-0000000000c1/index.md"
+cp "$T/mcm/card.md" "$T/mcm/V.lanework/aaaa0000-0000-4000-8000-0000000000c1/c0000000-0000-4000-8000-0000000000c1/index.md"
+validate "$T/mcm/V.lanework" >/dev/null || { echo "merged card with a commented-out item fails the validator"; exit 1; }
+ok "lanework-merge.py reads a comment in a value as a comment: no key or item holds a # or is empty, both sides' labels, reactions and kinds survive, an unreadable value keeps the later side's lines"
 }
 
 sec_migrate() {
