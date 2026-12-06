@@ -1,7 +1,7 @@
 #!/bin/bash
 # post-comment.sh: post one comment with a stamp taken from the clock.
 # usage: post-comment.sh <board> <card-uuid> --body F --model m [--name n] [--session s] [--in-reply-to u] [--ahead 0-30] [--release] [--ask K] [--attach FILE]...
-# F = a bare body, no frontmatter. K = an `ask` block, the lines `ask-key.py emit` printed (post-ask.sh passes it; a question is posted with post-ask.sh). Writes the comment (created, modified, by from `now_utc <ahead>`),
+# F = a bare body, no frontmatter; read once, into the stage, so a pipe or /dev/stdin lands whole (a directory is unreadable). K = an `ask` block, the lines `ask-key.py emit` printed (post-ask.sh passes it; a question is posted with post-ask.sh). Writes the comment (created, modified, by from `now_utc <ahead>`),
 # staged outside the board, card found by its `<uuid>/index.md` (exactly one) just before the `mv`.
 # Prints the new comment uuid (an ask's `waiting.comment` needs it). An ask goes one second after
 # its record: post-ask.sh waits for the clock; by hand, --ahead 1. --ahead is capped at 30 s (under lint-stamps.sh's 60 s slack).
@@ -60,11 +60,13 @@ UUID_RE='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 [[ "$CID" =~ $UUID_RE ]] || { echo "post-comment.sh: not a lowercase card uuid: $CID" >&2; exit 1; }
 [ -z "$REPLY" ] || [[ "$REPLY" =~ $UUID_RE ]] || { echo "post-comment.sh: --in-reply-to is not a lowercase comment uuid: $REPLY" >&2; exit 1; }
 [ -r "$BODY" ] || { echo "post-comment.sh: cannot read --body $BODY" >&2; exit 1; }
+STAGE=$(mktemp -d "${TMPDIR:-/tmp}/work-comment.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
+IN="$STAGE/body.in"   # the one read of --body: a pipe is drained by it
+cat "$BODY" > "$IN" 2>/dev/null || { echo "post-comment.sh: cannot read --body $BODY" >&2; exit 1; }
 [ -z "$ASKK" ] || { [ -r "$ASKK" ] && [ "$(head -1 "$ASKK")" = "ask:" ]; } || { echo "post-comment.sh: --ask is not an ask block: $ASKK" >&2; exit 1; }
 [ -z "$ASKK" ] || key_only_asks "$BOARD" || { echo "post-comment.sh: --ask needs a board whose guide line is $ASK_KEY_ONLY_GUIDE or later; this board's $(guide_words "$BOARD"): open the board once in the current Lanework app; nothing written" >&2; exit 1; }
-[ "$(head -1 "$BODY")" != "---" ] || { echo "post-comment.sh: --body is a bare body: no frontmatter" >&2; exit 1; }
+[ "$(head -1 "$IN")" != "---" ] || { echo "post-comment.sh: --body is a bare body: no frontmatter" >&2; exit 1; }
 # attachments: each FILE checked, given a uuid and a blob name; the body's attach: links rewritten into the stage (perl, bytes kept)
-STAGE=$(mktemp -d "${TMPDIR:-/tmp}/work-comment.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
 att_refuse() { echo "post-comment.sh: $1; nothing written" >&2; exit 2; }
 [ ${#ATT[@]} -eq 0 ] || [ -z "$ASKK" ] || att_refuse "--attach with --ask: an ask stays short; post the evidence as a record with --attach first, then the ask"
 AU=(); AB=(); AT=(); AE=(); : > "$STAGE/att.map"
@@ -96,7 +98,7 @@ MISS=$(perl -e '
     print $o join "", @s;
   }
   print "$_\n" for @miss;
-' "$STAGE/att.map" "$STAGE/body.md" < "$BODY") || { echo "post-comment.sh: could not read the body's attach: links; nothing written" >&2; exit 1; }
+' "$STAGE/att.map" "$STAGE/body.md" < "$IN") || { echo "post-comment.sh: could not read the body's attach: links; nothing written" >&2; exit 1; }
 [ -z "$MISS" ] || att_refuse "the body links attach:${MISS%%$'\n'*} but no --attach file is named that: add --attach <its path>, or fix the link"
 # card: the card folder, found by its index.md; exit 2 unless exactly one matches
 card() {
@@ -157,7 +159,7 @@ if [ -z "$ASKK" ] && [ -z "${LW_POST_ASK:-}" ]; then   # a record: warn only (po
     print "the first line runs $first words: it is the conclusion, one sentence\n" if defined $first && $first > $fw;
     print "$words words and nothing attached: attach bulky output with --attach, link what the thread already holds\n" if $words > $rw && !$att;
     print "line $ask asks a question: a record asks nothing, post it with post-ask.sh\n" if $ask;
-  ' "$FIRST_LINE_WORDS" "$RECORD_WORDS" "${#ATT[@]}" < "$BODY" | sed 's/^/post-comment.sh: warning: /' >&2 || true
+  ' "$FIRST_LINE_WORDS" "$RECORD_WORDS" "${#ATT[@]}" < "$IN" | sed 's/^/post-comment.sh: warning: /' >&2 || true
 fi
 C=$(card)
 [ -d "$C/comments" ] || mkdir "$C/comments"; mv "$STAGE/$COID" "$C/comments/$COID"

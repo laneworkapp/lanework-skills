@@ -25,7 +25,7 @@ file-question.sh <board> "<title>" \
 | `<board>` | Yes | | Path to the `.lanework` board folder. |
 | `<title>` | Yes | | Card title, without a Q number. |
 | `--round N` | Yes | | Round number, shown as a `Round N` label on the card. |
-| `--body F` | Yes | | Path to a readable file holding the card body. The bullets of its `## Options` section (`- Label: text`) become the ask's options. |
+| `--body F` | Yes | | Path to a readable file holding the card body. The bullets of its `## Options` section (`- Label: text`) become the ask's options. A pipe or `/dev/stdin` works: it is read once and whole. |
 | `--model m` | Yes | `CLAUDE_MODEL` | Model name for the stamps. |
 | `--ask F` | No | Built from the body: its first paragraph (everything above the first `##`), the first sentence of Recommended, an "If no answer" line, and a `Context: body.` line. | Path to a file holding the text of the ask comment, written as given. On a board that uses the `ask` key it must be plain prose, with no leading `@handle` and no options list, because the options always come from the body. |
 | `--depends <link>` | No | | A link added to a `## Depends on` list at the end of the body. It is written as given and not checked. Repeatable. |
@@ -75,7 +75,7 @@ file-record.sh <board> <question-card-uuid> \
 | `<question-card-uuid>` | Yes | | Full lowercase uuid of the question card. |
 | `--record ADR\|PDR` | Yes | | Which kind of record to file. |
 | `--title t` | Yes | | Record title, without the kind prefix. |
-| `--body F` | Yes | | Path to a readable file holding the record text. |
+| `--body F` | Yes | | Path to a readable file holding the record text. A pipe or `/dev/stdin` works: it is read once and whole. |
 | `--model m` | Yes | `CLAUDE_MODEL` | Model name for the stamps. |
 | `--from <lane title>` | No | `Asked` | Lane the question card must currently be in. A plan board would use `Working`. |
 | `--supersedes <record-uuid>` | No | | Full uuid of an existing Decisions card this record replaces. Repeatable. |

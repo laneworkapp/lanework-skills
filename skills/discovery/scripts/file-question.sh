@@ -4,7 +4,7 @@
 #          --model m [--ask F] [--depends <link>]... [--why T] [--name n] [--session s]
 # On a board whose app draws `cite-as` (lib.sh `cite_enabled`) mints `cite-as: Q<n>` (lanework/references/writes.md) and files a bare title, printing `cite Q<n>`;
 # on any other board the title is `Q<n>: <title>` from the highest across all lanes, as before. Card frontmatter from templates/question-card.md,
-# body from --body, `## Depends on` appended from --depends; Asked's card-defaults labels are unioned in. Two comments, 1s apart: founding
+# body from --body (read once, into the stage, so a pipe or /dev/stdin lands whole; a directory is unreadable), `## Depends on` appended from --depends; Asked's card-defaults labels are unioned in. Two comments, 1s apart: founding
 # record (--why, no handle), then the ask (`waiting.comment` points at it), for the board's ask handle (lib.sh ask_handle; `human` when it
 # has none), its options the `## Options` bullets of --body (`- <Label>: <text>`) then the standing Recap.
 # At lib.sh ASK_KEY_ONLY_GUIDE or later: a question by its `ask` key (ask-key.py emit, which checks the options), the body prose: --ask F, else built from --body
@@ -44,6 +44,9 @@ stamp_args_ok "$NAME" "$MODEL" "$SESSION"
 [ -n "$ROUND" ] || { echo "file-question.sh: --round is required" >&2; exit 2; }
 [ -n "$BODY_FILE" ] && [ -r "$BODY_FILE" ] || { echo "file-question.sh: --body must name a readable file" >&2; exit 2; }
 [ -z "$ASK_FILE" ] || [ -r "$ASK_FILE" ] || { echo "file-question.sh: --ask must name a readable file" >&2; exit 2; }
+STAGE=$(mktemp -d "${TMPDIR:-/tmp}/discovery-ask.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
+IN="$STAGE/body.in"   # the one read of --body: a pipe is drained by it
+cat "$BODY_FILE" > "$IN" 2>/dev/null || { echo "file-question.sh: --body must name a readable file: $BODY_FILE" >&2; exit 2; }
 [ -f "$BOARD/index.md" ] || { echo "file-question.sh: not a board: $BOARD" >&2; exit 1; }
 
 ASKED=$(lane_by_title "$BOARD" Asked) || { echo "file-question.sh: no Asked lane on $BOARD" >&2; exit 1; }
@@ -66,15 +69,15 @@ joined() { awk 'NF' | tr '\n' ' ' | sed -E 's/[[:space:]]+/ /g; s/^ +//; s/ +$//
 
 build_ask() {
   local para rec def opts
-  para=$(awk '/^## / { exit } 1' "$BODY_FILE" | joined)
-  rec=$(section_of "$BODY_FILE" Recommended | joined)
+  para=$(awk '/^## / { exit } 1' "$IN" | joined)
+  rec=$(section_of "$IN" Recommended | joined)
   [[ "$rec" == *.* ]] && rec="${rec%%.*}."
   if [[ "$rec" =~ ^([A-Z])[.,] ]]; then def="${BASH_REMATCH[1]} stands when the round closes."
   else def="the recommendation stands when the round closes."; fi
   if [ -n "$KEYF" ]; then printf '%s\n\n' "$para"
   else   # below the gate: the old form, the handle leading line 1 and the options as lines
     printf '@%s %s\n\n' "$HANDLE" "$para"
-    opts=$(section_of "$BODY_FILE" Options | grep -E '^-[[:space:]]' || true)
+    opts=$(section_of "$IN" Options | grep -E '^-[[:space:]]' || true)
     [ -z "$opts" ] || printf 'Options:\n%s\n- Recap: Explain this in plain terms first\n\n' "$opts"
   fi
   printf 'Recommended: %s\nIf no answer: %s\nContext: body.\n' "$rec" "$def"
@@ -84,13 +87,12 @@ ASK_BLOCK=""
 if key_only_asks "$BOARD"; then   # the key is written only at the gate; below it the old form, linted as v0.12.0 linted it (warnings only)
   [ -f "$ASK_KEY" ] || { echo "file-question.sh: no work/scripts/ask-key.py beside discovery; nothing written" >&2; exit 1; }
   KA=(--for "$HANDLE")
-  while IFS= read -r o; do [ -z "$o" ] || KA+=(--option "$(printf '%s' "$o" | sed -E 's/^-[[:space:]]+//')"); done < <(section_of "$BODY_FILE" Options | tr -d '\r' | grep -E '^-[[:space:]]' || true)
+  while IFS= read -r o; do [ -z "$o" ] || KA+=(--option "$(printf '%s' "$o" | sed -E 's/^-[[:space:]]+//')"); done < <(section_of "$IN" Options | tr -d '\r' | grep -E '^-[[:space:]]' || true)
   ASK_BLOCK=$(python3 -I -B "$ASK_KEY" emit "${KA[@]}" --recap) || { printf '%s\n' "$ASK_BLOCK"; echo "file-question.sh: the --body Options make a malformed ask key (reason codes above); nothing written" >&2; exit 1; }
 fi
 
 NOW=$(now_utc); BY=$(by_of "$NAME" "$MODEL" "$SESSION")
 CARD_ID=$(uuid); FOUND_ID=$(uuid); ASK_ID=$(uuid)
-STAGE=$(mktemp -d "${TMPDIR:-/tmp}/discovery-ask.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
 C="$STAGE/$CARD_ID"; mkdir -p "$C/comments/$FOUND_ID" "$C/comments/$ASK_ID"
 
 if cite_enabled "$BOARD"; then   # the citation is scanned later (stamp_cite), just before the card is written
@@ -121,7 +123,7 @@ compact_fm "$STAGE/fm.out"
 if cite_enabled "$BOARD"; then CITE=$(stamp_cite "$STAGE/fm.out" "$BOARD" Q); fi   # scanned here: nothing slow sits between it and the mv
 {
   cat "$STAGE/fm.out"
-  cat "$BODY_FILE"
+  cat "$IN"
   if [ "${#DEPENDS[@]}" -gt 0 ]; then
     printf '\n## Depends on\n\n'; printf -- '- %s\n' "${DEPENDS[@]}"
   fi

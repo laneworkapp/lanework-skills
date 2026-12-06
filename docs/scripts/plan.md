@@ -101,7 +101,7 @@ file-ticket.sh <board> "<title>" \
 | `<board>` | Yes | | Path to the board folder. |
 | `<title>` | Yes | | Ticket title, without a T number. |
 | `--type` | Yes | | One of `grilling`, `research`, `prototype`, `task`; sets the Ticket label. |
-| `--body F` | Yes | | Path to a readable file holding the card body. It is used as written. |
+| `--body F` | Yes | | Path to a readable file holding the card body. It is used as written. A pipe or `/dev/stdin` works: it is read once and whole. |
 | `--model m` | Yes | `CLAUDE_MODEL` | Model name for the stamps. |
 | `--depends <link>` | No | | A `lanework://<this board's id>/<card-uuid>` link, with the full lowercase uuid, to a card already on the board. Each link becomes a `depends-on` relation on the new ticket. Repeatable. |
 | `--why T` | No | `**Charted.**` | Text of the founding comment. |

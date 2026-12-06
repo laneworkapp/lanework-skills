@@ -1,7 +1,7 @@
 #!/bin/bash
 # file-card.sh: file one new card at the bottom of a lane.
 # usage: file-card.sh <board> <lane-title> <title> --body F --model m [--name n] [--session s] [--label Text[:kind]]...
-# F = a bare body, no frontmatter. Writes `kind: card`, the quoted title, `order` from next_order
+# F = a bare body, no frontmatter; read once, into the stage, so a pipe or /dev/stdin lands whole (a directory is unreadable). Writes `kind: card`, the quoted title, `order` from next_order
 # (1024 in an empty lane: no glob over the lane's cards), `created` and `modified` from the clock
 # with the caller's `by`, each --label (union_labels --strict: `Text` is a free label, `Text:kind` is stamped
 # from the board's config.labels), then the lane's card-defaults labels (union_lane_defaults), in the compact
@@ -35,11 +35,13 @@ stamp_args_ok "$NAME" "$MODEL" "$SESSION"
 [ -n "$TITLE" ] || { echo "file-card.sh: empty title" >&2; echo "usage: $USAGE" >&2; exit 2; }
 [ -f "$BOARD/index.md" ] || { echo "file-card.sh: not a board: $BOARD" >&2; exit 1; }
 [ -r "$BODY" ] || { echo "file-card.sh: cannot read --body $BODY" >&2; exit 2; }
-[ "$(head -1 "$BODY")" != "---" ] || { echo "file-card.sh: --body is a bare body: no frontmatter" >&2; exit 1; }
+STAGE=$(mktemp -d "${TMPDIR:-/tmp}/work-card.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
+IN="$STAGE/body.in"   # the one read of --body: a pipe is drained by it
+cat "$BODY" > "$IN" 2>/dev/null || { echo "file-card.sh: cannot read --body $BODY" >&2; exit 2; }
+[ "$(head -1 "$IN")" != "---" ] || { echo "file-card.sh: --body is a bare body: no frontmatter" >&2; exit 1; }
 LANE=$(lane_by_title "$BOARD" "$LANE_TITLE") || { echo "file-card.sh: no lane \"$LANE_TITLE\" on $BOARD" >&2; exit 1; }
 
 NOW=$(now_utc); BY=$(by_of "$NAME" "$MODEL" "$SESSION"); CARD_ID=$(uuid)
-STAGE=$(mktemp -d "${TMPDIR:-/tmp}/work-card.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
 C="$STAGE/$CARD_ID"; mkdir -p "$C"
 printf -- '---\nschema: 1\nkind: card\ntitle: "%s"\norder: %s\ncreated:  {at: %s, by: %s}\nmodified: {at: %s, by: %s}\n---\n' \
   "$(title_str "$TITLE")" "$(next_order "$LANE")" "$NOW" "$BY" "$NOW" "$BY" > "$STAGE/fm.out"
@@ -47,7 +49,7 @@ printf -- '---\nschema: 1\nkind: card\ntitle: "%s"\norder: %s\ncreated:  {at: %s
 union_lane_defaults "$LANE" "$BOARD" "$STAGE/fm.out"
 stamp_lines_ok "$STAGE/fm.out" created modified || { echo "file-card.sh: a brace in the stamp (--model, --name or --session); nothing written" >&2; exit 1; }
 compact_fm "$STAGE/fm.out"
-{ cat "$STAGE/fm.out"; cat "$BODY"; } > "$C/index.md"
+{ cat "$STAGE/fm.out"; cat "$IN"; } > "$C/index.md"
 
 LANE=$(lane_by_title "$BOARD" "$LANE_TITLE") || { echo "file-card.sh: lane \"$LANE_TITLE\" went away; nothing written" >&2; exit 1; }
 mv "$C" "$LANE/$CARD_ID"

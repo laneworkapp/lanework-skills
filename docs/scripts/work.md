@@ -114,7 +114,7 @@ file-card.sh <board> <lane-title> <title> \
 | `<board>` | Yes | | Path to the `.lanework` folder. |
 | `<lane-title>` | Yes | | Title of the lane to file into. It must match exactly. |
 | `<title>` | Yes | | The card's title. It must be non-empty. |
-| `--body F` | Yes | | File holding the card body, with no frontmatter. |
+| `--body F` | Yes | | File holding the card body, with no frontmatter. A pipe or `/dev/stdin` works: it is read once and whole. |
 | `--model m` | Yes | `CLAUDE_MODEL` | The model name stamped as the author. |
 | `--name n` | No | `claude` | Author name in the stamp. |
 | `--session s` | No | | Session id added to the stamp. |
@@ -395,7 +395,7 @@ post-ask.sh <board> <card-uuid> \
 |---|---|---|---|
 | `<board>` | Yes | | The `.lanework` folder. |
 | `<card-uuid>` | Yes | | Full lowercase card UUID. |
-| `--body F` | Yes | | File holding the question as plain prose, with no frontmatter, no handle and no option lines. It must pass `lint-ask.sh --writing`. |
+| `--body F` | Yes | | File holding the question as plain prose, with no frontmatter, no handle and no option lines. It must pass `lint-ask.sh --writing`. A pipe or `/dev/stdin` works: it is read once and whole. |
 | `--model m` | Yes | `CLAUDE_MODEL` | Model name for the stamp. |
 | `--for <handle\|anyone>` | Yes | | Who is asked: one handle without `@`, made of letters, digits, `_` and `-`, or `anyone`. Repeat it to ask several people. `anyone` must be given alone. A handle given twice (any case) counts once. |
 | `--option "<Label>: <text>"` | No | | One option, in order, split at the first colon. Give two or more, or none. The standing last option, `Recap: Explain this in plain terms first`, is added for you unless the last option you give is already it. The rules for labels and text are those of `ask-key.py`. |
@@ -444,7 +444,7 @@ post-comment.sh <board> <card-uuid> \
 |---|---|---|---|
 | `<board>` | Yes | | The `.lanework` folder. |
 | `<card-uuid>` | Yes | | Full lowercase card UUID. |
-| `--body F` | Yes | | File holding the comment text, with no frontmatter. |
+| `--body F` | Yes | | File holding the comment text, with no frontmatter. A pipe or `/dev/stdin` works: it is read once and whole. |
 | `--model m` | Yes | `CLAUDE_MODEL` | Model name for the stamp. |
 | `--name n` | No | `claude` | Author name for the stamp. |
 | `--session s` | No | | Session id added to the stamp. |
