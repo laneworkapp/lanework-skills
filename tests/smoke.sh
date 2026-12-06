@@ -4869,9 +4869,12 @@ check("a bare dash at its key's indent under config", lambda: read("config:\n  l
       {"labels": [None, {"type": "a"}], "other": 1})
 
 # a merge never writes an empty item
-old = "labels:\n  - # {text: old}\n  - {text: a}"
-got = merged("card", old, old + "\n  - {text: b}", old + "\n  - {text: c}")
-check("- # {text: old}, both sides add: real entries only", lambda: value(got, "labels"), [{"text": "a"}, B, C])
+def k(t):   # a kinded entry: the validator names a kindless one as retired
+    return "{text: %s, kind: {type: text}}" % t
+old = "labels:\n  - # {text: old}\n  - " + k("a")
+got = merged("card", old, old + "\n  - " + k("b"), old + "\n  - " + k("c"))
+check("- # {text: old}, both sides add: real entries only", lambda: value(got, "labels"),
+      [{"text": t, "kind": {"type": "text"}} for t in "abc"])
 open(OUT + "/card.md", "w").write(got.replace("kind: card\n",
     'kind: card\ntitle: "X"\norder: 1024\ncreated:  {at: 2026-01-01T00:00:00Z, by: {name: o, kind: human}}\n'))
 rold = "reactions:\n  - # {emoji: w}\n  - {emoji: x}"
