@@ -2019,8 +2019,8 @@ validate "$BQ" >/dev/null
 bsave() { cp "$(bcard "$1")" "$T/brace.before"; }
 bsave "$BQM"; "$SK/work/scripts/move-card.sh" "$BQ" "$BQM" Parked --model smoke >/dev/null; bholds "$T/brace.before" "$(bcard "$BQM")" && validate "$BQ" >/dev/null || { echo "move-card.sh refused or changed a card with }}} outside its stamps"; exit 1; }
 ok "move-card.sh moves a card whose labels line and body hold a triple brace: labels and body byte for byte, board validates"
-printf '@anyone Ship the brace today?\n\nOptions:\n- A: Ship it.\n- B: Hold it.\n- Recap: Explain this in plain terms first\n\nWhy now: it is ready.\nIf no answer: blocked.\nContext: the comment above.\n' > "$T/bask.md"
-bsave "$BQA"; "$SK/work/scripts/post-ask.sh" "$BQ" "$BQA" --body "$T/bask.md" --for anyone --model smoke >/dev/null; bholds "$T/brace.before" "$(bcard "$BQA")" && grep -q '^waiting:' "$(bcard "$BQA")" && validate "$BQ" >/dev/null || { echo "post-ask.sh refused or changed a card with }}} outside its stamps"; exit 1; }
+printf 'Ship the brace today?\n\nWhy now: it is ready.\nIf no answer: blocked.\nContext: the comment above.\n' > "$T/bask.md"
+bsave "$BQA"; "$SK/work/scripts/post-ask.sh" "$BQ" "$BQA" --body "$T/bask.md" --for anyone --option "A: Ship it." --option "B: Hold it." --model smoke >/dev/null; bholds "$T/brace.before" "$(bcard "$BQA")" && grep -q '^waiting:' "$(bcard "$BQA")" && validate "$BQ" >/dev/null || { echo "post-ask.sh refused or changed a card with }}} outside its stamps"; exit 1; }
 ok "post-ask.sh sets waiting on a card whose labels line and body hold a triple brace: labels and body byte for byte, board validates"
 printf '**2026-11-20**: A. `{"a": {"b": {"c": 1}}}`\n' > "$T/bruling.md"
 owner_comment "$(dirname "$(bcard "$BQS")")" 'A.'; bsave "$BQS"; "$SK/discovery/scripts/settle-question.sh" "$BQ" "$BQS" --ruling "$T/bruling.md" --model smoke >/dev/null; bholds "$T/brace.before" "$(bcard "$BQS")" && validate "$BQ" >/dev/null || { echo "settle-question.sh refused or changed a card with }}} outside its stamps"; exit 1; }
@@ -2069,7 +2069,7 @@ SBQ="$BQ"; BQ="$T/sv-bq.lanework"; cp -R "$SBQ" "$BQ"   # the boards under test 
 SBPL="$BPL"; BPL="$T/sv-bpl.lanework"; cp -R "$SBPL" "$BPL"
 SVBODY="$T/bask.md"
 # start-card.sh stakes through lease.sh (PE) and moves into Active: a pipeline board of its own
-BSP="$T/sv-bsp.lanework"; "$FB" "$BSP" "${FA[@]}" --model smoke >/dev/null; cp -R "$VAL" "$BSP/.schema"; printf '**START: sv.**\n' > "$T/bstart.md"; SCS="$SK/work/scripts/start-card.sh"
+BSP="$T/sv-bsp.lanework"; "$FB" "$BSP" "${FA[@]}" --model smoke >/dev/null; mkguide "$BSP" 130; cp -R "$VAL" "$BSP/.schema"; printf '**START: sv.**\n' > "$T/bstart.md"; SCS="$SK/work/scripts/start-card.sh"
 SVSC=$(bfirst "$SK/work/scripts/file-card.sh" "$BSP" Approved "SV start refuse" --body "$T/bt.md" --model smoke)
 for sv in "${SV[@]}"; do for k in name model session; do
   F=(--model smoke); case $k in model) F=(--model "$sv") ;; name) F+=(--name "$sv") ;; session) F+=(--session "$sv") ;; esac
