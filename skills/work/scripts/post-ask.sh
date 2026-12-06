@@ -22,12 +22,12 @@
 # Exit 2, nothing written: no model (--model, else CLAUDE_MODEL), no --body, no --for, a bad flag or handle, `anyone` beside a handle, no card or several.
 # Exit 1, nothing written: two or more --for on a board whose guide line is below lib.sh WAITING_LIST_GUIDE or has no readable number (older builds
 # read a list as no one and never clear it: ask one handle, or anyone; lib.sh guide_gate), not a board, not a lowercase uuid, a card that starts with a UTF-8 byte-order mark (lib.sh bom_free; a marked comment is read through), a card with a carriage return anywhere,
-# body included (lib.sh cr_free), a card whose first line is not exactly `---` (no frontmatter), a card whose closing fence (the first later
+# body included (lib.sh cr_free), a card that is not valid UTF-8 anywhere, body included (lib.sh utf8_free), a card whose first line is not exactly `---` (no frontmatter), a card whose closing fence (the first later
 # line that starts with `---`) is missing or not exactly `---`, the key refused (reason codes on stdout) or the comment failing lint-ask.sh,
 # the newest comment over 30 s ahead of the clock, post-comment.sh refused. Exit 3, nothing
 # written but the Lease lost record: post-comment.sh found this session's lease on the card lost
 # (lanework/references/writes.md § Lease); `waiting` untouched. Exit 1 after the ask landed: the card
-# could not be restamped (set `waiting` by hand).
+# could not be restamped, the restamp program included failing (set `waiting` by hand).
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lib.sh"
 HERE="$(dirname "${BASH_SOURCE[0]}")"
@@ -73,6 +73,7 @@ bom_free "$CARD/index.md" || exit 1   # `waiting` is written to the card: a mark
 # nor may a card the restamp cannot rewrite get an ask: a CR anywhere (lib.sh cr_free), line 1 not `---`, then the closing fence, which is
 # the first later line that starts with `---`, whatever follows, and must be exactly `---`: the restamp ends the frontmatter at no other
 cr_free "$CARD/index.md" || exit 1
+utf8_free "$CARD/index.md" || exit 1   # a card that is not UTF-8: refused whole, before the key, the lint, the clock wait and the post (lib.sh utf8_free)
 [ "$(head -1 "$CARD/index.md")" = "---" ] || { echo "post-ask.sh: $CARD/index.md has no frontmatter; nothing written" >&2; exit 1; }
 LC_ALL=C awk 'NR > 1 && /^---/ { ok = ($0 == "---"); exit } END { exit !ok }' "$CARD/index.md" || { echo "post-ask.sh: $CARD/index.md: the closing frontmatter fence is missing or not exactly ---; nothing written" >&2; exit 1; }
 
@@ -144,7 +145,7 @@ COID=$(LW_POST_ASK=1 "$HERE/post-comment.sh" "$BOARD" "$CID" --body "$STAGE/body
   || { rc=$?; if [ "$rc" -eq 3 ]; then echo "post-ask.sh: the lease on ${CID:0:8} is lost; nothing written, waiting untouched" >&2; exit 3; fi
        echo "post-ask.sh: post-comment.sh refused the ask; nothing written" >&2; exit 1; }
 
-CARD=$(card)
+CARD=$(card); RESTAMP_FAILED=
 SINCE=$(sed -n 's/^created: *{at: \([^,}]*\).*/\1/p' "$CARD/comments/$COID/index.md" | head -1)
 BY=$(by_of "$NAME" "$MODEL" "$SESSION"); NOW=$(now_utc)
 if [ "${#FORS[@]}" -eq 1 ]; then WFOR=$(yaml_scalar "${FORS[0]}"); else WFOR="["; for h in "${FORS[@]}"; do WFOR="$WFOR$(yaml_scalar "$h"), "; done; WFOR="${WFOR%, }]"; fi
@@ -157,8 +158,8 @@ LW_W="waiting: {for: $WFOR, since: $SINCE, comment: $COID}" LW_M="modified: {at:
   fm && $0 == "---" { if (!sm) { print w; print m }; fm = 0; print; next }
   fm && /^waiting:/ { drop = 1; next }
   fm && /^modified:/ { print w; print m; sm = 1; drop = 1; next }
-  { print }' "$CARD/index.md" > "$STAGE/index.md"
-if [ -z "$SINCE" ] || ! stamp_lines_ok "$STAGE/index.md" waiting modified || [ "$(head -1 "$STAGE/index.md")" != "---" ]; then
+  { print }' "$CARD/index.md" > "$STAGE/index.md" || RESTAMP_FAILED=1
+if [ -n "$RESTAMP_FAILED" ] || [ -z "$SINCE" ] || ! stamp_lines_ok "$STAGE/index.md" waiting modified || [ "$(head -1 "$STAGE/index.md")" != "---" ]; then
   echo "post-ask.sh: ask $COID landed, but the card could not be restamped; set waiting by hand" >&2; exit 1
 fi
 mv "$STAGE/index.md" "$(card)/index.md"

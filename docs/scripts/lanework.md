@@ -203,6 +203,9 @@ A library of shell helpers that the other scripts load with `. lib.sh`. It is so
 | `has_cr` | `<file>` | Succeeds when the file holds a carriage return. |
 | `cr_note` | `<file>` | Prints the one refusal message about a carriage return on standard error. |
 | `cr_free` | `<file>...` | The same guard for a carriage return, used by `resolve-ticket.sh` and `settle-question.sh`, which would otherwise mix line ends, and by `post-ask.sh`, which could not restamp the card after posting. |
+| `has_non_utf8` | `<file>` | Succeeds only when the file can be read and is not valid UTF-8, by the strict decode the validator makes (a Latin-1 byte, a cut-off sequence, an encoded surrogate, an overlong form or a code point above U+10FFFF all count). |
+| `utf8_note` | `<file>` | Prints the one refusal message about a byte that is not UTF-8 on standard error. |
+| `utf8_free` | `<file>...` | The same guard for a file that is not valid UTF-8, the body included, used by `post-ask.sh`: prints the refusal and returns 1 for the first such file, else returns 0. |
 | `uuid` | none | A new lowercase UUID. |
 | `now_utc` | `[seconds-ahead]` | The current UTC time as `YYYY-MM-DDTHH:MM:SSZ`, optionally shifted forward. |
 | `yaml_quote` | `<v>` | The value in double quotes, with backslashes and double quotes escaped. |

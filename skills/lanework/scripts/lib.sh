@@ -55,6 +55,19 @@ has_cr() { LC_ALL=C grep -q $'\r' "$1" 2>/dev/null; }
 cr_note() { printf '%s: %s holds a carriage return (CRLF line endings), which this script does not rewrite: save it with LF line ends, then run again; nothing written\n' "$(basename "$0")" "$1" >&2; }
 cr_free() { local f; for f in "$@"; do if has_cr "$f"; then cr_note "$f"; return 1; fi; done; }
 
+# A card holding a byte that is not UTF-8 (anywhere, the body included) is a file the app and the validator (`not-utf8`) refuse, and an awk
+# under a UTF-8 locale dies on it. post-ask.sh refuses it before it writes. has_non_utf8, utf8_note, utf8_free: has_bom, bom_note, bom_free's
+# shapes. The test is Python's strict decode, the validator's own call: iconv passes a code point above U+10FFFF, Perl's utf8::decode a surrogate.
+# has_non_utf8 <file>: 0 only when the file reads and does not decode.
+has_non_utf8() { python3 -I -B -c 'import sys
+try: data = open(sys.argv[1], "rb").read()
+except OSError: sys.exit(1)
+try: data.decode("utf-8")
+except UnicodeDecodeError: sys.exit(0)
+sys.exit(1)' "$1"; }
+utf8_note() { printf '%s: %s is not valid UTF-8, which the app and the validator refuse: save it as UTF-8, then run again; nothing written\n' "$(basename "$0")" "$1" >&2; }
+utf8_free() { local f; for f in "$@"; do if has_non_utf8 "$f"; then utf8_note "$f"; return 1; fi; done; }
+
 # FM_KEY_AWK: the one line and key rule of fm_value, fm_last and fm_title, spliced after BOM_AWK (read-board.sh's Python fm_value mirrors
 # it). The CR before each LF is dropped, the `---` fences included (a CR elsewhere stays: the validator fails such a file). fm_key(line):
 # the text before the first colon, blanks before the colon and one pair of quotes round it dropped, so `title : x` and `"title": x` are
