@@ -11,7 +11,7 @@
 # warnings are printed and post anyway), the clock waits until it is at least one second past the card's newest comment (a record
 # posted just before), the comment is posted through post-comment.sh --ask (clock stamp, same-second refusal), and the card's
 # frontmatter is rewritten: `waiting: {for: <handle or [list]>, since: <the ask's created.at>, comment: <the ask's uuid>}` (replacing
-# any earlier `waiting`) and `modified` whole with the caller's `by`. Staged outside the board, then `mv`. Prints the ask's uuid.
+# any earlier `waiting`, in any spelling the validator passes: `waiting :`, `"waiting":`) and `modified` whole with the caller's `by`. Staged outside the board, then `mv`. Prints the ask's uuid.
 # A repeated --for handle counts once (case ignored, the first spelling kept): `--for kim --for Kim` is one handle for the `anyone` rule and the written list.
 # Exit 2, nothing written: no model (--model, else CLAUDE_MODEL), no --body, no --for, a bad flag or handle, `anyone` beside a handle, no card or several.
 # Exit 1, nothing written: not a board, a guide below the floor (lib.sh guide_floor), not a lowercase uuid, a card that starts with a UTF-8 byte-order mark (lib.sh bom_free; a marked comment is read through), a card with a carriage return anywhere,
@@ -112,7 +112,7 @@ LW_W="waiting: {for: $WFOR, since: $SINCE, comment: $COID}" LW_M="modified: {at:
   fm && drop && /^[ \t]/ { next }
   fm { drop = 0 }
   fm && $0 == "---" { if (!sm) { print w; print m }; fm = 0; print; next }
-  fm && /^waiting:/ { drop = 1; next }
+  fm && fm_key($0) == "waiting" { drop = 1; next }
   fm && fm_key($0) == "modified" { if (!sm) print w; print m; sm = 1; drop = 1; next }   # waiting once, however many modified lines
   { print }' "$CARD/index.md" > "$STAGE/index.md" || RESTAMP_FAILED=1
 if [ -n "$RESTAMP_FAILED" ] || [ -z "$SINCE" ] || ! stamp_lines_ok "$STAGE/index.md" waiting modified || [ "$(head -1 "$STAGE/index.md")" != "---" ]; then

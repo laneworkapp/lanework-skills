@@ -1,6 +1,7 @@
 #!/bin/bash
 # lease.sh: the card lease. Stake, renew, check and release a card's `claimed`, list the leases on a board, and the
 # background timer that renews them. The rules, the exit codes and the record wordings: references/lease.md.
+# A `claimed` key spelled `claimed :` or `"claimed":` is read as `claimed`; a write replaces it with the canonical key.
 # usage: lease.sh stake   <board> <card-uuid> --model m [--name n]
 #        lease.sh renew   <board> <card-uuid> --model m [--name n]
 #        lease.sh check   <board> <card-uuid> --model m [--name n]     prints held | lost | never-held
@@ -56,10 +57,10 @@ find_card() {
 }
 card_file() { local f; if f=$(find_card); then printf '%s' "$f"; else echo "lease.sh: not exactly one card $CID on $BOARD" >&2; exit 2; fi; }
 
-# read_claim <index.md>: CL_TEXT (the claimed lines, block or flow), CL_SESS, CL_NAME, CL_UNTIL
+# read_claim <index.md>: CL_TEXT (the claimed lines, block or flow; the key in any spelling the validator passes, lib.sh FM_KEY_FN), CL_SESS, CL_NAME, CL_UNTIL
 read_claim() {
-  CL_TEXT=$(awk "$BOM_AWK"'NR==1 && $0=="---" {fm=1; next} fm && $0=="---" {exit}
-    fm && c && /^[ \t]/ {print; next} fm {c=0} fm && /^claimed:/ {c=1; print}' "$1")
+  CL_TEXT=$(awk "$BOM_AWK$FM_KEY_FN"'NR==1 && $0=="---" {fm=1; next} fm && $0=="---" {exit}
+    fm && c && /^[ \t]/ {print; next} fm {c=0} fm && fm_key($0) == "claimed" {c=1; print}' "$1")
   CL_SESS=""; CL_NAME=""; CL_UNTIL=""
   local rs='session:[[:space:]]*"?([^",}[:space:]]*)' rn='name:[[:space:]]*("(([^"\\]|\\.)*)"|([^",}]*)|("[^",}]*))' ru='until:[[:space:]]*"?([^",}[:space:]]*)'
   if [[ $CL_TEXT =~ $rs ]]; then CL_SESS="${BASH_REMATCH[1]}"; fi
@@ -111,7 +112,7 @@ write_card() {
       fm { drop = 0 }
       fm && $0 == "---" { if (!sm) print m; if (set != "clear") { print "claimed:"; print b; print u }; fm = 0; print; next }
       fm && fm_key($0) == "modified" { print m; sm = 1; drop = 1; next }
-      fm && /^claimed:/ { drop = 1; next }
+      fm && fm_key($0) == "claimed" { drop = 1; next }
       { print }' "$stage/read" > "$stage/index.md" || { rm -rf "$stage"; return 1; }
     # the triple-brace guard reads only the lines written here (modified, the claimed block): every other line is copied as read,
     # and valid ones end in `}}}` (a label whose kind carries an icon), as may the body (a JSON example)

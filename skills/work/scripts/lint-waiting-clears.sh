@@ -3,7 +3,7 @@
 # Usage: lint-waiting-clears.sh <board dir> [--since <ts>]
 # Read-only. For each card: its newest ask is the newest comment by an agent that is a question: its frontmatter carries `ask`
 # (malformed or not). The card is listed when that ask has no later human comment, no human comment
-# `in-reply-to` it, and the card has no `waiting` (flow or block form). One line per card on stdout:
+# `in-reply-to` it, and the card has no `waiting` (flow or block form, any spelling the validator passes: `waiting :`, `"waiting":`). One line per card on stdout:
 #   QUOTED <card> <ask uuid>      an agent comment `in-reply-to` the ask has a `>` line and a `**Given**` line
 #   NO-QUOTE <card> <ask uuid>    none does (also an ask that never got a mark: the two look alike; watch/scripts/arm-pass.sh
 #                                 prints these as `unmarked`, any lane but Done and the `none` lanes of board-kinds.md; not the QUOTED ones)
@@ -65,7 +65,7 @@ comment_row() {
 }
 # has_waiting <card index.md>: a top-level `waiting:` key in the frontmatter, flow or block
 dp() { case "$1" in -*) printf './%s' "$1" ;; *) printf '%s' "$1" ;; esac; }   # a path that starts with - is no awk option
-has_waiting() { awk "$BOM_AWK"'{ sub(/\r$/, "") } NR == 1 && $0 == "---" { fm = 1; next } fm && $0 == "---" { exit } fm && /^waiting:/ { f = 1 } END { exit !f }' "$(dp "$1")"; }
+has_waiting() { awk "$BOM_AWK$FM_KEY_FN"'{ sub(/\r$/, "") } NR == 1 && $0 == "---" { fm = 1; next } fm && $0 == "---" { exit } fm && fm_key($0) == "waiting" { f = 1 } END { exit !f }' "$(dp "$1")"; }
 quoted=0; noquote=0; unread=0
 LIST=$(mktemp "${TMPDIR:-/tmp}/lw-wc.XXXXXX") || exit 2; trap 'rm -f "$LIST"' EXIT
 board_index_files "$board" "$LIST" || unread=1

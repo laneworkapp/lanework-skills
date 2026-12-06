@@ -3,7 +3,7 @@
 # usage: frontier.sh <board>
 # A ticket with a `cite-as` prints as `<citation>: <title>`, and messages name the citation; one without prints and is named by its title.
 # Prints Frontier tickets in order (the top is next), then Blocked tickets each with the
-# dependencies not yet Resolved, then Working tickets (`waiting` marked). A dependency = a `depends-on` relation (deps.sh). Warns on stderr when
+# dependencies not yet Resolved, then Working tickets (`waiting` marked, in any spelling the validator passes: `waiting :`, `"waiting":`). A dependency = a `depends-on` relation (deps.sh). Warns on stderr when
 # a lane disagrees with its tickets' dependencies: a Blocked ticket with every dependency Resolved or none (with a hint when its body still
 # carries an old dependency list, which is not read), a Frontier ticket with one open, a dependency pointing at a missing card, another board's
 # card, a short link matching several cards, or an Out of scope card. Exit 0 on a board, warnings or not. Exit 2: no argument or an unknown argument (a first argument starting with `-` is one). Exit 1: not a board, or a guide below the floor (lib.sh guide_floor).
@@ -20,10 +20,10 @@ BOARD_ID=$(fm_value "$BOARD/index.md" id)
 
 # waiting_set <index.md>: a `waiting` with a value, inline or opened out into block lines by the compact form
 waiting_set() {
-  awk "$BOM_AWK"'NR==1 && $0=="---" { fm=1; next } fm && $0=="---" { exit }
+  awk "$BOM_AWK$FM_KEY_FN"'NR==1 && $0=="---" { fm=1; next } fm && $0=="---" { exit }
     fm && w && /^[ \t]/ { f=1; exit }
     fm { w=0 }
-    fm && /^waiting:/ { v=$0; sub(/^waiting:[ \t]*/, "", v); if (v != "") { f=1; exit } w=1 }
+    fm && fm_key($0) == "waiting" { v = substr($0, index($0, ":") + 1); sub(/^[ \t]+/, "", v); if (v != "") { f=1; exit } w=1 }
     END { exit !f }' "$1"
 }
 title_of() { scalar_text "$(fm_value "$1/index.md" title)"; }

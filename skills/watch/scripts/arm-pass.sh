@@ -25,7 +25,7 @@
 #   unmarked a card in any lane but Done and the `none` lanes whose newest ask (a comment by an agent, `created.by.kind` agent, that is a question:
 #            its frontmatter carries `ask`, malformed or not; newest by `created.at`, then uuid) has no owner comment after it (later `created.at`) or `in-reply-to` it,
 #            no agent comment `in-reply-to` it that quotes (the trial's ruling record: a `>` line with text and a `**Given**:` line,
-#            outside a code fence), and whose front matter has no `waiting:` key: an ask posted without its mark. Author `-`, paths = the ask's path. Printed
+#            outside a code fence), and whose front matter has no `waiting` key (any spelling the validator passes: `waiting :`, `"waiting":`): an ask posted without its mark. Author `-`, paths = the ask's path. Printed
 #            after `comment`, before `held`/`stale`/`unstaked`, and in place of `arm`: the card waits on the owner, marked or not.
 #            An Add Context click (lib.sh is_context_click) is no owner comment here: it still prints `comment`, and covers no ask.
 #            Report-only. The lint's NO-QUOTE line only (not QUOTED), minus Done and the `none` lanes; a smoke case keeps them equal.
@@ -69,7 +69,7 @@ NONE_LANES=$'\n'
 KINDS="$(dirname "${BASH_SOURCE[0]}")/../../lanework/references/board-kinds.md"
 [ ! -f "$KINDS" ] || NONE_LANES+="$(awk -F'|' '$3 ~ /^ *none *$/ { t=$2; gsub(/^ +| +$/, "", t); print t }' "$KINDS")"$'\n'
 # has_waiting <index.md>: the front matter has a `waiting` key (flow or block, CRLF read)
-has_waiting() { awk '{ sub(/\r$/, "") } NR == 1 && $0 == "---" { fm = 1; next } fm && $0 == "---" { exit } fm && /^waiting:/ { f = 1; exit } END { exit !f }' < <(nobom "$1"); }
+has_waiting() { awk "$FM_KEY_FN"'{ sub(/\r$/, "") } NR == 1 && $0 == "---" { fm = 1; next } fm && $0 == "---" { exit } fm && fm_key($0) == "waiting" { f = 1; exit } END { exit !f }' < <(nobom "$1"); }
 title_of() { local t; t=$(fm_title "$1"); printf '%s' "${t:--}"; }
 
 # row <comment index.md>: "<at>|<at if a UTC stamp, else empty>|<author>|<in-reply-to>|<created.by.session of an agent other than the app, else empty>|<1 if created.by.kind is agent>|<1 if the body has a > quote and a **Given**: line outside a code fence>|<1 if it is a question: an `ask` key, or (below the gate) a first body line starting `@`>|<first body line>"

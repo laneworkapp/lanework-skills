@@ -12,7 +12,7 @@
 #       a START without a session is skipped, and so is one whose plan line begins `shaping` (`START: shaping`, bold or not, any case, or the older `START (shaping)`; a handoff to the lead, not a second builder); the tag = the earlier session posted any comment after the later START)
 #   <card>: claimed until <ts> is <n>s lapsed   (until more than --grace seconds past, default 900; the whole board
 #       counts, flow or block form. A voided claim (until unreadable or over 35 min ahead) is not lapsed: skipped)
-#   <card>: worked without a lease <comment id> <time>   (a card in a working lane, lib.sh WORKING_LANES (Active, Working), with no `claimed`
+#   <card>: worked without a lease <comment id> <time>   (a card in a working lane, lib.sh WORKING_LANES (Active, Working), with no `claimed` (any spelling the validator passes: `claimed :`, `"claimed":`)
 #       and no `waiting` (an ask out), and an agent comment carrying a session: `created.by.kind` agent, a non-empty `created.by.session`,
 #       a name other than the app's board, healer and shortcuts, and a session other than `merge` (the merge skill's comment). Its latest such comment is named, whatever its first line. A human's,
 #       a sessionless agent's and the app's comments count for nothing. The whole board counts, as for lapsed. Fix: work/scripts/start-card.sh)
@@ -94,19 +94,19 @@ function emit(   rel, n, p, card, t, s, a, u, k, wk) {
 BEGIN { board = ENVIRON["LL_BOARD"]; show = ENVIRON["LL_SHOW"]; lost = ENVIRON["LL_LOST"]; startre = ENVIRON["LL_START"]; shapere = ENVIRON["LL_SHAPE"]
   work = "\n" ENVIRON["LL_WORK"] "\n" }
 { sub(/\r$/, "") }
-FNR == 1 { if (cur != "") emit(); cur = FILENAME; st = ($0 == "---") ? 1 : 0; ctext = ""; ltext = ""; first = ""; kind = ""; key = ""; title = ""; wt = 0; next }
+FNR == 1 { if (cur != "") emit(); cur = FILENAME; st = ($0 == "---") ? 1 : 0; ctext = ""; ltext = ""; first = ""; kind = ""; key = ""; title = ""; wt = 0; wkey = ""; next }
 st == 1 {
   if ($0 == "---") { st = 2; next }
   if ($0 ~ /^[^ \t#]/) {
-    key = $0; sub(/:.*/, "", key)
+    key = $0; sub(/:.*/, "", key); wkey = fm_key($0)   # wkey: the shared key rule, for waiting and claimed only
     if (key == "created") ctext = ""   # a key written twice: the last, as the app reads it
     if (key == "kind") { kind = $0; sub(/^kind:[ \t]*/, "", kind); gsub(/["\x27 \t]/, "", kind) }
     if (key == "title") { title = $0; sub(/^title:[ \t]*/, "", title); sub(/[ \t]+$/, "", title)
       if (title ~ /^".*"$/ || title ~ /^\x27.*\x27$/) title = substr(title, 2, length(title) - 2) }
-    if (key == "waiting") wt = 1
+    if (wkey == "waiting") wt = 1
   }
   if (key == "created") ctext = ctext "\n" $0
-  else if (key == "claimed") ltext = ltext "\n" $0
+  else if (wkey == "claimed") ltext = ltext "\n" $0
   next
 }
 st == 2 && $0 ~ /[^ \t]/ { first = $0; st = 3 }
@@ -188,7 +188,7 @@ out=$(
   i=1
   while [ "$i" -le "$nb" ]; do
     eval "b=\$board_$i"
-    [ ! -s "$FD/$i" ] || LL_BOARD="$b" LL_SHOW="$b" LL_LOST="$LEASE_LOST_PREFIX" LL_START="$START_ERE" LL_SHAPE="$SHAPE_ERE" LL_WORK="$WORKING_LANES" LC_ALL=C xargs -0 awk "$SHOW_NAME_AWK$BOM_AWK$BY_KIND_AWK$BY_READ_AWK$S1" < "$FD/$i"
+    [ ! -s "$FD/$i" ] || LL_BOARD="$b" LL_SHOW="$b" LL_LOST="$LEASE_LOST_PREFIX" LL_START="$START_ERE" LL_SHAPE="$SHAPE_ERE" LL_WORK="$WORKING_LANES" LC_ALL=C xargs -0 awk "$SHOW_NAME_AWK$BOM_AWK$BY_KIND_AWK$BY_READ_AWK$FM_KEY_FN$S1" < "$FD/$i"
     i=$((i + 1))
   done | awk -v since="$since" -v first="$first" -v window="$window" -v grace="$grace" -v now="$nowe" "$S2" | sort
 )

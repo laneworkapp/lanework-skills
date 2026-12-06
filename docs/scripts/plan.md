@@ -176,7 +176,7 @@ frontier.sh <board>
 
 | Behavior | Detail |
 |---|---|
-| Reads | The board, its lanes, each ticket's order, `waiting` field, citation and title, and its `depends-on` relations (through `deps.sh`). A `## Depends on` list in a ticket body is not read. |
+| Reads | The board, its lanes, each ticket's order, `waiting` field (a key spelled `waiting :` or `"waiting":` counts, as the app reads it), citation and title, and its `depends-on` relations (through `deps.sh`). A `## Depends on` list in a ticket body is not read. |
 | Writes | Nothing. Read-only. |
 | Git | Not touched. |
 | Output | Three sections headed `== Frontier`, `== Blocked`, `== Working`. Each ticket is a line `<citation>: <title>  [short id](lanework://...)`, with `(waiting)` added when it is waiting on someone, in any of the three lanes. Under each Blocked ticket, a `waits on <ticket> (<lane>)` line per dependency that is not Resolved, or `waits on missing <link>`, `waits on elsewhere <link>` or `waits on ambiguous <link>` for a dependency that cannot be resolved. Warnings go to stderr, each starting `frontier.sh: drift:`: a Blocked ticket whose dependencies are all Resolved (or that has none), a Frontier ticket with an open dependency, and a dependency that is missing, on another board, a short link matching several cards, or Out of scope. |
@@ -218,7 +218,7 @@ resolve-ticket.sh <board> <card-uuid> \
 | Behavior | Detail |
 |---|---|
 | Reads | The resolution file, the card, the lanes, the lease state through `lease.sh`, and (for `resolved`) every Blocked ticket's `depends-on` relations. |
-| Writes | Rewrites the card (removes `claimed`, whether or not a lease was held, sets a new `order` and `modified`, appends the resolution; a `waiting` field is left alone) and moves it to the bottom of the destination lane. If this session held a lease on it, releases the lease afterwards. For `resolved`, each Blocked ticket whose dependencies are all Resolved is moved to the bottom of Frontier with a fresh order and `modified`; its `waiting` field is kept. |
+| Writes | Rewrites the card (removes `claimed`, in any spelling the validator passes such as `claimed :` or `"claimed":`, whether or not a lease was held, sets a new `order` and `modified`, appends the resolution; a `waiting` field is left alone) and moves it to the bottom of the destination lane. If this session held a lease on it, releases the lease afterwards. For `resolved`, each Blocked ticket whose dependencies are all Resolved is moved to the bottom of Frontier with a fresh order and `modified`; its `waiting` field is kept. |
 | Git | Not touched. |
 | Output | `resolved <short id> -> <Lane> (order N)`, one `unblocked <citation or T number or title>` line per ticket moved up, then the card's `lanework://` link. |
 

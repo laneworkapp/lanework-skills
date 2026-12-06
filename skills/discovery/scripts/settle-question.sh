@@ -2,7 +2,7 @@
 # settle-question.sh: record a ruling on a question card and move it.
 # usage: settle-question.sh <board> <card-uuid> --ruling F [--to settled|parked] \
 #          [--record F [--reply <ask-uuid>]] --model m [--name n] [--session s]
-# Appends `## Ruling` + the --ruling text (templates/ruling.md), drops `waiting`, restamps,
+# Appends `## Ruling` + the --ruling text (templates/ruling.md), drops `waiting` (found in any spelling the validator passes, as the app reads it: `waiting :`, `"waiting":`), restamps,
 # posts --record (a `>` quote line and a `**Given**` line, else exit 2) as a comment (in reply to --reply, default the card's
 # `waiting.comment`, or its newest ask when `waiting` is gone), moves the card to the bottom of Settled or Parked. --ruling and --record are written with LF line ends.
 # `waiting` set, or cleared with a `Recap:` click on the card (and the lint present): the staged card and its comments are run through work/scripts/lint-waiting-clears.sh first; a NO-QUOTE
@@ -65,9 +65,9 @@ cr_free "$CARD/index.md" || exit 1    # nor one with a CR (lib.sh cr_free)
 
 # waiting_comment <card index.md>: `waiting.comment`, flow or block form; prints nothing (exit 1) when the card has no `waiting`
 waiting_comment() {
-  awk "$BOM_AWK"'NR == 1 && /^---[ \t]*$/ { fm = 1; next } fm && /^---[ \t]*$/ { exit }
+  awk "$BOM_AWK$FM_KEY_FN"'NR == 1 && /^---[ \t]*$/ { fm = 1; next } fm && /^---[ \t]*$/ { exit }
     fm && /^[^ \t]/ { inw = 0 }
-    fm && /^waiting:/ { w = 1; inw = 1; v = $0 }
+    fm && fm_key($0) == "waiting" { w = 1; inw = 1; v = $0 }
     fm && inw && /^[ \t]/ { v = v " " $0 }
     END { if (!w) exit 1
       if (match(v, /(^|[ {,])comment:[ \t]*["\x27]?[0-9A-Fa-f-]+/)) { c = substr(v, RSTART, RLENGTH); sub(/^.*comment:[ \t]*["\x27]?/, "", c); print c } }' "$1"
@@ -105,7 +105,7 @@ LW_O="order: $ORDER" LW_M="modified: {at: $NOW, by: $BY}" awk "$FM_KEY_FN"'   # 
   /^---[ \t]*$/ { n++ }
   n==1 && drop && /^[ \t]/ { next }          # its block lines, where the compact form opened it out
   { drop = 0 }
-  n==1 && /^waiting:/ { drop = 1; next }
+  n==1 && fm_key($0) == "waiting" { drop = 1; next }
   n==1 && fm_key($0) == "order" { print o; drop = 1; next }
   n==1 && fm_key($0) == "modified" { print m; drop = 1; next }
   { print }' "$CARD/index.md" > "$STAGE/index.md"

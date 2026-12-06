@@ -161,7 +161,7 @@ settle-question.sh <board> <card-uuid> \
 | Behavior | Detail |
 |---|---|
 | Reads | The ruling and record files, the card and its comments, the board's guide file, and the Settled or Parked lane. |
-| Writes | Rewrites the card's `index.md` (removes `waiting`, sets a new `order` and `modified`, appends the ruling), adds the record comment if given (an agent comment replying to the ask), and moves the card to the bottom of the destination lane. Work is staged outside the board first. |
+| Writes | Rewrites the card's `index.md` (removes `waiting`, found in any spelling the validator passes, such as `waiting :` or `"waiting":`; sets a new `order` and `modified`, appends the ruling), adds the record comment if given (an agent comment replying to the ask), and moves the card to the bottom of the destination lane. Work is staged outside the board first. |
 | Git | Not touched. |
 | Output | `settled <short id> -> <Lane> (order N)`, then `record comment <uuid>` if one was posted, then the card's `lanework://` link. |
 

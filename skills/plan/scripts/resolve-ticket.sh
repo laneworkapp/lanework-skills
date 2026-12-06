@@ -2,7 +2,7 @@
 # resolve-ticket.sh: record a ticket's resolution and move it; unblock what it was holding.
 # usage: resolve-ticket.sh <board> <card-uuid> --resolution F [--to resolved|out-of-scope] \
 #          --model m [--name n] [--session s]
-# Appends `## Resolution` + the --resolution text (templates/resolution.md), drops `claimed` (on every resolve, held lease or not),
+# Appends `## Resolution` + the --resolution text (templates/resolution.md), drops `claimed` (in any spelling the validator passes: `claimed :`, `"claimed":`; on every resolve, held lease or not),
 # restamps, moves the card to the bottom of Resolved (card must be in Working) or Out of scope
 # (card in Frontier, Blocked or Working). --resolution is written with LF line ends. Then, only for resolved: every Blocked ticket with a dependency (a `depends-on` relation, deps.sh)
 # and every one in Resolved moves to the bottom of Frontier (fresh order,
@@ -58,7 +58,7 @@ restamp() {  # restamp <src> <order> <dest> [claimed]: fresh order + modified, w
     /^---[ \t]*$/ { n++ }
     n==1 && drop && /^[ \t]/ { next }          # its block lines, where the compact form opened it out
     { drop = 0 }
-    n==1 && cl == "claimed" && /^claimed:/ { drop = 1; next }
+    n==1 && cl == "claimed" && fm_key($0) == "claimed" { drop = 1; next }
     n==1 && fm_key($0) == "order" { print o; drop = 1; next }
     n==1 && fm_key($0) == "modified" { print m; drop = 1; next }
     { print }' "$1" > "$3"

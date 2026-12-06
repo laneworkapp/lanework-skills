@@ -19,7 +19,7 @@ arm-pass.sh <board> [<agent lane title>...]
 
 | Behavior | Detail |
 |---|---|
-| Reads | The board's lane and card `index.md` files, every comment under each card (not `.draft` folders), a card's `waiting` key, the output of `lease.sh list` for the board, and the board's guide version. Card priority labels are read in one `python3` start for the whole board. It also reads `lanework/references/board-kinds.md`, for the agent lanes when no lane titles are given and, whenever the file exists, for the lanes marked `none`. Lanes are read in `order`, then cards in `order`; when a file repeats the `order` or `title` key, the last one is read. The `Done` lane is skipped. |
+| Reads | The board's lane and card `index.md` files, every comment under each card (not `.draft` folders), a card's `waiting` key (a key spelled `waiting :` or `"waiting":` counts, as the app reads it), the output of `lease.sh list` for the board, and the board's guide version. Card priority labels are read in one `python3` start for the whole board. It also reads `lanework/references/board-kinds.md`, for the agent lanes when no lane titles are given and, whenever the file exists, for the lanes marked `none`. Lanes are read in `order`, then cards in `order`; when a file repeats the `order` or `title` key, the last one is read. The `Done` lane is skipped. |
 | Writes | Nothing. Read-only. It runs `lease.sh list`, which also writes nothing. |
 | Git | Not touched. |
 | Output | One tab-separated line per card and kind, in lane then card order, with seven fields: kind, board folder name, card uuid, lane title, card title, author, paths. A title is printed on one line. The kinds are described in the next table. |
