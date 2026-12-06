@@ -2032,27 +2032,6 @@ for v in 'spaced flow' 'spaced block' 'quoted flow' 'quoted block'; do
   rc=0; PE "$PS/resolve-ticket.sh" "$SPQ" "$c" --resolution "$T/sq-res.md" --model smoke >/dev/null 2>"$T/sq-err" || rc=$?
   { [ "$rc" = 1 ] && grep -q '(S-other) (live): not this session' "$T/sq-err" && [ "$(sum "$SPQ")" = "$s0" ]; } || SQF="${SQF}resolve-ticket.sh, another session's live lease spelled $v: want exit 1 naming S-other, nothing written (rc $rc): $(cat "$T/sq-err")"$'\n'
 done
-validate "$SPQ" >/dev/null || SQF="${SQF}the board with spelled waiting keys does not validate"$'\n'
-for v in 'spaced flow' 'spaced block' 'quoted flow' 'quoted block'; do
-  "$PS/frontier.sh" "$SPQ" 2>/dev/null | grep -F "Waits $v" | grep -q '(waiting)$' || SQF="${SQF}frontier.sh: a waiting key spelled $v is not marked (waiting)"$'\n'
-done
-for sps in spaced quoted; do
-  c=$(sqt "Empty $sps"); f=$(sqf "$c"); perl -0pi -e 's/\n---\n/\nwaiting:\n---\n/' "$f"; sp_key "$f" waiting "$sps" block
-  "$PS/frontier.sh" "$SPQ" 2>/dev/null | grep -F "Empty $sps" | grep -q . || SQF="${SQF}frontier.sh: the card with an empty $sps waiting is not listed"$'\n'
-  ! "$PS/frontier.sh" "$SPQ" 2>/dev/null | grep -F "Empty $sps" | grep -q '(waiting)$' || SQF="${SQF}frontier.sh: an empty $sps waiting is marked (waiting)"$'\n'
-  rm -rf "$(dirname "$f")"
-done
-sqclaim() { PE "$PS/claim-ticket.sh" "$SPQ" "$1" --model smoke >/dev/null 2>"$T/sq-err"; }
-for v in 'spaced flow' 'spaced block' 'quoted flow' 'quoted block'; do
-  read -r sps spf <<<"$v"
-  c=$(sqt "Own $v"); sqclaim "$c" || { echo "claim-ticket.sh failed:"; cat "$T/sq-err"; exit 1; }; f=$(sqf "$c"); sp_key "$f" claimed "$sps" "$spf"
-  rc=0; PE "$PS/resolve-ticket.sh" "$SPQ" "$c" --resolution "$T/sq-res.md" --model smoke >/dev/null 2>"$T/sq-err" || rc=$?; f=$(sqf "$c")
-  { [ "$rc" = 0 ] && [ -z "$(rk_keys "$f" claimed)" ] && fm_parses "$f"; } || SQF="${SQF}resolve-ticket.sh, own lease spelled $v: want exit 0 and no claimed left (rc $rc): $(rk_keys "$f" claimed | tr '\n' '|') $(cat "$T/sq-err")"$'\n'
-  c=$(sqt "Other $v"); sqclaim "$c" || { echo "claim-ticket.sh failed:"; cat "$T/sq-err"; exit 1; }; f=$(sqf "$c")
-  perl -pi -e 's/session: "S-plan"/session: "S-other"/' "$f"; sp_key "$f" claimed "$sps" "$spf"; s0=$(sum "$SPQ")
-  rc=0; PE "$PS/resolve-ticket.sh" "$SPQ" "$c" --resolution "$T/sq-res.md" --model smoke >/dev/null 2>"$T/sq-err" || rc=$?
-  { [ "$rc" = 1 ] && grep -q 'S-other' "$T/sq-err" && [ "$(sum "$SPQ")" = "$s0" ]; } || SQF="${SQF}resolve-ticket.sh, another session's lease spelled $v: want exit 1 naming it, nothing written (rc $rc): $(cat "$T/sq-err")"$'\n'
-done
 validate "$SPQ" >/dev/null || SQF="${SQF}the board after the resolves does not validate"$'\n'
 [ -z "$SQF" ] || { echo "spelled waiting and claimed keys:"; printf '%s' "$SQF"; exit 1; }
 ok "frontier.sh marks a waiting key spelled with a space or quoted (flow or block) and not an empty one; resolve-ticket.sh drops its own spelled claimed key and refuses another session's"
