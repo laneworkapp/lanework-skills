@@ -3254,6 +3254,57 @@ rc=$(gl "$FL" "$FU" --for anyone); FQ=$(cat "$T/gate-out.txt")
   && [ "$(grep -v "comment: $FQ}\$" "$FC" | sed -e '1,/^---$/!b' -e '/^modified:/d')" = "$(sed -e '1,/^---$/!b' -e '/^modified:/d' "$T/fence-card.md")" ] \
   || { echo "post-ask on an LF card: want the question posted, waiting set, nothing else but modified changed (rc $rc)"; cat "$T/gate-err.txt"; diff "$T/fence-card.md" "$FC" || true; exit 1; }
 ok "post-ask.sh on an LF card with exact fences posts and sets waiting, only waiting and modified changing (body lines waiting:, --- and modified: kept)"
+# post-ask.sh and a card that is not valid UTF-8 (lib.sh utf8_free), anywhere in it: refused before anything lands, with the session id set
+# (lease check) and unset (restamp) alike, under a UTF-8 locale (a C locale does not reproduce the awk crash). The validator names
+# not-utf8 on each such card. Every failing shape is named before the exit
+U8B=""; U8T="$T/u8-tmp"; mkdir -p "$U8T"
+U8M='is not valid UTF-8, which the app and the validator refuse: save it as UTF-8, then run again; nothing written'
+u8_post() { # u8_post <locale> <set|unset> <board> <card-uuid>: rc on stdout
+  local rc=0 e=(env -u CLAUDE_CODE_SESSION_ID -u CLAUDE_PID LC_ALL="$1" TMPDIR="$U8T")
+  [ "$2" = unset ] || e+=(CLAUDE_CODE_SESSION_ID=S-utf8 CLAUDE_PID=999999)
+  "${e[@]}" "$SK/work/scripts/post-ask.sh" "$3" "$4" --body "$T/gate-q.md" --for anyone --model smoke >"$T/u8-out.txt" 2>"$T/u8-err.txt" || rc=$?
+  echo "$rc"
+}
+u8_case() { # u8_case <label> <locale> <perl program over the whole card bytes>
+  local b="$T/Utf8.lanework" s u c s0 rc n v
+  for s in set unset; do
+    u=$(gbd "$b"); mkguide "$b" 130; c=$(ls "$b"/*/"$u"/index.md); perl -0pi -e "$3" "$c"; cp "$c" "$T/u8-card.md"; s0=$(sum "$b")
+    v=$(python3 "$VAL/bin/lanework-validate.py" --schema "$VAL" "$b" 2>&1 || true)
+    grep -F -- "$u" <<<"$v" | grep -F not-utf8 >/dev/null || { echo "post-ask, $1: the validator does not report not-utf8 on the card:"; echo "$v"; U8B=1; }
+    rc=$(u8_post "$2" "$s" "$b" "$u")
+    n=$({ ls "$(dirname "$c")/comments" 2>/dev/null || true; } | wc -l | tr -d ' ')
+    [ "$rc" = 1 ] && [ "$n" = 0 ] && [ ! -s "$T/u8-out.txt" ] && cmp -s "$c" "$T/u8-card.md" && [ "$s0" = "$(sum "$b")" ] \
+      && LC_ALL=C grep -qF -- "post-ask.sh: $c $U8M" "$T/u8-err.txt" && ! LC_ALL=C grep -q 'awk:' "$T/u8-err.txt" && continue
+    echo "post-ask, $1 ($2, session $s): want exit 1 with the UTF-8 message, nothing written; got rc $rc, $n comment(s), card $(cmp -s "$c" "$T/u8-card.md" && echo unchanged || echo written), stderr: $(cat "$T/u8-err.txt")"; U8B=1
+  done
+}
+U8K='s/^(kind: card)$/$1\nx: '
+u8_case "a Latin-1 byte in a quoted title" en_US.UTF-8 's/^title: .*$/title: "Caf\xe9"/m'
+u8_case "0xFF in a second key" en_US.UTF-8 "$U8K"'\xff/m'
+u8_case "a cut-off two-byte sequence" en_US.UTF-8 "$U8K"'\xc3/m'
+u8_case "an encoded surrogate" en_US.UTF-8 "$U8K"'\xed\xa0\x80/m'
+u8_case "an overlong pair" en_US.UTF-8 "$U8K"'\xc0\xaf/m'
+u8_case "a code point above U+10FFFF" en_US.UTF-8 "$U8K"'\xf4\x90\x80\x80/m'
+u8_case "a bad byte in the body only" en_US.UTF-8 '$_ .= "A line \xff.\n"'
+u8_case "0xFF in a second key, C locale" C "$U8K"'\xff/m'
+[ -z "$U8B" ] || exit 1
+ok "post-ask.sh refuses a card that is not valid UTF-8 (six frontmatter shapes and the body only, session set and unset; one under LC_ALL=C): exit 1, no comment, the board byte-identical, the file and the fix named, no awk line; the validator reports not-utf8 on each"
+for s in set unset; do
+  GB="$T/Utf8Ok.lanework"; GU=$(gbd "$GB"); mkguide "$GB" 130; c=$(ls "$GB"/*/"$GU"/index.md)
+  perl -0pi -e 's/^title: .*$/title: "Caf\xc3\xa9 \xe6\x97\xa5\xe6\x9c\xac\xe8\xaa\x9e"/m' "$c"; rc=$(u8_post en_US.UTF-8 "$s" "$GB" "$GU"); co=$(cat "$T/u8-out.txt")
+  [ "$rc" = 0 ] && [ -f "$(dirname "$c")/comments/$co/index.md" ] && grep -q "^waiting: {for: anyone, since: [^,]*, comment: $co}\$" "$c" && validate "$GB" >/dev/null \
+    || { echo "post-ask on a valid accented and CJK title (session $s): want it posted, marked and valid (rc $rc)"; cat "$T/u8-err.txt"; exit 1; }
+done
+ok "post-ask.sh posts and marks a card with a valid accented and CJK title (session set and unset); the board validates"
+# a restamp that fails after the post: an awk first on PATH that fails only for the restamp (the one run with LW_W set)
+mkdir -p "$T/u8-bin"; printf '#!/bin/sh\n[ -z "${LW_W+x}" ] || exit 2\nexec %s "$@"\n' "$(command -v awk)" > "$T/u8-bin/awk"; chmod +x "$T/u8-bin/awk"
+GB="$T/Utf8Late.lanework"; GU=$(gbd "$GB"); mkguide "$GB" 130; c=$(ls "$GB"/*/"$GU"/index.md); cp "$c" "$T/u8-card.md"
+rc=0; PATH="$T/u8-bin:$PATH" "$SK/work/scripts/post-ask.sh" "$GB" "$GU" --body "$T/gate-q.md" --for anyone --model smoke >"$T/u8-out.txt" 2>"$T/u8-err.txt" || rc=$?
+n=$({ ls "$(dirname "$c")/comments" 2>/dev/null || true; } | wc -l | tr -d ' ')
+[ "$rc" = 1 ] && [ "$n" = 1 ] && cmp -s "$c" "$T/u8-card.md" && [ ! -s "$T/u8-out.txt" ] \
+  && grep -qx "post-ask.sh: ask $(ls "$(dirname "$c")/comments") landed, but the card could not be restamped; set waiting by hand" "$T/u8-err.txt" \
+  || { echo "post-ask with a failing restamp: want exit 1, the set-by-hand message, one comment, the card unchanged (rc $rc, $n comment(s))"; cat "$T/u8-err.txt"; exit 1; }
+ok "post-ask.sh whose restamp fails after the post exits 1 with the set-by-hand message: one comment, the card unchanged"
 
 # post-comment: the stamp stays near the clock, the card is found by its index.md, the same-second check is a check
 S6=$(sum "$PB")
