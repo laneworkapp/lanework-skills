@@ -1,0 +1,54 @@
+== dup block | validator 1 #/) — the frontmatter does not parse: line 7: duplicate key `text` inside a nested mapping
+   union 0 
+   'labels:\n  - {text: "b", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n  - {text: "new", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n'
+== long key | validator 1 tance #/) — the frontmatter does not parse: mapping values are not allowed in this context
+   union 0 
+   'labels:\n  - {text: "a rank: 3", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n  - {text: "new", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n'
+== block scalar | validator 1 lock scalar (`>`) is outside the dialect this script reads; run scripts/validate-schema.sh
+   union 0 
+   'labels:\n  - {text: ">- long name", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n  - {text: "new", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n'
+== dq backslash wrap | validator 0 
+   union 0 
+   'labels:\n  - {text: "foo bar", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n  - {text: "new", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n'
+== dq blank line | validator 0 
+   union 0 
+   'labels:\n  - {text: "foo bar", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n  - {text: "new", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n'
+== plain blank line | validator 0 
+   union 0 
+   'labels:\n  - {text: "foo bar", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n  - {text: "new", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n'
+== dq hash line | validator 0 
+   union 0 
+   'labels:\n  - {text: "foo # bar", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n  - {text: "new", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n'
+== dq two spaces wrap | validator 0 
+   union 0 
+   'labels:\n  - {text: "foo bar", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n  - {text: "new", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n'
+== flow trailing colon | validator 1 aml at #/ (instance #/) — the frontmatter does not parse: did not find expected `,` or `}`
+   union 0 
+   'labels:\n  - {text: "a:", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n  - {text: "new", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n'
+== plain at | validator 1 -yaml at #/ (instance #/) — the frontmatter does not parse: a value may not begin with `@`
+   union 0 
+   'labels:\n  - {text: "@a", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n  - {text: "new", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n'
+== plain percent | validator 1 -yaml at #/ (instance #/) — the frontmatter does not parse: a value may not begin with `%`
+   union 0 
+   'labels:\n  - {text: "%a", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n  - {text: "new", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n'
+== plain dash | validator 0 
+   union 0 
+   'labels:\n  - {text: "- a", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n  - {text: "new", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n'
+== plain question | validator 1 -yaml at #/ (instance #/) — the frontmatter does not parse: a value may not begin with `?`
+   union 0 
+   'labels:\n  - {text: "? a", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n  - {text: "new", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n'
+== extra yes | validator 0 
+   union 0 
+   'labels:\n  - {text: "a", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}, pinned: "yes"}\n  - {text: "new", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n'
+== colon-tab | validator 0 
+   union 0 
+   'labels:\n  - {text: "a", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}, n: "a:b"}\n  - {text: "new", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n'
+== dup labels key | validator 0 
+   union 0 
+   'labels:\n  - {text: "a", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n  - {text: "new", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\nlabels:\n  - {text: b, kind: {type: text}}\n'
+== merge key | validator 0 
+   union 0 
+   'labels:\n  - {text: "a", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}, "<<": {x: 1}}\n  - {text: "new", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n'
+== quoted dup key | validator 1 (instance #/) — the frontmatter does not parse: duplicate key `text` inside a flow mapping
+   union 0 
+   'labels:\n  - {text: "b", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n  - {text: "new", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}\n'

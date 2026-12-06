@@ -1,0 +1,22 @@
+== restamp
+b'---\r\ntitle: a\r\nmodified: {at: 2026-01-01T00:00:00Z}\r\n---\r\nB\r\n' -> b'---\ntitle: a\nmodified: {at: 2026-12-06T01:43:27Z, by: {name: claude, kind: agent, model: m, session: "merge"}}\n---\nB\n'
+b'---\r\ntitle: a\r\n---\nB\nC\r\n' -> b'---\ntitle: a\nmodified: {at: 2026-12-06T01:43:27Z, by: {name: claude, kind: agent, model: m, session: "merge"}}\n---\nB\nC\n'
+b'---\ntitle: a\n---\nB \xff caf\xe9\n' -> b'---\ntitle: a\nmodified: {at: 2026-12-06T01:43:27Z, by: {name: claude, kind: agent, model: m, session: "merge"}}\n---\nB \xef\xbf\xbd caf\xef\xbf\xbd\n'
+b'---\ntitle: a\n---\nB\rC\n' -> b'---\ntitle: a\nmodified: {at: 2026-12-06T01:43:27Z, by: {name: claude, kind: agent, model: m, session: "merge"}}\n---\nB\rC\n'
+b'---\ntitle: a\n---' -> b'---\ntitle: a\nmodified: {at: 2026-12-06T01:43:27Z, by: {name: claude, kind: agent, model: m, session: "merge"}}\n---\n'
+== kind: lane pattern
+True b'---\nkind: lane\n---\n'
+False b"---\nkind: 'lane'\n---\n"
+False b'---\nkind : lane\n---\n'
+False b'---\n"kind": lane\n---\n'
+True b'---\nkind:lane\n---\n'
+True b'---\nkind: lanes\n---\n'
+True b'---\nkind: card\n---\n```\nkind: lane\n```\n'
+True b'---\nkind: card\nnote: |\n  x\n---\nkind: lane is what a trashed lane carries\n'
+True b'---\nkind: card\nkind: lane\n---\n'
+True b'---\nkind: lane\nkind: card\n---\n'
+True b'---\r\nkind: lane\r\n---\r\n'
+True b'\xef\xbb\xbf---\nkind: lane\n---\n'
+True b'---\nkind: lane # x\n---\n'
+False b'---\nkind: !!str lane\n---\n'
+False b'---\ntitle: x\n---\n'

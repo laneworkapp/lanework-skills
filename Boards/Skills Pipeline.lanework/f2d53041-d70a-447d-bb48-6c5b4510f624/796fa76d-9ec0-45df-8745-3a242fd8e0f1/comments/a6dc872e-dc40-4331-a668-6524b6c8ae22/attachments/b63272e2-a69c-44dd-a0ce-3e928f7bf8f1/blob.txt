@@ -1,0 +1,19 @@
+libyaml 0.2.1
+"k: {a: 1,#c\n  b: 2}"  =>  {"k"=>{"a"=>1, "b"=>2}}
+"k: {#c\n  a: 2}"  =>  {"k"=>{"a"=>2}}
+"k: [#c\n  a]"  =>  {"k"=>["a"]}
+"k: [\"a\"#c\n  , b]"  =>  {"k"=>["a", "b"]}
+"k: [[a]#c\n  , b]"  =>  {"k"=>[["a"], "b"]}
+"k: {a: {b: 1}#c\n  , d: 2}"  =>  {"k"=>{"a"=>{"b"=>1}, "d"=>2}}
+"k: {\"a\":#c\n  1}"  =>  {"k"=>{"a"=>1}}
+"k: {a:#c\n  1}"  !!  (<unknown>): found unexpected ':' while scanning a plain scalar at line 1 column 5
+"k: [a#c\n  ]"  =>  {"k"=>["a#c"]}
+"k: [a]#c"  =>  {"k"=>["a"]}
+"k:#c\n  - a"  =>  "k:#c - a"
+"k:\n  - a #c\n    b"  !!  (<unknown>): did not find expected '-' indicator while parsing a block collection at line 2 column 3
+"k:\n  - t: a #c\n    u: b"  =>  {"k"=>[{"t"=>"a", "u"=>"b"}]}
+"k: a\n  # c\n  b"  !!  (<unknown>): did not find expected key while parsing a block mapping at line 1 column 1
+"k: [a\n  # c\n  , b]"  =>  {"k"=>["a", "b"]}
+"k: [a\n  # c\n  b]"  !!  (<unknown>): did not find expected ',' or ']' while parsing a flow sequence at line 1 column 4
+"k: {a #c\n  : 1}"  !!  (<unknown>): did not find expected ',' or '}' while parsing a flow mapping at line 1 column 4
+"k: |\n  x # y\n  z"  =>  {"k"=>"x # y\nz"}

@@ -1,0 +1,20 @@
+scratch <tmp>/braces-time.OZ0aiP
+20:34  up  4:40, 23 users, load averages: 69.04 48.65 34.88
+--- files 20, of them .schema 12
+bsnap (per-file shasum, as now)      0.89 s
+bsnap, one shasum via xargs          0.08 s
+validate whole board                 0.17 s
+file-question.sh (one call)          1.25 s
+file-card.sh refused (--name board)   0.09 s
+--- files 203, of them .schema 12
+bsnap (per-file shasum, as now)      4.07 s
+bsnap, one shasum via xargs          0.09 s
+validate whole board                 0.20 s
+file-question.sh (one call)          3.39 s
+file-card.sh refused (--name board)   0.07 s
+--- files 386, of them .schema 12
+bsnap (per-file shasum, as now)     11.88 s
+bsnap, one shasum via xargs          0.19 s
+validate whole board                 0.32 s
+file-question.sh (one call)          7.24 s
+file-card.sh refused (--name board)   0.05 s

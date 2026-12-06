@@ -1,0 +1,30 @@
+Run on main 88fea03f, functions called on in-memory documents (no board, no git).
+
+lanework-merge.py restamp(), one `modified` line in, the `modified` lines out:
+  modified :    -> modified: {at: NOW, by: ...}                                  (one key)
+  "modified":   -> "modified": {at: 2026-01-01T00:00:00Z} + modified: {NOW ...}  (two keys)
+  'modified':   -> 'modified': {at: 2026-01-01T00:00:00Z} + modified: {NOW ...}  (two keys)
+
+lanework-merge.py later(), ours `modified: {at: 2026-02-01T00:00:00Z}`, theirs `"modified": {at: 2026-03-01T00:00:00Z}`:
+  -> ours      (theirs is the later side)
+
+lanework-merge.py merge_doc(), base modified 01-01, ours `modified:` 02-01, theirs `"modified":` 03-01 and a new body:
+  ---
+  title: a
+  modified: {at: 2026-02-01T00:00:00Z}
+  "modified": {at: 2026-03-01T00:00:00Z}
+  ---
+  B2
+
+lanework-merge.py merge_doc(), every side `order: 1` then `order: 2`, the sides differing in `modified` and body:
+  order: 1
+  order: 1     (the app and the validator read the last line of a repeated key: 2 before the merge, 1 after)
+
+lanework-merge.py restamp(), other inputs:
+  b'---\r\ntitle: a\r\n---\r\nB\r\n'  -> every CRLF written as LF
+  a body byte \xff                    -> written as \xef\xbf\xbd (U+FFFD)
+
+heal-descriptors.py Document.render(), a block `modified` under each spelling:
+  modified:     -> replaced, its indented lines dropped with it (one key)
+  modified :    -> key and block kept, `modified: {NEW}` added below (two keys)
+  "modified":   -> key and block kept, `modified: {NEW}` added below (two keys)

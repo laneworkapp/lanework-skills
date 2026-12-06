@@ -1,0 +1,21 @@
+Measured on main 88fea03f, /bin/bash 3.2, scratch board under mktemp; one call each.
+
+fm_title, quoted title of short words (unflagged path):
+  9,000 chars    C 0.02 s   en_US.UTF-8 0.06 s
+  81,000 chars   C 0.47 s   en_US.UTF-8 4.95 s
+  243,000 chars  C 2.27 s   en_US.UTF-8 106.36 s
+
+The two trims alone on a 243,000-char string:
+  t=${t# }; t=${t% }   string with no space at either end:  C 9.75 s   UTF-8 72.48 s
+  same                 string with a space at both ends:    C 0.03 s   UTF-8 0.09 s
+  case "$t" in " "*) t=${t:1};; esac; case "$t" in *" ") t=${t:0:${#t}-1};; esac   (no space at the ends):  C 0.04 s   UTF-8 0.07 s
+  LC_ALL=C before the two trims (no space at the ends):     3.43 s and 2.27 s (still quadratic)
+
+read-board.sh against arm-pass.sh / fm_title, cards in one lane:
+  title: "bad \q escape<LF>  folded second"      read-board: bad \q escape        fm_title: bad \q escape folded second
+  title: latin <0xE9> folded<LF>  second         read-board: latin <E9> folded    fm_title: latin <E9> folded second
+  title: one / title: two, plus a 0xE9 byte      read-board: one                  fm_title: two
+  title: 2026 (a number, fallback)               both: 2026
+  folded plain, folded quoted, BOM + folded, unclosed quote on another key: read-board prints each whole (parser path)
+
+cite-as: "A\\B"   cite_of: A\\B   card_ref: A\\\\B   read-board.sh: A\B

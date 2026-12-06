@@ -1,0 +1,14 @@
+Throwaway boards, copies of the skill scripts. "guarded" = the same scripts with a stand-in strict decode that reads the input first.
+
+== as on the working tree today
+settle --ruling <(..): exit 0, text on card: 1
+resolve --resolution <(..): exit 0, text on card: 1
+post-ask --body <(..): exit 0, text in comment: 1
+post-comment --body /dev/stdin, two-line heredoc: exit 0, lines landed: 1
+== guarded
+settle --ruling <(..): exit 0, text on card: 0
+resolve --resolution <(..): exit 0, text on card: 0
+post-ask --body <(..): exit 0, text in comment: 0
+post-comment --body /dev/stdin, two-line heredoc: exit 0, lines landed: 0
+
+-f /dev/stdin: false for a heredoc, true for a `< file` redirect. After a guard read of /dev/stdin, both leave nothing for the next reader.

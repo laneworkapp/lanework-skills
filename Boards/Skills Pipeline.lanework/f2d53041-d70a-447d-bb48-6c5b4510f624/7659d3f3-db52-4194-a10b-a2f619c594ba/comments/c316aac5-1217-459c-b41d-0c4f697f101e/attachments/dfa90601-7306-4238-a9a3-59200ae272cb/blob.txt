@@ -1,0 +1,280 @@
+=== short 4 then 2
+    |    - {text: a, kind: {type: text}}
+    |  - {text: b, kind: {type: text}}
+  plain: exit 0 WRITTEN
+     labels:
+       - {text: "a"}
+       - {text: "newone"}
+  valid: exit 1 UNCHANGED
+     err: FAIL <stage>/index.md unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 7: unexpected indentation
+     err: label-card.sh: the card fails the board's validator as read; nothing written
+=== short 2 then 1
+    |  - {text: a, kind: {type: text}}
+    | - {text: b, kind: {type: text}}
+  plain: exit 0 WRITTEN
+     labels:
+       - {text: "a"}
+       - {text: "newone"}
+  valid: exit 1 UNCHANGED
+     err: FAIL <stage>/index.md unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 7: unexpected indentation
+     err: label-card.sh: the card fails the board's validator as read; nothing written
+=== short 2 then 0
+    |  - {text: a, kind: {type: text}}
+    |- {text: b, kind: {type: text}}
+  plain: exit 0 WRITTEN
+     labels:
+       - {text: "a"}
+       - {text: "newone"}
+  valid: exit 1 UNCHANGED
+     err: FAIL <stage>/index.md unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 7: expected a `key:` line, found `- {text: b, kind: {type: text}}`
+     err: label-card.sh: the card fails the board's validator as read; nothing written
+=== stray junk at item indent
+    |  - {text: a, kind: {type: text}}
+    |  junk here
+    |  - {text: b, kind: {type: text}}
+  plain: exit 0 WRITTEN
+     labels:
+       - {text: "a"}
+       - {text: "newone"}
+  valid: exit 1 UNCHANGED
+     err: FAIL <stage>/index.md unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 7: expected a `- ` entry, found `junk here`
+     err: label-card.sh: the card fails the board's validator as read; nothing written
+=== stray key at item indent
+    |  - {text: a, kind: {type: text}}
+    |  foo: bar
+    |  - {text: b, kind: {type: text}}
+  plain: exit 0 WRITTEN
+     labels:
+       - {text: "a"}
+       - {text: "newone"}
+  valid: exit 1 UNCHANGED
+     err: FAIL <stage>/index.md unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 7: expected a `- ` entry, found `foo: bar`
+     err: label-card.sh: the card fails the board's validator as read; nothing written
+=== map entry key short
+    |  - text: a
+    |   rank: 3
+    |    kind: {type: text}
+  plain: exit 0 WRITTEN
+     labels: [{text: "newone"}, {text: "a"}]
+  valid: exit 1 UNCHANGED
+     err: FAIL <stage>/index.md unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 7: unexpected indentation
+     err: label-card.sh: the card fails the board's validator as read; nothing written
+=== nested map key short, inside a dash entry
+    |  - text: a
+    |    kind:
+    |        type: text
+    |      color: red
+    |    rank: 3
+    |  - {text: b, kind: {type: text}}
+  plain: exit 0 WRITTEN
+     labels:
+       - {text: "a"}
+       - {text: "b"}
+       - {text: "newone"}
+  valid: exit 1 UNCHANGED
+     err: FAIL <stage>/index.md unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 9: unexpected indentation
+     err: label-card.sh: the card fails the board's validator as read; nothing written
+=== nested list key short, inside a dash entry
+    |  - text: a
+    |    kind: {type: text}
+    |    x:
+    |        - one
+    |      - two
+    |  - {text: b, kind: {type: text}}
+  plain: exit 0 WRITTEN
+     labels:
+       - {text: "a", x: ["one"]}
+       - {text: "b"}
+       - {text: "newone"}
+  valid: exit 1 UNCHANGED
+     err: FAIL <stage>/index.md unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 10: unexpected indentation
+     err: label-card.sh: the card fails the board's validator as read; nothing written
+=== key indented long under a plain value
+    |  - text: a
+    |      rank: 3
+    |    kind: {type: text}
+    |  - {text: b, kind: {type: text}}
+  plain: exit 0 WRITTEN
+     labels:
+       - {text: "a rank: 3"}
+       - {text: "b"}
+       - {text: "newone"}
+  valid: exit 1 UNCHANGED
+     err: FAIL <stage>/index.md unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: mapping values are not allowed in this context
+     err: label-card.sh: the card fails the board's validator as read; nothing written
+=== tab-indented item
+    |  - {text: a, kind: {type: text}}
+    |\t- {text: b, kind: {type: text}}
+  plain: exit 0 WRITTEN
+     labels:
+       - {text: "a"}
+       - {text: "newone"}
+  valid: exit 1 UNCHANGED
+     err: FAIL <stage>/index.md unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: a tab is not indentation
+     err: label-card.sh: the card fails the board's validator as read; nothing written
+=== tab-indented first-after-flow
+    |  - {text: a, kind: {type: text}}
+    |\t- {text: b, kind: {type: text}}
+    |  - {text: c, kind: {type: text}}
+  plain: exit 0 WRITTEN
+     labels:
+       - {text: "a"}
+       - {text: "newone"}
+  valid: exit 1 UNCHANGED
+     err: FAIL <stage>/index.md unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: a tab is not indentation
+     err: label-card.sh: the card fails the board's validator as read; nothing written
+=== dash missing: second entry merged
+    |  - text: a
+    |    kind: {type: text}
+    |    text: b
+    |    kind: {type: text}
+  plain: exit 0 WRITTEN
+     labels:
+       - {text: "b"}
+       - {text: "newone"}
+  valid: exit 1 UNCHANGED
+     err: FAIL <stage>/index.md unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 8: duplicate key `text` inside a nested mapping
+     err: label-card.sh: the card fails the board's validator as read; nothing written
+=== block-string item indented long
+    |  - {text: a, kind: {type: text}}
+    |      - {text: b, kind: {type: text}}
+  plain: exit 1 UNCHANGED
+     err:     raise ParseError("trailing text after value")
+     err: heal_board.ParseError: trailing text after value
+     err: label-card.sh: nothing written
+  valid: exit 1 UNCHANGED
+     err:     raise ParseError("trailing text after value")
+     err: heal_board.ParseError: trailing text after value
+     err: label-card.sh: nothing written
+=== bare string item then long dash
+    |  - a
+    |      - b
+  plain: exit 0 WRITTEN
+     labels: [{text: "newone"}, "a - b"]
+  valid: exit 1 UNCHANGED
+     err: FAIL index.md: anyOf at #/properties/labels/$ref/items/$ref/anyOf (instance #/labels/0) — no branch of `anyOf` accepts a value of type `string`
+     err: label-card.sh: the card fails the board's validator as read; nothing written
+=== ok 2
+    |  - {text: a, kind: {type: text}}
+    |  - {text: b, kind: {type: text}}
+  plain: exit 0 WRITTEN
+     labels:
+       - {text: "a"}
+       - {text: "b"}
+       - {text: "newone"}
+  valid: exit 0 WRITTEN
+     labels:
+       - {text: "a"}
+       - {text: "b"}
+       - {text: "newone"}
+=== ok 4
+    |    - {text: a, kind: {type: text}}
+    |    - {text: b, kind: {type: text}}
+  plain: exit 0 WRITTEN
+     labels:
+       - {text: "a"}
+       - {text: "b"}
+       - {text: "newone"}
+  valid: exit 0 WRITTEN
+     labels:
+       - {text: "a"}
+       - {text: "b"}
+       - {text: "newone"}
+=== ok col0
+    |- {text: a, kind: {type: text}}
+    |- {text: b, kind: {type: text}}
+  plain: exit 0 WRITTEN
+     labels:
+       - {text: "a"}
+       - {text: "b"}
+       - {text: "newone"}
+  valid: exit 0 WRITTEN
+     labels:
+       - {text: "a"}
+       - {text: "b"}
+       - {text: "newone"}
+=== ok block map
+    |  - text: a
+    |    kind:
+    |      type: text
+    |  - text: b
+    |    kind: {type: text}
+  plain: exit 0 WRITTEN
+     labels:
+       - {text: "a"}
+       - {text: "b"}
+       - {text: "newone"}
+  valid: exit 0 WRITTEN
+     labels:
+       - {text: "a"}
+       - {text: "b"}
+       - {text: "newone"}
+=== ok comments blanks
+    |  # c
+    |  - {text: a, kind: {type: text}}
+    |
+    |# d
+    |  - {text: b, kind: {type: text}}
+    | # e
+  plain: exit 0 WRITTEN
+     labels:
+       # c
+       # d
+       # e
+       - {text: "a"}
+       - {text: "b"}
+       - {text: "newone"}
+  valid: exit 0 WRITTEN
+     labels:
+       # c
+       # d
+       # e
+       - {text: "a"}
+       - {text: "b"}
+       - {text: "newone"}
+=== ok dash alone
+    |  -
+    |    text: a
+    |    kind: {type: text}
+  plain: exit 0 WRITTEN
+     labels:
+       - {text: "a"}
+       - {text: "newone"}
+  valid: exit 0 WRITTEN
+     labels:
+       - {text: "a"}
+       - {text: "newone"}
+=== ok wrapped flow
+    |  - {text: a,
+    |     kind: {type: text}}
+  plain: exit 0 WRITTEN
+     labels:
+       - {text: "a"}
+       - {text: "newone"}
+  valid: exit 0 WRITTEN
+     labels:
+       - {text: "a"}
+       - {text: "newone"}
+
+### prototype checks: A = top call leaves a line; B = any fresh-list call leaves a line; C = top mapping has keys beside labels
+short 4 then 2                                A=True B=[] C=[]
+short 2 then 1                                A=True B=[] C=[]
+short 2 then 0                                A=False B=[] C=['- {text']
+stray junk at item indent                     A=True B=[] C=[]
+stray key at item indent                      A=True B=[] C=[]
+map entry key short                           A=True B=[] C=[]
+nested map key short, inside a dash entry     A=False B=['      color: red'] C=[]
+nested list key short, inside a dash entry    A=False B=['      - two'] C=[]
+key indented long under a plain value         A=False B=[] C=[]
+tab-indented item                             A=False B=[] C=['- {text']
+tab-indented first-after-flow                 A=False B=[] C=['- {text']
+dash missing: second entry merged             A=False B=[] C=[]
+block-string item indented long               raises trailing text after value
+bare string item then long dash               A=False B=[] C=[]
+ok 2                                          A=False B=[] C=[]
+ok 4                                          A=False B=[] C=[]
+ok col0                                       A=False B=[] C=[]
+ok block map                                  A=False B=[] C=[]
+ok comments blanks                            A=False B=[] C=[]
+ok dash alone                                 A=False B=[] C=[]
+ok wrapped flow                               A=False B=[] C=[]

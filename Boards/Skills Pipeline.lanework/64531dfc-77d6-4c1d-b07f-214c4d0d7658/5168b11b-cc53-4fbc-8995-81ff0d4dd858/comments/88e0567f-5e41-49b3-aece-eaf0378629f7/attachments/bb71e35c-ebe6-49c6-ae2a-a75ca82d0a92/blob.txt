@@ -1,0 +1,21 @@
+the braces section of the timed full run at 6f77bde5 (2026-12-05), seconds each case took, from the clock time on its ok line
+    3 s  ok 123  move-card.sh moves a card whose labels line and body hold a triple brace: labels and body byte for byte, board
+    1 s  ok 124  post-ask.sh sets waiting on a card whose labels line and body hold a triple brace: labels and body byte for by
+    0 s  ok 125  settle-question.sh settles a card whose labels line and body hold a triple brace, with a triple brace in the r
+    1 s  ok 126  file-record.sh files a record whose title holds a triple brace; the board validates
+    1 s  ok 127  file-ticket.sh files a ticket whose title holds a triple brace; the board validates
+    1 s  ok 128  claim-ticket.sh claims a ticket whose labels line and body hold a triple brace: labels and body byte for byte,
+    1 s  ok 129  resolve-ticket.sh resolves a ticket whose labels line and body hold a triple brace: labels and old body byte f
+ 1025 s  ok 130  file-card, file-question, post-ask, settle-question, file-record, file-ticket, claim-ticket, resolve-ticket, s
+    6 s  ok 131  found-board.sh given {n}, a"b, a\, a\"}}}, 'x: y' and #x as --name or --model: the board validates, or no fold
+  948 s  ok 132  a newline or a C1 control in --name or --model, a tab or a C1 control in --session: exit 2 and nothing written
+ 1678 s  ok 133  a reserved signer name (anyone, board, healer, shortcuts, tracker, any case) or a padded one (' board', 'board
+  195 s  ok 134  null, ~, true, 123 and 1e3 as --name or --model are written quoted by file-card, post-comment, move-card and l
+    0 s  ok 135  stamp_lines_ok refuses a triple brace and an unbalanced brace on the stamp lines, and passes a quoted brace an
+    5 s  ok 136  a plain --name and --model stay bare in the stamp, byte for byte as before
+    0 s  ok 137  lanework-merge.py signer: model 'a: b', '{n}', a quote, a backslash and '#x' parse back unchanged, a plain mod
+    0 s  ok 138  lanework-merge.py stamp_desc: a quoted name holding a comma, quotes, a backslash and a brace prints whole; a b
+    6 s  ok 139  a --session holding a brace, or a triple brace, is a valid quoted stamp: move-card.sh and post-comment.sh writ
+    2 s  ok 140  a card whose closing --- has trailing spaces: the guard stops at it, so a body line starting like a stamp key 
+    0 s  ok 141  no script outside lib.sh greps a whole file for a triple brace
+ 3873 s  the section

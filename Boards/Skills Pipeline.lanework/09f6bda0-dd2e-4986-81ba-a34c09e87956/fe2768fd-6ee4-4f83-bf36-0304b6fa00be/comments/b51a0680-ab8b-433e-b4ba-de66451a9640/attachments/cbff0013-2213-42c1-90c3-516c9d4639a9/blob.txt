@@ -1,0 +1,74 @@
+# parse_value on each shape (main's lanework-merge.py)
+map two lines            {'glyph': 'star', '# why tint': 'x'}
+list two lines           ['a', '# why b']
+after last               {'glyph': 'star', 'tint': 'x'}
+own line                 {'glyph': 'star', 'tint': 'x'}
+label kind next line     [{'text': 'a', '# why kind': {'type': 'text', 'text': 'Text'}}]
+no blank after comma     {'a': 1, '#c b': 2}
+after brace              {'#c a': 1, 'b': 2}
+comment with }           ERR ValueError('expected :')
+comment with comma       ERR ValueError('expected :')
+comment with quote       {'glyph': 'star', "# it's tint": 'x'}
+one line trailing        [{'text': 'a', 'kind': {'type': 'text'}}]
+one line scalar trailing abc
+hex unquoted             {'color': '#ff0000', 'b': 1}
+a: b: c                  {'a': 'b: c'}
+no comma                 {'a': 1}
+word hash                {'color': 'a#b', 'y': 'x#c'}
+quoted hash              {'t': 'a # b', 'u': 'c # d'}
+quoted 2 lines           {'t': 'a # b c'}
+block item comment       ERR ValueError('expected :')
+block item trailing      [{'text': 'a', 'kind': {'type': 'text'}}, {'text': 'b', 'kind': {'type': 'text'}}]
+block key trailing       {'show-card-body': 3, 'labels': [{'type': 'skill" # ', 'text': 'Skill'}]}
+block key flow multi     {'labels': [{'type': 'a', '# why text': 'A'}]}
+reactions                [{'emoji': '👍', '# mine at': '2026-01-01T00:00:00Z'}]
+
+# merge_doc, both sides changing the key
+## label entry commented over two lines, each side adds a label | win theirs | losses []
+labels:
+  - {text: "a", "# why kind": {type: "text", text: "Text"}}
+  - {text: "o", kind: {type: "text", text: "Text"}}
+  - {text: "t", kind: {type: "text", text: "Text"}}
+
+## list comment between items | win theirs | losses []
+labels: [{text: a, kind: {type: text, text: Text}}, {text: t, kind: {type: text, text: Text}}]
+
+## trailing one-line comment (today) | win theirs | losses []
+labels:
+  - {text: "a", kind: {type: "text", text: "Text"}}
+  - {text: "o", kind: {type: "text", text: "Text"}}
+  - {text: "t", kind: {type: "text", text: "Text"}}
+
+## own-line comment (today) | win theirs | losses []
+labels:
+  - {text: "a", kind: {type: "text", text: "Text"}}
+  - {text: "o", kind: {type: "text", text: "Text"}}
+  - {text: "t", kind: {type: "text", text: "Text"}}
+
+## comment holding }: fallback | win theirs | losses []
+labels: [{text: a, kind: {type: text, text: Text}}, {text: t, kind: {type: text, text: Text}}]
+
+## no comma: silently drops | win theirs | losses []
+labels: [{text: a, kind: {type: text, text: Text}}, {text: t, kind: {type: text, text: Text}}]
+
+## config block, quoted scalar + comment, both sides change []
+---
+schema: 1
+kind: board
+title: t
+config: {show-trash: true, labels: [{type: "skill\" # ", text: "Skill"}], due-soon: 2}
+modified: {at: 2026-01-03T00:00:00Z}
+---
+body
+
+## config flow commented, both sides change []
+---
+schema: 1
+kind: board
+title: t
+config: {show-trash: true, labels: [{type: "prio", "# the scale single": true}], due-soon: 2}
+modified: {at: 2026-01-03T00:00:00Z}
+---
+body
+
+title 'abc" # not' "abc' # not" 'abc" # not'

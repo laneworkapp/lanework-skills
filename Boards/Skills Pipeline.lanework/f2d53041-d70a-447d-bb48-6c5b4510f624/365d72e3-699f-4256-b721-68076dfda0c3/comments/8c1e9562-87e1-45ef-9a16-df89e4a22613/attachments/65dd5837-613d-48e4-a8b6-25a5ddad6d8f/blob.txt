@@ -1,0 +1,76 @@
+== plain (exit 0)
+lane set: pipeline
+lane Ideas: fill-body empty: the current template body
+lane Issues: fill-body empty: the current template body
+lane Shaping: fill-body empty: the current template body
+lane Proposed: fill-body empty: the current template body
+lane Approved: fill-body empty: the current template body
+lane Active: fill-body empty: the current template body
+lane Done: fill-body empty: the current template body
+lane Tasks: fill-body empty: the current template body
+skip board sheet: no instruction sheet (no ## heading): add the Agent lanes line by hand
+8 changes in 8 files (dry run: --apply to write)
+digest c08759ee6204825e
+
+== dq (exit 0)
+no known lane set (lanes: none): no descriptor changes
+0 changes in 0 files
+digest e3b0c44298fc1c14
+
+== sq (exit 0)
+no known lane set (lanes: none): no descriptor changes
+0 changes in 0 files
+digest e3b0c44298fc1c14
+
+== sp (exit 0)
+no known lane set (lanes: none): no descriptor changes
+0 changes in 0 files
+digest e3b0c44298fc1c14
+
+== three of eight quoted (exit 0)
+no known lane set (lanes: Proposed, Approved, Active, Done, Tasks): no descriptor changes
+0 changes in 0 files
+digest e3b0c44298fc1c14
+
+== one quoted (exit 0)
+lane set: pipeline
+lane Issues: fill-body empty: the current template body
+lane Shaping: fill-body empty: the current template body
+lane Proposed: fill-body empty: the current template body
+lane Approved: fill-body empty: the current template body
+lane Active: fill-body empty: the current template body
+lane Done: fill-body empty: the current template body
+lane Tasks: fill-body empty: the current template body
+skip board sheet: no instruction sheet (no ## heading): add the Agent lanes line by hand
+7 changes in 7 files (dry run: --apply to write)
+digest 8eef3bad6d0e73d8
+
+== repeat title (exit 0)
+lane set: pipeline
+lanes outside the set, left as written: Zed
+lane Issues: fill-body empty: the current template body
+lane Shaping: fill-body empty: the current template body
+lane Proposed: fill-body empty: the current template body
+lane Approved: fill-body empty: the current template body
+lane Active: fill-body empty: the current template body
+lane Done: fill-body empty: the current template body
+lane Tasks: fill-body empty: the current template body
+skip board sheet: no instruction sheet (no ## heading): add the Agent lanes line by hand
+7 changes in 7 files (dry run: --apply to write)
+digest 0832418728ca63ed
+
+== spaced order reversed (exit 0)
+lane set: pipeline
+lanes outside the set, left as written: Xa, Xb
+lane Active: fill-body empty: the current template body
+lane Approved: fill-body empty: the current template body
+lane Done: fill-body empty: the current template body
+lane Ideas: fill-body empty: the current template body
+lane Issues: fill-body empty: the current template body
+lane Proposed: fill-body empty: the current template body
+lane Shaping: fill-body empty: the current template body
+lane Tasks: fill-body empty: the current template body
+skip board sheet: no instruction sheet (no ## heading): add the Agent lanes line by hand
+8 changes in 8 files (dry run: --apply to write)
+digest 78825213d72fbd82
+

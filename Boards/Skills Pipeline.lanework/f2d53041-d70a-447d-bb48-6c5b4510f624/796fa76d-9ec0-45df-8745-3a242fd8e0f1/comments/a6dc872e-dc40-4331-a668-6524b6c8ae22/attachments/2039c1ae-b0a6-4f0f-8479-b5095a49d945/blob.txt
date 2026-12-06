@@ -1,0 +1,344 @@
+== run 1: compaction, lane defaults, board config, label-card, print paths (main)
+### 1 compact_fm (what lease.sh stake/renew/release run on the whole card)
+--- shape 1 before
+icon: {glyph: star, # why
+  tint: x}
+validator before:
+  [valid rc0]
+after:
+order: 1
+icon: {glyph: "star", "# why tint": "x"}
+---
+  [valid rc0]
+--- shape 2 before
+created: {at: 2026-01-01T00:00:00Z, # why
+  by: {name: a, kind: agent, model: m}}
+validator before:
+  [valid rc0]
+after:
+order: 1
+created:  {at: 2026-01-01T00:00:00Z, "# why by": {name: a, kind: agent, model: m}}
+---
+  [valid rc0]
+--- shape 3 before
+icon: {a: 1,#c
+  b: 2}
+validator before:
+  [valid rc0]
+after:
+order: 1
+icon: {a: 1, "#c b": 2}
+---
+  [valid rc0]
+--- shape 4 before
+icon: {#c
+  a: 2}
+validator before:
+  [valid rc0]
+after:
+order: 1
+icon: {"#c a": 2}
+---
+  [valid rc0]
+--- shape 5 before
+tags: ["a"#c
+  , b]
+validator before:
+FAIL R.lanework/11111111-1111-4111-8111-111111111111/aaaaaaaa-0000-4000-8000-000000000005/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: did not find expected `,` or `]`
+schema      <tmp>/R.lanework/.schema (lenient) — card.json by position (depth 2 — a card in R.lanework)
+  [invalid]
+after:
+order: 1
+tags: ["a"#c
+  , b]
+---
+FAIL R.lanework/11111111-1111-4111-8111-111111111111/aaaaaaaa-0000-4000-8000-000000000005/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: did not find expected `,` or `]`
+schema      <tmp>/R.lanework/.schema (lenient) — card.json by position (depth 2 — a card in R.lanework)
+  [invalid]
+--- shape 6 before
+tags:
+  - a # why
+  - b
+validator before:
+  [valid rc0]
+after:
+order: 1
+tags: ["a", "b"]
+---
+  [valid rc0]
+--- shape 7 before
+icon: {glyph: star, # why
+  tint: x} 
+validator before:
+  [valid rc0]
+after:
+order: 1
+icon: {glyph: "star", "# why tint": "x"}
+---
+  [valid rc0]
+--- shape 8 before
+x: [a # why
+  b]
+validator before:
+FAIL R.lanework/11111111-1111-4111-8111-111111111111/aaaaaaaa-0000-4000-8000-000000000008/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: did not find expected `,` or `]`
+schema      <tmp>/R.lanework/.schema (lenient) — card.json by position (depth 2 — a card in R.lanework)
+  [invalid]
+after:
+order: 1
+x: ["a # why b"]
+---
+  [valid rc0]
+--- shape 9 before
+x:
+  - a # why
+    b
+validator before:
+FAIL R.lanework/11111111-1111-4111-8111-111111111111/aaaaaaaa-0000-4000-8000-000000000009/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 7: unexpected indentation
+schema      <tmp>/R.lanework/.schema (lenient) — card.json by position (depth 2 — a card in R.lanework)
+  [invalid]
+after:
+order: 1
+x: ["a"]
+---
+  [valid rc0]
+--- shape 10 before
+x:
+  t: a # why
+    b
+validator before:
+FAIL R.lanework/11111111-1111-4111-8111-111111111111/aaaaaaaa-0000-4000-8000-000000000000/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 7: unexpected indentation
+schema      <tmp>/R.lanework/.schema (lenient) — card.json by position (depth 2 — a card in R.lanework)
+  [invalid]
+after:
+order: 1
+x: {t: "a"}
+---
+  [valid rc0]
+### 2 file-card, commented lane defaults
+--- lane:
+card-defaults:
+  labels: [real, # why
+    b]
+  [valid rc0]
+rc0
+labels:
+  - {text: "real", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}
+  - {text: "# why b", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}
+--- lane:
+card-defaults: {labels: [real,#why
+  b]}
+  [valid rc0]
+rc0
+labels:
+  - {text: "real", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}
+  - {text: "#why b", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}
+--- lane:
+card-defaults:
+  labels:
+    - a # why
+    - b
+  [valid rc0]
+rc0
+labels:
+  - {text: "a", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}
+  - {text: "b", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}
+--- lane:
+card-defaults:
+  labels: [a # why
+    b]
+FAIL R.lanework/11111111-1111-4111-8111-111111111111/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: did not find expected `,` or `]`
+schema      <tmp>/R.lanework/.schema (lenient) — lane.json by position (depth 1 — a lane in R.lanework)
+  [invalid]
+rc0
+labels: [{text: "a # why b", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}]
+--- lane:
+card-defaults:
+  labels:
+    - a # why
+      b
+FAIL R.lanework/11111111-1111-4111-8111-111111111111/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 8: unexpected indentation
+schema      <tmp>/R.lanework/.schema (lenient) — lane.json by position (depth 1 — a lane in R.lanework)
+  [invalid]
+rc0
+labels: [{text: "a", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}]
+### 3 config.labels with comment
+--- board:
+config:
+  labels:
+    - {type: sk, # why
+      text: Skill}
+  [valid rc0]
+rc0
+labels: [{text: "x", kind: {type: "sk"}}]
+  [valid rc0]
+--- board:
+config: {labels: [{type: sk,#why
+  text: Skill}]}
+  [valid rc0]
+rc0
+labels: [{text: "x", kind: {type: "sk"}}]
+  [valid rc0]
+--- board:
+config:
+  labels:
+    - {type: sk, text: Skill, single: true, # why
+      values: [{text: a}]}
+  [valid rc0]
+rc0
+labels: [{text: "x", kind: {type: "sk", text: "Skill"}}]
+  [valid rc0]
+### 4 label-card on cut-short and commented labels
+--- card:
+labels: [a # why
+  b]
+FAIL R.lanework/11111111-1111-4111-8111-111111111111/bbbbbbbb-0000-4000-8000-000000000001/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: did not find expected `,` or `]`
+schema      <tmp>/R.lanework/.schema (lenient) — card.json by position (depth 2 — a card in R.lanework)
+  [invalid]
+rc=1 FAIL <tmp>/work-label.qxlWY2/v/Stage.lanework/lane/bbbbbbbb-0000-4000-8000-000000000001/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: did not find expected `,` or `]`
+label-card.sh: the card fails the board's validator as read; nothing written
+--- card:
+labels:
+  - {text: a, # why
+    kind: {type: text}}
+  [valid rc0]
+rc0
+order: 1
+labels:
+  # why
+  - {text: "a", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}
+  - {text: "new", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}
+modified: {at: 2026-12-06T01:28:10Z, by: {name: claude, kind: agent, model: m}}
+--- card:
+labels:
+  - text: a # why
+      b
+    kind: {type: text}
+FAIL R.lanework/11111111-1111-4111-8111-111111111111/bbbbbbbb-0000-4000-8000-000000000003/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 7: unexpected indentation
+schema      <tmp>/R.lanework/.schema (lenient) — card.json by position (depth 2 — a card in R.lanework)
+  [invalid]
+rc=1 FAIL <tmp>/work-label.iAmYUy/v/Stage.lanework/lane/bbbbbbbb-0000-4000-8000-000000000003/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 7: unexpected indentation
+label-card.sh: the card fails the board's validator as read; nothing written
+--- card:
+labels: [{text: a, kind: {type: text}}# why
+  ]
+FAIL R.lanework/11111111-1111-4111-8111-111111111111/bbbbbbbb-0000-4000-8000-000000000004/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: did not find expected `,` or `]`
+schema      <tmp>/R.lanework/.schema (lenient) — card.json by position (depth 2 — a card in R.lanework)
+  [invalid]
+rc=1 Traceback (most recent call last):
+  File "<stdin>", line 64, in <module>
+  File "<repo>/skills/lanework/scripts/heal-board.py", line 385, in block
+    v = inline(text)
+  File "<repo>/skills/lanework/scripts/heal-board.py", line 272, in inline
+    v = f.value()
+  File "<repo>/skills/lanework/scripts/heal-board.py", line 215, in value
+    return self.sequence()
+           ~~~~~~~~~~~~~^^
+  File "<repo>/skills/lanework/scripts/heal-board.py", line 262, in sequence
+    raise ParseError("flow sequence: expected ',' or ']'")
+heal_board.ParseError: flow sequence: expected ',' or ']'
+label-card.sh: nothing written
+--- card:
+labels: [{text: "a"# why
+  , kind: {type: text}}]
+FAIL R.lanework/11111111-1111-4111-8111-111111111111/bbbbbbbb-0000-4000-8000-000000000005/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: did not find expected `,` or `}`
+schema      <tmp>/R.lanework/.schema (lenient) — card.json by position (depth 2 — a card in R.lanework)
+  [invalid]
+rc=1 Traceback (most recent call last):
+  File "<stdin>", line 64, in <module>
+  File "<repo>/skills/lanework/scripts/heal-board.py", line 385, in block
+    v = inline(text)
+  File "<repo>/skills/lanework/scripts/heal-board.py", line 272, in inline
+    v = f.value()
+  File "<repo>/skills/lanework/scripts/heal-board.py", line 215, in value
+    return self.sequence()
+           ~~~~~~~~~~~~~^^
+  File "<repo>/skills/lanework/scripts/heal-board.py", line 256, in sequence
+    out.append(self.value())
+               ~~~~~~~~~~^^
+  File "<repo>/skills/lanework/scripts/heal-board.py", line 213, in value
+    return self.mapping()
+           ~~~~~~~~~~~~^^
+  File "<repo>/skills/lanework/scripts/heal-board.py", line 248, in mapping
+    raise ParseError("flow mapping: expected ',' or '}'")
+heal_board.ParseError: flow mapping: expected ',' or '}'
+label-card.sh: nothing written
+### 5 print paths
+priorities_of:
+<tmp>/R.lanework/11111111-1111-4111-8111-111111111111/cccccccc-0000-4000-8000-000000000002/index.md	High # why	1
+R  [99999999-9999-4999-8999-999999999999]
+
+== Ideas (order 1)
+   1        c  [cccccccc]
+   1        c  [cccccccc]  priority: High # why (1)
+   1        [T1, # why: c  [cccccccc]
+
+== run 2: more shapes, no-validator board, copy of skills/ with the {[, rule in uncomment (last block)
+--- compact
+icon: {"glyph":#why
+  star}
+  [valid]
+icon: {glyph: "#why star"}
+--- compact
+icon: {glyph: star, "tint":#why
+  x}
+  [valid]
+icon: {glyph: "star", tint: "#why x"}
+--- compact
+icon: {glyph: star}#why
+  [valid]
+icon: {glyph: star}#why
+--- compact
+labels: [{text: a, kind: {type: text}}]#why
+  [valid]
+labels: [{text: a, kind: {type: text}}]#why
+--- compact
+x: |
+  a # b
+  c
+  [invalid]
+x: |
+  a # b
+  c
+--- closed single kind, definition comment
+rc=1 union_labels: zz is not a value of the closed kind sk
+file-card.sh: a --label failed; nothing written
+rc0
+labels: [{text: "zz", kind: {type: "sk", text: "Skill"}}]
+--- config key lost
+rc=1 union_labels: x:sk: undefined kind 'sk' on this board
+file-card.sh: a --label failed; nothing written
+--- lane labels key lost
+  [valid]
+rc0
+--- label-card cut short, board with NO validator
+rc0
+labels: [{text: "new", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}, "a b"] # why
+modified: {at: 2026-12-06T01:28:14Z, by: {name: claude, kind: agent, model: m}}
+--- label-card ]# one-line
+  [valid]
+rc0
+labels:
+  - {text: "a", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}
+  - {text: "new", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}
+modified: {at: 2026-12-06T01:28:15Z, by: {name: claude, kind: agent, model: m}}
+--- prototype: no-blank rule in union_labels, copy of skills
+--- card
+labels: [#why
+  {text: a, kind: {type: text}}]
+  [invalid]
+rc=1
+FAIL <tmp>/work-label.sbShPw/v/Stage.lanework/lane/bbbbbbbb-0000-4000-8000-000000000003/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: did not find expected `,` or `]`
+label-card.sh: the card fails the board's validator as read; nothing written
+labels: [#why
+  {text: a, kind: {type: text}}]
+  [invalid]
+--- card
+labels: [{text: a,#why
+  kind: {type: text}}]
+  [valid]
+rc=1
+FAIL <tmp>/work-label.rF27Nd/v/Stage.lanework/lane/bbbbbbbb-0000-4000-8000-000000000003/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 5: expected a `key:` line, found `labels:#why`
+label-card.sh: the staged card fails the board's validator; nothing written
+labels: [{text: a,#why
+  kind: {type: text}}]
+  [valid]

@@ -1,0 +1,246 @@
+main 88fea03f; heal-descriptors, lanework-merge.py and heal-board.py on throwaway files; <tmp> = a throwaway folder
+
+=== heal-descriptors --apply, six lanes
+T=<tmp>
+
+schema      <tmp>/p.lanework/.schema (lenient)
+boards      1
+documents   9  —  board 1, lane 8, card 0, comment 0, attachment 0, config 0, relation 0
+skipped     strays 0, index-less identity folders 0, symlinks 0, retired flat attachments 0
+warnings    0
+deprecated  0
+failures    0 over 0 of 9 documents
+validate before rc=0
+lane Approved: fill-body empty: the current template body
+lane Done: fill-body empty: the current template body
+6 changes in 6 files
+digest 5a25995bd588698f
+--- title: "Approved"
+8:'modified': {at: 2026-01-01T00:00:00Z}
+9:modified: {at: 2026-12-06T01:27:14Z, by: {name: claude, kind: agent, model: smoke}}
+--- title: "Ideas"
+8:modified : {at: 2026-01-01T00:00:00Z}
+9:modified: {at: 2026-12-06T01:27:14Z, by: {name: claude, kind: agent, model: smoke}}
+--- title: "Proposed"
+8:"modified":
+9:  at: 2026-01-01T00:00:00Z
+10:modified: {at: 2026-12-06T01:27:14Z, by: {name: claude, kind: agent, model: smoke}}
+--- title: "Active"
+8:modified: {at: 2026-12-06T01:27:14Z, by: {name: claude, kind: agent, model: test}}
+--- title: "Tasks"
+8:modified: {at: 2026-12-06T01:27:14Z, by: {name: claude, kind: agent, model: test}}
+--- title: "Issues"
+8:"modified": {at: 2026-01-01T00:00:00Z}
+9:modified: {at: 2026-12-06T01:27:14Z, by: {name: claude, kind: agent, model: smoke}}
+--- title: "Done"
+8:modified: {at: 2026-12-06T01:27:14Z, by: {name: claude, kind: agent, model: smoke}}
+--- title: "Shaping"
+8:modified :
+9:  at: 2026-01-01T00:00:00Z
+10:modified: {at: 2026-12-06T01:27:14Z, by: {name: claude, kind: agent, model: smoke}}
+
+schema      <tmp>/p.lanework/.schema (lenient)
+boards      1
+documents   9  —  board 1, lane 8, card 0, comment 0, attachment 0, config 0, relation 0
+skipped     strays 0, index-less identity folders 0, symlinks 0, retired flat attachments 0
+warnings    0
+deprecated  0
+failures    0 over 0 of 9 documents
+validate after rc=0
+second run:
+lane set: pipeline
+0 changes in 0 files
+digest e3b0c44298fc1c14
+=== merge
+'"modified"' win= ours
+---
+schema: 1
+kind: card
+title: a
+order: 2
+modified: {at: 2026-02-01T00:00:00Z}
+"modified": {at: 2026-03-01T00:00:00Z}
+---
+ours
+
+"'modified'" win= ours
+---
+schema: 1
+kind: card
+title: a
+order: 2
+modified: {at: 2026-02-01T00:00:00Z}
+'modified': {at: 2026-03-01T00:00:00Z}
+---
+ours
+
+'modified ' win= theirs
+---
+schema: 1
+kind: card
+title: a
+order: 3
+modified : {at: 2026-03-01T00:00:00Z}
+---
+theirs
+
+--- doubled stamp on ours side: "modified" old above modified new; theirs in between
+win= ours
+---
+schema: 1
+kind: card
+title: a
+order: 2
+"modified": {at: 2026-01-01T00:00:00Z}
+modified: {at: 2026-04-01T00:00:00Z}
+---
+ours
+
+--- same, plain key twice
+win= theirs
+---
+schema: 1
+kind: card
+title: a
+order: 3
+modified: {at: 2026-03-01T00:00:00Z}
+modified: {at: 2026-03-01T00:00:00Z}
+---
+theirs
+
+--- order twice
+---
+title: a
+order: 1
+order: 1
+modified: {at: 2026-03-01T00:00:00Z}
+---
+t
+
+--- spaced vs plain on same other key (order)
+---
+schema: 1
+kind: card
+title: a
+modified: {at: 2026-03-01T00:00:00Z}
+"order": 3
+---
+B
+
+--- title quoted key
+---
+schema: 1
+kind: card
+"title": ours
+order: 1
+modified: {at: 2026-03-01T00:00:00Z}
+title: theirs
+---
+B
+ []
+--- parse_value on quoted key holding colon-free value; spaced key
+'"labels" : [a]' [('"labels"', ['"labels" : [a]'])] ['a']
+'labels : [a]' [('labels', ['labels : [a]'])] ['a']
+'"labels": [a]' [('"labels"', ['"labels": [a]'])] ['a']
+--- restamp on doubled
+---
+schema: 1
+kind: card
+title: a
+order: 2
+"modified": {at: 2026-01-01T00:00:00Z}
+modified: {at: 2026-12-06T01:27:15Z, by: {name: merge, kind: agent, session: "merge"}}
+---
+ours
+
+--- restamp block quoted
+---
+"modified":
+  at: 2026-01-01T00:00:00Z
+title: a
+modified: {at: 2026-12-06T01:27:15Z, by: {name: merge, kind: agent, session: "merge"}}
+---
+
+=== validator on repeated keys; driver run
+## modified: {at: 2026-01-01T00:00:00Z}\nmodified: {at: 2026-02-01T00:00:00Z}
+rc=0
+## "modified": {at: 2026-01-01T00:00:00Z}\nmodified: {at: 2026-02-01T00:00:00Z}
+rc=0
+## modified: nonsense\nmodified: {at: 2026-02-01T00:00:00Z}
+rc=0
+## modified: {at: 2026-02-01T00:00:00Z}\nmodified: nonsense
+FAIL p.lanework/ea008393-6588-4df7-a811-6a83f5e35f42/index.md: anyOf at #/properties/modified/$ref/anyOf (instance #/modified) — no branch of `anyOf` accepts a value of type `string`
+schema      <tmp>/p.lanework/.schema (lenient) — lane.json by position (depth 1 — a lane in p.lanework)
+rc=1
+## heal-board split_key
+'modified : x' ('modified', 'x')
+'"modified": x' ('modified', ' x')
+"'modified': x" ('modified', ' x')
+'"modified" : x' None
+## driver, card, quoted key: exit code and file
+rc=0
+---
+schema: 1
+kind: card
+title: a
+order: 2
+modified: {at: 2026-02-01T00:00:00Z}
+"modified": {at: 2026-03-01T00:00:00Z}
+---
+B
+=== heal-board H04 (a third writer of modified?)
+89:import subprocess
+1882:        return subprocess.run(["uuidgen"], capture_output=True, text=True, check=True).stdout.strip().lower()
+1883:    except (OSError, subprocess.CalledProcessError):
+1935:        subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(os.path.realpath(__file__)), "sign-board.py"), board], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+1936:                       stderr=None if os.environ.get("LANEWORK_SIGNATURE_DEBUG") == "1" else subprocess.DEVNULL, timeout=60)
+## "modified" :
+skip 11111111-1111-1111-1111-111111111111/22222222-2222-2222-2222-222222222222/index.md: frontmatter does not parse (expected key: "modified" : {at: 2026-01-01T00:00:00Z}): left as written
+0 repairs in 0 files
+rc=0
+---
+schema: 1
+kind: card
+title: c
+order: 1
+modified-by: bob
+"modified" : {at: 2026-01-01T00:00:00Z}
+---
+x
+## "modified":
+11111111-1111-1111-1111-111111111111/22222222-2222-2222-2222-222222222222/index.md: H04 retired-key modified-by "bob" folded into modified.by
+1 repairs in 1 files
+rc=0
+---
+schema: 1
+kind: card
+title: c
+order: 1
+modified: {at: 2026-01-01T00:00:00Z, by: {name: bob}}
+---
+x
+## modified :
+11111111-1111-1111-1111-111111111111/22222222-2222-2222-2222-222222222222/index.md: H04 retired-key modified-by "bob" folded into modified.by
+1 repairs in 1 files
+rc=0
+---
+schema: 1
+kind: card
+title: c
+order: 1
+modified: {at: 2026-01-01T00:00:00Z, by: {name: bob}}
+---
+x
+=== more merge_doc runs
+--- ours: plain 02 above quoted 04; theirs plain 03
+win= theirs
+--- ours: quoted 01 above plain 04; theirs plain 03 (guard)
+win= ours
+--- quoted "labels": each side adds one
+---
+title: a
+"labels": [{text: x}, {text: theirs}]
+modified: {at: 2026-03-01T00:00:00Z}
+---
+B
+ losses= []

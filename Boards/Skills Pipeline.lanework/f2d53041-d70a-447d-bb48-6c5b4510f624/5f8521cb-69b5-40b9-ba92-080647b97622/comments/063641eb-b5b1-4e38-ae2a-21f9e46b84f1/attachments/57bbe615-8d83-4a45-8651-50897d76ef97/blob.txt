@@ -1,0 +1,262 @@
+Measured on main (8197922a), skills/merge/scripts/lanework-merge.py: merge_doc called directly on strings. No git, no driver, no smoke.
+Every case below ends with `losses: []`, so the driver would exit 0.
+
+Beyond the card body:
+- A: one side removes the `labels` key whole (how the guide says to empty it), the other adds a label. The union is skipped
+  (`lo and lt`): ours later -> the addition is gone; ours earlier -> the removed label is back. `labels: []` instead of removal unions rightly.
+- 4, later side: a side whose `labels` is an anchor, tag or scalar loses its entries even when it is the later side.
+- 3b: a flow value on the line below its key does not fail to read; it reads as a non-list, so its side counts as empty.
+- B: an alias, a tag or a block scalar inside an entry is rewritten as a string (`kind: "*k"`, `text: "!!str 5"`, `{text: "|"}`).
+- C: `config` as a non-mapping on one side: that side's settings are gone. `config.labels` as a non-list: the other side's kind is gone.
+- R: `reactions` not a list, or unreadable, on a side: the other side's reaction is gone.
+- The pass keeps only the line of a board or lane document's loss (`notes['beside']`), never its text.
+
+=== 1a trailing comment + own-line comment, both add
+win: theirs | losses: []
+---
+schema: 1
+kind: card
+title: "t"
+labels: [{text: "a", kind: {type: "text"}}, {text: "o", kind: {type: "text"}}, {text: "t", kind: {type: "text"}}]
+created: {at: 2026-01-01T00:00:00Z}
+modified: {at: 2026-01-03T00:00:00Z}
+
+=== 1b block list with own-line comment
+win: theirs | losses: []
+---
+schema: 1
+kind: card
+title: "t"
+labels: [{text: "a", kind: {type: "text"}}, {text: "o", kind: {type: "text"}}, {text: "t", kind: {type: "text"}}]
+created: {at: 2026-01-01T00:00:00Z}
+modified: {at: 2026-01-03T00:00:00Z}
+
+=== 2 unreadable (unclosed) on ours; ours earlier
+win: theirs | losses: []
+---
+schema: 1
+kind: card
+title: "t"
+labels: [{text: a, kind: {type: text}}, {text: t, kind: {type: text}}]
+created: {at: 2026-01-01T00:00:00Z}
+modified: {at: 2026-01-03T00:00:00Z}
+
+=== 3a flow on a dash line over lines
+win: theirs | losses: []
+---
+schema: 1
+kind: card
+title: "t"
+labels: [{text: a, kind: {type: text}}, {text: t, kind: {type: text}}]
+created: {at: 2026-01-01T00:00:00Z}
+modified: {at: 2026-01-03T00:00:00Z}
+
+=== 3b flow on the line below its key
+win: theirs | losses: []
+---
+schema: 1
+kind: card
+title: "t"
+labels: [{text: "t", kind: {type: "text"}}]
+created: {at: 2026-01-01T00:00:00Z}
+modified: {at: 2026-01-03T00:00:00Z}
+
+=== 4 anchor on ours (earlier), theirs adds
+win: theirs | losses: []
+---
+schema: 1
+kind: card
+title: "t"
+labels: [{text: "t", kind: {type: "text"}}]
+created: {at: 2026-01-01T00:00:00Z}
+modified: {at: 2026-01-03T00:00:00Z}
+
+=== 4 anchor on ours (later), theirs adds
+win: ours | losses: []
+---
+schema: 1
+kind: card
+title: "t"
+labels: [{text: "t", kind: {type: "text"}}]
+created: {at: 2026-01-01T00:00:00Z}
+modified: {at: 2026-01-03T00:00:00Z}
+
+=== 4 tag on ours (earlier), theirs adds
+win: theirs | losses: []
+---
+schema: 1
+kind: card
+title: "t"
+labels: [{text: "t", kind: {type: "text"}}]
+created: {at: 2026-01-01T00:00:00Z}
+modified: {at: 2026-01-03T00:00:00Z}
+
+=== 4 tag on ours (later), theirs adds
+win: ours | losses: []
+---
+schema: 1
+kind: card
+title: "t"
+labels: [{text: "t", kind: {type: "text"}}]
+created: {at: 2026-01-01T00:00:00Z}
+modified: {at: 2026-01-03T00:00:00Z}
+
+=== 4 scalar on ours (earlier), theirs adds
+win: theirs | losses: []
+---
+schema: 1
+kind: card
+title: "t"
+labels: [{text: "t", kind: {type: "text"}}]
+created: {at: 2026-01-01T00:00:00Z}
+modified: {at: 2026-01-03T00:00:00Z}
+
+=== 4 scalar on ours (later), theirs adds
+win: ours | losses: []
+---
+schema: 1
+kind: card
+title: "t"
+labels: [{text: "t", kind: {type: "text"}}]
+created: {at: 2026-01-01T00:00:00Z}
+modified: {at: 2026-01-03T00:00:00Z}
+
+=== 4 anchor both sides
+win: theirs | losses: []
+---
+schema: 1
+kind: card
+title: "t"
+created: {at: 2026-01-01T00:00:00Z}
+modified: {at: 2026-01-03T00:00:00Z}
+
+=== A ours removes key (later), theirs adds t
+win: ours | losses: []
+---
+schema: 1
+kind: card
+title: "t"
+created: {at: 2026-01-01T00:00:00Z}
+modified: {at: 2026-01-03T00:00:00Z}
+
+=== A ours removes key (earlier), theirs adds t
+win: theirs | losses: []
+---
+schema: 1
+kind: card
+title: "t"
+created: {at: 2026-01-01T00:00:00Z}
+modified: {at: 2026-01-03T00:00:00Z}
+labels: [{text: a, kind: {type: text}}, {text: t, kind: {type: text}}]
+
+=== A ours writes labels: [] (later), theirs adds t
+win: ours | losses: []
+---
+schema: 1
+kind: card
+title: "t"
+labels: [{text: "t", kind: {type: "text"}}]
+created: {at: 2026-01-01T00:00:00Z}
+modified: {at: 2026-01-03T00:00:00Z}
+
+=== B alias inside an entry
+win: theirs | losses: []
+---
+schema: 1
+kind: card
+title: "t"
+labels: [{text: "a", kind: {type: "text"}}, {text: "o", kind: "*k"}, {text: "t", kind: {type: "text"}}]
+created: {at: 2026-01-01T00:00:00Z}
+modified: {at: 2026-01-03T00:00:00Z}
+
+=== B tag inside an entry
+win: theirs | losses: []
+---
+schema: 1
+kind: card
+title: "t"
+labels: [{text: "a", kind: {type: "text"}}, {text: "!!str 5", kind: {type: "text"}}, {text: "t", kind: {type: "text"}}]
+created: {at: 2026-01-01T00:00:00Z}
+modified: {at: 2026-01-03T00:00:00Z}
+
+=== B block scalar inside a block entry
+win: theirs | losses: []
+---
+schema: 1
+kind: card
+title: "t"
+labels: [{text: "|"}, {text: "t", kind: {type: "text"}}]
+created: {at: 2026-01-01T00:00:00Z}
+modified: {at: 2026-01-03T00:00:00Z}
+
+=== R reactions: comment dropped by rewrite
+win: ours | losses: []
+---
+schema: 1
+kind: comment
+reactions: [{emoji: "x", by: {name: "a"}}, {emoji: "y", by: {name: "o"}}, {emoji: "z", by: {name: "t"}}]
+created: {at: 2026-01-01T00:00:00Z}
+modified: {at: 2026-01-01T00:00:00Z}
+
+=== R reactions: not a list on ours (scalar), theirs adds
+win: theirs | losses: []
+---
+schema: 1
+kind: comment
+reactions: [{emoji: "x", by: {name: a}}, {emoji: "z", by: {name: t}}]
+created: {at: 2026-01-01T00:00:00Z}
+modified: {at: 2026-01-02T00:00:00Z}
+
+=== R reactions: unreadable on theirs, ours adds
+win: theirs | losses: []
+---
+schema: 1
+kind: comment
+reactions: [{emoji: "x", by: {name: a}}, {emoji: "z"
+created: {at: 2026-01-01T00:00:00Z}
+modified: {at: 2026-01-02T00:00:00Z}
+
+=== C config: comments dropped
+win: theirs | losses: []
+---
+schema: 1
+kind: board
+title: B
+id: 04b8692e-adef-4b77-959d-ca3e08eb7776
+config: {show-card-body: 3, due-soon: 2, show-trash: true}
+created: {at: 2026-01-01T00:00:00Z}
+modified: {at: 2026-01-03T00:00:00Z}
+
+=== C config: unreadable on ours (earlier)
+win: theirs | losses: []
+---
+schema: 1
+kind: board
+title: B
+id: 04b8692e-adef-4b77-959d-ca3e08eb7776
+config: {show-card-body: 3, show-trash: true}
+created: {at: 2026-01-01T00:00:00Z}
+modified: {at: 2026-01-03T00:00:00Z}
+
+=== C config: a scalar on ours (earlier)
+win: theirs | losses: []
+---
+schema: 1
+kind: board
+title: B
+id: 04b8692e-adef-4b77-959d-ca3e08eb7776
+config: {show-trash: true}
+created: {at: 2026-01-01T00:00:00Z}
+modified: {at: 2026-01-03T00:00:00Z}
+
+=== C config.labels not a list on ours (later)
+win: ours | losses: []
+---
+schema: 1
+kind: board
+title: B
+id: 04b8692e-adef-4b77-959d-ca3e08eb7776
+config: {labels: &l [{type: a}, {type: o}]}
+created: {at: 2026-01-01T00:00:00Z}
+modified: {at: 2026-01-03T00:00:00Z}
+

@@ -1,0 +1,159 @@
+# Prototype: the reader's own key reads observed (hb.block, hb.split_key, hb.Flow.mapping, hb.Flow.value wrapped on the loaded module; heal-board.py not edited), plus a test on each plain value it returned. main at 88fea03f.
+dup block (dash missing)     ['key kind written 2 times in one entry', 'key text written 2 times in one entry']   read=[{'text': 'b', 'kind': {'type': 'text'}}]
+dup flow                     ['key text written 2 times in one flow entry']   read=[{'text': 'b', 'kind': {'type': 'text'}}]
+dup nested flow kind         ['key type written 2 times in one flow entry']   read=[{'text': 'a', 'kind': {'type': 'skill'}}]
+dup nested block kind        ['key type written 2 times in one entry']   read=[{'text': 'a', 'kind': {'type': 'skill'}}]
+dup in flow list             ['key text written 2 times in one flow entry']   read=[{'text': 'b'}]
+long key                     ["not a plain scalar: 'a rank: 3'"]   read=[{'text': 'a rank: 3', 'kind': {'type': 'text'}}]
+long key trailing colon      ["not a plain scalar: 'a kind:'"]   read=[{'text': 'a kind:', 'rank': 3}]
+block scalar >-              ["not a plain scalar: '>- long name'"]   read=[{'text': '>- long name', 'kind': {'type': 'text'}}]
+block scalar |               ["not a plain scalar: '| long name'"]   read=[{'text': '| long name', 'kind': {'type': 'text'}}]
+anchor                       ["not a plain scalar: '&a foo'"]   read=[{'text': '&a foo', 'kind': {'type': 'text'}}]
+alias                        ["not a plain scalar: '*x'"]   read=[{'text': 'a', 'kind': {'type': 'text'}}, '*x']
+tag                          ["not a plain scalar: '!!str 7'"]   read=[{'text': '!!str 7', 'kind': {'type': 'text'}}]
+flow colon                   ["not a plain scalar: 'a b: c'"]   read=[{'text': 'a b: c', 'kind': {'type': 'text'}}]
+OK two entries same keys     pass   read=[{'text': 'a', 'kind': {'type': 'text'}}, {'text': 'b', 'kind': {'type': 'text'}}]
+OK flow two                  pass   read=[{'text': 'a', 'kind': {'type': 'text'}}, {'text': 'b', 'kind': {'type': 'text'}}]
+OK kind first                pass   read=[{'kind': {'type': 'text'}, 'text': 'a'}]
+OK quoted colon              pass   read=[{'text': 'a: b', 'kind': {'type': 'text'}}, {'text': 'x: y', 'kind': {'type': 'text'}}]
+OK quoted >                  pass   read=[{'text': '> a', 'kind': {'type': 'text'}}]
+OK plain wrapped             pass   read=[{'text': 'a more', 'kind': {'type': 'text'}}]
+OK url-ish                   pass   read=[{'text': 'a:b', 'kind': {'type': 'text'}}, {'text': 'http://x/y', 'kind': {'type': 'text'}}]
+OK timestamp extra key       pass   read=[{'text': 'a', 'kind': {'type': 'text'}, 'at': '2026-12-06T01:28:06Z'}]
+OK kind icon nested text     pass   read=[{'text': 'a', 'kind': {'type': 'skill', 'text': 'Skill', 'icon': {'glyph': 'flag'}}, 'icon': {'glyph': 'x'}}]
+OK bare then dash            pass   read=['a - b']
+population: 315 labels values, 0 refused, 2 raise
+
+# Scratch boards, cards 1-7: block repeated key, flow repeated key, key indented long, block scalar, anchor, tag, a well-formed control
+## board validator (lanework-validate.py of the Skills Pipeline board, copied), as written
+FAIL valid.lanework/11111111-1111-4111-8111-111111111111/00000001-0000-4000-8000-000000000000/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 8: duplicate key `text` inside a nested mapping
+FAIL valid.lanework/11111111-1111-4111-8111-111111111111/00000002-0000-4000-8000-000000000000/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: duplicate key `text` inside a flow mapping
+FAIL valid.lanework/11111111-1111-4111-8111-111111111111/00000003-0000-4000-8000-000000000000/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: mapping values are not allowed in this context
+FAIL valid.lanework/11111111-1111-4111-8111-111111111111/00000004-0000-4000-8000-000000000000/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: a block scalar (`>`) is outside the dialect this script reads; run scripts/validate-schema.sh
+FAIL valid.lanework/11111111-1111-4111-8111-111111111111/00000005-0000-4000-8000-000000000000/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: an anchor, alias or tag (`&`) is outside the dialect this script reads; run scripts/validate-schema.sh
+FAIL valid.lanework/11111111-1111-4111-8111-111111111111/00000006-0000-4000-8000-000000000000/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: an anchor, alias or tag (`!`) is outside the dialect this script reads; run scripts/validate-schema.sh
+
+schema      valid.lanework/.schema (lenient)
+boards      1
+documents   9  —  board 1, lane 1, card 7, comment 0, attachment 0, config 0, relation 0
+skipped     strays 0, index-less identity folders 0, symlinks 0, retired flat attachments 0
+warnings    0
+deprecated  0
+failures    6 over 6 of 9 documents
+## skills/lanework/scripts/heal-board.py, dry run, board with no .schema
+index.md: H17 compact-collection config written in the compact form, 4 lines to 1
+11111111-1111-4111-8111-111111111111/00000001-0000-4000-8000-000000000000/index.md: H13 stale-label "b" re-stamped from the skill definition
+11111111-1111-4111-8111-111111111111/00000002-0000-4000-8000-000000000000/index.md: H13 stale-label "b" re-stamped from the skill definition
+11111111-1111-4111-8111-111111111111/00000003-0000-4000-8000-000000000000/index.md: H13 stale-label "a rank: 3" re-stamped from the skill definition
+11111111-1111-4111-8111-111111111111/00000004-0000-4000-8000-000000000000/index.md: H13 stale-label ">- long name" re-stamped from the skill definition
+11111111-1111-4111-8111-111111111111/00000005-0000-4000-8000-000000000000/index.md: H13 stale-label "&a foo" re-stamped from the skill definition
+11111111-1111-4111-8111-111111111111/00000006-0000-4000-8000-000000000000/index.md: H13 stale-label "!!str foo" re-stamped from the skill definition
+11111111-1111-4111-8111-111111111111/00000007-0000-4000-8000-000000000000/index.md: H13 stale-label "ok" re-stamped from the skill definition
+8 repairs in 8 files (dry run: --apply to write)
+## the board's own healer (v11), dry run, board with .schema
+index.md: H17 compact-collection config written in the compact form, 4 lines to 1
+11111111-1111-4111-8111-111111111111/00000001-0000-4000-8000-000000000000/index.md: H13 stale-label "b" re-stamped from the skill definition
+11111111-1111-4111-8111-111111111111/00000002-0000-4000-8000-000000000000/index.md: H13 stale-label "b" re-stamped from the skill definition
+11111111-1111-4111-8111-111111111111/00000003-0000-4000-8000-000000000000/index.md: H13 stale-label "a rank: 3" re-stamped from the skill definition
+11111111-1111-4111-8111-111111111111/00000004-0000-4000-8000-000000000000/index.md: H13 stale-label ">- long name" re-stamped from the skill definition
+11111111-1111-4111-8111-111111111111/00000005-0000-4000-8000-000000000000/index.md: H13 stale-label "&a foo" re-stamped from the skill definition
+11111111-1111-4111-8111-111111111111/00000006-0000-4000-8000-000000000000/index.md: H13 stale-label "!!str foo" re-stamped from the skill definition
+11111111-1111-4111-8111-111111111111/00000007-0000-4000-8000-000000000000/index.md: H13 stale-label "ok" re-stamped from the skill definition
+8 repairs in 8 files (dry run: --apply to write)
+
+# The prototype
+import importlib.util, sys, re
+spec = importlib.util.spec_from_file_location("heal_board", sys.argv[1]); hb = importlib.util.module_from_spec(spec); spec.loader.exec_module(hb)
+def strict_read(lines):
+    faults, bstack, fstack = [], [], []
+    ob, osk, om, ov = hb.block, hb.split_key, hb.Flow.mapping, hb.Flow.value
+    def block(lines, i, ind):
+        bstack.append([])
+        try:
+            v, j = ob(lines, i, ind)
+        finally:
+            keys = bstack.pop()
+        if isinstance(v, dict):
+            for k in set(keys):
+                if keys.count(k) > 1: faults.append("key %s written %d times in one entry" % (k, keys.count(k)))
+        return v, j
+    def split_key(text):
+        r = osk(text)
+        if r and bstack: bstack[-1].append(r[0])
+        return r
+    def mapping(self):
+        fstack.append([])
+        try:
+            v = om(self)
+        finally:
+            keys = fstack.pop()
+        for k in set(keys):
+            if keys.count(k) > 1: faults.append("key %s written %d times in one flow entry" % (k, keys.count(k)))
+        return v
+    def value(self, in_map_key=False):
+        v = ov(self, in_map_key)
+        if in_map_key and fstack: fstack[-1].append(str(v))
+        return v
+    hb.block, hb.split_key, hb.Flow.mapping, hb.Flow.value = block, split_key, mapping, value
+    try:
+        v, j = hb.block(lines, 0, 0)
+    finally:
+        hb.block, hb.split_key, hb.Flow.mapping, hb.Flow.value = ob, osk, om, ov
+    def walk(x):
+        if isinstance(x, dict):
+            for y in x.values(): walk(y)
+        elif isinstance(x, list):
+            for y in x: walk(y)
+        elif isinstance(x, hb.Plain):
+            if x[:1] in "|>&*!%@`" or re.search(r":(\s|$)", x): faults.append("not a plain scalar: %r" % str(x))
+    walk(v)
+    return v, faults
+cases = {
+ "dup block (dash missing)": ["labels:", "  - text: a", "    kind: {type: text}", "    text: b", "    kind: {type: text}"],
+ "dup flow": ["labels:", "  - {text: a, text: b, kind: {type: text}}"],
+ "dup nested flow kind": ["labels:", "  - {text: a, kind: {type: text, type: skill}}"],
+ "dup nested block kind": ["labels:", "  - text: a", "    kind:", "      type: text", "      type: skill"],
+ "dup in flow list": ["labels: [{text: a, text: b}]"],
+ "long key": ["labels:", "  - text: a", "      rank: 3", "    kind: {type: text}"],
+ "long key trailing colon": ["labels:", "  - text: a", "      kind:", "    rank: 3"],
+ "block scalar >-": ["labels:", "  - text: >-", "      long name", "    kind: {type: text}"],
+ "block scalar |": ["labels:", "  - text: |", "      long name", "    kind: {type: text}"],
+ "anchor": ["labels:", "  - text: &a foo", "    kind: {type: text}"],
+ "alias": ["labels:", "  - {text: a, kind: {type: text}}", "  - *x"],
+ "tag": ["labels:", "  - text: !!str 7", "    kind: {type: text}"],
+ "flow colon": ["labels:", "  - {text: a b: c, kind: {type: text}}"],
+ "OK two entries same keys": ["labels:", "  - text: a", "    kind: {type: text}", "  - text: b", "    kind: {type: text}"],
+ "OK flow two": ["labels: [{text: a, kind: {type: text}}, {text: b, kind: {type: text}}]"],
+ "OK kind first": ["labels:", "  - kind:", "      type: text", "    text: a"],
+ "OK quoted colon": ["labels:", "  - {text: \"a: b\", kind: {type: text}}", "  - text: 'x: y'", "    kind: {type: text}"],
+ "OK quoted >": ["labels:", "  - {text: \"> a\", kind: {type: text}}"],
+ "OK plain wrapped": ["labels:", "  - text: a", "      more", "    kind: {type: text}"],
+ "OK url-ish": ["labels:", "  - {text: a:b, kind: {type: text}}", "  - text: http://x/y", "    kind: {type: text}"],
+ "OK timestamp extra key": ["labels:", "  - {text: a, kind: {type: text}, at: 2026-12-06T01:28:06Z}"],
+ "OK kind icon nested text": ["labels:", "  - {text: a, kind: {type: skill, text: Skill, icon: {glyph: flag}}, icon: {glyph: x}}"],
+ "OK bare then dash": ["labels:", "  - a", "      - b"],
+}
+for name, lines in cases.items():
+    try:
+        v, f = strict_read(lines)
+        print("%-28s %s   read=%s" % (name, f or "pass", v["labels"]))
+    except hb.ParseError as e:
+        print("%-28s raises %s" % (name, e))
+# population
+import os, glob
+n = bad = err = 0
+for root in sys.argv[2:]:
+    for p in glob.glob(os.path.join(root, "**", "*.md"), recursive=True):
+        try:
+            d = hb.Doc(p)
+        except Exception:
+            continue
+        ls = d.raw_lines("labels")
+        if not ls: continue
+        n += 1
+        try:
+            v, f = strict_read([l for l in ls if l.strip() and not l.lstrip().startswith("#")])
+            if f: bad += 1; print("REFUSED", p, f)
+        except Exception as e:
+            err += 1
+print("population: %d labels values, %d refused, %d raise" % (n, bad, err))

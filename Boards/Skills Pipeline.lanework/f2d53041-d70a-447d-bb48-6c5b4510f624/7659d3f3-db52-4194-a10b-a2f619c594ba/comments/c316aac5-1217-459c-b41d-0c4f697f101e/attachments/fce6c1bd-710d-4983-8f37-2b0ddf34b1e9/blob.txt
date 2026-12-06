@@ -1,0 +1,131 @@
+=== consumed: second entry missing its dash (block map)
+    labels:
+    |  - text: a
+    |    kind: {type: text}
+    |    text: b
+    |    kind: {type: text}
+  plain: exit 0 WRITTEN
+     labels:
+       - {text: "b"}
+       - {text: "newone"}
+  valid: exit 1 UNCHANGED
+     FAIL <stage> unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 8: duplicate key `text` inside a nested mapping
+  prototype B/C: ([], [])
+=== consumed: duplicate key in a flow entry
+    labels:
+    |  - {text: a, text: b, kind: {type: text}}
+  plain: exit 0 WRITTEN
+     labels:
+       - {text: "b"}
+       - {text: "newone"}
+  valid: exit 1 UNCHANGED
+     FAIL <stage> unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: duplicate key `text` inside a flow mapping
+  prototype B/C: ([], [])
+=== consumed: key line indented long
+    labels:
+    |  - text: a
+    |      rank: 3
+    |    kind: {type: text}
+  plain: exit 0 WRITTEN
+     labels:
+       - {text: "a rank: 3"}
+       - {text: "newone"}
+  valid: exit 1 UNCHANGED
+     FAIL <stage> unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: mapping values are not allowed in this context
+  prototype B/C: ([], [])
+=== consumed: block scalar text (valid YAML)
+    labels:
+    |  - text: >-
+    |      long name
+    |    kind: {type: text}
+  plain: exit 0 WRITTEN
+     labels:
+       - {text: ">- long name"}
+       - {text: "newone"}
+  valid: exit 1 UNCHANGED
+     FAIL <stage> unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: a block scalar (`>`) is outside the dialect this script reads; run scripts/validate-sc
+  prototype B/C: ([], [])
+=== column-0 stray key between items
+    labels:
+    |  - {text: a, kind: {type: text}}
+    |foo: bar
+    |  - {text: b, kind: {type: text}}
+  plain: exit 0 WRITTEN
+     labels:
+       - {text: "a"}
+       - {text: "newone"}
+     foo: bar
+       - {text: b, kind: {type: text}}
+  valid: exit 1 UNCHANGED
+     FAIL <stage> unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: mapping values are not allowed in this context
+  prototype B/C: ([], ['foo'])
+=== valid: extra spaces after dash
+    labels:
+    |  -   text: a
+    |      kind: {type: text}
+  plain: exit 0 WRITTEN
+     labels:
+       - {text: "a"}
+       - {text: "newone"}
+  valid: exit 0 WRITTEN
+  prototype B/C: ([], [])
+=== valid: kind first
+    labels:
+    |  - kind:
+    |      type: text
+    |    text: a
+  plain: exit 0 WRITTEN
+     labels:
+       - {text: "a"}
+       - {text: "newone"}
+  valid: exit 0 WRITTEN
+  prototype B/C: ([], [])
+=== valid: nested list at its key's indent
+    labels:
+    |  - text: a
+    |    kind: {type: text}
+    |    x:
+    |    - one
+    |    - two
+    |  - {text: b, kind: {type: text}}
+  plain: exit 0 WRITTEN
+     labels:
+       - {text: "a", x: ["one", "two"]}
+       - {text: "b"}
+       - {text: "newone"}
+  valid: exit 0 WRITTEN
+  prototype B/C: ([], [])
+=== valid: plain text over two lines
+    labels:
+    |  - text: a
+    |      more
+    |    kind: {type: text}
+  plain: exit 0 WRITTEN
+     labels:
+       - {text: "a more"}
+       - {text: "newone"}
+  valid: exit 0 WRITTEN
+  prototype B/C: ([], [])
+=== valid: quoted text over two lines
+    labels:
+    |  - text: "a
+    |      more"
+    |    kind: {type: text}
+  plain: exit 0 WRITTEN
+     labels:
+       - {text: "a more"}
+       - {text: "newone"}
+  valid: exit 0 WRITTEN
+  prototype B/C: ([], [])
+=== valid: flow closed at column 0
+    labels: [{text: a, kind: {type: text}},
+    |  {text: b, kind: {type: text}}
+    |]
+  plain: exit 1 UNCHANGED
+     heal_board.ParseError: flow sequence: expected ',' or ']'
+  valid: exit 1 UNCHANGED
+     Traceback (most recent call last):
+ERR skills/plan/templates/ticket-card.md flow mapping: expected ':'
+ERR skills/discovery/templates/record.md flow mapping: expected ':'
+population: 310 labels spans, 0 refused by B/C, 2 raise
+emitter round trip: 15 lists (up to 67 lines), 0 refused or changed

@@ -1,0 +1,568 @@
+# Measurements on throwaway boards, main at 88fea03f. heal-board.py states heal v10, the board's healer v11.
+
+## Lines not read: both healers, dry run, diff, records (T = scratch folder)
+
+######## short-item  (22)
+  validate before: (1, 'FAIL R.lanework/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 7: unexpected indentation')
+  [port] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H13 stale-label "a" re-stamped from the text definition | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['+ labels: [{text: "a", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}]', '- labels:', '-     - {text: a, kind: {type: text}}', '-   - {text: b, kind: {type: text}}']
+    records: 0 
+    validate after: (0, '')
+  [board] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H13 stale-label "a" re-stamped from the text definition | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['+ labels: [{text: "a", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}]', '- labels:', '-     - {text: a, kind: {type: text}}', '-   - {text: b, kind: {type: text}}']
+    records: 0 
+    validate after: (0, '')
+
+######## stray  (22)
+  validate before: (1, 'FAIL R.lanework/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 7: expected a `- ` entry, found `junk here`')
+  [port] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H09 text-kind "a" stamped with the `text` kind | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['+ labels: [{text: "a", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}]', '- labels:', '-   - {text: a}', '-   junk here', '-   - {text: b}']
+    records: 0 
+    validate after: (0, '')
+  [board] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H09 text-kind "a" stamped with the `text` kind | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['+ labels: [{text: "a", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}]', '- labels:', '-   - {text: a}', '-   junk here', '-   - {text: b}']
+    records: 0 
+    validate after: (0, '')
+
+######## short-key  (22)
+  validate before: (1, 'FAIL R.lanework/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 8: unexpected indentation')
+  [port] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H13 stale-label "a" re-stamped from the text definition | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['+ labels: [{text: "a", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}]', '- labels:', '-   - text: a', '-     kind: {type: text}', '-    rank: 3', '-   - {text: b}']
+    records: 0 
+    validate after: (0, '')
+  [board] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H13 stale-label "a" re-stamped from the text definition | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['+ labels: [{text: "a", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}]', '- labels:', '-   - text: a', '-     kind: {type: text}', '-    rank: 3', '-   - {text: b}']
+    records: 0 
+    validate after: (0, '')
+
+######## nested  (22)
+  validate before: (1, 'FAIL R.lanework/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 9: unexpected indentation')
+  [port] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H13 stale-label "a" re-stamped from the text definition | 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H09 text-kind "b" stamped with the `text` kind | 2 repairs in 1 files (dry run: --apply to write)
+    diff: ['+   - {text: "a", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}', '+   - {text: "b", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}', '-   - text: a', '-     kind:', '-         type: text', '-       text: Text', '-   - {text: b}']
+    records: 0 
+    validate after: (0, '')
+  [board] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H13 stale-label "a" re-stamped from the text definition | 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H09 text-kind "b" stamped with the `text` kind | 2 repairs in 1 files (dry run: --apply to write)
+    diff: ['+   - {text: "a", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}', '+   - {text: "b", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}', '-   - text: a', '-     kind:', '-         type: text', '-       text: Text', '-   - {text: b}']
+    records: 0 
+    validate after: (0, '')
+
+######## col0-item  (22)
+  validate before: (1, 'FAIL R.lanework/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 7: expected a `key:` line, found `- {text: b}`')
+  [port] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H09 text-kind "a" stamped with the `text` kind | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['+ labels: [{text: "a", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}]', '- labels:', '-   - {text: a}', '- - {text: b}']
+    records: 0 
+    validate after: (0, '')
+  [board] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H09 text-kind "a" stamped with the `text` kind | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['+ labels: [{text: "a", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}]', '- labels:', '-   - {text: a}', '- - {text: b}']
+    records: 0 
+    validate after: (0, '')
+
+######## tab-item  (22)
+  validate before: (1, 'FAIL R.lanework/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: a tab is not indentation')
+  [port] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H09 text-kind "a" stamped with the `text` kind | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['+ labels: [{text: "a", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}]', '- labels:', '-   - {text: a}', '- \t- {text: b}']
+    records: 0 
+    validate after: (0, '')
+  [board] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H09 text-kind "a" stamped with the `text` kind | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['+ labels: [{text: "a", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}]', '- labels:', '-   - {text: a}', '- \t- {text: b}']
+    records: 0 
+    validate after: (0, '')
+
+######## icon  (22)
+  validate before: (1, 'FAIL R.lanework/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 7: unexpected indentation')
+  [port] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H03 bare-icon icon written as the mapping {glyph: "star", color: "blue"} | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['+ icon: {glyph: "star", color: "blue"}', '- icon:', '-     glyph: star', '-   color: red', '- iconColor: blue']
+    records: 0 
+    validate after: (0, '')
+  [board] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H03 bare-icon icon written as the mapping {glyph: "star", color: "blue"} | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['+ icon: {glyph: "star", color: "blue"}', '- icon:', '-     glyph: star', '-   color: red', '- iconColor: blue']
+    records: 0 
+    validate after: (0, '')
+
+######## icon-h17  (22)
+  validate before: (1, 'FAIL R.lanework/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 7: unexpected indentation')
+  [port] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H17 compact-collection icon written in the compact form, 3 lines to 1 | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['+ icon: {glyph: "star"}', '- icon:', '-     glyph: star', '-   color: red']
+    records: 0 
+    validate after: (0, '')
+  [board] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H17 compact-collection icon written in the compact form, 3 lines to 1 | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['+ icon: {glyph: "star"}', '- icon:', '-     glyph: star', '-   color: red']
+    records: 0 
+    validate after: (0, '')
+
+######## waiting  (22)
+  validate before: (1, 'FAIL R.lanework/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 8: unexpected indentation')
+  [port] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H17 compact-collection waiting written in the compact form, 4 lines to 1 | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['+ waiting: {for: "anyone", since: 2026-01-01T00:00:00Z}', '- waiting:', '-     for: anyone', '-     since: 2026-01-01T00:00:00Z', '-   comment: 44444444-4444-4444-8444-444444444444']
+    records: 0 
+    validate after: (0, '')
+  [board] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H17 compact-collection waiting written in the compact form, 4 lines to 1 | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['+ waiting: {for: "anyone", since: 2026-01-01T00:00:00Z}', '- waiting:', '-     for: anyone', '-     since: 2026-01-01T00:00:00Z', '-   comment: 44444444-4444-4444-8444-444444444444']
+    records: 0 
+    validate after: (0, '')
+
+######## unknown-key  (22)
+  validate before: (1, 'FAIL R.lanework/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 7: unexpected indentation')
+  [port] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H17 compact-collection mine written in the compact form, 3 lines to 1 | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['+ mine: {a: 1}', '- mine:', '-     a: 1', '-   b: 2']
+    records: 0 
+    validate after: (0, '')
+  [board] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H17 compact-collection mine written in the compact form, 3 lines to 1 | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['+ mine: {a: 1}', '- mine:', '-     a: 1', '-   b: 2']
+    records: 0 
+    validate after: (0, '')
+
+######## created-block  (22)
+  validate before: (1, 'FAIL R.lanework/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 7: unexpected indentation')
+  [port] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H17 compact-collection created written in the compact form, 3 lines to 1 | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['- created:', '-     at: 2026-01-01T00:00:00Z', '+ created:  {at: 2026-01-01T00:00:00Z}', '-   by: {name: kim, kind: human}']
+    records: 0 
+    validate after: (0, '')
+  [board] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H17 compact-collection created written in the compact form, 3 lines to 1 | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['- created:', '-     at: 2026-01-01T00:00:00Z', '+ created: {at: 2026-01-01T00:00:00Z}', '-   by: {name: kim, kind: human}']
+    records: 0 
+    validate after: (0, '')
+
+######## lane-filter  (11)
+  validate before: (1, 'FAIL R.lanework/11111111-1111-4111-8111-111111111111/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 7: unexpected indentation')
+  [port] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/index.md: H17 compact-collection filter written in the compact form, 3 lines to 1 | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['- filter:', '-     - {by: modified, op: older, days: 3}', '+ filter: [{by: "modified", op: "older", days: 3}]', '-   - {by: created, op: older, days: 5}']
+    records: 0 
+    validate after: (0, '')
+  [board] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/index.md: H17 compact-collection filter written in the compact form, 3 lines to 1 | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['- filter:', '-     - {by: modified, op: older, days: 3}', '+ filter: [{by: "modified", op: "older", days: 3}]', '-   - {by: created, op: older, days: 5}']
+    records: 0 
+    validate after: (0, '')
+
+######## board-config  (board)
+  validate before: (1, 'FAIL R.lanework/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 7: unexpected indentation')
+  [port] exit 0
+    dry: index.md: H17 compact-collection config written in the compact form, 3 lines to 1 | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['+ config: {show-card-body: 3}', '- config:', '-     show-card-body: 3', '-   logging: on']
+    records: 0 
+    validate after: (0, '')
+  [board] exit 0
+    dry: index.md: H17 compact-collection config written in the compact form, 3 lines to 1 | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['+ config: {show-card-body: 3}', '- config:', '-     show-card-body: 3', '-   logging: on']
+    records: 0 
+    validate after: (0, '')
+
+######## labels-comment  (22)
+  validate before: (1, 'FAIL R.lanework/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 8: expected a `- ` entry, found `junk here`')
+  [port] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H09 text-kind "a" stamped with the `text` kind | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['+ labels: [{text: "a", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}]', '- labels:', '-   - {text: a}', '-   # note', '-   junk here', '-   - {text: b}']
+    records: 0 
+    validate after: (0, '')
+  [board] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H09 text-kind "a" stamped with the `text` kind | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['+ labels: [{text: "a", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}]', '- labels:', '-   - {text: a}', '-   # note', '-   junk here', '-   - {text: b}']
+    records: 0 
+    validate after: (0, '')
+
+######## long-key  (22)
+  validate before: (1, 'FAIL R.lanework/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: mapping values are not allowed in this context')
+  [port] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H09 text-kind "a rank: 3" stamped with the `text` kind | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['+ labels: [{text: "a rank: 3", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}]', '- labels:', '-   - text: a', '-       rank: 3']
+    records: 0 
+    validate after: (0, '')
+  [board] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H09 text-kind "a rank: 3" stamped with the `text` kind | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['+ labels: [{text: "a rank: 3", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}]', '- labels:', '-   - text: a', '-       rank: 3']
+    records: 0 
+    validate after: (0, '')
+
+######## dup-key  (22)
+  validate before: (1, 'FAIL R.lanework/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 7: duplicate key `text` inside a nested mapping')
+  [port] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H09 text-kind "b" stamped with the `text` kind | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['+ labels: [{text: "b", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}]', '- labels:', '-   - text: a', '-     text: b']
+    records: 0 
+    validate after: (0, '')
+  [board] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H09 text-kind "b" stamped with the `text` kind | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['+ labels: [{text: "b", kind: {type: "text", text: "Text", icon: {glyph: "tag"}}}]', '- labels:', '-   - text: a', '-     text: b']
+    records: 0 
+    validate after: (0, '')
+
+######## mine-comment  (22)
+  validate before: (1, 'FAIL R.lanework/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 8: unexpected indentation')
+  [port] exit 0
+    dry: 0 repairs in 0 files
+    diff: []
+    records: 0 
+    validate after: (1, 'FAIL R.lanework/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 8: unexpected indentation')
+  [board] exit 0
+    dry: 0 repairs in 0 files
+    diff: []
+    records: 0 
+    validate after: (1, 'FAIL R.lanework/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: line 8: unexpected indentation')
+
+######## title-extra  (22)
+  validate before: (1, 'FAIL R.lanework/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: unparseable-yaml at #/ (instance #/) — the frontmatter does not parse: mapping values are not allowed in this context')
+  [port] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H01 title-quote continuation folded onto one line, unquoted, and unreadable as plain YAML: "t junk: x" | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['+ title: "t junk: x"', '- title: t', '-   junk: x']
+    records: 0 
+    validate after: (0, '')
+  [board] exit 0
+    dry: 11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H01 title-quote continuation folded onto one line, unquoted, and unreadable as plain YAML: "t junk: x" | 1 repairs in 1 files (dry run: --apply to write)
+    diff: ['+ title: "t junk: x"', '- title: t', '-   junk: x']
+    records: 0 
+    validate after: (0, '')
+
+T = T
+
+## Lines read wrongly: what libyaml reads, the validator, both healers
+
+== dup-block
+  libyaml: {"labels"=>[{"text"=>"b", "kind"=>{"type"=>"skill"}}]}
+  validator: 1 the frontmatter does not parse: line 8: duplicate key `text` inside a nested mapping
+  [port] rc 0: H13 stale-label "b" re-stamped from the skill definition | 1 repairs in 1 files
+      after: labels: [{text: "b", kind: {type: "skill", text: "Skill", icon: {glyph: "bolt"}}}]
+      records 0, validator after 0
+  [board] rc 0: H13 stale-label "b" re-stamped from the skill definition | 1 repairs in 1 files
+      after: labels: [{text: "b", kind: {type: "skill", text: "Skill", icon: {glyph: "bolt"}}}]
+      records 0, validator after 0
+
+== dup-flow
+  libyaml: {"labels"=>[{"text"=>"b", "kind"=>{"type"=>"skill"}}]}
+  validator: 1 the frontmatter does not parse: duplicate key `text` inside a flow mapping
+  [port] rc 0: H13 stale-label "b" re-stamped from the skill definition | 1 repairs in 1 files
+      after: labels: [{text: "b", kind: {type: "skill", text: "Skill", icon: {glyph: "bolt"}}}]
+      records 0, validator after 0
+  [board] rc 0: H13 stale-label "b" re-stamped from the skill definition | 1 repairs in 1 files
+      after: labels: [{text: "b", kind: {type: "skill", text: "Skill", icon: {glyph: "bolt"}}}]
+      records 0, validator after 0
+
+== long-key
+  libyaml: refused: Psych::SyntaxError
+  validator: 1 the frontmatter does not parse: mapping values are not allowed in this context
+  [port] rc 0: H13 stale-label "a rank: 3" re-stamped from the skill definition | 1 repairs in 1 files
+      after: labels: [{text: "a rank: 3", kind: {type: "skill", text: "Skill", icon: {glyph: "bolt"}}}]
+      records 0, validator after 0
+  [board] rc 0: H13 stale-label "a rank: 3" re-stamped from the skill definition | 1 repairs in 1 files
+      after: labels: [{text: "a rank: 3", kind: {type: "skill", text: "Skill", icon: {glyph: "bolt"}}}]
+      records 0, validator after 0
+
+== block-scalar
+  libyaml: {"labels"=>[{"text"=>"long name", "kind"=>{"type"=>"skill"}}]}
+  validator: 1 the frontmatter does not parse: a block scalar (`>`) is outside the dialect this script re
+  [port] rc 0: H13 stale-label ">- long name" re-stamped from the skill definition | 1 repairs in 1 files
+      after: labels: [{text: ">- long name", kind: {type: "skill", text: "Skill", icon: {glyph: "bolt"}}}]
+      records 0, validator after 0
+  [board] rc 0: H13 stale-label ">- long name" re-stamped from the skill definition | 1 repairs in 1 files
+      after: labels: [{text: ">- long name", kind: {type: "skill", text: "Skill", icon: {glyph: "bolt"}}}]
+      records 0, validator after 0
+
+== anchor
+  libyaml: {"labels"=>[{"text"=>"foo", "kind"=>{"type"=>"skill"}}]}
+  validator: 1 the frontmatter does not parse: an anchor, alias or tag (`&`) is outside the dialect this 
+  [port] rc 0: H13 stale-label "&a foo" re-stamped from the skill definition | 1 repairs in 1 files
+      after: labels: [{text: "&a foo", kind: {type: "skill", text: "Skill", icon: {glyph: "bolt"}}}]
+      records 0, validator after 0
+  [board] rc 0: H13 stale-label "&a foo" re-stamped from the skill definition | 1 repairs in 1 files
+      after: labels: [{text: "&a foo", kind: {type: "skill", text: "Skill", icon: {glyph: "bolt"}}}]
+      records 0, validator after 0
+
+== alias
+  libyaml: {"labels"=>[{"text"=>"x", "kind"=>{"type"=>"skill"}}, {"text"=>"x", "kind"=>{"type"=>"skill"}}]}
+  validator: 1 the frontmatter does not parse: an anchor, alias or tag (`&`) is outside the dialect this 
+  [port] rc 0: H13 stale-label "&a x" re-stamped from the skill definition | H13 stale-label "*a" re-stamped from the skill definition | 2 repairs in 1 files
+      after: labels: /   - {text: "&a x", kind: {type: "skill", text: "Skill", icon: {glyph: "bolt"}}} /   - {text: "*a", kind: {type: "skill", text: "Skill", icon: {glyph: "bolt"}}}
+      records 0, validator after 0
+  [board] rc 0: H13 stale-label "&a x" re-stamped from the skill definition | H13 stale-label "*a" re-stamped from the skill definition | 2 repairs in 1 files
+      after: labels: /   - {text: "&a x", kind: {type: "skill", text: "Skill", icon: {glyph: "bolt"}}} /   - {text: "*a", kind: {type: "skill", text: "Skill", icon: {glyph: "bolt"}}}
+      records 0, validator after 0
+
+== tag
+  libyaml: {"labels"=>[{"text"=>"foo", "kind"=>{"type"=>"skill"}}]}
+  validator: 1 the frontmatter does not parse: an anchor, alias or tag (`!`) is outside the dialect this 
+  [port] rc 0: H13 stale-label "!!str foo" re-stamped from the skill definition | 1 repairs in 1 files
+      after: labels: [{text: "!!str foo", kind: {type: "skill", text: "Skill", icon: {glyph: "bolt"}}}]
+      records 0, validator after 0
+  [board] rc 0: H13 stale-label "!!str foo" re-stamped from the skill definition | 1 repairs in 1 files
+      after: labels: [{text: "!!str foo", kind: {type: "skill", text: "Skill", icon: {glyph: "bolt"}}}]
+      records 0, validator after 0
+
+== icon-block-scalar
+  libyaml: {"icon"=>{"glyph"=>"star"}, "iconColor"=>"red"}
+  validator: 1 the frontmatter does not parse: a block scalar (`>`) is outside the dialect this script re
+  [port] rc 0: H03 bare-icon icon written as the mapping {glyph: ">- star", color: "red"} | 1 repairs in 1 files
+      after: icon: {glyph: ">- star", color: "red"}
+      records 0, validator after 0
+  [board] rc 0: H03 bare-icon icon written as the mapping {glyph: ">- star", color: "red"} | 1 repairs in 1 files
+      after: icon: {glyph: ">- star", color: "red"}
+      records 0, validator after 0
+
+== stamp-anchor
+  libyaml: refused: Psych::SyntaxError
+  validator: 1 the frontmatter does not parse: an anchor, alias or tag (`&`) is outside the dialect this 
+  [port] rc 0: H04 retired-key modified-by "kim" folded into modified.by | 1 repairs in 1 files
+      after: modified: {by: {name: kim}} / created: {at: 2026-01-01T00:00:00Z, by: {name: &n kim}}
+      records 0, validator after 1
+  [board] rc 0: H04 retired-key modified-by "kim" folded into modified.by | 1 repairs in 1 files
+      after: modified: {by: {name: kim}} / created: {at: 2026-01-01T00:00:00Z, by: {name: &n kim}}
+      records 0, validator after 1
+
+== unknown-block-scalar
+  libyaml: {"mine"=>{"a"=>"long name"}, "labels"=>[{"text"=>"x", "kind"=>"skill"}]}
+  validator: 1 the frontmatter does not parse: a block scalar (`>`) is outside the dialect this script re
+  [port] rc 0: H08 string-kind "x" kind name written as the kind object | 1 repairs in 1 files
+      after: mine: /   a: >- /     long /     name / labels: [{text: "x", kind: {type: "skill", text: "Skill", icon: {glyph: "bolt"}}}]
+      records 0, validator after 1
+  [board] rc 0: H08 string-kind "x" kind name written as the kind object | 1 repairs in 1 files
+      after: mine: /   a: >- /     long /     name / labels: [{text: "x", kind: {type: "skill", text: "Skill", icon: {glyph: "bolt"}}}]
+      records 0, validator after 1
+
+== top-colon
+  libyaml: refused: Psych::SyntaxError
+  validator: 1 the frontmatter does not parse: mapping values are not allowed in this context
+  [port] rc 0: H08 string-kind "x" kind name written as the kind object | 1 repairs in 1 files
+      after: project: Fix: it / labels: [{text: "x", kind: {type: "skill", text: "Skill", icon: {glyph: "bolt"}}}]
+      records 0, validator after 1
+  [board] rc 0: H08 string-kind "x" kind name written as the kind object | 1 repairs in 1 files
+      after: project: Fix: it / labels: [{text: "x", kind: {type: "skill", text: "Skill", icon: {glyph: "bolt"}}}]
+      records 0, validator after 1
+
+## compact_fm (lib.sh) called directly on a card; lease.sh was not run
+== short-item: validator before 1, compact_fm exit 0, validator after 0
+< labels:
+<     - {text: a, kind: {type: text}}
+<   - {text: b, kind: {type: text}}
+> labels: [{text: "a", kind: {type: "text"}}]
+   (end of diff)
+== stray: validator before 1, compact_fm exit 0, validator after 0
+< labels:
+<   - {text: a}
+<   junk here
+<   - {text: b}
+> labels: [{text: "a"}]
+   (end of diff)
+== short-key: validator before 1, compact_fm exit 0, validator after 0
+< labels:
+<   - text: a
+<     kind: {type: text}
+<    rank: 3
+<   - {text: b}
+> labels: [{text: "a", kind: {type: "text"}}]
+   (end of diff)
+== icon: validator before 1, compact_fm exit 0, validator after 0
+< icon:
+<     glyph: star
+<   color: red
+> icon: {glyph: "star"}
+   (end of diff)
+== waiting: validator before 1, compact_fm exit 0, validator after 0
+< waiting:
+<     for: anyone
+<     since: 2026-01-01T00:00:00Z
+<   comment: 44444444-4444-4444-8444-444444444444
+> waiting: {for: "anyone", since: 2026-01-01T00:00:00Z}
+   (end of diff)
+== unknown: validator before 1, compact_fm exit 0, validator after 0
+< mine:
+<     a: 1
+<   b: 2
+> mine: {a: 1}
+   (end of diff)
+T=T
+
+## merge_doc (lanework-merge.py) called directly, one side holding an unread line, the other adding a label; no merge was run
+== stray on ours: losses=[]
+   labels: [{text: "a"}, {text: "c"}]
+   modified: {at: 2026-01-03T00:00:00Z}
+== stray on theirs: losses=[]
+   labels: [{text: "a"}, {text: "c"}]
+   modified: {at: 2026-01-03T00:00:00Z}
+== short-item on ours: losses=[]
+   labels: [{text: "a"}, {text: "c"}]
+   modified: {at: 2026-01-03T00:00:00Z}
+== short-item on theirs: losses=[]
+   labels: [{text: "a"}, {text: "c"}]
+   modified: {at: 2026-01-03T00:00:00Z}
+== short-key on ours: losses=[]
+   labels: [{text: "a", kind: {type: "text"}}, {text: "c"}]
+   modified: {at: 2026-01-03T00:00:00Z}
+== short-key on theirs: losses=[]
+   labels: [{text: "c"}, {text: "a", kind: {type: "text"}}]
+   modified: {at: 2026-01-03T00:00:00Z}
+== col0-item on ours: losses=[]
+   labels: [{text: "a"}, {text: "c"}]
+   modified: {at: 2026-01-03T00:00:00Z}
+== col0-item on theirs: losses=[]
+   labels: [{text: "a"}, {text: "c"}]
+   modified: {at: 2026-01-03T00:00:00Z}
+== board config: losses=[]
+---
+schema: 1
+kind: board
+title: R
+config: {show-card-body: 4}
+modified: {at: 2026-01-03T00:00:00Z}
+---
+b
+
+
+## A board config line read short, then one card healed (today's healer)
+== def-icon port index.md: H17 compact-collection config written in the compact form, 5 lines to 1| card/index.md: H13 stale-label "x" re-stamped from the skill definition| 2 repairs in 2 files
+   card: ['labels: [{text: "x", kind: {type: "skill", text: "Skill"}}]']
+   record posted: **Healed this card: a repair dropped what is quoted below.** /  / ```yaml / labels: [{text: "x", kind: {type: "skill", text: "Skill", icon: {glyph: "bolt"}}}] / ``` /  / `x` took its stamps from this board's `ski
+== def-icon board index.md: H17 compact-collection config written in the compact form, 5 lines to 1| card/index.md: H13 stale-label "x" re-stamped from the skill definition| 2 repairs in 2 files
+   card: ['labels: [{text: "x", kind: {type: "skill", text: "Skill"}}]']
+   record posted: **Healed this card: a repair dropped what is quoted below.** /  / ```yaml / labels: [{text: "x", kind: {type: "skill", text: "Skill", icon: {glyph: "bolt"}}}] / ``` /  / `x` took its stamps from this board's `ski
+== def-value port index.md: H17 compact-collection config written in the compact form, 8 lines to 1| 1 repairs in 1 files
+   card: ['labels: [{text: "y", color: "#222222", kind: {type: "skill", text: "Skill"}}]']
+== def-value board index.md: H17 compact-collection config written in the compact form, 8 lines to 1| 1 repairs in 1 files
+   card: ['labels: [{text: "y", color: "#222222", kind: {type: "skill", text: "Skill"}}]']
+
+## Cross-file reads: today, board file skipped only, board file skipped and config read as empty (prototype)
+-- today prio-low
+index.md: H17 compact-collection config written in the compact form, 12 lines to 8
+1 repairs in 1 files
+   card: schema: 1 / kind: card / title: t / order: 1024 / labels: [{text: "Low", rank: 3, color: "#000000", kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}}] / created:  {at: 2026-01-01T00:00:00Z} / modified: {at: 2026-01-01T00:00:00Z}
+   board kept as written: False
+-- today skill-bare
+index.md: H17 compact-collection config written in the compact form, 12 lines to 8
+11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H08 string-kind "x" kind name written as the kind object
+2 repairs in 2 files
+   card: schema: 1 / kind: card / title: t / order: 1024 / labels: [{text: "x", kind: {type: "skill", text: "Skill", icon: {glyph: "bolt"}}}] / created:  {at: 2026-01-01T00:00:00Z} / modified: {at: 2026-01-01T00:00:00Z}
+   board kept as written: False
+-- today skill-stamped
+index.md: H17 compact-collection config written in the compact form, 12 lines to 8
+1 repairs in 1 files
+   card: schema: 1 / kind: card / title: t / order: 1024 / labels: [{text: "x", kind: {type: "skill", text: "Skill", icon: {glyph: "bolt"}}}] / created:  {at: 2026-01-01T00:00:00Z} / modified: {at: 2026-01-01T00:00:00Z}
+   board kept as written: False
+-- today root-prio
+index.md: H17 compact-collection config written in the compact form, 12 lines to 8
+11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H11 root-key priority: "Low" moved into labels
+2 repairs in 2 files
+   card: schema: 1 / kind: card / title: t / order: 1024 / labels: [{text: "Low", kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}}] / created:  {at: 2026-01-01T00:00:00Z} / modified: {at: 2026-01-01T00:00:00Z}
+   board kept as written: False
+-- strict-file prio-low
+skip index.md: unread 'config' '       - {text: "Low", rank: 3, color: "#000000"}'
+0 repairs in 0 files
+   card: schema: 1 / kind: card / title: t / order: 1024 / labels: [{text: "Low", rank: 3, color: "#000000", kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}}] / created:  {at: 2026-01-01T00:00:00Z} / modified: {at: 2026-01-01T00:00:00Z}
+   board kept as written: True
+-- strict-file skill-bare
+11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H08 string-kind "x" kind name written as the kind object
+skip index.md: unread 'config' '       - {text: "Low", rank: 3, color: "#000000"}'
+1 repairs in 1 files
+   card: schema: 1 / kind: card / title: t / order: 1024 / labels: [{text: "x", kind: {type: "skill", text: "Skill", icon: {glyph: "bolt"}}}] / created:  {at: 2026-01-01T00:00:00Z} / modified: {at: 2026-01-01T00:00:00Z}
+   board kept as written: True
+-- strict-file skill-stamped
+skip index.md: unread 'config' '       - {text: "Low", rank: 3, color: "#000000"}'
+0 repairs in 0 files
+   card: schema: 1 / kind: card / title: t / order: 1024 / labels: [{text: "x", kind: {type: "skill", text: "Skill", icon: {glyph: "bolt"}}}] / created:  {at: 2026-01-01T00:00:00Z} / modified: {at: 2026-01-01T00:00:00Z}
+   board kept as written: True
+-- strict-file root-prio
+11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H11 root-key priority: "Low" moved into labels
+skip index.md: unread 'config' '       - {text: "Low", rank: 3, color: "#000000"}'
+1 repairs in 1 files
+   card: schema: 1 / kind: card / title: t / order: 1024 / labels: [{text: "Low", kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}}] / created:  {at: 2026-01-01T00:00:00Z} / modified: {at: 2026-01-01T00:00:00Z}
+   board kept as written: True
+-- strict+cross prio-low
+11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H13 stale-label "Low" re-stamped from the priority definition
+skip index.md: unread 'config' '       - {text: "Low", rank: 3, color: "#000000"}'
+1 repairs in 1 files
+   card: schema: 1 / kind: card / title: t / order: 1024 / labels: /   - text: "Low" /     rank: 3 /     color: "#000000" /     icon: {glyph: "arrow.down"} /     kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}} / created:  {at: 2026-01-01T00:00:00Z} / modified: {at: 2026-01-01T00:00:00Z}
+   board kept as written: True
+-- strict+cross skill-bare
+11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H08 string-kind "x" kind name written as the kind object
+skip index.md: unread 'config' '       - {text: "Low", rank: 3, color: "#000000"}'
+1 repairs in 1 files
+   card: schema: 1 / kind: card / title: t / order: 1024 / labels: [{text: "x", kind: {type: "skill"}}] / created:  {at: 2026-01-01T00:00:00Z} / modified: {at: 2026-01-01T00:00:00Z}
+   board kept as written: True
+-- strict+cross skill-stamped
+skip index.md: unread 'config' '       - {text: "Low", rank: 3, color: "#000000"}'
+0 repairs in 0 files
+   card: schema: 1 / kind: card / title: t / order: 1024 / labels: [{text: "x", kind: {type: "skill", text: "Skill", icon: {glyph: "bolt"}}}] / created:  {at: 2026-01-01T00:00:00Z} / modified: {at: 2026-01-01T00:00:00Z}
+   board kept as written: True
+-- strict+cross root-prio
+11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/index.md: H11 root-key priority: "Low" moved into labels
+skip index.md: unread 'config' '       - {text: "Low", rank: 3, color: "#000000"}'
+1 repairs in 1 files
+   card: schema: 1 / kind: card / title: t / order: 1024 / labels: /   - text: "Low" /     rank: 3 /     icon: {glyph: "arrow.down"} /     kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}} / created:  {at: 2026-01-01T00:00:00Z} / modified: {at: 2026-01-01T00:00:00Z}
+   board kept as written: True
+
+## Prototype of the unread-line tests: shapes and population
+bad  short-item -> ('labels', '  - {text: b}')
+bad  stray -> ('labels', '  junk here')
+bad  short-key -> ('labels', '   rank: 3')
+bad  nested-map -> ('labels', '      text: Text')
+bad  col0 -> ('labels', 'extra key')
+bad  tab -> ('labels', 'extra key')
+bad  icon -> ('icon', '  color: red')
+bad  waiting -> ('waiting', '  comment: x')
+bad  stamp -> ('created', '  by: {name: k}')
+bad  filter -> ('filter', '  - {by: created}')
+bad  config -> ('config', '  logging: on')
+bad  junk-in-map-same -> None
+bad  second-occurrence -> ('mine', '  b: 2')
+-- shapes the reader consumes:
+bad  long-key -> None
+bad  dup -> None
+bad  title -> None
+good list2 -> None
+good list4 -> None
+good list0 -> None
+good blockmap -> None
+good comments -> None
+good flow-lines -> None
+good flow-deeper -> None
+good block-scalar -> None
+good block-scalar-item -> None
+good block-scalar-indent -> None
+good anchor -> None
+good tag -> None
+good quoted-lines -> None
+good plain-lines -> None
+good nested-list -> None
+good key-seq -> None
+good bare-dash -> None
+good q-continuation-col0 -> None
+good flow-cont-col0-key -> None
+good complex-key -> None
+population: files 2859, read 2857, flagged 0, not read by Doc 2
+
+## Prototype of the misread tests
+dup-block [('labels', ['dup'])]
+dup-flow [('labels', ['dup-flow'])]
+long-key [('labels', ["not plain 'a rank: 3'"])]
+block-scalar [('labels', ["yaml form '>- long'"])]
+anchor [('labels', ["yaml form '&a foo'"])]
+alias [('labels', ["yaml form '*x'"])]
+tag [('labels', ["yaml form '!!str foo'"])]
+OK quoted []
+OK url []
+OK two []
+OK wrapped []
+OK top-colon []
+OK ts []
+OK top-block []
+population: read 2857, flagged 0

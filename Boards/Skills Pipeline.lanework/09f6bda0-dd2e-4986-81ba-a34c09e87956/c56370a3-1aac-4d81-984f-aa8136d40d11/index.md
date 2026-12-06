@@ -5,10 +5,10 @@ title: "Shorten what the skills make agents write on cards"
 order: 13312
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-05T13:28:37Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
-modified: {at: 2026-12-05T19:45:21Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
+modified: {at: 2026-12-06T01:51:35Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "fba9a872-a619-4f77-a44c-f3e1fbfb38ac"}}
 claimed:
   by: {name: claude, kind: agent, model: claude-fable-5-2, session: "fba9a872-a619-4f77-a44c-f3e1fbfb38ac"}
-  until: 2026-12-05T20:15:19Z
+  until: 2026-12-06T02:21:36Z
 ---
 Agents following the skills write more on cards than either reader needs, and most of the excess traces to skill text: templates that ask for it, shapes that are missing, and a rule to attach evidence with no way to do it.
 

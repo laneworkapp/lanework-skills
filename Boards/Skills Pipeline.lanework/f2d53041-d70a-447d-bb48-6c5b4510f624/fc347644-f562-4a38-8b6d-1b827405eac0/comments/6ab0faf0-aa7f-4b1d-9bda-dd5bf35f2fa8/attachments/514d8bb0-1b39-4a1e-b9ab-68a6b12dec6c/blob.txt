@@ -1,0 +1,187 @@
+Measured on throwaway boards, main at 88fea03f, input holding one Latin-1 byte (0xE9). Non-printing bytes shown as ?. CLAUDE_CODE_SESSION_ID unset except for start-card.sh.
+
+== work scripts ==
+### post-comment --body bad [en_US.UTF-8]
+exit 0
+f05bc20e-3591-47d7-abcc-45d6daaa20ea
+
+       1
+### post-comment --ask bad block [en_US.UTF-8]
+exit 1
+awk: towc: multibyte conversion failure on: '?"}'
+
+ input record number 9, file <scratch>/cnsl.6wwBxZ/tmp/work-comment.U75WaU/ea53de48-3586-4297-9eb8-97199215076e/index.md
+ source line number 1
+post-comment.sh: a brace in the stamp (--model, --name or --session); nothing written
+
+### post-comment bad body + attach link [en_US.UTF-8]
+exit 0
+270aed00-a9f7-48d8-a2ba-25ad4271c910
+
+### post-ask --body bad [en_US.UTF-8]
+exit 1
+unreadable frontmatter (not-utf8): the file is not valid UTF-8
+post-ask.sh: the question fails lint-ask.sh; nothing written
+
+comments:        0 waiting: 0
+### post-ask --option bad text [en_US.UTF-8]
+exit 1
+unreadable frontmatter (not-utf8): the file is not valid UTF-8
+post-ask.sh: the question fails lint-ask.sh; nothing written
+
+comments:        0 waiting: 0
+### post-ask --option bad label [en_US.UTF-8]
+exit 1
+unreadable frontmatter (not-utf8): the file is not valid UTF-8
+post-ask.sh: the question fails lint-ask.sh; nothing written
+
+comments:        0
+### post-ask --for bad [en_US.UTF-8]
+exit 2
+post-ask.sh: --for is one handle, no @: k?m
+
+### move-card --comment bad [en_US.UTF-8]
+exit 0
+move-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+<scratch>/cnsl.6wwBxZ/R-en_US.UTF-8.lanework/3786e7b4-428a-4350-a3c5-acc070e26fd5/b7531813-21ba-45f9-8465-85a3035ccc81
+
+lane: 3786e7b4 title: "Shaping" comments:        1
+### start-card --comment badstart [en_US.UTF-8]
+exit 2
+awk: towc: multibyte conversion failure on: '?'
+
+ input record number 1, file <scratch>/cnsl.6wwBxZ/badstart
+ source line number 1
+
+lane: title: "Approved" claimed: 0 comments:        0
+### start-card --comment badstart2 [en_US.UTF-8]
+exit 0
+move-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+started bc53d021 in Active
+lanework://f503a2b4-5e06-4e4a-9ad8-2f9456641232/bc53d021-128e-423d-8f1a-eca07aa3dcb0
+
+lane: title: "Active" claimed: 1 comments:        1
+no validator on board
+### post-comment --body bad [C]
+exit 0
+41540524-1404-4439-9f71-0b3404dcd6c4
+
+       1
+### post-comment --ask bad block [C]
+exit 1
+unreadable frontmatter (not-utf8): the file is not valid UTF-8
+post-comment.sh: the comment fails lint-ask.sh; nothing written
+
+### post-comment bad body + attach link [C]
+exit 0
+b2fb4b0a-e870-4058-8cb1-23119dd62cd4
+
+### post-ask --body bad [C]
+exit 1
+unreadable frontmatter (not-utf8): the file is not valid UTF-8
+post-ask.sh: the question fails lint-ask.sh; nothing written
+
+comments:        0 waiting: 0
+### post-ask --option bad text [C]
+exit 1
+unreadable frontmatter (not-utf8): the file is not valid UTF-8
+post-ask.sh: the question fails lint-ask.sh; nothing written
+
+comments:        0 waiting: 0
+### post-ask --option bad label [C]
+exit 1
+unreadable frontmatter (not-utf8): the file is not valid UTF-8
+post-ask.sh: the question fails lint-ask.sh; nothing written
+
+comments:        0
+### post-ask --for bad [C]
+exit 2
+post-ask.sh: --for is one handle, no @: k?m
+
+### move-card --comment bad [C]
+exit 0
+move-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+<scratch>/cnsl.6wwBxZ/R-C.lanework/6019d15b-76b4-45a9-b1a4-80096bf41fd0/b7a28c48-c08b-4a3a-bf00-e438e55dc218
+
+lane: 6019d15b title: "Shaping" comments:        1
+### start-card --comment badstart [C]
+exit 0
+move-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+started c60ccdad in Active
+lanework://59df1471-2fd5-418a-bc13-26c563e9a6f9/c60ccdad-0e16-4c91-a69d-633d36a6b4f2
+
+lane: title: "Active" claimed: 1 comments:        1
+### start-card --comment badstart2 [C]
+exit 0
+move-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+started e8c97e29 in Active
+lanework://59df1471-2fd5-418a-bc13-26c563e9a6f9/e8c97e29-4372-4f06-8540-5b43a6c9fa41
+
+lane: title: "Active" claimed: 1 comments:        1
+no validator on board
+== a piped --body today (valid text) ==
+### post-comment --body <(...) valid [en_US.UTF-8]
+exit 0 d2508c49-37e9-4280-8307-d1966a34119a
+body: ---|---|
+
+### post-comment --body /dev/stdin heredoc valid [en_US.UTF-8]
+exit 0 bec1f0f6-576b-4c47-bd4e-432c16eee5a5
+body: ---|---|line two|
+
+### post-comment --body /dev/stdin pipe valid [en_US.UTF-8]
+exit 0 a4dded54-69e0-4775-bef4-e11a10ef13a0
+body: ---|---|
+
+### post-comment --body <(...) valid [C]
+exit 0 e7a657da-6821-4496-960a-29a926345616
+body: ---|---|
+
+### post-comment --body /dev/stdin heredoc valid [C]
+exit 0 724664fb-30d7-4ad1-ab46-a16c0be67f8b
+body: ---|---|line two|
+
+### post-comment --body /dev/stdin pipe valid [C]
+exit 0 3fe1facc-d8cb-428a-9b71-222f1af578a5
+body: ---|---|
+
+== settle-question.sh, resolve-ticket.sh (files changed = index.md files newer than the mark) ==
+### settle-question --ruling bad, --record ok [en_US.UTF-8]
+exit 1
+tr: Illegal byte sequence
+
+files changed: 0
+### settle-question --record bad [en_US.UTF-8]
+exit 1
+tr: Illegal byte sequence
+
+files changed: 0
+### resolve-ticket --resolution bad (out-of-scope) [en_US.UTF-8]
+exit 0
+resolved 801bc33c -> Out of scope (order 1024)
+lanework://9f32366d-9727-44c7-a267-3470135ab0a9/801bc33c-0d03-45b7-b69c-7d53461571a3
+
+files changed: 1
+no validator on Z-en_US.UTF-8 Discovery.lanework
+no validator on Z-en_US.UTF-8 Plan.lanework
+### settle-question --ruling bad, --record ok [C]
+exit 0
+settled 21ca7e38 -> Settled (order 1024)
+record comment 1bd2277a-8881-4e17-b149-35786bea21fe
+lanework://6c21924f-45f1-4bf7-bb62-48f0f5ffa85b/21ca7e38-5544-48c8-92b2-e1d7877cdeb7
+
+files changed: 2
+### settle-question --record bad [C]
+exit 0
+settled 385597b6 -> Settled (order 2048)
+record comment f479a15f-4569-44ab-89b4-6b768138bedc
+lanework://6c21924f-45f1-4bf7-bb62-48f0f5ffa85b/385597b6-3591-4879-8569-568e225233f8
+
+files changed: 2
+### resolve-ticket --resolution bad (out-of-scope) [C]
+exit 0
+resolved 14a6f07d -> Out of scope (order 1024)
+lanework://8e0d2a4c-8991-4a8a-8442-d2ccc4fcd15d/14a6f07d-10a1-4c9c-8df5-98d28b0a5a76
+
+files changed: 1
+no validator on Z-C Discovery.lanework
+no validator on Z-C Plan.lanework
