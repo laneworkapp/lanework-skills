@@ -3549,7 +3549,7 @@ if command -v fswatch >/dev/null; then
   rc=0; wait "$WP" || rc=$?
   [ "$rc" = 2 ] && [ ! -e "$T/snap5" ] || { echo "a root without watch/SKILL.md was not refused with exit 2 (rc=$rc)"; exit 1; }
   rc=0; out=$("$SK/watch/scripts/watch-boards.sh" --skills 2>&1) || rc=$?
-  [ "$rc" = 2 ] && grep -q 'usage: watch-boards.sh \[--skills' <<<"$out" || { echo "bad usage text: $out"; exit 1; }
+  [ "$rc" = 2 ] && grep -q 'usage: watch-boards.sh \[--check\] \[--skills' <<<"$out" || { echo "bad usage text: $out"; exit 1; }
   ok "watch-boards --skills: a root with no watch/SKILL.md is refused with exit 2, and the usage text prints"
   # events.md item 9: an edit to the board sheet, a lane body or the guide prints one CHANGED line with the path the rule names
   # (documents existing behavior: the rule's inputs stay what it says); polling a bounded wait, one edit at a time
@@ -4664,6 +4664,24 @@ env PATH=/usr/bin:/bin perl -e 'alarm 10; exec @ARGV' /bin/zsh "$SK/watch/script
 { [ "$rc" = 2 ] && grep -q 'needs fswatch' "$T/mhw/err"; } || { echo "watch-boards.sh without fswatch on PATH: rc=$rc"; cat "$T/mhw/err"; exit 1; }
 [ ! -e "$T/mhw/snap" ] || { echo "watch-boards.sh took a snapshot before checking for fswatch"; exit 1; }
 ok "watch-boards.sh: with no fswatch on PATH it prints 'needs fswatch' and exits 2 before the first snapshot"
+# watch-boards.sh --check: the start refusals and nothing else. No refusal: exit 0, silent. Every run writes no state file and
+# starts no fswatch (the stub leaves a marker if run). Every row runs before the failure is voiced, so one run shows each red row
+WC="$T/mhw/check"; mkdir -p "$WC/stub" "$WC/one/Same.lanework" "$WC/two/Same.lanework" "$WC/plain"
+: > "$WC/one/Same.lanework/index.md"; : > "$WC/two/Same.lanework/index.md"
+printf '#!/bin/sh\n: > "%s"\n' "$WC/stub-ran" > "$WC/stub/fswatch"; chmod +x "$WC/stub/fswatch"
+wc_bad=0
+# wcheck <row> <PATH> <want rc> <want stderr regex, empty = no stderr> <args after --check...>
+wcheck() { local row="$1" p="$2" want="$3" re="$4" r=0; shift 4
+  env PATH="$p" perl -e 'alarm 10; exec @ARGV' /bin/zsh "$SK/watch/scripts/watch-boards.sh" --check "$@" >"$WC/out" 2>"$WC/err" </dev/null || r=$?
+  if [ "$r" = "$want" ] && [ ! -s "$WC/out" ] && { if [ -n "$re" ]; then grep -qE -- "$re" "$WC/err"; else [ ! -s "$WC/err" ]; fi; } \
+    && [ -z "$(find "$WC" -name 'state*')" ] && [ ! -e "$WC/stub-ran" ]; then return 0; fi
+  echo "watch-boards.sh --check, $row: want rc $want, got $r; stderr: $(cat "$WC/err")"; wc_bad=1; }
+wcheck "no fswatch on PATH" /usr/bin:/bin 2 'needs fswatch' "$WC/state1" "$T/mhw/wb"
+wcheck "a stub fswatch, with --skills" "$WC/stub:/usr/bin:/bin" 0 '' --skills "$SK" "$WC/state2" "$T/mhw/wb"
+wcheck "not a board" "$WC/stub:/usr/bin:/bin" 2 'not a board: .*/mhw/check/plain$' "$WC/state3" "$WC/plain"
+wcheck "two boards with one folder name" "$WC/stub:/usr/bin:/bin" 2 'share a folder name' "$WC/state4" "$WC/one/Same.lanework" "$WC/two/Same.lanework"
+[ "$wc_bad" = 0 ] || exit 1
+ok "watch-boards.sh --check: no fswatch, a non-board and two boards with one folder name exit 2 with the usual message, otherwise exit 0 and silent; no state or .skills file, fswatch never run"
 # lanework-merge.py and a UTF-8 byte-order mark, in both locales. The driver reads a marked base or theirs through the mark (the unmarked
 # merge, no mark written); a marked ours is never merged over: exit 1, ours byte for byte, stderr naming the mark. The pass leaves a card
 # whose ours is marked unmerged and untouched, and says why
