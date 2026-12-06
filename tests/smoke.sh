@@ -216,6 +216,13 @@ rk_ok() { local f="$1" k re l; shift
     { [ "$(grep -c . <<<"$l")" = 1 ] && grep -qE "$re" <<<"$l" && [ "$l" != "order: 7" ]; } || { awk 'NR > 1 && /^---/ { exit } { print }' "$f"; return 1; }
   done
   fm_parses "$f" || { echo "does not parse:"; awk 'NR > 1 && /^---/ { exit } { print }' "$f"; return 1; }; }
+# rk_refused <what> <rc> <stderr file> <index.md> <tree> <sum before>: a write on a card outside the written form (a spelled key: the
+# frontmatter gate refuses it before any write, lib.sh fm_free): exit 1, the tree byte-identical, stderr naming the card's line and rule as
+# frontmatter.py check names them, ending `nothing written`. Else prints what it got and returns 1. A refused card stays refused, and a
+# filing script's citation scan refuses on one (lib.sh next_cite): a case removes it before it files the next card
+rk_refused() { local chk suf; chk=$(PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$SK/lanework/scripts/frontmatter.py" check "$4" || true); suf=${chk#"$4"}
+  [ -n "$chk" ] && [ "$2" = 1 ] && [ "$(sum "$5")" = "$6" ] && grep -qF -- "$(basename "$(dirname "$4")")/index.md$suf; nothing written" "$3" \
+    || { echo "$1: want exit 1, nothing written and the gate's line for ${chk:-an accepted card} (rc $2): $(tr '\n' ' ' < "$3")"; return 1; }; }
 
 # fixtures. A section that reads a board (or a body file) another section builds says so at its head: `needs fixture_<name>`. Each
 # section runs in a subshell of its own, so nothing it assigns reaches the next: a fixture sets the board's variables in the needing
@@ -487,8 +494,8 @@ for s in plan/scripts/file-ticket plan/scripts/claim-ticket plan/scripts/resolve
   [ "$RC" = 2 ] && grep -q 'unknown argument' "$T/uf.err" && grep -q '^usage: ' "$T/uf.err" || { echo "${s##*/} --bogus: want exit 2, the unknown argument and a usage: line on stderr; got rc $RC"; cat "$T/uf.err"; exit 1; }
 done
 ok "seven scripts print the usage line after an unknown flag, exit 2"
-# a leading UTF-8 byte-order mark: fm_value and lane_by_title read a marked card and lane as they read the unmarked files, in the C locale
-# (awk compares bytes) and in a UTF-8 locale (awk ignores the mark)
+# a leading UTF-8 byte-order mark: the gate refuses the file, so fm_value and lane_by_title read nothing from a marked card and lane and name
+# each unread, in the C locale and a UTF-8 locale; frontmatter_of (no reader of values) still reads through the mark
 BB="$T/Bom Pipeline.lanework"; cp -R "$P" "$BB"; BL=$(dirname "$(lane_of "$BB" Ideas)"); BU=e6000000-0000-4000-8000-000000000001
 mkdir -p "$BL/$BU"; printf -- '---\nschema: 1\nkind: card\ntitle: "Marked"\norder: 7\n---\nBody.\n' > "$BL/$BU/index.md"
 bomlib() { bash -c 'source "$1"; shift; "$@"' _ "$SK/lanework/scripts/lib.sh" "$@"; }   # bomlib <fn> <args>: one lib.sh function in a fresh shell
@@ -498,15 +505,16 @@ WANTL=$(bomlib lane_by_title "$BB" Ideas)
 for f in "$BL/$BU/index.md" "$WANTL/index.md"; do bomlib frontmatter_of "$f" > "$f.fm"; done   # the unmarked frontmatter, kept for cmp
 for f in "$BL/$BU/index.md" "$WANTL/index.md"; do { printf '\357\273\277'; cat "$f"; } > "$f.tmp" && mv "$f.tmp" "$f"; done
 head -c 3 "$WANTL/index.md" | cmp -s - <(printf '\357\273\277') || { echo "no mark written to the lane"; exit 1; }
-for loc in C en_US.UTF-8; do
-  GOT=$(for k in title order; do LC_ALL=$loc bomlib fm_value "$BL/$BU/index.md" $k; done | paste -sd, -)
-  GOTL=$(LC_ALL=$loc bomlib lane_by_title "$BB" Ideas) || GOTL="(status $?)"
-  [ "$GOT" = "$WANT" ] && [ "$GOTL" = "$WANTL" ] || { echo "marked files under $loc: card [$GOT] want [$WANT], lane [$GOTL] want [$WANTL]"; exit 1; }
+for loc in C en_US.UTF-8; do   # the gate refuses a marked file (byte-order-mark): the readers name it unread and read nothing from it
+  GOT=$(for k in title order; do LC_ALL=$loc bomlib fm_value "$BL/$BU/index.md" $k; done 2>"$T/bom-read.err" | paste -sd, -)
+  rc=0; GOTL=$(LC_ALL=$loc bomlib lane_by_title "$BB" Ideas 2>>"$T/bom-read.err") || rc=$?
+  [ -z "$GOT" ] && [ "$rc" = 1 ] && [ -z "$GOTL" ] && [ "$(grep -c ':1: byte-order-mark: .*; unread$' "$T/bom-read.err")" = 3 ] \
+    || { echo "marked files under $loc: want nothing read and three unread lines; card [$GOT], lane [$GOTL] (rc $rc):"; cat "$T/bom-read.err"; exit 1; }
   for f in "$BL/$BU/index.md" "$WANTL/index.md"; do
     LC_ALL=$loc bomlib frontmatter_of "$f" | cmp -s - "$f.fm" || { echo "frontmatter_of under $loc: the marked ${f##*/} differs from the unmarked one"; exit 1; }
   done
 done
-ok "lib.sh: fm_value, lane_by_title and frontmatter_of read a card and a lane with a leading byte-order mark as the unmarked files (frontmatter_of byte for byte), under LC_ALL=C and a UTF-8 locale"
+ok "lib.sh: a card and a lane with a leading byte-order mark are refused by the gate: fm_value reads nothing and lane_by_title passes the lane by, each naming the file unread, under LC_ALL=C and a UTF-8 locale; frontmatter_of still reads them as the unmarked files, byte for byte"
 # a title read the way YAML reads it (lib.sh scalar_text): four lanes, and a card in each, titled single-quoted, with escapes, and plain with a
 # quote at its end, are named by file-card.sh, move-card.sh and lane_by_title (both locales) and printed by read-board.sh by their real titles
 SB="$T/Scalar Pipeline.lanework"; cp -R "$P" "$SB"; echo "Body." > "$T/sc-body.md"
@@ -1347,10 +1355,13 @@ rclick "$(rcard "$RF")" "" "$BOM" "$CLK"
 rclick "$(rcard "$RH")" "" "" "$CLK"
 perl -0pi -e 's/^waiting: [^\n]*\n//m' "$(rcard "$RH")/index.md"; ! grep -q '^waiting:' "$(rcard "$RH")/index.md"
 rclick "$(rcard "$RJ")" "$BOM" "" "A real answer behind a BOM"
+rbom() { local f; for f in "$1"/comments/*/index.md; do if [ "$(head -c 3 "$f")" = $'\xef\xbb\xbf' ]; then echo "$f"; return 0; fi; done; }   # the card's comment that starts with a mark
 SR=$(sum "$R")
 refuses_click() { RC=0; "$SK/discovery/scripts/settle-question.sh" "$R" "$1" --ruling "$T/r1.md" --model smoke >/dev/null 2>"$T/err.txt" || RC=$?
   [ "$RC" = 1 ] && grep -q -- '--record' "$T/err.txt" && [ "$(sum "$R")" = "$SR" ] || { echo "settle on a lone Recap: click ($2): want exit 1, --record in the message, nothing written; got rc $RC"; cat "$T/err.txt"; exit 1; }; }
-refuses_click "$RE" "BOM before the frontmatter"; ok "settle-question refuses a lone Recap: click saved with a BOM before the frontmatter: exit 1, message names --record, nothing written"
+RC=0; "$SK/discovery/scripts/settle-question.sh" "$R" "$RE" --ruling "$T/r1.md" --model smoke >/dev/null 2>"$T/err.txt" || RC=$?
+rk_refused "settle on a Recap: click saved with a BOM before the frontmatter" "$RC" "$T/err.txt" "$(rbom "$(rcard "$RE")")" "$R" "$SR" || exit 1
+ok "settle-question refuses a card whose Recap: click was saved with a BOM before the frontmatter: a comment it decides from outside the written form, exit 1, the line named, nothing written"
 refuses_click "$RF" "BOM before the body line"; ok "settle-question refuses a lone Recap: click saved with a BOM before the body line: exit 1, message names --record, nothing written"
 refuses_click "$RG" "200 KB comment"; ok "settle-question refuses a lone Recap: click in a 200 KB comment: exit 1, message names --record, nothing written"
 refuses_click "$RH" "waiting cleared"; ok "settle-question refuses a lone Recap: click once waiting is cleared: exit 1, message names --record, nothing written"
@@ -1361,8 +1372,9 @@ perl -0pi -e 's/^waiting: [^\n]*\n//m' "$(rcard "$RM")/index.md"; [ -n "$RMASK" 
 grep -q "^in-reply-to: $RMASK" "$R"/*/"$RM"/comments/*/index.md && [ "$(grep -m1 '^title:' "$(dirname "$(dirname "$(ls "$R"/*/"$RM"/index.md)")")/index.md")" = 'title: "Settled"' ] || { echo "record not in reply to the ask $RMASK, or the card is not in Settled"; exit 1; }
 ok "settle-question settles a click card whose waiting was cleared on --record alone: the record in reply to the ask, card in Settled"
 # waiting cleared, a real owner answer after the ask still settles (a BOM before an answer does not make it a click)
-"$SK/discovery/scripts/settle-question.sh" "$R" "$RJ" --ruling "$T/r1.md" --model smoke >/dev/null
-ok "settle-question settles on a real owner answer that starts with a BOM"
+SR=$(sum "$R"); RC=0; "$SK/discovery/scripts/settle-question.sh" "$R" "$RJ" --ruling "$T/r1.md" --model smoke >/dev/null 2>"$T/err.txt" || RC=$?
+rk_refused "settle on an owner answer saved with a BOM before the frontmatter" "$RC" "$T/err.txt" "$(rbom "$(rcard "$RJ")")" "$R" "$SR" || exit 1
+ok "settle-question refuses a card whose owner answer starts with a BOM before the frontmatter: outside the written form, the line named, nothing written"
 owner_comment "$(rcard "$RH")" "A."; "$SK/discovery/scripts/settle-question.sh" "$R" "$RH" --ruling "$T/r1.md" --model smoke >/dev/null
 ok "settle-question settles a card whose waiting was cleared once a real owner answer follows the click"
 # who wrote it decides (created.by): an agent comment starting Recap: that holds a quote and a Given line is the card's record, not a click
@@ -1580,7 +1592,7 @@ for blank in $'\n' $' \r\n ' '   '; do
 done
 ok "a title with a line break and a '## ' cannot open a body section (heading and the discovery topic line stay on one line); a title blank once flattened exits 2 and writes nothing"
 # settle-question.sh and a UTF-8 byte-order mark, in both locales. A marked question card: refused by name, nothing written (the owner-answer
-# gate is never skipped). A marked ask comment on an unmarked card, no owner answer: the gate reads it through the mark, NO-QUOTE, nothing written
+# gate is never skipped). A marked ask comment on an unmarked card: a comment it decides from outside the written form, refused, nothing written
 BD="$T/bom-settle Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$BD" --model smoke >/dev/null; mkguide "$BD" 130
 printf 'Is sync free?\n\n## Options\n\n- A: free\n- B: paid\n\n## Recommended\n\nA. Simple.\n' > "$T/bom-q.md"; printf '**2026-09-27**: A, as recommended.\n' > "$T/bom-r.md"
 BQ1=$(bfirst "$SK/discovery/scripts/file-question.sh" "$BD" "Marked card" --round 1 --body "$T/bom-q.md" --model smoke)
@@ -1597,12 +1609,11 @@ for L in $BOM_LOCALES; do
   rc=0; LC_ALL=$L "$SK/discovery/scripts/settle-question.sh" "$BD" "$BQ1" --ruling "$T/bom-r.md" --model smoke >/dev/null 2>"$T/bom-err" || rc=$?
   bom_refused "settle-question.sh on a marked card ($L)" "$rc" "$T/bom-err" "$BQ1" "$BD" "$s0"
   rc=0; LC_ALL=$L "$SK/discovery/scripts/settle-question.sh" "$BD" "$BQ2" --ruling "$T/bom-r.md" --model smoke >/dev/null 2>"$T/bom-err" || rc=$?
-  { [ "$rc" = 1 ] && grep -q 'no owner answer' "$T/bom-err" && [ "$(sum "$BD")" = "$s0" ]; } \
-    || { echo "settle-question.sh with a marked ask and no owner answer ($L): want exit 1, no owner answer, nothing written (rc $rc)"; cat "$T/bom-err"; exit 1; }
+  rk_refused "settle-question.sh with a marked ask comment ($L)" "$rc" "$T/bom-err" "$BQ2D/comments/$BQ2A/index.md" "$BD" "$s0" || exit 1
 done
-ok "settle-question.sh refuses a card that starts with a byte-order mark by name, and reads a marked ask through the mark (no owner answer: nothing written), C and UTF-8"
-# settle-question.sh on a board at the gate: the keyed ask comment file-question.sh wrote, given a UTF-8 byte-order mark, is read through
-# it by the owner-answer gate, in both locales: no owner answer, NO-QUOTE, nothing written
+ok "settle-question.sh refuses a card that starts with a byte-order mark by name, and a card whose ask comment starts with one by the gate's line (it decides from the comment): nothing written, C and UTF-8"
+# settle-question.sh on a board at the gate: the keyed ask comment file-question.sh wrote, given a UTF-8 byte-order mark, is a comment it
+# decides from outside the written form, in both locales: refused, nothing written
 BDK="$T/bom-settle-key Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$BDK" --model smoke >/dev/null; mkguide "$BDK" 130; mkguide "$BDK" 130
 printf 'Is sync free?\n\n## Options\n\n- A: free\n- B: paid\n\n## Recommended\n\nA. Simple.\n' > "$T/bom-qk.md"; printf '**2026-09-27**: A, as recommended.\n' > "$T/bom-rk.md"
 BQK=$(bfirst "$SK/discovery/scripts/file-question.sh" "$BDK" "Keyed" --round 1 --body "$T/bom-qk.md" --model smoke)
@@ -1611,10 +1622,9 @@ grep -q '^ask:' "$BQKD/comments/$BQKA/index.md" || { echo "settle keyed mark cas
 bomify "$BQKD/comments/$BQKA/index.md"
 for L in $BOM_LOCALES; do
   s0=$(sum "$BDK"); rc=0; LC_ALL=$L "$SK/discovery/scripts/settle-question.sh" "$BDK" "$BQK" --ruling "$T/bom-rk.md" --model smoke >/dev/null 2>"$T/bom-err" || rc=$?
-  { [ "$rc" = 1 ] && grep -q 'no owner answer' "$T/bom-err" && [ "$(sum "$BDK")" = "$s0" ]; } \
-    || { echo "settle-question.sh with a marked keyed ask ($L): want exit 1, no owner answer, nothing written (rc $rc)"; cat "$T/bom-err"; exit 1; }
+  rk_refused "settle-question.sh with a marked keyed ask ($L)" "$rc" "$T/bom-err" "$BQKD/comments/$BQKA/index.md" "$BDK" "$s0" || exit 1
 done
-ok "settle-question.sh reads a keyed ask comment through a byte-order mark at the gate: no owner answer, nothing written (C and UTF-8)"
+ok "settle-question.sh refuses a card whose keyed ask comment starts with a byte-order mark, by the gate's line: nothing written (C and UTF-8)"
 # settle-question.sh refuses a CR in the card it would rewrite, at both of its card checks
 CRD="$T/crlf-discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$CRD" --model smoke >/dev/null; mkguide "$CRD" 130; mkguide "$CRD" 130
 CRQ=$(bfirst "$SK/discovery/scripts/file-question.sh" "$CRD" "Pricing" --round 1 --body "$T/q1.md" --model smoke 2>/dev/null)
@@ -1647,31 +1657,33 @@ printf 'Restamp me?\n\n## Options\n\n- A: yes\n- B: no\n\n## Recommended\n\nA. S
 RKF=""
 for form in $RK_FORMS; do
   c=$(bfirst "$SK/discovery/scripts/file-question.sh" "$RKD" "Settle $form" --round 1 --body "$T/rk-q.md" --model smoke 2>/dev/null)
-  f=$(ls "$RKD"/*/"$c"/index.md); owner_comment "$(dirname "$f")" 'A.'; rk_spell "$f" "$form"
+  f=$(ls "$RKD"/*/"$c"/index.md); owner_comment "$(dirname "$f")" 'A.'; rk_spell "$f" "$form"; s0=$(sum "$RKD")
   rc=0; "$SK/discovery/scripts/settle-question.sh" "$RKD" "$c" --ruling "$T/rk-ruling.md" --model smoke >/dev/null 2>"$T/rk-err" || rc=$?
-  { [ "$rc" = 0 ] && o=$(rk_ok "$(ls "$RKD"/*/"$c"/index.md)" order modified); } || RKF="${RKF}settle-question.sh, $form (rc $rc): ${o:-$(cat "$T/rk-err")}"$'\n'
+  if [ "$form" = plainblock ]; then
+    { [ "$rc" = 0 ] && o=$(rk_ok "$(ls "$RKD"/*/"$c"/index.md)" order modified); } || RKF="${RKF}settle-question.sh, $form (rc $rc): ${o:-$(cat "$T/rk-err")}"$'\n'
+  else
+    o=$(rk_refused "settle-question.sh, $form" "$rc" "$T/rk-err" "$f" "$RKD" "$s0") || RKF="${RKF}${o}"$'\n'
+    rm -rf "$(dirname "$f")"
+  fi
   o=""
 done
 { vo=$(validate "$RKD"); } || RKF="${RKF}the board after settle: $vo"$'\n'
 [ -z "$RKF" ] || { echo "restamps of spelled order and modified keys:"; printf '%s' "$RKF"; exit 1; }
-ok "settle-question.sh replaces a spaced, quoted or block order and modified: each written once, canonical, the board validates"
-# settle-question.sh over a card whose waiting key is spelled `waiting :` or "waiting": (flow or block): read as the app reads it
+ok "settle-question.sh refuses a card with a spaced or quoted order and modified (the gate: exit 1, nothing written, the line named) and replaces a plain block one: written once, canonical, the board validates"
+# settle-question.sh over a card whose waiting key is spelled `waiting :` or "waiting": (flow or block): outside the written form, refused
 SPB="$T/SettleSpell.lanework"; rm -rf "$SPB"; "$SK/discovery/scripts/found-discovery-board.sh" "$SPB" --model smoke >/dev/null; mkguide "$SPB" 130
 SPF2=""
 for v in 'spaced flow' 'spaced block' 'quoted flow' 'quoted block'; do
   read -r sps spf <<<"$v"; o=$("$SK/discovery/scripts/file-question.sh" "$SPB" "Spelled $v" --round 1 --body "$T/q1.md" --model smoke 2>&1)
   c=$(head -1 <<<"$o" | sed 's#.*/##'); a=$(sed -n 's/^ask comment //p' <<<"$o"); f=$(ls "$SPB"/*/"$c"/index.md)
   sp_key "$f" waiting "$sps" "$spf"; s0=$(sum "$SPB"); rc=0
-  "$SK/discovery/scripts/settle-question.sh" "$SPB" "$c" --ruling "$T/r1.md" --model smoke >/dev/null 2>"$T/sp-err" || rc=$?
-  { [ "$rc" = 1 ] && grep -q -- '--record' "$T/sp-err" && [ "$(sum "$SPB")" = "$s0" ]; } || { SPF2="${SPF2}$v: no record, no owner answer: want exit 1 naming --record, nothing written (rc $rc)"$'\n'; continue; }
-  rc=0; "$SK/discovery/scripts/settle-question.sh" "$SPB" "$c" --ruling "$T/r1.md" --record "$T/rec.md" --reply "$a" --model smoke >/dev/null 2>"$T/sp-err" || rc=$?
-  f=$(ls "$SPB"/*/"$c"/index.md)
-  { [ "$rc" = 0 ] && [ -z "$(rk_keys "$f" waiting)" ] && fm_parses "$f" && ! grep -qE '^[ ]+(for|since|comment):' "$f"; } \
-    || SPF2="${SPF2}$v: settled with a record: want exit 0 and no waiting in any spelling (rc $rc): $(rk_keys "$f" waiting | tr '\n' '|') $(cat "$T/sp-err")"$'\n'
+  "$SK/discovery/scripts/settle-question.sh" "$SPB" "$c" --ruling "$T/r1.md" --record "$T/rec.md" --reply "$a" --model smoke >/dev/null 2>"$T/sp-err" || rc=$?
+  o=$(rk_refused "settle-question.sh, waiting spelled $v" "$rc" "$T/sp-err" "$f" "$SPB" "$s0") || SPF2="${SPF2}${o}"$'\n'
+  rm -rf "$(dirname "$f")"
 done
 validate "$SPB" >/dev/null || SPF2="${SPF2}the board does not validate"$'\n'
 [ -z "$SPF2" ] || { echo "settle-question.sh over spelled waiting keys:"; printf '%s' "$SPF2"; exit 1; }
-ok "settle-question.sh reads a waiting key spelled with a space or quoted (flow or block): a no-owner-answer card is refused, a settled card holds no waiting in any spelling"
+ok "settle-question.sh refuses a card whose waiting key is spelled with a space or quoted (flow or block): exit 1, nothing written, the line named"
 }
 
 sec_plan() {
@@ -1978,6 +1990,16 @@ rm -rf "$(dirname "$(rkf "$c")")"
 ok "claim-ticket.sh on a CRLF card: refused, every file byte-identical"
 RKF=""
 for form in $RK_FORMS; do
+  if [ "$form" != plainblock ]; then   # refused by the gate: each case removes its card, so the next filing's citation scan reads the board
+    c=$(rkt "Claim $form"); f=$(rkf "$c"); rk_spell "$f" "$form"; s0=$(sum "$RKB"); rc=0; rkclaim "$c" || rc=$?
+    o=$(rk_refused "claim-ticket.sh, $form" "$rc" "$T/rk-err" "$f" "$RKB" "$s0") || RKF="${RKF}${o}"$'\n'; rm -rf "$(dirname "$f")"
+    c=$(rkt "Resolve $form"); rkclaim "$c"; f=$(rkf "$c"); rk_spell "$f" "$form"; s0=$(sum "$RKB"); rc=0; rkresolve "$c" || rc=$?
+    o=$(rk_refused "resolve-ticket.sh, $form" "$rc" "$T/rk-err" "$f" "$RKB" "$s0") || RKF="${RKF}${o}"$'\n'; rm -rf "$(dirname "$f")"; rkrelease "$c"
+    c=$(rkt "Blocker $form"); b=$(rkt "Blocked $form" --depends "lanework://$(sed -n 's/^id: //p' "$RKB/index.md")/$c"); rkclaim "$c"; f=$(rkf "$b"); rk_spell "$f" "$form"
+    s0=$(sum "$RKB"); rc=0; rkresolve "$c" || rc=$?
+    o=$(rk_refused "resolve-ticket.sh unblocking, $form" "$rc" "$T/rk-err" "$f" "$RKB" "$s0") || RKF="${RKF}${o}"$'\n'; rm -rf "$(dirname "$f")"; rkrelease "$c"
+    o=""; continue
+  fi
   c=$(rkt "Claim $form"); rk_spell "$(rkf "$c")" "$form"
   rc=0; rkclaim "$c" || rc=$?
   { [ "$rc" = 0 ] && o=$(rk_ok "$(rkf "$c")" order modified); } || RKF="${RKF}claim-ticket.sh, $form (rc $rc): ${o:-$(cat "$T/rk-err")}"$'\n'
@@ -1996,45 +2018,47 @@ c=$(rkt "CRLF resolution"); rkclaim "$c"; printf 'One.\r\nTwo\rhalves.\r\n' > "$
 { [ "$rc" = 0 ] && ! grep -q $'\r' "$(rkf "$c")" && grep -qx 'Twohalves.' "$(rkf "$c")" && grep -qx 'One.' "$(rkf "$c")"; } \
   || RKF="${RKF}resolve-ticket.sh, a CRLF --resolution (rc $rc): $(grep -c $'\r' "$(rkf "$c")" || true) line(s) with a CR in the ticket"$'\n'
 [ -z "$RKF" ] || { echo "restamps of spelled order and modified keys:"; printf '%s' "$RKF"; exit 1; }
-ok "claim-ticket.sh and resolve-ticket.sh (the unblocked ticket too) replace a spaced, quoted or block order and modified: each written once, canonical, the board validates"
+ok "claim-ticket.sh and resolve-ticket.sh (the unblocked ticket too) refuse a ticket with a spaced or quoted order and modified (the gate: exit 1, nothing written, the line named) and replace a plain block one: written once, canonical, the board validates"
 c=$(rkt "Byte resolution"); rkclaim "$c"; printf 'caf\351 stays\r\n' > "$T/rk-byte.md"
 rc=0; PE env LC_ALL=en_US.UTF-8 "$PS/resolve-ticket.sh" "$RKB" "$c" --resolution "$T/rk-byte.md" --model smoke >/dev/null 2>"$T/rk-err" || rc=$?
-{ [ "$rc" = 0 ] && LC_ALL=C grep -qx $'caf\351 stays' "$(rkf "$c")"; } || { echo "resolve-ticket.sh, a --resolution with a byte that is not UTF-8 (rc $rc)"; cat "$T/rk-err"; exit 1; }
-ok "resolve-ticket.sh writes a --resolution with no CR, a byte that is not UTF-8 kept, under en_US.UTF-8"
-# frontier.sh and resolve-ticket.sh over waiting and claimed keys spelled `key :` or "key": (flow or block)
+{ [ "$rc" = 1 ] && grep -qxF "resolve-ticket.sh: $T/rk-byte.md:1: not-utf8: every byte UTF-8; nothing written" "$T/rk-err" && ! LC_ALL=C grep -q $'caf\351' "$(rkf "$c")"; } \
+  || { echo "resolve-ticket.sh, a --resolution with a byte that is not UTF-8: want the input gate's refusal, nothing written (rc $rc)"; cat "$T/rk-err"; exit 1; }
+rkrelease "$c"
+ok "resolve-ticket.sh refuses a --resolution with a byte that is not UTF-8 (the input gate), nothing written, under en_US.UTF-8"
+# frontier.sh and resolve-ticket.sh over waiting and claimed keys spelled `key :` or "key": (flow or block): outside the written form, so
+# frontier.sh names each such card unread and resolve-ticket.sh refuses one, nothing written. Every card is filed before any is spelled: a
+# refused card stops a filing's citation scan (lib.sh next_cite)
 SPQ="$T/Spelled Plan.lanework"; rm -rf "$SPQ"; "$PS/found-plan-board.sh" "$SPQ" --model smoke >/dev/null; mkguide "$SPQ" 130
 printf 'Spell me.\n' > "$T/sq-t.md"; printf 'Done.\n' > "$T/sq-res.md"; SQF=""
 sqt() { local n="$1"; shift; bfirst "$PS/file-ticket.sh" "$SPQ" "$n" --type task --body "$T/sq-t.md" --model smoke "$@"; }
 sqf() { ls "$SPQ"/*/"$1"/index.md; }
 sqwait() { local f; f=$(sqf "$1"); perl -0pi -e 's/\n---\n/\nwaiting: {for: anyone, since: 2026-01-01T00:00:00Z, comment: 11111111-1111-4111-8111-111111111111}\n---\n/' "$f"; }
-for v in 'spaced flow' 'spaced block' 'quoted flow' 'quoted block'; do
-  read -r sps spf <<<"$v"; c=$(sqt "Waits $v"); sqwait "$c"; sp_key "$(sqf "$c")" waiting "$sps" "$spf"
-done
-validate "$SPQ" >/dev/null || SQF="${SQF}the board with spelled waiting keys does not validate"$'\n'
-for v in 'spaced flow' 'spaced block' 'quoted flow' 'quoted block'; do
-  "$PS/frontier.sh" "$SPQ" 2>/dev/null | grep -F "Waits $v" | grep -q '(waiting)$' || SQF="${SQF}frontier.sh: a waiting key spelled $v is not marked (waiting)"$'\n'
-done
-for sps in spaced quoted; do
-  c=$(sqt "Empty $sps"); f=$(sqf "$c"); perl -0pi -e 's/\n---\n/\nwaiting:\n---\n/' "$f"; sp_key "$f" waiting "$sps" block
-  "$PS/frontier.sh" "$SPQ" 2>/dev/null | grep -F "Empty $sps" | grep -q . || SQF="${SQF}frontier.sh: the card with an empty $sps waiting is not listed"$'\n'
-  ! "$PS/frontier.sh" "$SPQ" 2>/dev/null | grep -F "Empty $sps" | grep -q '(waiting)$' || SQF="${SQF}frontier.sh: an empty $sps waiting is marked (waiting)"$'\n'
-  rm -rf "$(dirname "$f")"
-done
 sqclaim() { PE "$PS/claim-ticket.sh" "$SPQ" "$1" --model smoke >/dev/null 2>"$T/sq-err"; }
-for v in 'spaced flow' 'spaced block' 'quoted flow' 'quoted block'; do
-  read -r sps spf <<<"$v"
-  c=$(sqt "Own $v"); sqclaim "$c" || { echo "claim-ticket.sh failed:"; cat "$T/sq-err"; exit 1; }; f=$(sqf "$c"); sp_key "$f" claimed "$sps" "$spf"
-  rc=0; PE "$PS/resolve-ticket.sh" "$SPQ" "$c" --resolution "$T/sq-res.md" --model smoke >/dev/null 2>"$T/sq-err" || rc=$?; f=$(sqf "$c")
-  { [ "$rc" = 0 ] && [ -z "$(rk_keys "$f" claimed)" ] && fm_parses "$f"; } || SQF="${SQF}resolve-ticket.sh, own lease spelled $v: want exit 0 and no claimed left (rc $rc): $(rk_keys "$f" claimed | tr '\n' '|') $(cat "$T/sq-err")"$'\n'
+SQV='spaced flow,spaced block,quoted flow,quoted block'; SQW=""; SQO=""; SQX=""
+while IFS= read -r v; do
+  c=$(sqt "Waits $v"); sqwait "$c"; SQW="$SQW $c"
+  c=$(sqt "Own $v"); sqclaim "$c" || { echo "claim-ticket.sh failed:"; cat "$T/sq-err"; exit 1; }; SQO="$SQO $c"
   c=$(sqt "Other $v"); f=$(sqf "$c"); mv "$(dirname "$f")" "$(dirname "$(lane_of "$SPQ" Working)")/"; f=$(sqf "$c")   # never staked here: another session's claim, written by hand
-  SPU=$(date -u -v+20M +%FT%TZ) perl -0pi -e 's/\n---\n/\nclaimed: {by: {name: claude, kind: agent, model: smoke, session: "S-other"}, until: $ENV{SPU}}\n---\n/' "$f"
-  sp_key "$f" claimed "$sps" "$spf"; s0=$(sum "$SPQ")
-  rc=0; PE "$PS/resolve-ticket.sh" "$SPQ" "$c" --resolution "$T/sq-res.md" --model smoke >/dev/null 2>"$T/sq-err" || rc=$?
-  { [ "$rc" = 1 ] && grep -q '(S-other) (live): not this session' "$T/sq-err" && [ "$(sum "$SPQ")" = "$s0" ]; } || SQF="${SQF}resolve-ticket.sh, another session's live lease spelled $v: want exit 1 naming S-other, nothing written (rc $rc): $(cat "$T/sq-err")"$'\n'
+  SPU=$(date -u -v+20M +%FT%TZ) perl -0pi -e 's/\n---\n/\nclaimed: {by: {name: claude, kind: agent, model: smoke, session: "S-other"}, until: $ENV{SPU}}\n---\n/' "$f"; SQX="$SQX $c"
+done < <(tr ',' '\n' <<<"$SQV")
+set -- $SQW; for v in 'spaced flow' 'spaced block' 'quoted flow' 'quoted block'; do read -r sps spf <<<"$v"; sp_key "$(sqf "$1")" waiting "$sps" "$spf"; shift; done
+rc=0; "$PS/frontier.sh" "$SPQ" >/dev/null 2>"$T/sq-front" || rc=$?
+[ "$rc" = 0 ] || SQF="${SQF}frontier.sh over spelled waiting keys: want exit 0 (rc $rc)"$'\n'
+for c in $SQW; do grep -q "/$c/index.md:[0-9]*: [a-z0-9-]*: .*; unread\$" "$T/sq-front" || SQF="${SQF}frontier.sh: the card $c with a spelled waiting key is not named unread"$'\n'; done
+for c in $SQW; do rm -rf "$(dirname "$(sqf "$c")")"; done
+set -- $SQO; for v in 'spaced flow' 'spaced block' 'quoted flow' 'quoted block'; do
+  read -r sps spf <<<"$v"; f=$(sqf "$1"); sp_key "$f" claimed "$sps" "$spf"; s0=$(sum "$SPQ")
+  rc=0; PE "$PS/resolve-ticket.sh" "$SPQ" "$1" --resolution "$T/sq-res.md" --model smoke >/dev/null 2>"$T/sq-err" || rc=$?
+  o=$(rk_refused "resolve-ticket.sh, own lease spelled $v" "$rc" "$T/sq-err" "$f" "$SPQ" "$s0") || SQF="${SQF}${o}"$'\n'; rm -rf "$(dirname "$f")"; shift
+done
+set -- $SQX; for v in 'spaced flow' 'spaced block' 'quoted flow' 'quoted block'; do
+  read -r sps spf <<<"$v"; f=$(sqf "$1"); sp_key "$f" claimed "$sps" "$spf"; s0=$(sum "$SPQ")
+  rc=0; PE "$PS/resolve-ticket.sh" "$SPQ" "$1" --resolution "$T/sq-res.md" --model smoke >/dev/null 2>"$T/sq-err" || rc=$?
+  o=$(rk_refused "resolve-ticket.sh, another session's lease spelled $v" "$rc" "$T/sq-err" "$f" "$SPQ" "$s0") || SQF="${SQF}${o}"$'\n'; rm -rf "$(dirname "$f")"; shift
 done
 validate "$SPQ" >/dev/null || SQF="${SQF}the board after the resolves does not validate"$'\n'
 [ -z "$SQF" ] || { echo "spelled waiting and claimed keys:"; printf '%s' "$SQF"; exit 1; }
-ok "frontier.sh marks a waiting key spelled with a space or quoted (flow or block) and not an empty one; resolve-ticket.sh drops its own spelled claimed key and refuses another session's"
+ok "frontier.sh names a card whose waiting key is spelled with a space or quoted (flow or block) unread; resolve-ticket.sh refuses a card whose claimed key is spelled so, its own lease or another session's: nothing written, the line named"
 }
 
 sec_braces() {
@@ -2556,20 +2580,24 @@ BY='by: {name: x, kind: agent, model: m}'
 rc=0; out=$(cd "$SB2" && sed -i '' -E "s/^modified: \{at: [^,}]*/modified: {at: $ahead/" "$SC2" && "$LS" . 2>&1) || rc=$?
 [ "$rc" -eq 1 ] || { echo "lint-stamps . inside a board: want exit 1, got $rc:"; echo "$out"; exit 1; }
 for form in "modified: {at: \"$ahead\", $BY}" "modified: {at: '$ahead', $BY}" "modified: {at:   $ahead, $BY}"; do
-  putmod "$SC2" "$form"; rc=0; "$LS" "$SB2" >/dev/null || rc=$?; [ "$rc" -eq 1 ] || { echo "lint-stamps missed: $form (rc $rc)"; exit 1; }
+  putmod "$SC2" "$form"; rc=0; "$LS" "$SB2" >/dev/null 2>"$T/ls-err" || rc=$?
+  case "$form" in
+    *"'"*) [ "$rc" -eq 2 ] && grep -q "$(basename "$(dirname "$SC2")")/index.md:[0-9]*: single-quoted: .*; unread\$" "$T/ls-err" || { echo "lint-stamps on a single-quoted stamp in a flow: want exit 2 and it named unread (rc $rc)"; cat "$T/ls-err"; exit 1; } ;;
+    *) [ "$rc" -eq 1 ] || { echo "lint-stamps missed: $form (rc $rc)"; exit 1; } ;;
+  esac
 done
 putmod "$SC2" "modified: {at: $(date -u +%FT%TZ), by: {name: x, kind: agent, model: m, session: \"at: $ahead\"}}"
-"$LS" "$SB2"; ok "lint-stamps: target '.', a quoted or double-spaced stamp are caught; an \"at: <future>\" inside by.session is not a stamp"
+"$LS" "$SB2"; ok "lint-stamps: target '.', a double-quoted or double-spaced stamp are caught, a single-quoted one in a flow named unread (exit 2); an \"at: <future>\" inside by.session is not a stamp"
 putmod "$SC2" "modified: {at: $ahead, $BY}"; sed -i '' $'s/$/\r/' "$SC2"
 rc=0; "$LS" "$SB2" >/dev/null || rc=$?; [ "$rc" -eq 1 ] || { echo "lint-stamps skipped a CRLF file (rc $rc)"; exit 1; }
 ok "lint-stamps reads a CRLF file"
 sed -i '' $'s/\r$//' "$SC2"
 putmod "$SC2" "modified: {by: {name: x, kind: agent, model: m, session: \"s\"}, at: $ahead}"
 rc=0; "$LS" "$SB2" >/dev/null || rc=$?; [ "$rc" -eq 1 ] || { echo "lint-stamps missed a stamp with by before at (rc $rc)"; exit 1; }
-putmod "$SC2" "$(printf 'modified:\t{at:\t%s, %s}' "$ahead" "$BY")"
-rc=0; "$LS" "$SB2" >/dev/null || rc=$?; [ "$rc" -eq 1 ] || { echo "lint-stamps missed a stamp after tabs (rc $rc)"; exit 1; }
+putmod "$SC2" "$(printf 'modified:\t{at:\t%s, %s}' "$ahead" "$BY")"   # a tab, not a blank, after the key's colon: outside the written form
+rc=0; "$LS" "$SB2" >/dev/null 2>"$T/ls-err" || rc=$?; [ "$rc" -eq 2 ] && grep -q ':[0-9]*: no-blank-after-colon: .*; unread$' "$T/ls-err" || { echo "lint-stamps on a tab after the colon: want exit 2 and the card named unread (rc $rc)"; cat "$T/ls-err"; exit 1; }
 putmod "$SC2" "modified: {by: {name: x, kind: agent, model: m, session: \"at: $ahead\"}, at: $(date -u +%FT%TZ)}"
-"$LS" "$SB2"; ok "lint-stamps finds at: anywhere at the top of the flow mapping (by first, tabs), and still ignores one inside a quoted string"
+"$LS" "$SB2"; ok "lint-stamps finds at: anywhere at the top of the flow mapping (by first, a tab inside it), names a card with a tab after the key's colon unread, and still ignores at: inside a quoted string"
 rc=0; perl -e 'alarm 5; exec @ARGV' "$LS" "$SB2" --slack >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 2 ] || { echo "--slack with no value: want exit 2, got $rc"; exit 1; }
 rc=0; "$LS" >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 2 ] || { echo "no arguments: want exit 2, got $rc"; exit 1; }
 [ -z "$("$LS" "$T/no-such-board" 2>/dev/null)" ] || { echo "'no such path' went to stdout"; exit 1; }
@@ -2581,13 +2609,13 @@ sed -i '' -E "s/^modified: \{at: [^,}]*/modified: {at: $(date -u -v+120S +%FT%TZ
 plain=$({ "$LS" "$BS" || true; } | sed -E 's/is [0-9]+s ahead/is Ns ahead/'); grep -q 'modified.at' <<<"$plain" || { echo "lint-stamps on the unmarked card: want its modified.at finding"; exit 1; }
 bomify "$BSF"
 for L in $BOM_LOCALES; do
-  rc=0; out=$(LC_ALL=$L "$LS" "$BS") || rc=$?
-  [ "$rc" = 1 ] && [ "$(sed -E 's/is [0-9]+s ahead/is Ns ahead/' <<<"$out" | sort)" = "$(printf '%s\n%s\n' "$plain" "$BSF: starts with a UTF-8 byte-order mark" | sort)" ] \
-    || { echo "lint-stamps on a marked card ($L): want the unmarked finding plus the mark line, exit 1 (rc $rc):"; echo "$out"; exit 1; }
+  rc=0; out=$(LC_ALL=$L "$LS" "$BS" 2>"$T/ls-bom.err") || rc=$?
+  [ "$rc" = 2 ] && grep -q "$(basename "$(dirname "$BSF")")/index.md:1: byte-order-mark: .*; unread\$" "$T/ls-bom.err" \
+    || { echo "lint-stamps on a marked card ($L): want exit 2 and the card named unread (rc $rc):"; echo "$out"; cat "$T/ls-bom.err"; exit 1; }
 done
 tail -c +4 "$BSF" > "$BSF.new" && mv "$BSF.new" "$BSF"; bomify "$(ls "$BS"/*/index.md | head -1)"
-rc=0; out=$("$LS" "$BS") || rc=$?; [ "$rc" = 1 ] && grep -q 'starts with a UTF-8 byte-order mark' <<<"$out" || { echo "lint-stamps on a marked lane: want the mark line"; exit 1; }
-ok "lint-stamps reads stamps through a byte-order mark and reports the mark itself, on a card or a lane (C and UTF-8)"
+rc=0; out=$("$LS" "$BS" 2>"$T/ls-bom.err") || rc=$?; [ "$rc" = 2 ] && grep -q ':1: byte-order-mark: .*; unread$' "$T/ls-bom.err" || { echo "lint-stamps on a marked lane: want exit 2 and the lane named unread (rc $rc)"; exit 1; }
+ok "lint-stamps names a card or a lane that starts with a byte-order mark unread (outside the written form) and exits 2 (C and UTF-8)"
 }
 
 sec_lint_leases() {
@@ -2818,11 +2846,12 @@ printf -- '---\nschema: 1\nkind: comment\ncreated: {at: 2026-11-17T10:00:05Z, by
 rc=0; plain=$("$LL" "$BLL" 2>"$T/bom-tally") || rc=$?; ptally=$(cat "$T/bom-tally")
 [ "$rc" = 1 ] && grep -q 'worked without a lease' <<<"$plain" && grep -q 'leased cards: 1' <<<"$ptally" || { echo "lint-leases on the unmarked card: want worked without a lease, one leased card (rc $rc): $plain $ptally"; exit 1; }
 bomify "$BLLD/index.md"; bomify "$BLLD/comments/f9000000-0000-4000-8000-000000000001/index.md"
-for L in $BOM_LOCALES; do
+for L in $BOM_LOCALES; do   # outside the written form: both named unread (lib.sh board_index_files), nothing read from them, exit 2
   rc=0; out=$(LC_ALL=$L "$LL" "$BLL" 2>"$T/bom-tally") || rc=$?
-  [ "$rc" = 1 ] && [ "$out" = "$plain" ] && [ "$(cat "$T/bom-tally")" = "$ptally" ] || { echo "lint-leases on a marked card and comment ($L): want the unmarked findings (rc $rc): $out / $(cat "$T/bom-tally")"; exit 1; }
+  [ "$rc" = 2 ] && ! grep -q 'worked without a lease' <<<"$out" && [ "$(grep -c ':1: byte-order-mark: .*; unread$' "$T/bom-tally")" = 2 ] \
+    || { echo "lint-leases on a marked card and comment ($L): want exit 2, both named unread, no finding from them (rc $rc): $out / $(cat "$T/bom-tally")"; exit 1; }
 done
-ok "lint-leases reads a card and a comment through a byte-order mark: the unmarked findings and tally (C and UTF-8)"
+ok "lint-leases names a card and a comment that start with a byte-order mark unread, reads nothing from them and exits 2 (C and UTF-8)"
 # claimed and waiting keys spelled `key :` or "key": (flow or block) read as the plain keys: the same findings and tally
 llfresh; llworked "claimed: {by: {name: claude, kind: agent, model: smoke, session: \"S-held\"}, until: $(llahead 1200)}"
 lint "$LLB"; LP_R=$LR; LP_O=$LO; LP_E=$LE
@@ -2832,9 +2861,10 @@ llfresh; llworked; lint "$LLB"   # the control: the same cards with no claimed a
 for v in 'spaced flow' 'spaced block' 'quoted flow' 'quoted block'; do
   read -r sps spf <<<"$v"; llfresh; llworked "claimed: {by: {name: claude, kind: agent, model: smoke, session: \"S-held\"}, until: $(llahead 1200)}"
   for u in $LU1 $LU2 $LU3 $LS1; do sp_key "$LLB/$LLWN/$u/index.md" claimed "$sps" "$spf"; done; sp_key "$LLB/$LLWN/$LW1/index.md" waiting "$sps" "$spf"
-  lint "$LLB"; [ "$LR" = "$LP_R" ] && [ "$LO" = "$LP_O" ] && [ "$LE" = "$LP_E" ] || llfail "lint-leases with claimed and waiting spelled $v: want the plain findings and tally"
+  lint "$LLB"; n=0; for u in $LU1 $LU2 $LU3 $LS1 $LW1; do grep -q "/$u/index.md:[0-9]*: [a-z0-9-]*: .*; unread\$" <<<"$LE" && n=$((n + 1)); done
+  [ "$LR" = 2 ] && [ "$n" = 5 ] || llfail "lint-leases with claimed and waiting spelled $v: want exit 2 and the five spelled cards named unread (rc $LR, $n named)"
 done
-ok "lint-leases reads a claimed or waiting key spelled with a space or quoted (flow or block) as the plain key: the same findings and tally"
+ok "lint-leases names a card whose claimed or waiting key is spelled with a space or quoted (flow or block) unread and exits 2"
 }
 
 sec_lint_waiting() {
@@ -2880,10 +2910,14 @@ wl_card 2; wl_com 2 ${WA}1 10:00:00 agent - "$WASK"; wl_com 2 ${WH}1 09:00:00 hu
 wl_silent
 ok "lint-waiting-clears: an ask followed by a human comment, or a human reply in-reply-to it, with waiting absent (the app's clear) is silent"
 # kind read as the app reads it: an answer stamped Human, ' human ' or HUMAN clears the ask; robot does not
-for kv in '"Human"' '" human "' 'HUMAN' "'Human'"; do
+for kv in '"Human"' '" human "' 'HUMAN'; do
   wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WASK"; wl_com 1 ${WH}1 10:30:00 "$kv" ${WA}1 'A: Yes.\n'
   wl_silent
 done
+# a single-quoted kind inside the flow stamp is outside the written form: the answer is named unread, the lint exits 2
+wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WASK"; wl_com 1 ${WH}1 10:30:00 "'Human'" ${WA}1 'A: Yes.\n'
+rc=0; out=$("$WL" "$WB" 2>&1) || rc=$?
+[ "$rc" = 2 ] && grep -q "/${WH}1/index.md:[0-9]*: single-quoted: .*; unread\$" <<<"$out" || { echo "lint-waiting-clears on a single-quoted kind: want exit 2 and the answer named unread, got $rc: $out"; exit 1; }
 wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WASK"; wl_com 1 ${WH}1 10:30:00 robot ${WA}1 'A: Yes.\n'
 wl_expect 1 "NO-QUOTE ${WC}1 ${WA}1\nQUOTED 0, NO-QUOTE 1"
 for kv in $'"\thuman"' $'\thuman'; do
@@ -2911,10 +2945,16 @@ BKN+=('by: {name: kim, kind:human}\n' 'by:\n    name: kim\n    kind:human\n' 'by
 bk_ans() { wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WASK"; mkdir -p "$WLANE/${WC}1/comments/${WH}1"
   printf -- "---\nschema: 1\nkind: comment\nin-reply-to: ${WA}1\ncreated:\n  at: 2026-11-17T10:30:00Z\n  $1---\nA: Yes.\n" > "$WLANE/${WC}1/comments/${WH}1/index.md"; }
 bk_lint() { local rc=0 out; out=$(LC_ALL=$1 "$WL" "$WB" 2>&1) || rc=$?; [ "$rc" -eq "$2" ] && [ "$out" = "$(printf "$3")" ] || { echo "lint-waiting-clears under LC_ALL=$1, answer [$4]: want exit $2 and [$(printf "$3")], got $rc and [$out]"; exit 1; }; }
+# an answer outside the written form (a comment, a quoted key, a broken UTF-8 sequence, no blank after a colon): named unread, exit 2
+bk_gated() { ! PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$SK/lanework/scripts/frontmatter.py" check "$WLANE/${WC}1/comments/${WH}1/index.md" >/dev/null 2>&1; }
+bk_unread() { local rc=0 out; out=$(LC_ALL=$1 "$WL" "$WB" 2>&1) || rc=$?; [ "$rc" = 2 ] && grep -q "/${WH}1/index.md:[0-9]*: [a-z0-9-]*: .*; unread\$" <<<"$out" \
+  || { echo "lint-waiting-clears under LC_ALL=$1, answer [$2] outside the written form: want exit 2 and it named unread, got $rc and [$out]"; exit 1; }; }
+BKG=0
 for loc in C en_US.UTF-8; do
-  for kv in "${BKY[@]}"; do bk_ans "$kv"; wl_card 9; wl_com 9 ${WA}9 12:00:00 agent - "$WASK"; bk_lint $loc 1 "NO-QUOTE ${WC}9 ${WA}9\nQUOTED 0, NO-QUOTE 1" "$kv"; done   # card 9: the sentinel
-  for kv in "${BKN[@]}"; do bk_ans "$kv"; bk_lint $loc 1 "NO-QUOTE ${WC}1 ${WA}1\nQUOTED 0, NO-QUOTE 1" "$kv"; done
+  for kv in "${BKY[@]}"; do bk_ans "$kv"; if bk_gated; then BKG=$((BKG + 1)); bk_unread $loc "$kv"; continue; fi; wl_card 9; wl_com 9 ${WA}9 12:00:00 agent - "$WASK"; bk_lint $loc 1 "NO-QUOTE ${WC}9 ${WA}9\nQUOTED 0, NO-QUOTE 1" "$kv"; done   # card 9: the sentinel
+  for kv in "${BKN[@]}"; do bk_ans "$kv"; if bk_gated; then BKG=$((BKG + 1)); bk_unread $loc "$kv"; continue; fi; bk_lint $loc 1 "NO-QUOTE ${WC}1 ${WA}1\nQUOTED 0, NO-QUOTE 1" "$kv"; done
 done
+[ "$BKG" -gt 0 ] || { echo "lint-waiting-clears by_kind rows: want some answers outside the written form (the control), got none"; exit 1; }
 ok "lint-waiting-clears (lib.sh by_kind), under LC_ALL=C and en_US.UTF-8: block-form kind: human # me and human<tab># me, a v2: key after kind (name before or after), a no-break space in the quotes, a leading ideographic and a trailing narrow no-break space, a quoted or dotted next key, a quoted kind key and subkind before kind answer the ask; human#me, half a no-break space, kind:human with no blank (flow and block) and kind: human x:y do not"
 # an ask whose by is written kind:agent (a key named kind:agent, so no kind) is no ask: only the sentinel is listed
 wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WASK"
@@ -2985,7 +3025,9 @@ done
 for g in 130 131; do mkguide "$WB" "$g"
   wl_reset; wl_card 1; wl_comk 1 ${WA}1 10:00:00 agent "$WK" 'Which route?\n'; wl_card 2; wl_comk 2 ${WA}1 10:00:00 agent "$WKBAD" 'Which route?\n'
   wl_card 3; wl_comk 3 ${WA}1 10:00:00 agent "$WKQ" 'Done yet?\n'
-  wl_expect 1 "NO-QUOTE ${WC}1 ${WA}1\nNO-QUOTE ${WC}2 ${WA}1\nNO-QUOTE ${WC}3 ${WA}1\nQUOTED 0, NO-QUOTE 3"
+  rc=0; out=$("$WL" "$WB" 2>&1) || rc=$?   # card 3's ask spells its key "ask": outside the written form, named unread: exit 2
+  [ "$rc" = 2 ] && grep -qx "NO-QUOTE ${WC}1 ${WA}1" <<<"$out" && grep -qx "NO-QUOTE ${WC}2 ${WA}1" <<<"$out" && grep -q "/${WC}3/comments/${WA}1/index.md:[0-9]*: quoted-key: .*; unread\$" <<<"$out" \
+    || { echo "lint-waiting-clears on keyed asks (v$g): want exit 2, cards 1 and 2 NO-QUOTE and card 3's quoted-key ask named unread, got $rc: $out"; exit 1; }
   wl_com 1 ${WA}2 10:00:05 agent ${WA}1 "$WREC"; wl_com 2 ${WH}1 10:30:00 human - 'Looks fine.\n'; rm -rf "$WLANE/${WC}3"
   wl_expect 0 "QUOTED ${WC}1 ${WA}1\nQUOTED 1, NO-QUOTE 0"
   wl_reset; wl_card 1; wl_comk 1 ${WA}1 10:00:00 human "$WK" 'Which route?\n'; wl_card 2; wl_com 2 ${WA}1 10:00:00 agent - "$WHF"
@@ -3008,10 +3050,10 @@ rc=0; plain=$("$SK/work/scripts/lint-waiting-clears.sh" "$BW2") || rc=$?
 [ "$rc" = 1 ] && [ "$plain" = "NO-QUOTE $(basename "$BWA") f9000000-0000-4000-8000-00000000000a"$'\n'"QUOTED 0, NO-QUOTE 1" ] || { echo "lint-waiting-clears unmarked: want one NO-QUOTE (rc $rc): $plain"; exit 1; }
 bomify "$BWA/comments/f9000000-0000-4000-8000-00000000000a/index.md"; bomify "$BWB/index.md"
 for L in $BOM_LOCALES; do
-  rc=0; out=$(LC_ALL=$L "$SK/work/scripts/lint-waiting-clears.sh" "$BW2") || rc=$?
-  [ "$rc" = 1 ] && [ "$out" = "$plain" ] || { echo "lint-waiting-clears through marks ($L): want the unmarked output (rc $rc): $out"; exit 1; }
+  rc=0; out=$(LC_ALL=$L "$SK/work/scripts/lint-waiting-clears.sh" "$BW2" 2>"$T/lw-bom.err") || rc=$?
+  [ "$rc" = 2 ] && grep -q ':1: byte-order-mark: .*; unread$' "$T/lw-bom.err" || { echo "lint-waiting-clears on marked files ($L): want exit 2 and the marked files named unread (rc $rc): $out"; cat "$T/lw-bom.err"; exit 1; }
 done
-ok "lint-waiting-clears reads a marked ask comment and a marked card's waiting through the mark: the unmarked output (C and UTF-8)"
+ok "lint-waiting-clears names a marked ask comment and a marked card unread (outside the written form) and exits 2 (C and UTF-8)"
 # lint-waiting-clears.sh: a keyed ask comment that starts with a UTF-8 byte-order mark is still the card's ask, as
 # unmarked, in both locales
 BWK="$T/bom-waiting-key.lanework"; bom_pipeline "$BWK"; mkguide "$BWK" 130; BWKC="$BC/comments/f9000000-0000-4000-8000-0000000000b1"; mkdir -p "$BWKC"
@@ -3020,8 +3062,9 @@ rc=0; plain=$("$SK/work/scripts/lint-waiting-clears.sh" "$BWK") || rc=$?
 [ "$rc" = 1 ] && grep -q "^NO-QUOTE $(basename "$BC") f9000000-0000-4000-8000-0000000000b1" <<<"$plain" || { echo "lint-waiting-clears, keyed ask unmarked: want NO-QUOTE (rc $rc): $plain"; exit 1; }
 bomify "$BWKC/index.md"
 for L in $BOM_LOCALES; do
-  rc=0; out=$(LC_ALL=$L "$SK/work/scripts/lint-waiting-clears.sh" "$BWK") || rc=$?
-  [ "$rc" = 1 ] && [ "$out" = "$plain" ] || { echo "lint-waiting-clears, marked keyed ask ($L): want the unmarked output (rc $rc): $out"; exit 1; }
+  rc=0; out=$(LC_ALL=$L "$SK/work/scripts/lint-waiting-clears.sh" "$BWK" 2>"$T/lw-bom.err") || rc=$?
+  [ "$rc" = 2 ] && grep -q "f9000000-0000-4000-8000-0000000000b1/index.md:1: byte-order-mark: .*; unread\$" "$T/lw-bom.err" \
+    || { echo "lint-waiting-clears, marked keyed ask ($L): want exit 2 and the ask named unread (rc $rc): $out"; cat "$T/lw-bom.err"; exit 1; }
 done
 # an Add Context click (the fixed body, human, in reply to an agent comment with no ask key) is no later human comment: the ask stays listed
 CTXB='Context: Add the context this record leaves out'
@@ -3034,15 +3077,16 @@ wl_card 3; wl_com 3 ${WA}1 10:00:00 agent - "$WASK"; wl_com 3 ${WH}2 10:20:00 hu
 wl_card 4; wl_com 4 ${WA}1 10:00:00 agent - "$WASK"; wl_com 4 ${WA}2 10:10:00 agent ${WA}1 'What the ask left out.\n'; wl_com 4 ${WH}1 10:30:00 human ${WA}2 "$CTXB please\n"
 wl_silent
 ok "lint-waiting-clears: the click body in reply to a human comment, at the top level, or with one more word is an ordinary human comment: silent"
-ok "lint-waiting-clears reads a keyed ask comment through a byte-order mark: the unmarked output (C and UTF-8)"
-# a waiting key spelled `waiting :` or "waiting": (flow or block) is a mark, as the plain key is: the ask with it is not listed
+ok "lint-waiting-clears names a keyed ask comment that starts with a byte-order mark unread and exits 2 (C and UTF-8)"
+# a waiting key spelled `waiting :` or "waiting": (flow or block): outside the written form, named unread
 for v in 'spaced flow' 'spaced block' 'quoted flow' 'quoted block'; do
   read -r sps spf <<<"$v"; wl_reset
   wl_card 1 'waiting: {for: anyone, since: 2026-11-17T10:00:00Z, comment: '${WA}1'}\n'; wl_com 1 ${WA}1 10:00:00 agent - "$WASK"; sp_key "$WLANE/${WC}1/index.md" waiting "$sps" "$spf"
-  wl_silent
+  rc=0; out=$("$WL" "$WB" 2>&1) || rc=$?
+  [ "$rc" = 2 ] && grep -q "/${WC}1/index.md:[0-9]*: [a-z0-9-]*: .*; unread\$" <<<"$out" || { echo "lint-waiting-clears, waiting spelled $v: want exit 2 and the card named unread, got $rc: $out"; exit 1; }
 done
 wl_reset
-ok "lint-waiting-clears: a waiting key spelled with a space or quoted (flow or block) marks its card: an ask with it is not listed"
+ok "lint-waiting-clears: a card whose waiting key is spelled with a space or quoted (flow or block) is outside the written form: named unread, exit 2"
 }
 
 sec_lint_symlinks() {
@@ -3549,13 +3593,13 @@ PSF=""
 for v in 'spaced flow' 'spaced block' 'quoted flow' 'quoted block'; do
   read -r sps spf <<<"$v"; c=$(bfirst "$SK/discovery/scripts/file-question.sh" "$PSB" "Spelled $v" --round 1 --body "$T/ps-q.md" --model smoke); f=$(ls "$PSB"/*/"$c"/index.md)
   sp_key "$f" waiting "$sps" "$spf"; rk_keys "$f" waiting | grep -qv '^waiting:' || { echo "post-ask spellings: the fixture's waiting is not spelled ($v)"; cat "$f"; exit 1; }
-  rc=0; au=$("$SK/work/scripts/post-ask.sh" "$PSB" "$c" --body "$T/ps-ask.md" --for anyone --option "A: Ship it." --option "B: Hold it." --model smoke 2>"$T/ps-err") || rc=$?
-  { [ "$rc" = 0 ] && [ "$(rk_keys "$f" waiting | grep -c .)" = 1 ] && rk_keys "$f" waiting | grep -q "^waiting: {for: anyone, since: .*, comment: $au}\$" && fm_parses "$f"; } \
-    || PSF="${PSF}$v: want exit 0 and one canonical waiting naming the new ask (rc $rc): $(rk_keys "$f" waiting | tr '\n' '|') $(cat "$T/ps-err")"$'\n'
+  s0=$(sum "$PSB"); rc=0; "$SK/work/scripts/post-ask.sh" "$PSB" "$c" --body "$T/ps-ask.md" --for anyone --option "A: Ship it." --option "B: Hold it." --model smoke >/dev/null 2>"$T/ps-err" || rc=$?
+  o=$(rk_refused "post-ask.sh, waiting spelled $v" "$rc" "$T/ps-err" "$f" "$PSB" "$s0") || PSF="${PSF}${o}"$'\n'
+  rm -rf "$(dirname "$f")"   # a refused card stops the next filing's citation scan
 done
 validate "$PSB" >/dev/null || PSF="${PSF}the board does not validate"$'\n'
 [ -z "$PSF" ] || { echo "post-ask.sh over spelled waiting keys:"; printf '%s' "$PSF"; exit 1; }
-ok "post-ask.sh replaces a waiting key spelled with a space or quoted (flow or block): one canonical waiting naming the new ask, the board validates"
+ok "post-ask.sh refuses a card whose waiting key is spelled with a space or quoted (flow or block): exit 1, nothing written, the line named"
 }
 
 sec_watch() {
@@ -3901,7 +3945,8 @@ for lc in C en_US.UTF-8; do
     && [ "$out" = "$(perl -e 'print join(" ", ("ab") x 2250)')" ] || { echo "fm_title on a 9000-character title under LC_ALL=$lc: not read whole within 10 s"; exit 1; }
 done
 ok "fm_title: a title holding Unicode and control whitespace reads the same under LC_ALL=C and UTF-8, as read-board.sh reads it; a 9000-character title reads in under 10 s in both"
-# a duplicated title, cite-as or order reads from its last occurrence (the app's reading): read-board.sh, fm_title, card_ref, fm_last, and arm-pass.sh's card order agree
+# a duplicated title, cite-as or order: read-board.sh's own reader (part 3 of the frontmatter-reader card) reads the last occurrence; the lib.sh
+# readers refuse the file (repeated-key) and name it unread, so arm-pass.sh names those cards unread and keeps its exit
 RLB="$T/Last Pipeline.lanework"; RLS=$(dirname "$("$SK/lanework/scripts/found-board.sh" "$RLB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Last --var verified=make --model smoke >/dev/null; mkguide "$RLB" 130; lane_of "$RLB" Shaping)")
 rlcard() { mkdir -p "$1"; printf -- '---\nschema: 1\nkind: card\n%s\ncreated:  {at: 2026-10-01T00:00:00Z}\nmodified: {at: 2026-10-01T00:00:00Z}\n---\nBody.\n' "$2" > "$1/index.md"; }
 RL1=a1a00001-0000-4000-8000-000000000001; RL2=a1a00002-0000-4000-8000-000000000002; RL3=a1a00003-0000-4000-8000-000000000003; RL4=a1a00004-0000-4000-8000-000000000004
@@ -3912,28 +3957,31 @@ RLR=$("$RBS" "$RLB" | sed -n '/^== Shaping/,/^== /p' | grep -E '^   [0-9]')
 [ "$(sed -E 's/ +/ /g' <<<"$RLR" | tr '\n' '|')" = " 5 second [a1a00001]| 10 Ten [a1a00002]| 30 Q2: Cited [a1a00003]| 40 Last folded over two [a1a00004]|" ] \
   || { echo "read-board.sh on duplicated title, order and cite-as: want last of each (5 second, 10 Ten, 30 Q2: Cited, 40 Last folded over two); got:"; echo "$RLR"; exit 1; }
 ok "read-board.sh: a card with two title lines, two order lines or two cite-as lines prints and sorts by the last of each, a folded last title whole"
-RLA=$("$SK/watch/scripts/arm-pass.sh" "$RLB" | awk -F'\t' '$1 == "arm" && $4 == "Shaping" { printf "%s ", substr($3, 1, 8) }')
-[ "$RLA" = "a1a00001 a1a00002 a1a00003 a1a00004 " ] && [ "$RLA" = "$(grep -oE '\[[0-9a-f]{8}\]' <<<"$RLR" | tr -d '[]' | tr '\n' ' ')" ] || { echo "arm-pass.sh card order on duplicated order lines: '$RLA', read-board.sh lists $(grep -oE '\[[0-9a-f]{8}\]' <<<"$RLR" | tr -d '[]' | tr '\n' ' ')"; exit 1; }
-ok "arm-pass.sh: the same board lists its cards in read-board.sh's order (by the last order line)"
-rlv() { bash -c 'source "$1"; "$2" "$3" "$4"' _ "$SK/lanework/scripts/lib.sh" "$@"; }
-[ "$(rlv fm_last "$RLS/$RL1/index.md" order)" = 5 ] && [ -z "$(rlv fm_last "$RLS/$RL1/index.md" nokey)" ] && [ "$(rlv fm_value "$RLS/$RL1/index.md" order)" = 20 ] \
-  || { echo "fm_last order: [$(rlv fm_last "$RLS/$RL1/index.md" order)] (want 5), fm_value order [$(rlv fm_value "$RLS/$RL1/index.md" order)] (want 20, still first)"; exit 1; }
-[ "$(rlv fm_title "$RLS/$RL1/index.md")" = second ] && [ "$(rlv fm_title "$RLS/$RL4/index.md")" = "Last folded over two" ] && [ "$(rlv card_ref "$RLS/$RL1/index.md")" = second ] \
-  || { echo "fm_title/card_ref on duplicated titles: [$(rlv fm_title "$RLS/$RL1/index.md")] [$(rlv fm_title "$RLS/$RL4/index.md")] [$(rlv card_ref "$RLS/$RL1/index.md")]"; exit 1; }
-ok "lib.sh: fm_last reads the last order line and fm_value still the first; fm_title and card_ref read the last title, a folded one whole"
+rc=0; "$SK/watch/scripts/arm-pass.sh" "$RLB" >/dev/null 2>"$T/rl-err" || rc=$?; n=0
+for c in $RL1 $RL3 $RL4; do grep -q "/$c/index.md:[0-9]*: repeated-key: .*; unread\$" "$T/rl-err" && n=$((n + 1)); done
+[ "$rc" = 0 ] && [ "$n" = 3 ] && ! grep -q "/$RL2/index.md" "$T/rl-err" || { echo "arm-pass.sh on duplicated keys: want exit 0 and the three cards named unread (rc $rc, $n named):"; cat "$T/rl-err"; exit 1; }
+ok "arm-pass.sh names a card with a key written twice unread and keeps its exit 0"
+rlv() { bash -c 'source "$1"; "$2" "$3" "$4"' _ "$SK/lanework/scripts/lib.sh" "$@" 2>>"$T/rl-lib"; }
+: > "$T/rl-lib"
+[ -z "$(rlv fm_last "$RLS/$RL1/index.md" order)" ] && [ -z "$(rlv fm_value "$RLS/$RL1/index.md" order)" ] && [ -z "$(rlv fm_title "$RLS/$RL1/index.md")" ] \
+  && [ -z "$(rlv card_ref "$RLS/$RL1/index.md")" ] && [ "$(grep -c "/$RL1/index.md:5: repeated-key: .*; unread\$" "$T/rl-lib")" -ge 4 ] && [ "$(rlv fm_last "$RLS/$RL2/index.md" order)" = 10 ] \
+  || { echo "lib.sh readers on a key written twice: want nothing read and the file named unread, and order 10 from the plain card:"; cat "$T/rl-lib"; exit 1; }
+ok "lib.sh: fm_last, fm_value, fm_title and card_ref read nothing from a file with a key written twice and name it unread; a plain card reads as before"
 # a valid card whose LAST title and cite-as are not strings (a number): read-board.sh and arm-pass.sh print the same, the last one (red on the first-wins fallback)
 RL5=a1a00005-0000-4000-8000-000000000005; rlcard "$RLS/$RL5" $'title: Real\ncite-as: Q1\ncite-as: 7\ntitle: 2027\norder: 50'
 validate "$RLB" >/dev/null || { echo "the non-string duplicate fixture does not validate"; exit 1; }
 RLN=$("$RBS" "$RLB" | grep -E "  \[${RL5:0:8}\]\$" | sed -E 's/^ +[0-9.]+ +//; s/  \[[0-9a-f]{8}\]$//'); RLP=$("$SK/watch/scripts/arm-pass.sh" "$RLB" | awk -F'\t' -v c="$RL5" '$3 == c { print $5; exit }')
-[ "$RLN" = "7: 2027" ] && [ "$RLP" = 2027 ] || { echo "non-string last title and cite-as: read-board.sh [$RLN] (want '7: 2027'), arm-pass.sh [$RLP] (want 2027)"; exit 1; }
-ok "read-board.sh and arm-pass.sh: a card whose last title and last cite-as are numbers print the last title (2027), read-board.sh with the last cite-as (7)"
+[ "$RLN" = "7: 2027" ] && [ "$RLP" = - ] || { echo "non-string last title and cite-as: read-board.sh [$RLN] (want '7: 2027'), arm-pass.sh [$RLP] (want -: the card is unread)"; exit 1; }
+ok "read-board.sh prints a card whose last title and last cite-as are numbers by the last of each (2027, 7); arm-pass.sh reads no title from it (a key written twice)"
 # coverage for arm-pass.sh's other two order reads: a lane written with two order lines sorts by the last in both scripts; two Approved cards whose duplicated order flips the pick
 RLAL=$(dirname "$(lane_of "$RLB" Approved)"); perl -pi -e 's/^order: .*/order: 9000\norder: 100/' "$RLAL/index.md"
 rlcard "$RLAL/a1b00001-0000-4000-8000-000000000001" $'title: P1\norder: 1\norder: 100'; rlcard "$RLAL/a1b00002-0000-4000-8000-000000000002" $'title: P2\norder: 50'
 validate "$RLB" >/dev/null || { echo "the duplicate lane and pick fixture does not validate"; exit 1; }
 RLL=$("$RBS" "$RLB" | grep '^== ' | sed -E 's/ \(order.*//; s/^== //' | tr '\n' '|'); RLX=$("$SK/watch/scripts/arm-pass.sh" "$RLB" | awk -F'\t' '$1 == "arm" { printf "%s/%s|", $4, $5 }')
-[ "${RLL#Approved|}" != "$RLL" ] && [ "${RLX#Approved/P2|}" != "$RLX" ] || { echo "duplicate lane order and Approved pick: read-board.sh lanes [$RLL] (want Approved first), arm-pass.sh arm rows [$RLX] (want Approved/P2 first)"; exit 1; }
-ok "a lane written with two order lines sorts by the last in read-board.sh and arm-pass.sh, and a duplicated order flips arm-pass.sh's Approved pick to the card the last lines rank first (coverage: green before the fix too)"
+rc=0; "$SK/watch/scripts/arm-pass.sh" "$RLB" >/dev/null 2>"$T/rl-err" || rc=$?
+[ "${RLL#Approved|}" != "$RLL" ] && [ "$rc" = 0 ] && grep -q "$(basename "$RLAL")/index.md:[0-9]*: repeated-key: .*; unread\$" "$T/rl-err" && grep -q "/a1b00001-0000-4000-8000-000000000001/index.md:[0-9]*: repeated-key: .*; unread\$" "$T/rl-err" \
+  || { echo "duplicate lane order: read-board.sh lanes [$RLL] (want Approved first); arm-pass.sh (rc $rc) want the lane and P1 named unread:"; cat "$T/rl-err"; exit 1; }
+ok "a lane written with two order lines sorts by the last in read-board.sh; arm-pass.sh names the lane and a card with two order lines unread and keeps its exit"
 # read-board.sh without its parser: python3 off the path, heal-board.py missing: one stderr line naming it, nothing on stdout, exit 2 (not 127 or a traceback)
 RBN="$T/rb-nopy"; mkdir -p "$RBN/bin"
 for t in dirname sed awk tr cat perl grep basename head; do ln -s "$(command -v $t)" "$RBN/bin/$t"; done
@@ -4282,21 +4330,22 @@ crcard $CR1 $'title: Crlf\norder: 500\norder: 100'; perl -pi -e 's/\n/\r\n/' "$C
 crcard $CR2 $'title: A\ntitle : B\norder: 200'; crcard $CR3 $'title: Spaced order\norder : 30'
 crcard $CR4 $'"title": Quoted\n"order": 40'; crcard $CR5 $'\'title\': Single\n\'order\': 60'
 validate "$CRB" >/dev/null || { echo "the readers fixture board does not validate"; exit 1; }
-# crsame <card> <order> <title>: read-board.sh, arm-pass.sh and the lib.sh readers print that order and title
+# crsame <card> <order> <title>: every card here is outside the written form (a key twice, a blank before a colon, a quoted key): read-board.sh's
+# own reader (part 3 of the frontmatter-reader card) prints that order and title; arm-pass.sh and the lib.sh readers read nothing and name it unread
 crsame() { local f="$CRS/$1/index.md" rb ap
   rb=$("$RBS" "$CRB" | grep -E "  \[${1:0:8}\]\$" | sed -E 's/^ +//; s/ +/|/; s/  \[[0-9a-f]{8}\]$//'); ap=$("$SK/watch/scripts/arm-pass.sh" "$CRB" | awk -F'\t' -v c="$1" '$3 == c { print $5 }')   # awk reads to the end: an early exit would break the pipe
-  [ "$rb" = "$2|$3" ] && [ "$ap" = "$3" ] && [ "$(rlv fm_title "$f")" = "$3" ] && [ "$(rlv fm_last "$f" order)" = "$2" ] \
-    || { echo "card ${1:0:8}: want [$2|$3]; read-board.sh [$rb], arm-pass.sh title [$ap], fm_title [$(rlv fm_title "$f")], fm_last order [$(rlv fm_last "$f" order)]"; exit 1; }; }
-crsame $CR1 100 Crlf; ok "a CRLF card with two order lines and a CRLF title read the same in read-board.sh, arm-pass.sh, fm_title and fm_last"
-crsame $CR2 200 B; ok "title : B after title: A reads B in read-board.sh, arm-pass.sh and fm_title"
-crsame $CR3 30 "Spaced order"; [ "$(rlv fm_value "$CRS/$CR3/index.md" order)" = 30 ] || { echo "fm_value on order : 30: [$(rlv fm_value "$CRS/$CR3/index.md" order)]"; exit 1; }
-ok "order : N reads as N in read-board.sh, fm_value and fm_last"
-crsame $CR4 40 Quoted; crsame $CR5 60 Single; [ "$(rlv fm_value "$CRS/$CR4/index.md" title)" = Quoted ] && [ "$(rlv fm_value "$CRS/$CR5/index.md" order)" = 60 ] || { echo "fm_value on a quoted key"; exit 1; }
-ok "a key in double or single quotes reads as the bare key in read-board.sh, arm-pass.sh and the lib.sh readers"
-CRO=$("$SK/watch/scripts/arm-pass.sh" "$CRB" | awk -F'\t' '$1 == "arm" && $4 == "Shaping" { printf "%s ", substr($3, 1, 8) }')
-[ "$CRO" = "c2000003 c2000004 c2000005 c2000001 c2000002 " ] && [ "$CRO" = "$("$RBS" "$CRB" | sed -n '/^== Shaping/,/^== /p' | grep -oE '\[[0-9a-f]{8}\]' | tr -d '[]' | tr '\n' ' ')" ] \
-  || { echo "arm-pass.sh and read-board.sh card order across the key shapes: arm-pass.sh [$CRO]"; exit 1; }
-ok "arm-pass.sh lists the CRLF, spaced-key and quoted-key cards in read-board.sh's order"
+  [ "$rb" = "$2|$3" ] && [ "$ap" = - ] && [ -z "$(rlv fm_title "$f")" ] && [ -z "$(rlv fm_last "$f" order)" ] && grep -q "/$1/index.md:[0-9]*: [a-z0-9-]*: .*; unread\$" "$T/rl-lib" \
+    || { echo "card ${1:0:8}: want read-board.sh [$2|$3] (its own reader, part 3), arm-pass.sh title - and nothing from the lib.sh readers, the card named unread; read-board.sh [$rb], arm-pass.sh title [$ap], fm_title [$(rlv fm_title "$f")], fm_last order [$(rlv fm_last "$f" order)]"; exit 1; }; }
+: > "$T/rl-lib"; crsame $CR1 100 Crlf; ok "a CRLF card with two order lines: read-board.sh reads the last; arm-pass.sh, fm_title and fm_last read nothing and name it unread"
+crsame $CR2 200 B; ok "title : B after title: A: read-board.sh reads B; arm-pass.sh and fm_title read nothing and name it unread"
+crsame $CR3 30 "Spaced order"; [ -z "$(rlv fm_value "$CRS/$CR3/index.md" order)" ] || { echo "fm_value on order : 30: want nothing, got [$(rlv fm_value "$CRS/$CR3/index.md" order)]"; exit 1; }
+ok "order : N: read-board.sh reads N; fm_value and fm_last read nothing (blank-before-colon) and name the card unread"
+crsame $CR4 40 Quoted; crsame $CR5 60 Single; [ -z "$(rlv fm_value "$CRS/$CR4/index.md" title)" ] && [ -z "$(rlv fm_value "$CRS/$CR5/index.md" order)" ] || { echo "fm_value on a quoted key: want nothing"; exit 1; }
+ok "a key in double or single quotes: read-board.sh reads it as the bare key; arm-pass.sh and the lib.sh readers read nothing (quoted-key) and name the card unread"
+rc=0; "$SK/watch/scripts/arm-pass.sh" "$CRB" >/dev/null 2>"$T/cr-ap.err" || rc=$?; n=0
+for c in $CR1 $CR2 $CR3 $CR4 $CR5; do grep -q "/$c/index.md:[0-9]*: [a-z0-9-]*: .*; unread\$" "$T/cr-ap.err" && n=$((n + 1)); done
+[ "$rc" = 0 ] && [ "$n" = 5 ] || { echo "arm-pass.sh across the key shapes: want exit 0 and the five cards named unread (rc $rc, $n named)"; cat "$T/cr-ap.err"; exit 1; }
+ok "arm-pass.sh names the CRLF-with-two-orders, spaced-key and quoted-key cards unread and keeps its exit 0"
 # the Python mirror of fm_value: a card its parser cannot read (the frontmatter never closes)
 CR6=c2000006-0000-4000-8000-000000000006; mkdir -p "$CRS/$CR6"; printf -- '---\r\nschema: 1\r\nkind: card\r\n"title" : Mirror\r\norder : 70\r\n' > "$CRS/$CR6/index.md"
 python3 -B - "$SK/lanework/scripts/heal-board.py" "$CRS/$CR6/index.md" <<'PY' || { echo "the mirror case's card parses: it does not reach the Python fm_value"; exit 1; }
@@ -4332,16 +4381,18 @@ ctxclick 7 "$HUMAN" "$(printf "$R2" 7)" "\n  $CK  \n"                           
 ctxclick 8 "$HUMAN" "$(printf "$R2" 8)" "$CBOM$CK\n"                             # a mark before the body
 CXO=$("$AP" "$AB") || { echo "arm-pass.sh on the Add Context board failed"; exit 1; }
 cxid() { printf 'e5000000-0000-4000-8000-00000000000%s' "$1"; }
-for n in 1 5 7 8; do
+for n in 1 7 8; do
   grep -q "^unmarked	$AN	$(cxid $n)	" <<<"$CXO" && grep -q "^comment	$AN	$(cxid $n)	" <<<"$CXO" || { echo "arm-pass.sh: an Add Context click on card $n: want comment and unmarked:"; echo "$CXO"; exit 1; }
 done
+# card 5's click has a mark before its frontmatter: outside the written form, so lib.sh comment_facts reads no click from it (named unread)
+! grep -q "^unmarked	$AN	$(cxid 5)	" <<<"$CXO" || { echo "arm-pass.sh: card 5's click is outside the written form: want no unmarked line:"; echo "$CXO"; exit 1; }
 for n in 2 3 4 6; do
   ! grep -q "^unmarked	$AN	$(cxid $n)	" <<<"$CXO" || { echo "arm-pass.sh: card $n (not a click) must not print unmarked:"; echo "$CXO"; exit 1; }
 done
-ok "arm-pass.sh: an Add Context click on a record (a mark, no by, blank space round it all read) prints comment and unmarked; the same body in reply to the ask or to a human comment, at the top level, or with an extra word covers the ask (no unmarked)"
-CXL=$("$SK/work/scripts/lint-waiting-clears.sh" "$AB" || true)
-[ "$(awk '$1 == "NO-QUOTE" { print $2 }' <<<"$CXL" | sort)" = "$(awk -F'\t' '$1 == "unmarked" { print $3 }' <<<"$CXO" | sort)" ] && [ "$(grep -c '^unmarked	' <<<"$CXO")" = 4 ] || { echo "lint-waiting-clears.sh and arm-pass.sh disagree on the Add Context board:"; echo "$CXL"; echo "$CXO"; exit 1; }
-ok "lint-waiting-clears.sh and arm-pass.sh name the same four cards on the Add Context board"
+ok "arm-pass.sh: an Add Context click on a record (no by, blank space round it, a mark before the body) prints comment and unmarked; one with a mark before its frontmatter is no click; the same body in reply to the ask or to a human comment, at the top level, or with an extra word covers the ask (no unmarked)"
+CXL=$("$SK/work/scripts/lint-waiting-clears.sh" "$AB" 2>/dev/null || true)   # card 5 aside: the lint leaves its refused click out (part 3 brings arm-pass.sh to the same reading)
+[ "$(awk '$1 == "NO-QUOTE" { print $2 }' <<<"$CXL" | grep -v "$(cxid 5)" | sort)" = "$(awk -F'\t' '$1 == "unmarked" { print $3 }' <<<"$CXO" | sort)" ] && [ "$(grep -c '^unmarked	' <<<"$CXO")" = 3 ] || { echo "lint-waiting-clears.sh and arm-pass.sh disagree on the Add Context board:"; echo "$CXL"; echo "$CXO"; exit 1; }
+ok "lint-waiting-clears.sh and arm-pass.sh name the same three click cards on the Add Context board"
 ok "read-board.sh's Python fm_value, on a card its parser cannot read (CRLF, a quoted and a spaced key), prints what the lib.sh readers print"
 # a waiting key spelled `waiting :` or "waiting": (flow or block) is a mark: no unmarked line for its ask, no unstaked line for its worked card
 AB="$T/Spelled Pipeline.lanework"; AN="${AB##*/}"
@@ -4357,13 +4408,16 @@ for v in 'spaced flow' 'spaced block' 'quoted flow' 'quoted block' plain; do
   [ "$v" = plain ] || { sp_key "$(alane Ideas)/$SU/index.md" waiting "$sps" "$spf"; sp_key "$(alane Active)/$SW/index.md" waiting "$sps" "$spf"; }
 done
 validate "$AB" >/dev/null || SPAF="${SPAF}the board does not validate"$'\n'
-SPO=$("$AP" "$AB") || { echo "arm-pass.sh on the spelled-waiting board failed"; exit 1; }
-for spn in 1 2 3 4 5; do
+SPO=$("$AP" "$AB" 2>"$T/ap-sp.err") || { echo "arm-pass.sh on the spelled-waiting board failed"; exit 1; }
+n=0; for f in "$(alane Ideas)"/e6000000-0000-4000-8000-00000000000[1-4] "$(alane Active)"/e6000000-0000-4000-8000-0000000000a[1-4]; do
+  grep -q "$(basename "$f")/index.md:[0-9]*: [a-z0-9-]*: .*; unread\$" "$T/ap-sp.err" && n=$((n + 1)); done
+[ "$n" = 8 ] || SPAF="${SPAF}arm-pass.sh names $n of the 8 spelled cards unread, want 8"$'\n'
+for spn in 5; do
   ! grep -q "^unmarked	$AN	e6000000-0000-4000-8000-00000000000$spn	" <<<"$SPO" || SPAF="${SPAF}card $spn: a waiting key marks its ask, yet unmarked is printed"$'\n'
   ! grep -q "^unstaked	$AN	e6000000-0000-4000-8000-0000000000a$spn	" <<<"$SPO" || SPAF="${SPAF}card $spn: a waiting key marks its worked card, yet unstaked is printed"$'\n'
 done
 [ -z "$SPAF" ] || { echo "arm-pass.sh over spelled waiting keys:"; printf '%s' "$SPAF"; echo "$SPO"; exit 1; }
-ok "arm-pass.sh reads a waiting key spelled with a space or quoted (flow or block) as the plain key: its ask is no unmarked line, its worked card no unstaked line"
+ok "arm-pass.sh: a plain waiting key marks its ask and its worked card; a card whose waiting key is spelled with a space or quoted (flow or block) is named unread, exit 0"
 }
 
 sec_by_read() {
@@ -4468,16 +4522,27 @@ while IFS=$'\t' read -r n id verdict want; do
   [ "$got" = "$want" ] || { echo "lib.sh by_read, row $n: want [$want], got [$got]:"; cat "$T/br.blk/$n"; echo; exit 1; }
 done < "$T/br.rows"
 ok "lib.sh by_read reads session, name and the garbled mark of $RBN created.by shapes as the YAML reading of the by map gives them"
+# a stamp outside the written form (frontmatter.py check): lint-leases.sh lists its files through lib.sh board_index_files, so it names the
+# comment unread, reads nothing from it and exits 2; arm-pass.sh still reads it by its own reader (part 3 of the frontmatter-reader card)
+: > "$T/br.refused"; while IFS=$'\t' read -r n id verdict want; do
+  PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$SK/lanework/scripts/frontmatter.py" check "$RBL/$id/comments/c${id#b}/index.md" >/dev/null 2>&1 || echo "$id" >> "$T/br.refused"
+done < "$T/br.rows"
+[ -s "$T/br.refused" ] && [ "$(grep -c . "$T/br.refused")" -lt "$RBN" ] || { echo "by_read: want some rows refused by the gate and some read, got $(grep -c . "$T/br.refused") of $RBN refused"; exit 1; }
 for L in C en_US.UTF-8; do
   ao=$(LC_ALL=$L "$SK/watch/scripts/arm-pass.sh" "$RB") || { echo "arm-pass.sh on the by_read board ($L) failed"; exit 1; }
-  rc=0; lo=$(LC_ALL=$L "$SK/work/scripts/lint-leases.sh" "$RB" 2>/dev/null) || rc=$?; [ "$rc" -le 1 ] || { echo "lint-leases.sh on the by_read board ($L): exit $rc"; exit 1; }
+  rc=0; lo=$(LC_ALL=$L "$SK/work/scripts/lint-leases.sh" "$RB" 2>"$T/br.lerr") || rc=$?; [ "$rc" = 2 ] || { echo "lint-leases.sh on the by_read board ($L): want exit 2 (refused stamps), got $rc"; exit 1; }
   while IFS=$'\t' read -r n id verdict want; do
     a=N; ! grep -q "^unstaked	[^	]*	$id	" <<<"$ao" || a=W
     l=N; ! grep -q "/$id: worked without a lease c${id#b} $RBA\$" <<<"$lo" || l=W
-    [ "$a$l" = "$verdict$verdict" ] || { echo "by_read row $n ($L): want $verdict from both, arm-pass.sh $a, lint-leases.sh $l:"; cat "$T/br.blk/$n"; echo; exit 1; }
+    if grep -qx "$id" "$T/br.refused"; then
+      [ "$a$l" = "${verdict}N" ] && grep -q "/c${id#b}/index.md:[0-9]*: [a-z0-9-]*: .*; unread\$" "$T/br.lerr" \
+        || { echo "by_read row $n ($L), refused by the gate: want arm-pass.sh $verdict, lint-leases.sh none and the comment named unread; got $a $l:"; cat "$T/br.blk/$n"; echo; exit 1; }
+    else
+      [ "$a$l" = "$verdict$verdict" ] || { echo "by_read row $n ($L): want $verdict from both, arm-pass.sh $a, lint-leases.sh $l:"; cat "$T/br.blk/$n"; echo; exit 1; }
+    fi
   done < "$T/br.rows"
 done
-ok "arm-pass.sh (unstaked) and lint-leases.sh (worked without a lease) give each of the $RBN shapes the YAML verdict, the same from both, under LC_ALL=C and en_US.UTF-8"
+ok "arm-pass.sh (unstaked) and lint-leases.sh (worked without a lease) give each of the $RBN shapes in the written form the YAML verdict, the same from both, under LC_ALL=C and en_US.UTF-8; a stamp outside it lint-leases.sh names unread (exit 2)"
 # two sessions that differ only in | against /: two STARTs in the lint
 RBP=b1000000-0000-4000-8000-000000000001; mkdir -p "$RBL/$RBP/comments/c1000000-0000-4000-8000-000000000001" "$RBL/$RBP/comments/c1000000-0000-4000-8000-000000000002"
 printf -- '---\nschema: 1\nkind: card\ntitle: "Pair"\norder: 9000\ncreated:  {at: %s}\nmodified: {at: %s}\n---\nBody.\n' "$RBA" "$RBA" > "$RBL/$RBP/index.md"
@@ -6063,7 +6128,8 @@ PYEND
 setdef "$DP" Frontier -
 ok "card-defaults: a kinded entry's rank stays an integer on the card (listed-kind and undefined-kind alike), while bare 2026 and {text: 1.10} still read as typed names"
 
-# 9. a comment in a lane's card-defaults or the board's config (card 796fa76d): read out, never a label or a key it is not; a value a comment cuts short is refused
+# 9. a comment or a block scalar in a lane's card-defaults or the board's config (card 796fa76d): outside the written form, so the filing
+# scripts refuse the lane or the board they decide from (lib.sh fm_free), exit 1, nothing written
 FCW="$SK/work/scripts/file-card.sh"; CDF=""
 cd_ok() {   # cd_ok <name> <card-defaults text, after "card-defaults: ">: the card gets exactly real and b
   setdef "$DP" Frontier "=$2"; local rc=0 o; o=$("$FCW" "$DP" Frontier "CD $1" --body "$T/t.md" --model smoke 2>"$T/cd-err") || rc=$?
@@ -6074,14 +6140,14 @@ cd_refused() {   # cd_refused <name> <text>: file-card.sh and file-ticket.sh exi
   "$FCW" "$DP" Frontier "CD $1" --body "$T/t.md" --model smoke >/dev/null 2>"$T/cd-err" || rc=$?
   "$SK/plan/scripts/file-ticket.sh" "$DP" "CD $1" --type task --body "$T/t.md" --model smoke >/dev/null 2>>"$T/cd-err" || rc2=$?
   [ "$rc$rc2" = 11 ] && [ "$s" = "$(sum "$DP")" ] || CDF="${CDF}$1: want exit 1 twice and nothing written (rc $rc, $rc2)"$'\n'; }
-cd_ok "a comment after a comma, value on the next line" $'{labels: [real, # why\n    b]}'
-cd_ok "a comment right after a comma" $'{labels: [real,#c\n    b]}'
-cd_ok "a comment inside the mapping ahead of labels" $'{a: 1, # why\n  labels: [real, b]}'
-cd_ok "a comment after the brace" $'{#c\n  labels: [real, b]}'
-cd_ok "comments on lines of a block list (passes before and after)" $'# note\n  labels:\n    # a line\n    - real # trailing\n    - b'
-cd_ok "labels: # note above a block list (passes before and after)" $'\n  labels: # note\n    - real\n    - b'
+cd_refused "a comment after a comma, value on the next line" $'{labels: [real, # why\n    b]}'
+cd_refused "a comment right after a comma" $'{labels: [real,#c\n    b]}'
+cd_refused "a comment inside the mapping ahead of labels" $'{a: 1, # why\n  labels: [real, b]}'
+cd_refused "a comment after the brace" $'{#c\n  labels: [real, b]}'
+cd_refused "comments on lines of a block list (passes before and after)" $'# note\n  labels:\n    # a line\n    - real # trailing\n    - b'
+cd_refused "labels: # note above a block list (passes before and after)" $'\n  labels: # note\n    - real\n    - b'
 for h in '|#c' '|-#c' '>+#c' '|2#c' '| # x'; do   # a block scalar whose header carries a comment with no blank before it: its text lines are text
-  cd_ok "a block scalar header '$h' holding # and a later line" $'\n  note: '"$h"$'\n    a # x\n    b\n  labels: [real, b]'
+  cd_refused "a block scalar header '$h' holding # and a later line" $'\n  note: '"$h"$'\n    a # x\n    b\n  labels: [real, b]'
 done
 cd_refused "a flow item cut by a comment" $'{labels: [a # why\n    b]}'
 cd_refused "a block item cut by a comment" $'\n  labels:\n    - a # why\n        b'
@@ -6095,23 +6161,20 @@ p = sys.argv[1]; s = open(p).read(); a = s.index("config:\n"); b = s.index("crea
 open(p, "w").write(s[:a] + "config:\n  labels:\n" + sys.argv[2] + s[b:])
 PY
 }
-cfg_card() { "$FCW" "$CFB" Ideas "Cfg $1" --body "$T/t.md" --model smoke --label "$2" 2>/dev/null; }   # prints the card's path
-cfg_set $'    - {type: sk, # why\n      text: Skill}\n'
-o=$(cfg_card one foo:sk) && grep '^labels:' "$o/index.md" | grep -qF 'Skill' || CDF="${CDF}config: a comment inside a kind's flow lost its text: $(grep '^labels:' "${o:-/dev/null}/index.md" 2>&1)"$'\n'
-cfg_set $'    - {type: cl, text: Closed, closed: true, # why\n      values: [{text: a}, {text: b}]}\n'
-s=$(sum "$CFB"); rc=0; cfg_card two zzz:cl >/dev/null || rc=$?
-[ "$rc" = 1 ] && [ "$s" = "$(sum "$CFB")" ] || CDF="${CDF}config: a value outside a closed kind with a comment before its values: want exit 1, nothing written (rc $rc)"$'\n'
-cfg_set $'    - {type: sk, text: Skill #c\n      more}\n'
-s=$(sum "$CFB"); rc=0; cfg_card three foo:sk >/dev/null || rc=$?
-[ "$rc" = 1 ] && [ "$s" = "$(sum "$CFB")" ] || CDF="${CDF}config: a kind cut short by a comment: want exit 1, nothing written (rc $rc)"$'\n'
-cfg_set $'    - type: tg # why\n      text: Tag\n      note: |\n        has # inside\n        more\n    - type: u2\n      text: U2 # note\n'
-o=$(cfg_card four x:tg) && grep '^labels:' "$o/index.md" | grep -qF 'Tag' || CDF="${CDF}config: a | value holding # and a commented key line (passes before and after): $(grep '^labels:' "${o:-/dev/null}/index.md" 2>&1)"$'\n'
+cfg_card() { "$FCW" "$CFB" Ideas "Cfg $1" --body "$T/t.md" --model smoke --label "$2" 2>"$T/cfg-err"; }   # prints the card's path
+cfg_refused() {   # cfg_refused <name> <kind entries> <label>: file-card.sh refuses the board, its line named, nothing written
+  cfg_set "$2"; local s rc=0; s=$(sum "$CFB"); cfg_card "$1" "$3" >/dev/null || rc=$?
+  [ "$rc" = 1 ] && [ "$s" = "$(sum "$CFB")" ] && grep -q "^file-card.sh: $CFB/index.md:[0-9]*: [a-z0-9-]*: .*; nothing written\$" "$T/cfg-err" \
+    || CDF="${CDF}config, $1: want exit 1, the board's line named, nothing written (rc $rc): $(cat "$T/cfg-err")"$'\n'; }
+cfg_refused one $'    - {type: sk, # why\n      text: Skill}\n' foo:sk
+cfg_refused two $'    - {type: cl, text: Closed, closed: true, # why\n      values: [{text: a}, {text: b}]}\n' zzz:cl
+cfg_refused three $'    - {type: sk, text: Skill #c\n      more}\n' foo:sk
+cfg_refused four $'    - type: tg # why\n      text: Tag\n      note: |\n        has # inside\n        more\n    - type: u2\n      text: U2 # note\n' x:tg
 for h in '|#c' '>+#c'; do
-  cfg_set $'    - type: tg\n      text: Tag\n      note: '"$h"$'\n        has # inside\n        more\n'
-  o=$(cfg_card five x:tg) && grep '^labels:' "$o/index.md" | grep -qF 'Tag' || CDF="${CDF}config: a block scalar header '$h' holding # and a later line: $(grep '^labels:' "${o:-/dev/null}/index.md" 2>&1)"$'\n'
+  cfg_refused "five $h" $'    - type: tg\n      text: Tag\n      note: '"$h"$'\n        has # inside\n        more\n' x:tg
 done
 [ -z "$CDF" ] || { echo "a comment in card-defaults or config:"; printf '%s' "$CDF"; exit 1; }
-ok "a lane's card-defaults and the board's config are read with their comments out: a comment after { [ or , or inside the mapping adds no label and loses no key (a closed kind still closes, a kind keeps its text); a value a comment cuts short exits 1 and writes nothing, in file-card.sh and file-ticket.sh; comments on block lines, labels: # note and a | value holding # still file"
+ok "a comment or a block scalar in a lane's card-defaults or the board's config: file-card.sh and file-ticket.sh refuse the lane or the board (the frontmatter gate), exit 1, nothing written"
 }
 
 sec_board_writes() {
@@ -6688,8 +6751,12 @@ LB="$T/label-comments.lanework"; "$SK/lanework/scripts/found-board.sh" "$LB" --i
 lb_card() { mkdir -p "$1/$2"; printf -- '---\nschema: 1\nkind: card\ntitle: "Repro"\norder: 1024\n%s\ncreated: {at: 2026-10-01T00:00:00Z}\nmodified: {at: 2026-10-01T00:00:00Z}\n---\nBody # not a label comment.\n' "$3" > "$1/$2/index.md"; }
 lbid() { echo "abcd0000-0000-4000-8000-0000000000$1"; }
 LBF=""
-# lb_kept <name> <card uuid> <key line> <comment>...: after an add of "newone": the key line as given, the comments the lines under it in
-# order, each once in the file, quoted " #" text still the label's, the board valid, nothing to heal
+# lb_gate <name> <card uuid>: an add of "newone" on a card whose labels hold a comment: outside the written form, refused by the gate
+# (lib.sh fm_free): exit 1, the card byte for byte, the one line naming its line and rule
+lb_gate() { local f="$LBI/$2/index.md" rc=0 chk; chk=$(PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$SK/lanework/scripts/frontmatter.py" check "$f" || true); cp "$f" "$T/lb-was.md"
+  "$LC" "$LB" "$LBI/$2" newone --model smoke >/dev/null 2>"$T/lb-err" || rc=$?
+  { [ "$rc" = 1 ] && cmp -s "$T/lb-was.md" "$f" && [ "$(cat "$T/lb-err")" = "label-card.sh: $chk; nothing written" ]; } \
+    || LBF="$LBF$1: want exit 1, nothing written and the gate's line ($chk); got $rc: $(cat "$T/lb-err")"$'\n'; }
 lb_kept() { local what=$1 c=$2 key=$3 f="$LBI/$2/index.md" rc=0 x want="" got; shift 3
   "$LC" "$LB" "$LBI/$c" newone --model smoke >/dev/null 2>&1 || rc=$?
   for x in "$@"; do want="$want  $x"$'\n'; [ "$(grep -o -F -- "$x" "$f" | grep -c .)" = 1 ] || LBF="$LBF$what: '$x' not in the file once"$'\n'; done
@@ -6702,15 +6769,13 @@ lb_card "$LBI" "$(lbid e1)" "labels:  # on the key
 # column zero three
   - {text: it's, $TXT} # trailing four
   # last five"
-lb_kept "block list" "$(lbid e1)" "labels:  # on the key" "# between one" "# trailing two" "# column zero three" "# trailing four" "# last five"
+lb_gate "block list" "$(lbid e1)"
 lb_card "$LBI" "$(lbid e2)" "labels: [{text: \"issue #4\", $TXT},  # first line
   # inside
   {text: b, $TXT}]  # closing"
-lb_kept "flow list over lines" "$(lbid e2)" "labels:  # first line" "# inside" "# closing"
+lb_gate "flow list over lines" "$(lbid e2)"
 lb_card "$LBI" "$(lbid e3)" "labels: [{text: \"issue #4\", $TXT}]  # on the line"
-rc=0; "$LC" "$LB" "$LBI/$(lbid e3)" newone --model smoke >/dev/null 2>&1 || rc=$?
-{ [ "$rc" = 0 ] && grep -qxF 'labels:  # on the line' "$LBI/$(lbid e3)/index.md" && [ "$(grep -c '#' "$LBI/$(lbid e3)/index.md")" = 3 ] && nothing_to_heal "$LB"; } \
-  || LBF="${LBF}flow list with a comment on the line: exit $rc:"$'\n'"$(cat "$LBI/$(lbid e3)/index.md")"$'\n'
+lb_gate "flow list with a comment on the line" "$(lbid e3)"
 # lb_refused <name> <card uuid> <labels lines> <entry as written> <label>...: on the board with a validator: exit 1, byte for byte, the
 # message naming the entry and heal-board.py
 lb_refused() { local what=$1 c=$2 held=$4 rc=0; lb_card "$ULI" "$c" "$3"; cp "$ULI/$c/index.md" "$T/lb-was.md"; shift 4
@@ -6737,7 +6802,7 @@ cp "$LBI/$(lbid f8)/index.md" "$T/lb-was.md"; rc=0; "$LC" "$LB" "$LBI/$(lbid f8)
 { [ "$rc" = 0 ] && cmp -s "$T/lb-was.md" "$LBI/$(lbid f8)/index.md" && [ "$(labels_of "$LB" "$(lbid f8)")" = "labels: [{text: Old, $TXT}]" ]; } \
   || LBF="${LBF}after the heal: want a no-op, got $rc: $(cat "$LBI/$(lbid f8)/index.md")"$'\n'
 [ -z "$LBF" ] || { echo "label-card.sh on commented lists and unreadable matches:"; printf '%s' "$LBF"; exit 1; }
-ok "label-card.sh keeps every comment of a labels list (the key line's on that line, the rest in order under it, a block however short; quoted # text untouched): the board validates, heal finds nothing"
+ok "label-card.sh refuses a card whose labels list holds a comment (a block list, a flow list over lines, a comment on the line): the gate's line, exit 1, nothing written"
 ok "label-card.sh refuses an add matching only an entry the app cannot read (kindless, bare string, string kind, value:), the whole call, naming it and heal-board.py; a readable match, a lane default and the healed card stay silent no-ops"
 # label-card on a card it cannot read or write (card 87be3b6d): one line naming the card and the reason, then "nothing written";
 # no traceback, no staged temp path, the card byte for byte as before. UR: a copy of ULB, which ships the validator
@@ -6754,23 +6819,34 @@ ur_run() { local f="$URI/$2/index.md" rc=0 line; URN=$((URN + 1)); cp "$f" "$T/u
 ur_labels() { lb_card "$URI" "$(lbid "$2")" "$3"; ur_run "$1" "$(lbid "$2")" "$4" "$5"; }
 # ur_raw <name> <id suffix> <printf format of the whole file> <reason>
 ur_raw() { mkdir -p "$URI/$(lbid "$2")"; printf -- "$3" > "$URI/$(lbid "$2")/index.md"; ur_run "$1" "$(lbid "$2")" "unreadable card: " "$4"; }
-ur_labels "hash in a flow list" a1 'labels: [{text: a #b, kind: {type: text}}]' "unreadable card: " "flow mapping: expected"
-ur_labels "hash in a block list" a2 $'labels:\n  - {text: a #b, kind: {type: text}}' "unreadable card: " "flow mapping: expected"
-ur_labels "unclosed flow entry" a3 'labels: [{text: a, kind: {type: text}' "unreadable card: " "flow mapping: expected"
-ur_labels "text after a quoted value" a4 'labels: [{text: "a" b, kind: {type: text}}]' "unreadable card: " "flow mapping: expected"
-ur_labels "text after the list" a5 'labels: [] x' "unreadable card: " "trailing text after value"
-ur_labels "bad block line" a6 $'labels:\n  - text: a\n    nonsense\n    kind: {type: text}' "unreadable card: " "expected key: nonsense"
-ur_labels "unknown escape" a7 'labels: [{text: "\q", kind: {type: text}}]' "unreadable card: " "bad escape"
-ur_labels "short u escape" a8 'labels: [{text: "\u12", kind: {type: text}}]' "unreadable card: " "invalid literal for int()"
-ur_raw "no frontmatter" a9 'Body only.\n' "no frontmatter"
-ur_raw "empty file" b1 '' "no frontmatter"
-ur_raw "frontmatter never closed" b2 '---\ntitle: "x"\n' "frontmatter never closes"
-ur_raw "non-UTF-8 byte in the frontmatter" b3 '---\ntitle: "\377"\n---\nBody.\n' "can't decode byte 0xff"
-ur_raw "non-UTF-8 byte in the body" b4 '---\ntitle: "x"\n---\n\377\n' "can't decode byte 0xff"
+# ur_gate <name> <id suffix>: a card outside the written form: the gate's one line, `label-card.sh: <path>:<line>: <rule>: ...; nothing written`
+ur_gate() { local f="$URI/$(lbid "$2")/index.md" rc=0 chk; URN=$((URN + 1)); cp "$f" "$T/ur-was.md"; chk=$(PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$SK/lanework/scripts/frontmatter.py" check "$f" || true)
+  env -u CLAUDE_CODE_SESSION_ID "$LC" "$UR" "$f" newone --model smoke >"$T/ur-out" 2>"$T/ur-err" || rc=$?
+  { [ -n "$chk" ] && [ "$rc" = 1 ] && cmp -s "$T/ur-was.md" "$f" && [ ! -s "$T/ur-out" ] && [ "$(cat "$T/ur-err")" = "label-card.sh: $chk; nothing written" ]; } \
+    || URF="$URF$1: want exit 1, the card as before and the gate's line ($chk); got $rc: $(cat "$T/ur-err")"$'\n'; }
+urg() { lb_card "$URI" "$(lbid "$2")" "$3"; ur_gate "$1" "$2"; }
+urr() { mkdir -p "$URI/$(lbid "$2")"; printf -- "$3" > "$URI/$(lbid "$2")/index.md"; ur_gate "$1" "$2"; }
+urg "hash in a flow list" a1 'labels: [{text: a #b, kind: {type: text}}]'
+urg "hash in a block list" a2 $'labels:\n  - {text: a #b, kind: {type: text}}'
+urg "unclosed flow entry" a3 'labels: [{text: a, kind: {type: text}'
+urg "text after a quoted value" a4 'labels: [{text: "a" b, kind: {type: text}}]'
+urg "text after the list" a5 'labels: [] x'
+urg "bad block line" a6 $'labels:\n  - text: a\n    nonsense\n    kind: {type: text}'
+urg "unknown escape" a7 'labels: [{text: "\q", kind: {type: text}}]'
+urg "short u escape" a8 'labels: [{text: "\u12", kind: {type: text}}]'
+urr "no frontmatter" a9 'Body only.\n'
+urr "empty file" b1 ''
+urr "frontmatter never closed" b2 '---\ntitle: "x"\n'
+urr "non-UTF-8 byte in the frontmatter" b3 '---\ntitle: "\377"\n---\nBody.\n'
+urr "non-UTF-8 byte in the body" b4 '---\ntitle: "x"\n---\n\377\n'
 ur_labels "labels not a list" b5 'labels: nope' "labels is not a list" "labels is not a list"
-ur_labels "lone surrogate" b6 'labels: [{text: "\ud800", kind: {type: text}}]' "cannot write the card: " "surrogates not allowed"
-[ "$URN" = 15 ] && [ -z "$URF" ] || { echo "label-card.sh on cards it cannot read or write ($URN run):"; printf '%s' "$URF"; exit 1; }
-ok "label-card.sh on 15 cards it cannot read or write (13 unreadable shapes, labels not a list, a lone surrogate): exit 1, one line naming the card and the reason then nothing written, no traceback, no staged path, the card byte for byte"
+# a lone surrogate escape is in the written form: the label lands and the escape is written back as written (the one quoting function)
+lb_card "$URI" "$(lbid b6)" 'labels: [{text: "\ud800", kind: {type: text}}]'; rc=0
+env -u CLAUDE_CODE_SESSION_ID "$LC" "$UR" "$URI/$(lbid b6)/index.md" newone --model smoke >/dev/null 2>"$T/ur-err" || rc=$?
+{ [ "$rc" = 0 ] && grep -qF '"\ud800"' "$URI/$(lbid b6)/index.md" && grep -qF newone "$URI/$(lbid b6)/index.md" && PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$SK/lanework/scripts/frontmatter.py" check "$URI/$(lbid b6)/index.md"; } \
+  || URF="${URF}lone surrogate: want the label added and the escape written back (rc $rc): $(cat "$T/ur-err")"$'\n'
+[ "$URN" = 14 ] && [ -z "$URF" ] || { echo "label-card.sh on cards it cannot read ($URN run):"; printf '%s' "$URF"; exit 1; }
+ok "label-card.sh on 13 cards outside the written form: the gate's one line, exit 1, the card byte for byte; labels not a list: union_labels' line; a lone surrogate escape: the label lands, the escape written back"
 lb_card "$URI" "$(lbid b7)" "labels: [{text: kept, $TXT}]"
 rc=0; env -u CLAUDE_CODE_SESSION_ID "$LC" "$UR" "$URI/$(lbid b7)" newone --model smoke >/dev/null 2>"$T/ur-err" || rc=$?
 [ "$rc" = 0 ] && [ "$(labels_of "$UR" "$(lbid b7)")" = "labels: [{text: kept, $TXT}, {text: newone, $TXT}]" ] || { echo "label-card.sh on a readable card beside them: rc $rc:"; cat "$T/ur-err" "$URI/$(lbid b7)/index.md"; exit 1; }
@@ -6804,6 +6880,10 @@ RKF=""
 for form in $RK_FORMS; do
   for w in move label ask; do
     c=$(rkc "$w $form"); rk_spell "$(rkf "$c")" "$form"; keys=modified; [ $w != move ] || keys='order modified'
+    if [ "$form" != plainblock ]; then   # outside the written form: refused by the gate, the card removed after
+      f=$(rkf "$c"); s0=$(sum "$RKW"); rc=0; rkrun $w "$c" || rc=$?
+      o=$(rk_refused "$w, $form" "$rc" "$T/rk-err" "$f" "$RKW" "$s0") || RKF="${RKF}${o}"$'\n'; o=""; rm -rf "$(dirname "$f")"; continue
+    fi
     rc=0; rkrun $w "$c" || rc=$?
     { [ "$rc" = 0 ] && o=$(rk_ok "$(rkf "$c")" $keys); } || RKF="${RKF}$w, $form (rc $rc): ${o:-$(cat "$T/rk-err")}"$'\n'
     [ $w != ask ] || [ "$(rk_keys "$(rkf "$c")" waiting | grep -c .)" = 1 ] || RKF="${RKF}post-ask.sh, $form: want one waiting line"$'\n'
@@ -6812,44 +6892,35 @@ for form in $RK_FORMS; do
 done
 { vo=$(validate "$RKW"); } || RKF="${RKF}the board after move, label and ask: $vo"$'\n'
 # two order lines both take the new value
-c=$(rkc "two orders"); perl -pi -e 's/^(order: .*)$/order: 2048\norder : 77/' "$(rkf "$c")"; rkrun move "$c" || RKF="${RKF}move-card.sh on two order lines: $(cat "$T/rk-err")"$'\n'
-l=$(rk_keys "$(rkf "$c")" order)
-{ [ "$(grep -c . <<<"$l")" = 2 ] && [ "$(sort -u <<<"$l" | grep -c -E '^order: [0-9]+$')" = 1 ] && [ "$(sort -u <<<"$l" | grep -c .)" = 1 ] && ! grep -qxE 'order: (2048|77)' <<<"$l"; } \
-  || RKF="${RKF}move-card.sh on a plain and a spaced order: want both lines new and equal, got: $l"$'\n'
+c=$(rkc "two orders"); f=$(rkf "$c"); perl -pi -e 's/^(order: .*)$/order: 2048\norder : 77/' "$f"; s0=$(sum "$RKW"); rc=0; rkrun move "$c" || rc=$?
+o=$(rk_refused "move-card.sh on a plain and a spaced order" "$rc" "$T/rk-err" "$f" "$RKW" "$s0") || RKF="${RKF}${o}"$'\n'; rm -rf "$(dirname "$f")"
 # a plain plus a second modified line, spaced or plain: both replaced, waiting written once
 for second in 'modified :' 'modified:'; do
-  c=$(rkc "two modified"); RK_S="$second" perl -pi -e 's/^(modified: .*)$/$1\n$ENV{RK_S} {at: 2026-01-01T00:00:00Z}/' "$(rkf "$c")"
-  rkrun ask "$c" || RKF="${RKF}post-ask.sh on two modified lines: $(cat "$T/rk-err")"$'\n'
-  l=$(rk_keys "$(rkf "$c")" modified); n=$(rk_keys "$(rkf "$c")" waiting | grep -c . || true)
-  { [ "$n" = 1 ] && [ "$(grep -c . <<<"$l")" = 2 ] && [ "$(sort -u <<<"$l" | grep -c .)" = 1 ] && ! grep -q '2026-01-01' <<<"$l"; } \
-    || RKF="${RKF}post-ask.sh, modified: then $second: want one waiting line (got $n) and both modified lines new: $l"$'\n'
+  c=$(rkc "two modified"); f=$(rkf "$c"); RK_S="$second" perl -pi -e 's/^(modified: .*)$/$1\n$ENV{RK_S} {at: 2026-01-01T00:00:00Z}/' "$f"
+  s0=$(sum "$RKW"); rc=0; rkrun ask "$c" || rc=$?
+  o=$(rk_refused "post-ask.sh, modified: then $second" "$rc" "$T/rk-err" "$f" "$RKW" "$s0") || RKF="${RKF}${o}"$'\n'
   rm -rf "$(dirname "$(rkf "$c")")"
 done
 [ -z "$RKF" ] || { echo "restamps of spelled order and modified keys:"; printf '%s' "$RKF"; exit 1; }
-ok "move-card.sh, label-card.sh and post-ask.sh replace a spaced, quoted or block key, each written once; two lines of a key both take the new value and post-ask.sh writes waiting once"
+ok "move-card.sh, label-card.sh and post-ask.sh refuse a card with a spaced or quoted key, or a key written twice (the gate: exit 1, nothing written, the line named), and replace a plain block one, written once"
 
-# label-card.sh and a comment in the card's labels (card 796fa76d): one rule for where a comment opens, a value it cuts short is refused, the carried comment stays a comment
+# label-card.sh and a comment in the card's labels (card 796fa76d): every shape is outside the written form, refused by the gate with the line
+# named, nothing written, on a board with a validator and on one without
 ULN="$T/ul-noschema.lanework"; rm -rf "$ULN"; cp -R "$ULB" "$ULN"; rm -rf "$ULN/.schema"; ULNI=$(lanedir "$ULN" Ideas)
 UC1=abcd0000-0000-4000-8000-0000000000d1; UC2=abcd0000-0000-4000-8000-0000000000d2; UC3=abcd0000-0000-4000-8000-0000000000d3; UC4=abcd0000-0000-4000-8000-0000000000d4
-LCF=""; vfile() { local o; o=$(python3 "$VAL/bin/lanework-validate.py" --schema "$VAL" "$1") && ! grep -q DEPRECATED <<<"$o"; }   # one card: clean
-ul_card $UC1 $'[a # why\n    b]'; cp -R "$ULI/$UC1" "$ULNI/$UC1"
-for b in "$ULB" "$ULN"; do   # with a validator the app's refusal already stops it (passes before and after); with none the read has to
-  d=$([ "$b" = "$ULB" ] && echo "$ULI" || echo "$ULNI"); s=$(sum "$b"); rc=0; "$LC" "$b" "$d/$UC1" newone --model smoke >/dev/null 2>"$T/lc-err" || rc=$?
-  [ "$rc" = 1 ] && [ "$s" = "$(sum "$b")" ] || LCF="${LCF}[a # why / b] on ${b##*/}: want exit 1, nothing written (rc $rc)"$'\n'
-done
-grep -q 'unreadable card' "$T/lc-err" || LCF="${LCF}the refusal does not say the card is unreadable: $(cat "$T/lc-err")"$'\n'
-ul_card $UC2 '[{text: a, kind: {type: text}}]#why'
-rc=0; "$LC" "$ULB" "$ULI/$UC2" newone --model smoke >/dev/null 2>"$T/lc-err" || rc=$?
-{ [ "$rc" = 0 ] && grep -q '^labels:.* #why$' "$ULI/$UC2/index.md" && vfile "$ULI/$UC2/index.md" >/dev/null; } || LCF="${LCF}a comment after the closing bracket: want it kept after a blank, the board valid (rc $rc): $(grep '^labels' "$ULI/$UC2/index.md")"$'\n'
-ULI0=$ULI; ULI=$ULNI; ul_card $UC3 $'[{text: a, kind: {type: text}},#why\n    {text: b, kind: {type: text}}, {text: c, kind: {type: text}}]'; ULI=$ULI0   # the validator reads `,#why` as text: a board with none
-rc=0; "$LC" "$ULN" "$ULNI/$UC3" newone --model smoke >/dev/null 2>"$T/lc-err" || rc=$?
-{ [ "$rc" = 0 ] && grep -qx 'labels: #why' "$ULNI/$UC3/index.md" && vfile "$ULNI/$UC3/index.md"; } || LCF="${LCF}a comment after a comma on the key line: want 'labels: #why', the card valid (rc $rc): $(sed -n '/^labels/p;/^waiting/q' "$ULNI/$UC3/index.md" | head -3)"$'\n'
+LCF=""
+ul_card $UC1 $'[a # why\n    b]'; ul_card $UC2 '[{text: a, kind: {type: text}}]#why'
+ul_card $UC3 $'[{text: a, kind: {type: text}},#why\n    {text: b, kind: {type: text}}, {text: c, kind: {type: text}}]'
 ul_card $UC4 $'# top\n  # owner note\n  - {text: a, kind: {type: text}} # trailing'
-rc=0; "$LC" "$ULB" "$ULI/$UC4" newone --model smoke >/dev/null 2>"$T/lc-err" || rc=$?
-{ [ "$rc" = 0 ] && grep -q 'owner note' "$ULI/$UC4/index.md" && grep -q 'trailing' "$ULI/$UC4/index.md" && grep -q '# top' "$ULI/$UC4/index.md" && vfile "$ULI/$UC4/index.md" >/dev/null \
-  && lv=$(labels_of "$ULB" $UC4) && grep -q 'text: a,.*text: newone' <<<"$lv"; } || LCF="${LCF}a commented block list (passes before and after): rc $rc: $(cat "$T/lc-err") $(sed -n 1,12p "$ULI/$UC4/index.md")"$'\n'
+for u in $UC1 $UC2 $UC3 $UC4; do cp -R "$ULI/$u" "$ULNI/$u"; done
+for b in "$ULB" "$ULN"; do d=$([ "$b" = "$ULB" ] && echo "$ULI" || echo "$ULNI")
+  for u in $UC1 $UC2 $UC3 $UC4; do
+    s=$(sum "$b"); rc=0; "$LC" "$b" "$d/$u" newone --model smoke >/dev/null 2>"$T/lc-err" || rc=$?
+    o=$(rk_refused "label-card.sh, ${u: -2} on ${b##*/}" "$rc" "$T/lc-err" "$d/$u/index.md" "$b" "$s") || LCF="${LCF}${o}"$'\n'
+  done
+done
 [ -z "$LCF" ] || { echo "label-card.sh and a comment in labels:"; printf '%s' "$LCF"; exit 1; }
-ok "label-card.sh: a labels value a comment cuts short is refused, exit 1 and nothing written (the line says the card is unreadable), also on a board with no validator; a comment after the closing bracket or after a comma on the key line is kept as a comment, after a blank, and the board validates; a commented block list ends right"
+ok "label-card.sh refuses a card with a comment in its labels (cut short, after the closing bracket, after a comma, a commented block list): the gate's line, exit 1, nothing written, with a validator and without"
 }
 
 sec_commit_board() {
@@ -7362,7 +7433,7 @@ ET2=$(cc "$("$PS/file-ticket.sh" "$CP" "Wire: both" --type task --body "$T/ct.md
 ET3=$(cc "$("$PS/file-ticket.sh" "$CP" "Third, no colon" --type task --body "$T/ct.md" --depends "lanework://$PBID/$ET1" --model smoke)")
 # T2 and T3 are written as a v117 board holds them: a bare title and the key (this case is resolve-ticket.sh's, not file-ticket.sh's)
 for e in "$ET2|T2|Wire: both" "$ET3|T3|Third, no colon"; do
-  IFS='|' read -r id ci ti <<<"$e"; perl -pi -e 's/^title: ".*"$/title: "'"$ti"'"\ncite-as: '"$ci"'/' "$(ls "$CP"/*/"$id"/index.md)"
+  IFS='|' read -r id ci ti <<<"$e"; perl -0pi -e 's/^cite-as: .*\n//m; s/^title: ".*"$/title: "'"$ti"'"\ncite-as: '"$ci"'/m' "$(ls "$CP"/*/"$id"/index.md)"   # one cite-as: a key written twice is refused
 done
 grep -qx 'cite-as: T2' "$(ls "$CP"/*/"$ET2"/index.md)" && grep -qx 'title: "Wire: both"' "$(ls "$CP"/*/"$ET2"/index.md)" || { echo "fixture not written"; exit 1; }
 PE "$PS/claim-ticket.sh" "$CP" "$ET1" --model smoke >/dev/null
@@ -7423,8 +7494,11 @@ cardw "$(firstlane "$NQ")/$(uuidgen | tr A-Z a-z)" "lower" q7; cardw "$(firstlan
 NK="$T/Quoted Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$NK" --model smoke >/dev/null; mkguide "$NK" 130; mkguide "$NK" 130
 cardw "$(firstlane "$NK")/$(uuidgen | tr A-Z a-z)" "quoted" '"q9" # c'
 ( . "$SK/lanework/scripts/lib.sh"
-  [ "$(next_cite "$NQ" Q)" = Q8 ] && [ "$(next_cite "$NC" Q)" = Q16 ] && [ "$(next_cite "$NK" Q)" = Q10 ] || { echo "next_cite: lower-case q7 gives $(next_cite "$NQ" Q), 'Q15 # x' gives $(next_cite "$NC" Q), quoted "q9" # c gives $(next_cite "$NK" Q)"; exit 1; } )
-ok "next_cite counts a hand-typed cite-as: q7, a cite-as: Q15 # x and a quoted \"q9\" # c with the trailing comment"
+  [ "$(next_cite "$NQ" Q)" = Q8 ] || { echo "next_cite: lower-case q7 gives $(next_cite "$NQ" Q)"; exit 1; }
+  for b in "$NC" "$NK"; do rc=0; o=$(next_cite "$b" Q 2>"$T/nc-err") || rc=$?
+    [ "$rc" = 1 ] && [ -z "$o" ] && grep -q ':[0-9]*: comment: .*; nothing written$' "$T/nc-err" || { echo "next_cite on a board with a commented cite-as ($b): want exit 1 and the card named (rc $rc): $o $(cat "$T/nc-err")"; exit 1; }
+  done )
+ok "next_cite counts a hand-typed cite-as: q7; a cite-as: Q15 # x or a quoted \"q9\" # c is outside the written form, so it refuses, naming the card"
 # a title holding the word CITEPENDING files fine on a gated board
 printf 'Is sync free?\n\n## Options\n\n- A: free\n- B: paid\n\n## Recommended\n\nA. Simple.\n' > "$T/cq.md"; printf 'Where does the engine run?\n' > "$T/ct.md"
 NP="$T/Pending Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$NP" --model smoke >/dev/null; mkguide "$NP" 130; mkguide "$NP" 130
@@ -7445,12 +7519,20 @@ crcheck() { local f="$CRL/$1/index.md" rb
     || { echo "card ${1:0:8}: want citation $2, next $3; read-board.sh [$rb], cite_of [$(crl cite_of "$f")], card_ref [$(crl card_ref "$f")], next_cite [$(crl next_cite "$CR" Q)]"; exit 1; }; }
 crc c3000001-0000-4000-8000-000000000001 'cite-as: Q1'; perl -pi -e 's/\n/\r\n/' "$CRL/c3000001-0000-4000-8000-000000000001/index.md"
 crcheck c3000001-0000-4000-8000-000000000001 Q1 Q2; ok "a CRLF card's cite-as reads through cite_of and card_ref as read-board.sh reads it, and next_cite does not mint it again"
+# crgated <uuid> <citation read-board.sh reads>: a card outside the written form: read-board.sh's own reader (part 3) still cites it; cite_of
+# and card_ref read nothing; next_cite refuses on it (its answer is written as a name), naming the card
+crgated() { local f="$CRL/$1/index.md" rb rc=0
+  rb=$("$SK/lanework/scripts/read-board.sh" "$CR" 2>/dev/null | grep -E "  \[${1:0:8}\]\$" | sed -E 's/^ +[0-9.]+ +//; s/  \[[0-9a-f]{8}\]$//')
+  crl next_cite "$CR" Q >/dev/null 2>"$T/cr-nc.err" || rc=$?
+  [ "$rb" = "$2: Cited" ] && [ -z "$(crl cite_of "$f" 2>/dev/null)" ] && [ -z "$(crl card_ref "$f" 2>/dev/null)" ] && [ "$rc" = 1 ] && grep -q "/$1/index.md:[0-9]*: [a-z0-9-]*: .*; nothing written\$" "$T/cr-nc.err" \
+    || { echo "card ${1:0:8}, outside the written form: want read-board.sh [$2: Cited], nothing from cite_of and card_ref, next_cite refusing it; read-board.sh [$rb], next_cite rc $rc: $(cat "$T/cr-nc.err")"; exit 1; }
+  rm -rf "$CRL/$1"; }
 crc c3000002-0000-4000-8000-000000000002 $'cite-as: Q2\ncite-as: Q7'
-crcheck c3000002-0000-4000-8000-000000000002 Q7 Q8; ok "two cite-as lines: cite_of, card_ref and read-board.sh read the last, next_cite returns one past it"
+crgated c3000002-0000-4000-8000-000000000002 Q7; ok "two cite-as lines: read-board.sh reads the last; cite_of and card_ref read nothing and next_cite refuses on the card (repeated-key)"
 crc c3000003-0000-4000-8000-000000000003 'cite-as : Q9'
-crcheck c3000003-0000-4000-8000-000000000003 Q9 Q10
+crgated c3000003-0000-4000-8000-000000000003 Q9
 crc c3000004-0000-4000-8000-000000000004 '"cite-as": Q11'
-crcheck c3000004-0000-4000-8000-000000000004 Q11 Q12; ok "a spaced cite-as key and a quoted one read as cite-as in cite_of, card_ref, read-board.sh and next_cite"
+crgated c3000004-0000-4000-8000-000000000004 Q11; ok "a spaced cite-as key and a quoted one: read-board.sh reads them; cite_of and card_ref read nothing and next_cite refuses on the card"
 validate "$CR" >/dev/null || { echo "the cite-as readers fixture board does not validate"; exit 1; }
 }
 
@@ -7975,13 +8057,14 @@ ok "lease: list prints held cards with holder, time left, lapsed and voided, the
 C12q=$(lcard "Quoted one"); QN='a, b "c" \ d}'; L S-quo stake "$LB" "$C12q" --model smoke --name "$QN" >/dev/null
 [ "$("$LS" list "$LB" | awk -F'\t' -v c="$C12q" '$1==c {print $2}')" = "$QN (S-quo)" ] || { echo "list cut a quoted name short: $("$LS" list "$LB" | awk -F'\t' -v c="$C12q" '$1==c')"; exit 1; }
 L S-quo release "$LB" "$C12q" --model smoke >/dev/null
-# an opening quote never closed (and no later quote on the claimed lines): the bare reading (text up to the next , or }), not an empty name
+# an opening quote never closed (and no later quote on the claimed lines): outside the written form, named unread by list
 # (the claim is rewritten only after the release: a live timer would read the rewritten by as a lost lease)
 C12r=$(lcard "Unclosed one"); L S-unq stake "$LB" "$C12r" --model smoke >/dev/null; cp "$(lcf "$C12r")" "$T/unq.claimed"; L S-unq release "$LB" "$C12r" --model smoke >/dev/null
 cp "$(lcf "$C12r")" "$T/unq.bak"; cp "$T/unq.claimed" "$(lcf "$C12r")"; perl -pi -e 's/^claimed: .*(until: \S+?)\}$/claimed: {by: {name: "open, kind: agent}, $1}/' "$(lcf "$C12r")"; grep -q '^claimed: {by: {name: "open, kind: agent}, until: ' "$(lcf "$C12r")" || { echo "the unclosed-name rewrite did not land"; exit 1; }
-[ "$("$LS" list "$LB" | awk -F'\t' -v c="$C12r" '$1==c {print $2}')" = '"open (?)' ] || { echo "list on an unclosed quoted name: $("$LS" list "$LB" | awk -F'\t' -v c="$C12r" '$1==c')"; exit 1; }
+rc=0; "$LS" list "$LB" >/dev/null 2>"$T/unq.err" || rc=$?   # outside the written form (continued-value): named unread, the list goes on
+[ "$rc" = 0 ] && grep -q "/$C12r/index.md:[0-9]*: continued-value: .*; unread\$" "$T/unq.err" || { echo "list on an unclosed quoted name: want exit 0 and the card named unread (rc $rc):"; cat "$T/unq.err"; exit 1; }
 cp "$T/unq.bak" "$(lcf "$C12r")"
-ok "lease: list prints a stake name holding a comma, quotes, a backslash and a brace whole, and an unclosed quoted name by the bare reading"
+ok "lease: list prints a stake name holding a comma, quotes, a backslash and a brace whole, and names a card whose claimed holds an unclosed quote unread"
 # a leased folded card and a leased tabbed card (lib.sh fm_title): 5 fields each, the title whole on one line; then both leave the board
 C12f=$(lcard "Folded one"); perl -pi -e 's/^title: .*/title: folded over\n  two lines/' "$(lcf "$C12f")"
 C12t=$(lcard "Tabbed one"); perl -pi -e 's/^title: .*/title: "tab\tinside"/' "$(lcf "$C12t")"
@@ -8150,7 +8233,7 @@ rm -rf "$LBC" "$T/lease-link"
 ok "lease: the memory is keyed by board too: a write to a copy of the board passes as never held, and the lease on the board itself stays held, its timer alive, through a symlink and a trailing slash"
 
 # 11. lanework/scripts/lease.sh missing beside work: post-comment and move-card skip the check with a note on stderr and write as today
-SOLO="$T/solo/skills"; mkdir -p "$SOLO/lanework/scripts"; cp "$SK/lanework/scripts/lib.sh" "$SOLO/lanework/scripts/"; cp -R "$SK/work" "$SOLO/work"
+SOLO="$T/solo/skills"; mkdir -p "$SOLO/lanework/scripts"; cp "$SK/lanework/scripts/lib.sh" "$SK/lanework/scripts/frontmatter.py" "$SOLO/lanework/scripts/"; cp -R "$SK/work" "$SOLO/work"   # lib.sh reads through frontmatter.py beside it
 # both on a lost lease (K3 is SW-three's loss), so a check that ran would refuse
 KS=$(lostcard SW-solo "MC solo")
 RC=0; O=$(LW SW-three "$SOLO/work/scripts/post-comment.sh" "$LB" "$K3" --body "$T/pc.md" --model smoke --ahead 6 2>"$T/lw-err.txt") || RC=$?
@@ -8408,7 +8491,7 @@ for L in $BOM_LOCALES; do
   s0=$(sum "$BL")
   rc=0; out=$(BLE $L check "$BL" "$BLID" --model smoke 2>"$T/bom-err") || rc=$?
   { [ "$rc" = 0 ] && [ "$out" = held ] && [ "$(sum "$BL")" = "$s0" ]; } || { echo "lease.sh check on a marked card ($L): want held, exit 0, nothing written (rc $rc): $out"; cat "$T/bom-err"; exit 1; }
-  [ "$(BLE $L list "$BL" | cut -f1,2,4)" = "$want_list" ] || { echo "lease.sh list on a marked card ($L): want the unmarked card's line"; exit 1; }
+  BLE $L list "$BL" >/dev/null 2>"$T/bom-list.err"; grep -q "/$BLID/index.md:1: byte-order-mark: .*; unread\$" "$T/bom-list.err" || { echo "lease.sh list on a marked card ($L): want it named unread"; cat "$T/bom-list.err"; exit 1; }
   for sub in stake renew release; do
     rc=0; BLPID=999999 BLE $L $sub "$BL" "$BLID" --model smoke >/dev/null 2>"$T/bom-err" || rc=$?
     bom_refused "lease.sh $sub on a marked card ($L)" "$rc" "$T/bom-err" "$BLID" "$BL" "$s0"
@@ -8438,6 +8521,10 @@ ok "lease.sh stake on a CRLF card: refused, the card byte-identical"
 RKF=""
 for form in $RK_FORMS; do
   c=$(lcard "Stake $form"); f=$(lcf "$c"); rk_spell "$f" "$form"
+  if [ "$form" != plainblock ]; then   # outside the written form: refused by the gate, nothing written
+    s0=$(sum "$LB"); rc=0; L S-rk stake "$LB" "$c" --model smoke >/dev/null 2>"$T/rk-err" || rc=$?
+    o=$(rk_refused "lease.sh stake, $form" "$rc" "$T/rk-err" "$f" "$LB" "$s0") || RKF="${RKF}${o}"$'\n'; o=""; rm -rf "$(dirname "$f")"; continue
+  fi
   rc=0; L S-rk stake "$LB" "$c" --model smoke >/dev/null 2>"$T/rk-err" || rc=$?
   { [ "$rc" = 0 ] && o=$(rk_ok "$f" modified); } || RKF="${RKF}lease.sh stake, $form (rc $rc): ${o:-$(cat "$T/rk-err")}"$'\n'
   o=""; rk_spell "$f" "$form"
@@ -8447,45 +8534,26 @@ for form in $RK_FORMS; do
 done
 waitfor '[ -z "$(timers_left 0 " S-rk ")" ]' || RKF="${RKF}a timer of these cases is left"$'\n'
 [ -z "$RKF" ] || { echo "restamps of a spelled modified key:"; printf '%s' "$RKF"; exit 1; }
-ok "lease.sh stake and release replace a spaced, quoted or block modified: written once, canonical"
-# a value that holds a comment over several lines (card 796fa76d): stake, renew and release leave it as written, never a key the comment ate;
-# a value with no comment is still compacted (controls: a `#` in quotes or a word, a quoted value over two lines, a comment on the key's own line)
+ok "lease.sh stake refuses a card with a spaced or quoted modified (the gate: exit 1, nothing written, the line named); stake and release replace a plain block one: written once, canonical"
+# shapes outside the written form (the comment cases of card 796fa76d, the short or wrong reads of card 2d46e2e9, which the compaction guard
+# used to leave as written): lease.sh stake refuses the card before any write (lib.sh fm_free), exit 1, the board byte-identical, the line
+# named. lk_refused <name> <key> <lines>: a card holding the lines (in place of created, or after order), staked
 ckey() { awk -v k="$2" '$0 ~ ("^" k ":") {f=1; print; next} f && /^[ \t]/ {print; next} {f=0}' "$1"; }   # ckey <file> <key>: the key's lines
-CMF=""
-cm_keys=(icon created x1 x2 x3 x4 x5 x6)
-cm_texts=($'icon: {glyph: star, # why\n  tint: x}\n'
-  $'created:  {at: 2026-01-01T00:00:00Z, # why\n  by: {name: smoke, kind: agent, model: smoke}}\n'
-  $'x1: {a: 1,#c\n  b: 2}\n' $'x2: {#c\n  a: 2}\n' $'x3: {"glyph":#why\n  star}\n'
-  $'x4:\n  - a # why\n  - b\n' $'x5:\n  - a # why\n      b\n' $'x6:\n  k: a # why\n    b: 1\n')
-for i in "${!cm_keys[@]}"; do
-  k=${cm_keys[$i]}; c=$(lcard "Comment $k"); f=$(lcf "$c")
-  if [ "$k" = created ]; then CX="${cm_texts[$i]}" perl -0pi -e 's/^created:.*\n/$ENV{CX}/m' "$f"
-  else CX="${cm_texts[$i]}" perl -0pi -e 's/^(order: 1024\n)/$1$ENV{CX}/m' "$f"; fi
-  before=$(ckey "$f" "$k"); [ "$(grep -c . <<<"$before")" -ge 2 ] || { echo "fixture: $k is not over lines"; exit 1; }
-  for w in stake renew release; do
-    rc=0; L S-cmt "$w" "$LB" "$c" --model smoke >/dev/null 2>"$T/cm-err" || rc=$?
-    [ "$rc" = 0 ] && [ "$(ckey "$f" "$k")" = "$before" ] || CMF="${CMF}lease.sh $w, $k (rc $rc): $(ckey "$f" "$k" | tr '\n' '|')"$'\n'
-    case $w in stake|renew) grep -q 'session: "S-cmt"' "$f" || CMF="${CMF}lease.sh $w, $k: the lease did not land"$'\n' ;; release) ! grep -q '^claimed:' "$f" || CMF="${CMF}lease.sh release, $k: still claimed"$'\n' ;; esac
-  done
-  rm -rf "$(dirname "$f")"
-done
-# controls: compacted as today, on the same three writes
-cm_keys=(y1 y2 y3); cm_texts=($'y1:\n  glyph: "a #b"\n  tint: c#d\n' $'y2:\n  glyph: "a #\n    b"\n  tint: c\n' $'y3: # note\n  glyph: g\n  tint: c\n')
-for i in "${!cm_keys[@]}"; do
-  k=${cm_keys[$i]}; c=$(lcard "Plain $k"); f=$(lcf "$c"); CX="${cm_texts[$i]}" perl -0pi -e 's/^(order: 1024\n)/$1$ENV{CX}/m' "$f"
-  rc=0; L S-cmt stake "$LB" "$c" --model smoke >/dev/null 2>"$T/cm-err" || rc=$?
-  [ "$rc" = 0 ] && [ "$(ckey "$f" "$k" | grep -c .)" = 1 ] || CMF="${CMF}lease.sh stake, $k: want one compact line (rc $rc): $(ckey "$f" "$k" | tr '\n' '|')"$'\n'
-  v=$(ckey "$f" "$k"); case $k in y1) grep -qF 'a #b' <<<"$v" || CMF="${CMF}lease.sh stake, $k: the quoted value changed"$'\n' ;; y2) grep -qF 'a # b' <<<"$v" || CMF="${CMF}lease.sh stake, $k: the quoted value changed"$'\n' ;; y3) grep -qF '# note' <<<"$v" || CMF="${CMF}lease.sh stake, $k: the key's comment was lost"$'\n' ;; esac
-  L S-cmt release "$LB" "$c" --model smoke >/dev/null 2>&1 || true; rm -rf "$(dirname "$f")"
-done
-waitfor '[ -z "$(timers_left 0 " S-cmt ")" ]' || CMF="${CMF}a timer of these cases is left"$'\n'
-[ -z "$CMF" ] || { echo "lease writes on a value that holds a comment:"; printf '%s' "$CMF"; exit 1; }
-ok "lease.sh stake, renew and release leave a value as written when a comment sits inside it over lines (icon, created, a flow with the comment after { or , or a quoted key's colon, a block list or map with a deeper line under a commented item), the lease landing each time; a # in quotes or a word, a quoted value over two lines and a comment on the key's own line are still compacted"
-# a key the reader did not read in full (card 2d46e2e9): stake, renew and release leave its lines byte for byte, the lease landing each time and
-# the validator's verdict unchanged; found-board.sh does the same for a template; the layouts compaction rewrites today are pinned
 hkey() { awk -v k="$2" '$0 ~ ("^" k ":") {f=1; print; next} f && /^([ \t]|-)/ {print; next} {f=0}' "$1"; }   # hkey <file> <key>: the key's lines, a column-0 `- ` item included
-hkv() { { python3 "$LB/.schema/bin/lanework-validate.py" "$1" 2>&1 || true; } | grep '^FAIL' | sed 's/ — .*//' || true; }   # the validator's verdict on one file, its line number out
 HKF=""
+lk_refused() { local c f s0 rc=0 o; c=$(lcard "Gate $1"); f=$(lcf "$c")
+  if [ "$2" = created ]; then CX="$3" perl -0pi -e 's/^created:.*\n/$ENV{CX}/m' "$f"; else CX="$3" perl -0pi -e 's/^(order: 1024\n)/$1$ENV{CX}/m' "$f"; fi
+  s0=$(sum "$LB"); L S-hk stake "$LB" "$c" --model smoke >/dev/null 2>"$T/hk-err" || rc=$?
+  o=$(rk_refused "lease.sh stake, $1" "$rc" "$T/hk-err" "$f" "$LB" "$s0") || HKF="$HKF$o"$'\n'; rm -rf "$(dirname "$f")"; }
+lk_refused cm-icon icon $'icon: {glyph: star, # why\n  tint: x}\n'
+lk_refused cm-created created $'created:  {at: 2026-01-01T00:00:00Z, # why\n  by: {name: smoke, kind: agent, model: smoke}}\n'
+lk_refused cm-x1 x1 $'x1: {a: 1,#c\n  b: 2}\n'
+lk_refused cm-x2 x2 $'x2: {#c\n  a: 2}\n'
+lk_refused cm-x3 x3 $'x3: {"glyph":#why\n  star}\n'
+lk_refused cm-x4 x4 $'x4:\n  - a # why\n  - b\n'
+lk_refused cm-x5 x5 $'x5:\n  - a # why\n      b\n'
+lk_refused cm-x6 x6 $'x6:\n  k: a # why\n    b: 1\n'
+lk_refused cm-y3 y3 $'y3: # note\n  glyph: g\n  tint: c\n'
 hk_keys=(labels labels labels labels icon extra labels labels labels labels labels labels waiting created tags labels labels extra labels)
 hk_names=(short-item stray short-key-in-item col0-dash icon-short unknown-short dup-block dup-flow long-indent pct at backtick waiting-short created-short-by tags-wrapped tab-line quoted-twice depth-two flow-in-block)
 hk_texts=($'labels:\n  - {text: a}\n - {text: b}\n  - {text: c}\n'
@@ -8507,64 +8575,53 @@ hk_texts=($'labels:\n  - {text: a}\n - {text: b}\n  - {text: c}\n'
   $'labels:\n  - text: a\n    "text": b\n'
   $'extra:\n  a:\n    k: 1\n    k: 2\n'
   $'labels:\n  - text: a\n    icon: {glyph: x, glyph: y}\n')
-for i in "${!hk_keys[@]}"; do
-  k=${hk_keys[$i]}; c=$(lcard "Hidden ${hk_names[$i]}"); f=$(lcf "$c")
-  if [ "$k" = created ]; then CX="${hk_texts[$i]}" perl -0pi -e 's/^created:.*\n/$ENV{CX}/m' "$f"
-  else CX="${hk_texts[$i]}" perl -0pi -e 's/^(order: 1024\n)/$1$ENV{CX}/m' "$f"; fi
-  before=$(hkey "$f" "$k"); [ "$(grep -c . <<<"$before")" -ge 2 ] || { echo "fixture: ${hk_names[$i]} is not over lines"; exit 1; }
-  vb=$(hkv "$f")
-  for w in stake renew release; do
-    rc=0; L S-hk "$w" "$LB" "$c" --model smoke >/dev/null 2>"$T/hk-err" || rc=$?
-    [ "$rc" = 0 ] && [ "$(hkey "$f" "$k")" = "$before" ] || HKF="${HKF}lease.sh $w, ${hk_names[$i]} (rc $rc): $(hkey "$f" "$k" | tr '\n' '|')"$'\n'
-    [ "$(hkv "$f")" = "$vb" ] || HKF="${HKF}lease.sh $w, ${hk_names[$i]}: the validator's verdict changed: $(hkv "$f")"$'\n'
-    case $w in stake|renew) grep -q 'session: "S-hk"' "$f" || HKF="${HKF}lease.sh $w, ${hk_names[$i]}: the lease did not land"$'\n' ;; release) ! grep -q '^claimed:' "$f" || HKF="${HKF}lease.sh release, ${hk_names[$i]}: still claimed"$'\n' ;; esac
-  done
-  rm -rf "$(dirname "$f")"
+for i in "${!hk_keys[@]}"; do lk_refused "${hk_names[$i]}" "${hk_keys[$i]}" "${hk_texts[$i]}"; done
+lk_refused beside extra $'extra:\n  a: 1\n b: 2\nhealthy:\n  p: 1\n  q: 2\n'
+hp_refused=($'pb:\n    - a\n    - b\n' $'pc:\n- a\n- b\n' $'pd: [a,\n  b]\n' $'pe:\n  - a\n\n  - b\n' $'pf:\n  - a\n  # c\n  - b\n' $'project: Fix: it\n')
+for i in "${!hp_refused[@]}"; do lk_refused "pin $i" x "${hp_refused[$i]}"; done
+# controls, in the written form: compacted as before, the value read the same (a `#` in quotes or a word, a quoted value over two lines)
+cm_keys=(y1 y2); cm_texts=($'y1:\n  glyph: "a #b"\n  tint: c#d\n' $'y2:\n  glyph: "a #\n    b"\n  tint: c\n')
+for i in "${!cm_keys[@]}"; do
+  k=${cm_keys[$i]}; c=$(lcard "Plain $k"); f=$(lcf "$c"); CX="${cm_texts[$i]}" perl -0pi -e 's/^(order: 1024\n)/$1$ENV{CX}/m' "$f"
+  rc=0; L S-cmt stake "$LB" "$c" --model smoke >/dev/null 2>"$T/cm-err" || rc=$?
+  [ "$rc" = 0 ] && [ "$(ckey "$f" "$k" | grep -c .)" = 1 ] || HKF="${HKF}lease.sh stake, $k: want one compact line (rc $rc): $(ckey "$f" "$k" | tr '\n' '|')"$'\n'
+  v=$(ckey "$f" "$k"); case $k in y1) grep -qF 'a #b' <<<"$v" || HKF="${HKF}lease.sh stake, $k: the quoted value changed"$'\n' ;; y2) grep -qF 'a # b' <<<"$v" || HKF="${HKF}lease.sh stake, $k: the quoted value changed"$'\n' ;; esac
+  L S-cmt release "$LB" "$c" --model smoke >/dev/null 2>&1 || true; rm -rf "$(dirname "$f")"
 done
-# a faulty key beside a healthy one: the faulty one stays whole, the healthy one is still compacted
-c=$(lcard "Hidden beside"); f=$(lcf "$c"); CX=$'extra:\n  a: 1\n b: 2\nhealthy:\n  p: 1\n  q: 2\n' perl -0pi -e 's/^(order: 1024\n)/$1$ENV{CX}/m' "$f"
-rc=0; L S-hk stake "$LB" "$c" --model smoke >/dev/null 2>"$T/hk-err" || rc=$?
-{ [ "$rc" = 0 ] && [ "$(hkey "$f" extra)" = $'extra:\n  a: 1\n b: 2' ] && [ "$(hkey "$f" healthy)" = 'healthy: {p: 1, q: 2}' ]; } || HKF="${HKF}lease.sh stake, a faulty key beside a healthy one (rc $rc): $(hkey "$f" extra | tr '\n' '|') / $(hkey "$f" healthy | tr '\n' '|')"$'\n'
-L S-hk release "$LB" "$c" --model smoke >/dev/null 2>&1 || true; rm -rf "$(dirname "$f")"
-# pins: the layouts compaction rewrites today, written as before (a comment line inside a value and a top-level one-line value stay as written)
-hp_texts=($'pa:\n  - a\n  - b\n' $'pb:\n    - a\n    - b\n' $'pc:\n- a\n- b\n' $'pd: [a,\n  b]\n' $'pe:\n  - a\n\n  - b\n' $'pf:\n  - a\n  # c\n  - b\n'
-  $'pg:\n  - "a: b"\n  - c\n' $'ph:\n  - a:b\n  - c\n' $'pi:\n  - foo\n    bar\n  - c\n' $'project: Fix: it\n' $'pk:\n  - x: 1\n    y: 2\n  - x: 3\n    y: 4\n' $'pm:\n  a:\n    b: 1\n    c: 2\n' $'pn:\n  - "%x"\n  - \'@y\'\n')
-hp_want=($'pa: ["a", "b"]' $'pb: ["a", "b"]' $'pc: ["a", "b"]' $'pd: ["a", "b"]' $'pe: ["a", "b"]' $'pf:\n  - a\n  # c\n  - b'
-  $'pg: ["a: b", "c"]' $'ph: ["a:b", "c"]' $'pi: ["foo bar", "c"]' $'project: Fix: it' $'pk: [{x: 1, y: 2}, {x: 3, y: 4}]' $'pm: {a: {b: 1, c: 2}}' $'pn: ["%x", "@y"]')
+# pins in the written form: the layouts compaction rewrites, written as before
+hp_texts=($'pa:\n  - a\n  - b\n' $'pg:\n  - "a: b"\n  - c\n' $'ph:\n  - a:b\n  - c\n' $'pi:\n  - foo\n    bar\n  - c\n' $'pk:\n  - x: 1\n    y: 2\n  - x: 3\n    y: 4\n' $'pm:\n  a:\n    b: 1\n    c: 2\n' $'pn:\n  - "%x"\n  - \'@y\'\n')
+hp_want=($'pa: ["a", "b"]' $'pg: ["a: b", "c"]' $'ph: ["a:b", "c"]' $'pi: ["foo bar", "c"]' $'pk: [{x: 1, y: 2}, {x: 3, y: 4}]' $'pm: {a: {b: 1, c: 2}}' $'pn: ["%x", "@y"]')
 c=$(lcard "Pins"); f=$(lcf "$c")
 for i in "${!hp_texts[@]}"; do CX="${hp_texts[$i]}" perl -0pi -e 's/^(order: 1024\n)/$1$ENV{CX}/m' "$f"; done
 rc=0; L S-hk stake "$LB" "$c" --model smoke >/dev/null 2>"$T/hk-err" || rc=$?
-[ "$rc" = 0 ] || HKF="${HKF}lease.sh stake on the pins (rc $rc)"$'\n'
+[ "$rc" = 0 ] || HKF="${HKF}lease.sh stake on the pins (rc $rc): $(cat "$T/hk-err")"$'\n'
 for i in "${!hp_want[@]}"; do k=${hp_want[$i]%%:*}; [ "$(hkey "$f" "$k")" = "${hp_want[$i]}" ] || HKF="${HKF}pin $k: want $(tr '\n' '|' <<<"${hp_want[$i]}"), got $(hkey "$f" "$k" | tr '\n' '|')"$'\n'; done
 L S-hk release "$LB" "$c" --model smoke >/dev/null 2>&1 || true; rm -rf "$(dirname "$f")"
-# found-board.sh with a template holding a faulty key: the key lands as written, the template's healthy key is compacted
+# found-board.sh with a template holding a key outside the written form: refused by compact_fm's gate, no board index written
 hk_idx="$T/hk-index.md"; perl -0pe 's/^(config: .*\n)/$1extra:\n  a: 1\n b: 2\nhealthy:\n  p: 1\n  q: 2\n/m' "$SK/lanework/templates/pipeline-index.md" > "$hk_idx"
 HKB="$T/Hidden Pipeline.lanework"; rc=0
 "$SK/lanework/scripts/found-board.sh" "$HKB" --index "$hk_idx" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=x --var verified=x --model smoke >/dev/null 2>"$T/hk-err" || rc=$?
-{ [ "$rc" = 0 ] && [ "$(hkey "$HKB/index.md" extra)" = $'extra:\n  a: 1\n b: 2' ] && [ "$(hkey "$HKB/index.md" healthy)" = 'healthy: {p: 1, q: 2}' ]; } || HKF="${HKF}found-board.sh with a faulty template key (rc $rc): $(hkey "$HKB/index.md" extra | tr '\n' '|') / $(hkey "$HKB/index.md" healthy | tr '\n' '|')"$'\n'
+{ [ "$rc" != 0 ] && [ ! -e "$HKB/index.md" ] && grep -q ': indent: .*; nothing written$' "$T/hk-err"; } || HKF="${HKF}found-board.sh with a template key outside the written form: want a refusal naming the indent, no board index (rc $rc): $(cat "$T/hk-err")"$'\n'
 waitfor '[ -z "$(timers_left 0 " S-hk ")" ]' || HKF="${HKF}a timer of these cases is left"$'\n'
 [ -z "$HKF" ] || { echo "writes on a key the reader did not read in full:"; printf '%s' "$HKF"; exit 1; }
-ok "lease.sh stake, renew and release leave a key as written when the reader would take it short or wrong (a short item, a stray line, a short key, a column-0 item, a short line under icon, waiting, an unknown key or a block created, a key twice in a block or a flow, a long-indented key line, a value starting with % @ or a backtick, a two-line flow item a: b, a tab-indented line), the lease landing and the validator's verdict unchanged; a healthy key beside one is still compacted; found-board.sh does the same for a template; the pinned layouts are still written as before"
-# 14. a claimed key spelled `claimed :` or "claimed": (flow or block) is another session's lease, as the app reads it
+ok "lease.sh stake refuses a card holding a comment inside a value, a short or long indent, a stray line, a key twice, a tab, a quoted key, a wrapped flow, a blank line or a value the validator cannot read: exit 1, the board byte-identical, the line named; the controls and pins in the written form are compacted as before"
+# 14. a claimed key spelled `claimed :` or "claimed": (flow or block): outside the written form, refused
 SPKF=""; SPU=$(iso $(( $(date -u +%s) + 1200 )))
 for v in 'spaced flow' 'spaced block' 'quoted flow' 'quoted block'; do
   read -r sps spf <<<"$v"; c=$(lcard "Spelled $v"); f=$(lcf "$c")
   SPU="$SPU" SPC="$c" perl -0pi -e 's/\A(---\n.*?\n)(---\n)/$1claimed: {by: {name: claude, kind: agent, model: smoke, session: "S-spell"}, until: $ENV{SPU}}\n$2/s' "$f"
   sp_key "$f" claimed "$sps" "$spf"; h0=$(shasum < "$f")
-  rc=0; L S-newer stake "$LB" "$c" --model smoke >/dev/null 2>"$T/sp-err" || rc=$?
-  { [ "$rc" = 1 ] && [ "$h0" = "$(shasum < "$f")" ]; } || { SPKF="${SPKF}$v: stake over a live lease: want exit 1 and the file byte-identical (rc $rc, claimed keys $(rk_keys "$f" claimed | grep -c .))"$'\n'; continue; }
-  L S-newer list "$LB" | grep -F "$c" | grep -q 'S-spell' || SPKF="${SPKF}$v: list does not show the holder"$'\n'
-  rc=0; o=$(L S-spell check "$LB" "$c" --model smoke 2>/dev/null) || rc=$?
-  { [ "$rc" = 0 ] && [ "$o" = held ]; } || SPKF="${SPKF}$v: check by the holder: want held, exit 0 (rc $rc, '$o')"$'\n'
-  rc=0; L S-spell renew "$LB" "$c" --model smoke >/dev/null 2>&1 || rc=$?
-  { [ "$rc" = 0 ] && [ "$(rk_keys "$f" claimed | grep -c .)" = 1 ] && rk_keys "$f" claimed | grep -q '^claimed:'; } || SPKF="${SPKF}$v: renew by the holder: want exit 0 and one canonical claimed (rc $rc, keys: $(rk_keys "$f" claimed | tr '\n' '|'))"$'\n'
-  rc=0; L S-spell release "$LB" "$c" --model smoke >/dev/null 2>&1 || rc=$?
-  { [ "$rc" = 0 ] && [ -z "$(rk_keys "$f" claimed)" ]; } || SPKF="${SPKF}$v: release by the holder: want exit 0 and no claimed in any spelling (rc $rc)"$'\n'
+  for w in "S-newer stake" "S-spell renew" "S-spell release"; do   # outside the written form: every write refused by the gate, the file byte-identical
+    s0=$(sum "$LB"); rc=0; L $w "$LB" "$c" --model smoke >/dev/null 2>"$T/sp-err" || rc=$?
+    o=$(rk_refused "lease.sh ${w#* }, claimed spelled $v" "$rc" "$T/sp-err" "$f" "$LB" "$s0") || SPKF="${SPKF}${o}"$'\n'
+  done
+  [ "$h0" = "$(shasum < "$f")" ] || SPKF="${SPKF}$v: the card changed"$'\n'
+  rm -rf "$(dirname "$f")"
 done
 validate "$LB" >/dev/null || SPKF="${SPKF}the board does not validate"$'\n'
 waitfor '[ -z "$(timers_left 0 " S-spell ")" ] && [ -z "$(timers_left 0 " S-newer ")" ]' || SPKF="${SPKF}a timer of these cases is left"$'\n'
 [ -z "$SPKF" ] || { echo "claimed key spellings:"; printf '%s' "$SPKF"; exit 1; }
-ok "lease.sh: another session's live claimed key, spelled with a space or quoted (flow or block), refuses a stake (exit 1, file byte-identical), is listed with its holder, and is checked, renewed (written once, canonical) and released by that holder"
+ok "lease.sh: a claimed key spelled with a space or quoted (flow or block) is outside the written form: stake, renew and release are refused (exit 1, the file byte-identical, the line named)"
 }
 
 sec_usage_guard() {
@@ -9026,14 +9083,223 @@ for c in continued-value flow-beside-block continued-flow; do
 done
 ok "fm_spans gives each top-level key's first and last line, fm_json the validator's values, fm_gate one line per refused file and exit 1; spans and values refuse a refused file; a missing file or no command is exit 2"
 
-# part 1 changes no script's behaviour: no script under skills/ calls the gate yet, other than lib.sh defining its wrappers (comment lines
-# aside). Part 2 re-seats the readers on it and drops this case. The pattern matches a sample call
-GATEUSE='fm_gate|fm_spans|fm_json|frontmatter\.py'; gs='x=$(fm_'; gs+='json "$f")'
-grep -qE "$GATEUSE" <<<"$gs" || { echo "shape: the no-caller pattern misses its sample"; exit 1; }
-hits=$(grep -rnE "$GATEUSE" "$SK"/*/scripts | grep -v "^$SK/lanework/scripts/frontmatter\.py:" \
-  | grep -vE "^$SK/lanework/scripts/lib\.sh:[0-9]+:(#|fm_(gate|spans|json)\(\) \{ python3 -I -B \"\\\$LIB_DIR/frontmatter\.py\")" || true)
-[ -z "$hits" ] || { echo "shape: a script calls the frontmatter gate in part 1:"; echo "$hits"; exit 1; }
-ok "no script under skills/ calls frontmatter.py or its lib.sh wrappers yet (part 1 changes no script's behaviour)"
+# part 2: every writing script refuses a file outside the written form before it writes (lib.sh fm_free): exit 1, one line
+# `<script>: <path>:<line>: <rule>: <the written form>; nothing written`, the tree byte-identical. Throwaway boards founded here
+# (pipeline, discovery, plan), a session of their own under a stand-in CLAUDE_PID, their timers killed by pid on exit
+GW="$T/gate-writes"; GWB="$GW/boards"; mkdir -p "$GWB"; GWR=$(cd "$GWB" && pwd -P); GWT=$(mktemp -d "$T/gate-tmp.XXXXXX")
+sleep "$STANDIN_SECS" </dev/null >/dev/null 2>&1 & GWP=$!; disown "$GWP"; echo "$GWP" >> "$STANDINS"
+gw_cleanup() { local p; stop_standin "$GWP"; for p in $(timers_left 0 "_timer $GWR/"); do kill "$p" 2>/dev/null || true; done; }
+trap gw_cleanup EXIT
+GAS() { CLAUDE_CODE_SESSION_ID=S-gate CLAUDE_PID="$GWP" TMPDIR="$GWT" LEASE_TEST_STAKE_WAIT=0.3 LEASE_TEST_NOTICE_WAIT=1.5 LEASE_TEST_POLL=0.2 \
+  LEASE_TEST_RENEW_EVERY=1000000 "$@"; }
+WP="$GWB/Gate Pipeline.lanework"; WD="$GWB/Gate Discovery.lanework"; WL="$GWB/Gate Plan.lanework"
+"$SK/lanework/scripts/found-board.sh" "$WP" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" \
+  --var project=Gate --var verified=x --labels priority --model smoke >/dev/null; mkguide "$WP" 130
+"$SK/discovery/scripts/found-discovery-board.sh" "$WD" --model smoke >/dev/null; mkguide "$WD" 130
+"$PS/found-plan-board.sh" "$WL" --model smoke >/dev/null; mkguide "$WL" 130
+fixture_bodies q5.md adr.md r1.md t.md res1.md ask1.md
+printf 'Body.\n' > "$GW/b.md"; printf '**START: build it.**\n\n- **Scope**: the thing\n' > "$GW/start.md"
+gwcard() { bfirst "$SK/work/scripts/file-card.sh" "$WP" "$1" "$2" --body "$GW/b.md" --model smoke; }
+gwf() { ls "$1"/*/"$2"/index.md; }
+# gw_add <file> <lines>: the lines just above the closing ---
+gw_add() { GWADD="$2" perl -0pi -e 's/\A(---\n.*?\n)(---(?:\n|\z))/$1$ENV{GWADD}\n$2/s' "$1"; }
+GWBAD=""
+# gw_row <label> <script name> <rule> <file> <lines> <cmd...>: the lines added to the file give the rule (frontmatter.py check says so, or
+# the row is mis-built), the command then exits 1 with the one refusal line naming the file, and the three boards are byte-identical.
+# The file is put back after. A failing row is named and the next runs: the case lists every row it fails
+gw_row() { local label=$1 script=$2 rule=$3 f=$4 add=$5 chk suf s0 rc=0 l hit=""; shift 5
+  cp "$f" "$GW/row.bak"; gw_add "$f" "$add"
+  chk=$(PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" check "$f" || true)
+  case "$chk" in "$f:"*": $rule: "*) ;; *) echo "gate table, $label: the lines added do not give $rule: $chk"; exit 1 ;; esac
+  suf=${chk#"$f"}; s0=$(sum "$GWB"); "$@" >/dev/null 2>"$GW/row.err" || rc=$?
+  while IFS= read -r l; do
+    if [[ "$l" == "$script: "*"/$(basename "$(dirname "$f")")/index.md$suf; nothing written" ]]; then hit=1; fi
+  done < "$GW/row.err"
+  if [ "$rc" != 1 ] || [ -z "$hit" ] || [ "$s0" != "$(sum "$GWB")" ]; then
+    GWBAD="$GWBAD"$'\n'"  $label ($rule): rc $rc, tree $([ "$s0" = "$(sum "$GWB")" ] && echo unchanged || echo WRITTEN), stderr: $(head -3 "$GW/row.err" | tr '\n' ' ')"
+  fi
+  if [ -d "$(dirname "$f")" ]; then cp "$GW/row.bak" "$f"; fi
+}
+WC1=$(gwcard Ideas "Label me"); WC2=$(gwcard Ideas "Move me"); WC3=$(gwcard Ideas "Ask me"); WC4=$(gwcard Ideas "Stake me")
+WC5=$(gwcard Ideas "Comment me"); WC6=$(gwcard Approved "Start me"); WC7=$(gwcard Ideas "Renew me")
+WQ1=$(bfirst "$SK/discovery/scripts/file-question.sh" "$WD" "Record from me" --round 1 --body "$T/q5.md" --model smoke)
+WQ2=$(bfirst "$SK/discovery/scripts/file-question.sh" "$WD" "Settle me" --round 1 --body "$T/q5.md" --model smoke)
+owner_comment "$(dirname "$(gwf "$WD" "$WQ2")")" 'A.'
+WT1=$(bfirst "$PS/file-ticket.sh" "$WL" "Claim me" --type task --body "$T/t.md" --model smoke)
+WT2=$(bfirst "$PS/file-ticket.sh" "$WL" "Resolve me" --type task --body "$T/t.md" --model smoke)
+GAS "$PS/claim-ticket.sh" "$WL" "$WT2" --model smoke >/dev/null
+GAS "$SK/lanework/scripts/lease.sh" stake "$WP" "$WC7" --model smoke >/dev/null
+gw_row "file-card.sh, a comment in the board's index.md" file-card.sh comment "$WP/index.md" '# the owner'"'"'s note' \
+  "$SK/work/scripts/file-card.sh" "$WP" Ideas "Filed" --body "$GW/b.md" --model smoke
+gw_row "label-card.sh, labels written twice" label-card.sh repeated-key "$(gwf "$WP" "$WC1")" $'labels: [a]\nlabels: [b]' \
+  "$SK/work/scripts/label-card.sh" "$WP" "$(gwf "$WP" "$WC1")" Foo --model smoke
+gw_row "move-card.sh, a block scalar" move-card.sh block-scalar "$(gwf "$WP" "$WC2")" $'notes: |\n  one' \
+  "$SK/work/scripts/move-card.sh" "$WP" "$WC2" Shaping --model smoke
+gw_row "post-ask.sh, a tab in an indent" post-ask.sh tab-indent "$(gwf "$WP" "$WC3")" $'x:\n  \ty: 1' \
+  "$SK/work/scripts/post-ask.sh" "$WP" "$WC3" --body "$T/ask1.md" --for anyone --model smoke
+gw_row "lease.sh stake, a dash item opening a dash item" lease.sh stray-text "$(gwf "$WP" "$WC4")" $'tags:\n  - - x\n  - y' \
+  GAS "$SK/lanework/scripts/lease.sh" stake "$WP" "$WC4" --model smoke
+gw_row "lease.sh renew, a quoted key" lease.sh quoted-key "$(gwf "$WP" "$WC7")" '"x": 1' \
+  GAS "$SK/lanework/scripts/lease.sh" renew "$WP" "$WC7" --model smoke
+gw_row "lease.sh release, a ? key" lease.sh question-key "$(gwf "$WP" "$WC7")" '? x' \
+  GAS "$SK/lanework/scripts/lease.sh" release "$WP" "$WC7" --model smoke
+gw_row "post-comment.sh --release, a blank line" post-comment.sh blank-line "$(gwf "$WP" "$WC5")" '' \
+  "$SK/work/scripts/post-comment.sh" "$WP" "$WC5" --body "$GW/b.md" --model smoke --release
+gw_row "start-card.sh, an anchor" start-card.sh anchor-alias-tag "$(gwf "$WP" "$WC6")" 'x: &a 1' \
+  GAS "$SK/work/scripts/start-card.sh" "$WP" "$WC6" --comment "$GW/start.md" --model smoke
+gw_row "file-question.sh, an odd indent in the board's index.md" file-question.sh indent "$WD/index.md" $'extra:\n   x: 1' \
+  "$SK/discovery/scripts/file-question.sh" "$WD" "Filed" --round 1 --body "$T/q5.md" --model smoke
+gw_row "file-record.sh, a single quote in a flow" file-record.sh single-quoted "$(gwf "$WD" "$WQ1")" "x: {a: 'b'}" \
+  "$SK/discovery/scripts/file-record.sh" "$WD" "$WQ1" --record ADR --title "Recorded" --body "$T/adr.md" --model smoke
+gw_row "settle-question.sh, a bad escape" settle-question.sh bad-escape "$(gwf "$WD" "$WQ2")" 'x: "\q"' \
+  "$SK/discovery/scripts/settle-question.sh" "$WD" "$WQ2" --ruling "$T/r1.md" --model smoke
+gw_row "file-ticket.sh, no blank after a colon in the board's index.md" file-ticket.sh no-blank-after-colon "$WL/index.md" 'x:y' \
+  "$PS/file-ticket.sh" "$WL" "Filed" --type task --body "$T/t.md" --model smoke
+gw_row "claim-ticket.sh, a flow run onto the next line" claim-ticket.sh continued-value "$(gwf "$WL" "$WT1")" $'x: [a,\n  b]' \
+  GAS "$PS/claim-ticket.sh" "$WL" "$WT1" --model smoke
+gw_row "resolve-ticket.sh, a blank before a colon" resolve-ticket.sh blank-before-colon "$(gwf "$WL" "$WT2")" 'x : 1' \
+  GAS "$PS/resolve-ticket.sh" "$WL" "$WT2" --resolution "$T/res1.md" --model smoke
+[ -z "$GWBAD" ] || { echo "a writing script wrote to a file outside the written form, or refused it in another shape:$GWBAD"; exit 1; }
+ok "each writing script refuses a file outside the written form before it writes (file-card, label-card, move-card, post-ask, lease stake, renew and release, post-comment, start-card, file-question, file-record, settle-question, file-ticket, claim-ticket, resolve-ticket): exit 1, one line naming the file, line, rule and written form, nothing written"
+
+# the shapes of the absorbed cards, through lease.sh stake (every stake runs compact_fm): the lossy shapes (db6a9f7a) and the bad escapes
+# (aef56b99, 3439b409) are refused before the write; a lone or paired surrogate escape is written back as the escape (aef56b99, 8c554ecf)
+GWBAD=""
+while IFS='|' read -r rule add; do
+  [ -n "$rule" ] || continue
+  gw_row "lease.sh stake, $(tr '\n' '/' <<<"$add")" lease.sh "$rule" "$(gwf "$WP" "$WC4")" "$(printf '%b' "$add")" GAS "$SK/lanework/scripts/lease.sh" stake "$WP" "$WC4" --model smoke
+done <<'ROWS'
+question-key|tags:\n  - ? a\n  - b
+tab-indent|tags:\n  \t- "k: v"
+blank-line|icon:\n  glyph: a\n\n    b
+continued-value|tags: [a,\n  b]
+continued-value|icon: {glyph: star,\n  tin\n  t: x}
+bad-escape|tags:\n  - "\\uZZZZ"
+bad-escape|tags:\n  - "\\u+041"
+bad-escape|tags:\n  - "\\u12"
+quoted-key|"\\uZZZZ": 1
+ROWS
+[ -z "$GWBAD" ] || { echo "lease.sh stake wrote to a card outside the written form:$GWBAD"; exit 1; }
+gw_vals() { PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" values "$1" | python3 -c 'import json, sys; d = json.loads(sys.stdin.read()); print(json.dumps(d.get(sys.argv[1]), ensure_ascii=True))' "$2"; }
+WS=$(gwf "$WP" "$WC4"); cp "$WS" "$GW/sur.bak"; gw_add "$WS" $'tags:\n  - "\\ud800"\n  - "\\ud83d\\ude00"\n  - "x"'; v0=$(gw_vals "$WS" tags)
+rc=0; GAS "$SK/lanework/scripts/lease.sh" stake "$WP" "$WC4" --model smoke >/dev/null 2>"$GW/row.err" || rc=$?
+{ [ "$rc" = 0 ] && grep -q '^claimed:' "$WS" && [ "$(gw_vals "$WS" tags)" = "$v0" ] && [ "$v0" = '["\ud800", "\ud83d\ude00", "x"]' ] \
+  && PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" check "$WS"; } || { echo "lease.sh stake on surrogate escapes: want the lease, the tags read the same (rc $rc, $v0 -> $(gw_vals "$WS" tags)):"; cat "$GW/row.err" "$WS"; exit 1; }
+GAS "$SK/lanework/scripts/lease.sh" release "$WP" "$WC4" --model smoke >/dev/null; cp "$GW/sur.bak" "$WS"
+ok "lease.sh stake refuses the lossy shapes and the bad escapes of the absorbed cards (? item, tab, blank line, flow over lines, \\uZZZZ, \\u+041, \\u12, a quoted key at column 0), nothing written; surrogate escapes are staked and written back as escapes"
+
+# label-card.sh behind the gate: the labels-write shapes (545d1da8, 7659d3f3, 8c1f9bd3) are refused, nothing written
+GWBAD=""
+while IFS='|' read -r rule add; do
+  [ -n "$rule" ] || continue
+  gw_row "label-card.sh, $(tr '\n' '/' <<<"$add")" label-card.sh "$rule" "$(gwf "$WP" "$WC1")" "$(printf '%b' "$add")" "$SK/work/scripts/label-card.sh" "$WP" "$(gwf "$WP" "$WC1")" Foo --model smoke
+done <<'ROWS'
+block-scalar|labels:\n  - text: >\n      a\n    kind: {type: text}
+anchor-alias-tag|labels:\n  - &one {text: a, kind: {type: text}}
+indent|labels:\n - {text: a, kind: {type: text}}
+indent|labels:\n      - {text: a, kind: {type: text}}
+indent|labels:\n- {text: a, kind: {type: text}}
+bad-escape|labels: ["\\u+041"]
+ROWS
+[ -z "$GWBAD" ] || { echo "label-card.sh wrote to a card outside the written form:$GWBAD"; exit 1; }
+ok "label-card.sh refuses the labels-write shapes (a block scalar, an anchor, a short, long or level indent, a bad escape), nothing written"
+rc=0; find "$WP" "$WD" "$WL" -name index.md -not -path '*/.*' -exec env PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" check {} + > "$GW/left.txt" 2>&1 || rc=$?
+[ "$rc" = 0 ] && [ ! -s "$GW/left.txt" ] || { echo "a script left a file the gate refuses on the gate boards (rc $rc):"; cat "$GW/left.txt"; exit 1; }
+ok "every file the writing scripts left on the three gate boards passes the gate"
+
+# the one quoting function (8c554ecf): compact_fm writes every value libyaml will not read back raw as an escape; the frontmatter then
+# parses with libyaml and reads the same; text outside the set (e acute) stays raw
+CQ="$GW/quoting.md"; printf -- '---\nschema: 1\nkind: card\ntitle: "Q"\nlabels:\n  - "a\\u0000"\n  - "b\\u0001"\n  - "c\\u007f"\n  - "d\\u0085"\n  - "e\\u2028"\n  - "f\\ufeff"\n  - "\xc3\xa9"\n---\nBody.\n' > "$CQ"
+v0=$(gw_vals "$CQ" labels); rc=0; ( . "$SK/lanework/scripts/lib.sh"; compact_fm "$CQ" ) 2>"$GW/row.err" || rc=$?
+{ [ "$rc" = 0 ] && [ "$(grep -c '^  - ' "$CQ")" = 0 ] && [ "$(gw_vals "$CQ" labels)" = "$v0" ] && python3 - "$CQ" "$v0" <<'PY'
+import json, sys, yaml
+raw = open(sys.argv[1], "rb").read()
+bad = [b for b in raw if b < 0x20 and b not in (0x0a,)] + [1 for i in range(len(raw) - 1) if raw[i] == 0xc2 and 0x80 <= raw[i + 1] <= 0x9f]
+d = yaml.safe_load(raw.decode("utf-8").split("---\n")[1])
+sys.exit(1 if bad or d["labels"] != json.loads(sys.argv[2]) or "\u00e9" not in raw.decode("utf-8") else 0)
+PY
+} || { echo "compact_fm with control characters: want escapes only, libyaml reading the same (rc $rc):"; cat "$GW/row.err"; cat -v "$CQ"; exit 1; }
+ok "compact_fm writes every character libyaml will not read back raw (U+0000, U+0001, U+007F, U+0085, U+2028, U+FEFF) as an escape: the file parses and reads the same; e acute stays raw"
+
+# the splice: frontmatter.py set and drop change one key's lines and leave every other line byte for byte, the file's line end kept;
+# a new key goes in above the stamps; quote is the one quoting function; a refused file is refused, nothing written
+SPF="$GW/splice.md"; printf -- '---\nschema: 1\nkind: card\ntitle: "S"\nlabels: [a]\ncreated:  %s\nmodified: %s\n---\nBody.\n' "$STAMP" "$STAMP" > "$SPF"; cp "$SPF" "$GW/splice.0"
+spx() { PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" "$@"; }
+spx set "$SPF" order 2048 && spx set "$SPF" title '"New \u0001 \"q\""' && spx drop "$SPF" labels \
+  && [ "$(cat "$SPF")" = "$(printf -- '---\nschema: 1\nkind: card\ntitle: "New \\u0001 \\"q\\""\norder: 2048\ncreated:  %s\nmodified: %s\n---\nBody.\n' "$STAMP" "$STAMP")" ] \
+  || { echo "frontmatter.py set, set, drop: want the one line each changed:"; diff "$GW/splice.0" "$SPF"; exit 1; }
+perl -pe 's/\n/\r\n/' "$GW/splice.0" > "$SPF"; spx set "$SPF" order 7 && spx check "$SPF" && grep -q $'^order: 7\r$' "$SPF" \
+  || { echo "frontmatter.py set on a CRLF file: want a CRLF line, the file accepted:"; cat -v "$SPF"; exit 1; }
+cp "$GW/splice.0" "$SPF"; gw_add "$SPF" '# a note'; cp "$SPF" "$GW/splice.1"; rc=0; o=$(spx set "$SPF" order 7 2>&1) || rc=$?
+[ "$rc" = 1 ] && [[ "$o" == "$SPF:8: comment: "* ]] && cmp -s "$SPF" "$GW/splice.1" || { echo "frontmatter.py set on a refused file: want rc 1, its refusal line, nothing written (rc $rc): $o"; exit 1; }
+[ "$(spx quote on)" = '"on"' ] && [ "$(spx quote --plain on)" = '"on"' ] && [ "$(spx quote --plain claude-fable-5-2)" = claude-fable-5-2 ] \
+  && [ "$(spx quote --plain 2026-10-01T00:00:00Z)" = 2026-10-01T00:00:00Z ] && [ "$(spx quote $'a\x01b\\"')" = '"a\u0001b\\\""' ] \
+  && [ "$(spx quote --plain 1e3)" = '"1e3"' ] || { echo "frontmatter.py quote: a value written bare only when it reads back as itself, else quoted with escapes"; exit 1; }
+ok "frontmatter.py set and drop: one key's lines changed, every other line byte for byte, a new key above the stamps, CRLF kept; a refused file refused, nothing written; quote writes bare only what reads back as itself"
+# the re-read before the rename: new bytes the gate refuses are never written
+cp "$GW/splice.0" "$SPF"; o=$(PYTHONDONTWRITEBYTECODE=1 python3 -B - "$FM" "$SPF" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("fm", sys.argv[1]); fm = importlib.util.module_from_spec(spec); spec.loader.exec_module(fm)
+before = open(sys.argv[2], "rb").read()
+try:
+    fm.splice_file(sys.argv[2], {"x": ["x: a # c"]}); print("written")
+except fm.Refused as r:
+    print("refused %s %d" % (r.rule, r.line))
+print("same" if open(sys.argv[2], "rb").read() == before else "changed")
+PY
+)
+[ "$o" = $'refused comment 6\nsame' ] || { echo "splice_file with new lines the gate refuses: want refused at the new line, the file unchanged: $o"; exit 1; }
+ok "frontmatter.py splice_file: the spliced bytes go back through the gate before the rename; refused there (a comment at line 6), the file is unchanged"
+
+# the lib.sh readers on the module. A refused file: fm_value prints nothing and names it `unread` on stderr; comment_facts reads no author
+# from a respelled stamp key (6d29b65f, e38bfe6a) and reads one written `kind :` inside a flow as the validator does
+RD="$GW/readers"; mkdir -p "$RD"
+printf -- '---\nschema: 1\nkind: card\ntitle : "A"\n---\n' > "$RD/spaced.md"
+printf -- '---\nschema: 1\nkind: card\ntitle: "one\n  two"\n---\n' > "$RD/folded.md"
+printf -- '---\nschema: 1\nkind: comment\n"created": {at: 2026-10-01T00:00:00Z, by: {name: c, kind: agent, model: m}}\n---\nx\n' > "$RD/c-quoted.md"
+printf -- '---\nschema: 1\nkind: comment\ncreated:\n  at: 2026-10-01T00:00:00Z\n  by :\n    name: c\n    kind: agent\n---\nx\n' > "$RD/c-by.md"
+printf -- '---\nschema: 1\nkind: comment\ncreated: {at: 2026-10-01T00:00:00Z, by: {name: c, kind : agent, model: m}}\n---\nx\n' > "$RD/c-flow.md"
+rdr() { ( . "$SK/lanework/scripts/lib.sh"; "$@" ) 2>"$GW/rd.err"; }
+o=$(rdr fm_value "$RD/spaced.md" title); [ -z "$o" ] && [ "$(cat "$GW/rd.err")" = "smoke.sh: $RD/spaced.md:4: blank-before-colon: $(spx rules | awk -F'\t' '$1 == "blank-before-colon" { print $2 }'); unread" ] \
+  || { echo "fm_value on a refused file: want nothing and one unread line: $o / $(cat "$GW/rd.err")"; exit 1; }
+o=$(rdr fm_value "$RD/folded.md" title); [ "$(rdr scalar_text "$o")" = "one two" ] && [ "$(rdr fm_title "$RD/folded.md")" = "one two" ] \
+  || { echo "fm_value, scalar_text and fm_title on a folded title: want the validator's 'one two': $o"; exit 1; }
+for c in c-quoted c-by; do o=$(rdr comment_facts "$RD/$c.md"); [ -z "$o" ] && grep -q "; unread\$" "$GW/rd.err" || { echo "comment_facts on $c.md: want nothing and an unread line: $o"; exit 1; }; done
+o=$(rdr comment_facts "$RD/c-flow.md"); [ "$o" = "$(printf 'agent\t0\t-\t0')" ] || { echo "comment_facts on kind : inside a flow: want agent: $o"; exit 1; }
+ok "fm_value names a refused file unread and prints nothing; fm_value, scalar_text and fm_title read a folded title as the validator does; comment_facts reads no author from a respelled created or by, and kind : in a flow as agent"
+# a scanned sibling is skipped and named (next_order, lane_by_title); a scan whose answer is written as a name refuses (next_cite)
+NO="$GW/scan.lanework"; mkdir -p "$NO/aaaa0000-0000-4000-8000-0000000000b1/c1" "$NO/aaaa0000-0000-4000-8000-0000000000b1/c2" "$NO/aaaa0000-0000-4000-8000-0000000000b2"
+printf -- '---\nschema: 1\nkind: lane\ntitle: "Ideas"\norder: 1024\n---\n' > "$NO/aaaa0000-0000-4000-8000-0000000000b1/index.md"
+printf -- '---\nschema: 1\nkind: lane\ntitle: "Later"\norder: 2048\n# a note\n---\n' > "$NO/aaaa0000-0000-4000-8000-0000000000b2/index.md"
+printf -- '---\nschema: 1\nkind: card\ntitle: "One"\norder: 1024\ncite-as: Q2\n---\n' > "$NO/aaaa0000-0000-4000-8000-0000000000b1/c1/index.md"
+printf -- '---\nschema: 1\nkind: card\ntitle: "Two"\norder: 99999\ncite-as: Q7\n# a note\n---\n' > "$NO/aaaa0000-0000-4000-8000-0000000000b1/c2/index.md"
+o=$(rdr next_order "$NO/aaaa0000-0000-4000-8000-0000000000b1"); [ "$o" = 2048 ] && grep -q "c2/index.md:7: comment: .*; unread\$" "$GW/rd.err" \
+  || { echo "next_order with a refused sibling: want 2048 and the sibling named unread: $o / $(cat "$GW/rd.err")"; exit 1; }
+rc=0; o=$(rdr lane_by_title "$NO" Later) || rc=$?; [ "$rc" = 1 ] && [ -z "$o" ] && grep -q "b2/index.md:6: comment: .*; unread\$" "$GW/rd.err" \
+  || { echo "lane_by_title on a refused lane: want rc 1, the lane named unread (rc $rc): $o / $(cat "$GW/rd.err")"; exit 1; }
+rc=0; o=$(rdr next_cite "$NO" Q) || rc=$?; [ "$rc" = 1 ] && grep -q "c2/index.md:7: comment: .*; nothing written\$" "$GW/rd.err" \
+  || { echo "next_cite with a refused card: want rc 1 and the card named (rc $rc): $o / $(cat "$GW/rd.err")"; exit 1; }
+rm "$NO/aaaa0000-0000-4000-8000-0000000000b1/c2/index.md"; o=$(rdr next_cite "$NO" Q); [ "$o" = Q3 ] || { echo "next_cite control: want Q3: $o"; exit 1; }
+ok "next_order and lane_by_title skip a refused file and name it unread; next_cite refuses on one (its answer is written as a name), and reads Q3 without it"
+# board_index_files, which the lints list their files with: a refused file is left out and named unread, return 2
+BI="$GW/bif"; mkdir -p "$BI/a" "$BI/b"; printf -- '---\nkind: card\n---\n' > "$BI/a/index.md"; printf -- '---\nkind: card\nkind: lane\n---\n' > "$BI/b/index.md"
+rc=0; ( . "$SK/lanework/scripts/lib.sh"; board_index_files "$BI" "$GW/bif.list" ) 2>"$GW/rd.err" || rc=$?
+[ "$rc" = 2 ] && [ "$(tr '\0' '\n' < "$GW/bif.list")" = "$BI/a/index.md" ] && grep -q "b/index.md:3: repeated-key: .*; unread\$" "$GW/rd.err" \
+  || { echo "board_index_files with a refused file: want rc 2, it left out and named unread (rc $rc): $(tr '\0' ' ' < "$GW/bif.list") / $(cat "$GW/rd.err")"; exit 1; }
+ok "board_index_files leaves a refused file out of the list, names it unread and returns 2 (the lints exit unclean)"
+
+# the input gate: a body file, a title and a stamp value that are not UTF-8 are refused in the same shape, nothing written
+printf 'Bad \xff body.\n' > "$GW/bad.md"; s0=$(sum "$GWB"); rc=0
+"$SK/work/scripts/post-comment.sh" "$WP" "$WC5" --body "$GW/bad.md" --model smoke >/dev/null 2>"$GW/row.err" || rc=$?
+[ "$rc" = 1 ] && [ "$s0" = "$(sum "$GWB")" ] && grep -qx "post-comment.sh: $GW/bad.md:1: not-utf8: every byte UTF-8; nothing written" "$GW/row.err" \
+  || { echo "post-comment.sh with a body that is not UTF-8: want rc 1, one line, nothing written (rc $rc): $(cat "$GW/row.err")"; exit 1; }
+rc=0; "$SK/work/scripts/file-card.sh" "$WP" Ideas $'Bad \xff' --body "$GW/b.md" --model smoke >/dev/null 2>"$GW/row.err" || rc=$?
+[ "$rc" = 1 ] && [ "$s0" = "$(sum "$GWB")" ] && grep -qx "file-card.sh: title: not-utf8: every byte UTF-8; nothing written" "$GW/row.err" \
+  || { echo "file-card.sh with a title that is not UTF-8: want rc 1, one line, nothing written (rc $rc): $(cat "$GW/row.err")"; exit 1; }
+rc=0; "$SK/work/scripts/post-comment.sh" "$WP" "$WC5" --body "$GW/b.md" --model smoke --name $'n\xff' >/dev/null 2>"$GW/row.err" || rc=$?
+[ "$rc" = 2 ] && [ "$s0" = "$(sum "$GWB")" ] && grep -qx "post-comment.sh: --name: not-utf8: every byte UTF-8; nothing written" "$GW/row.err" \
+  || { echo "post-comment.sh with a --name that is not UTF-8: want rc 2, one line, nothing written (rc $rc): $(cat "$GW/row.err")"; exit 1; }
+ok "the input gate: a body file, a title and a --name that are not UTF-8 are refused with one line in the gate's shape, nothing written"
 }
 
 # the sections, in run order: one row each. --list prints them; --only runs the named ones in this order, after the prelude

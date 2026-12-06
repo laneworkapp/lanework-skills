@@ -6,6 +6,7 @@ accepted/block-map.md	accepted	-
 accepted/block-seq.md	accepted	-
 accepted/dash-map.md	accepted	-
 accepted/crlf.md	accepted	-
+accepted/crlf-body.md	accepted	-
 accepted/empty-value.md	accepted	-
 accepted/no-final-newline.md	accepted	-
 accepted/escapes.md	accepted	-
@@ -21,6 +22,7 @@ refused/no-blank-after-colon.md	no-blank-after-colon	4
 refused/tab-indent.md	tab-indent	5
 refused/comment.md	comment	4
 refused/comment-after-value.md	comment	4
+refused/comment-after-colon.md	comment	4
 refused/comment-in-flow.md	comment	4
 refused/comment-in-block.md	comment	5
 refused/comment-in-plain-title.md	comment	4
