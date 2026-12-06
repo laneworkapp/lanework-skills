@@ -1,0 +1,24 @@
+real lease.sh stake then release on a throwaway board, base vs branch lib, one stamp field at a time holding ': ', a trailing ':', %, @ or a backtick (normalised: stamp times, until)
+name='a: b': base vs branch identical; stake rc=0
+model='a: b': base vs branch identical; stake rc=0
+session='a: b': base vs branch identical; stake rc=0
+name='x:': base vs branch identical; stake rc=0
+model='x:': base vs branch identical; stake rc=0
+session='x:': base vs branch identical; stake rc=0
+name='%x': base vs branch identical; stake rc=0
+model='%x': base vs branch identical; stake rc=0
+session='%x': base vs branch identical; stake rc=0
+name='@x': base vs branch identical; stake rc=0
+model='@x': base vs branch identical; stake rc=0
+session='@x': base vs branch identical; stake rc=0
+name='`x': base vs branch identical; stake rc=0
+model='`x': base vs branch identical; stake rc=0
+session='`x': base vs branch identical; stake rc=0
+
+one pair, branch output:
+rc=0
+modified: {at: 2026-12-06T11:17:45Z, by: {name: plain, kind: agent, model: plain, session: "S`x"}}
+claimed: {by: {name: "plain", kind: "agent", model: "plain", session: "S`x"}, until: 2026-12-06T11:47:45Z}
+---
+release rc=0
+0

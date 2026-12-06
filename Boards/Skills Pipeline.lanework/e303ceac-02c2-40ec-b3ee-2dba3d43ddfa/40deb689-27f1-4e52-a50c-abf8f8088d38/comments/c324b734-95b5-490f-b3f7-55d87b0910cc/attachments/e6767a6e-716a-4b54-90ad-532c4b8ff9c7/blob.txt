@@ -1,0 +1,43 @@
+smoke: pid 71482, scratch <tmp>/lanework-smoke.X7KGdk
+smoke: waiting for the run lock /tmp/lanework-smoke.lock: held by pid 50000 (sections: static, braces, lint_ask, post_comment, guide_floor), started Sun Dec  6 11:44:04 2026 UTC; stuck: kill 50000
+smoke: section static
+ok 1 - syntax check on every script, by its shebang
+ok 2 - no skill folder or plugin.json entry is named pitlane, pitwall or dispatch
+ok 3 - no script under test pipes its output into head or grep -q/-m in smoke
+ok 4 - nothing under tests/ kills or waits on a process by pattern (pkill or pgrep with -f, or by name); pkill -P is allowed
+ok 5 - legacy folder name only in finding.md, which lists Boards/ first, in the table and the find loop, and sends a new board there
+ok 6 - smoke runner: --list names every section once, in order; --only with an unknown section name exits 2 before anything runs
+ok 7 - scope map: clean; a section dropped from a script's row or from a template's a script names, or a script's row removed, fails naming it
+ok 8 - scope.sh: a hunk inside one section names it, a helper line goes full, a script takes its row, a doc static alone, a script with no row full
+smoke: section post_comment
+ok 9 - post-comment.sh lands one comment stamped by the clock, prints its uuid, and the board validates and lints clean
+ok 10 - post-comment.sh refuses a second comment in the same second, and with --ahead and --in-reply-to lands it, still within the stamp slack
+ok 11 - post-comment.sh refuses an ask that fails lint-ask, a body with frontmatter, an unknown card, and no model (exit 2), writing nothing
+ok 12 - post-comment.sh on a board at the ask-key gate refuses a look-alike (a leading handle, or options under a ?), writing nothing: a question goes through post-ask.sh
+ok 13 - post-comment.sh warns, writing the comment and exiting 0, on a first line over 40 words, a record over 340 words with nothing attached, and a record with a line asking a question; it stays quiet on a clean record, a ? in a fence, a code span or a quote, a long record with --attach, and an ask posted by post-ask.sh
+ok 14 - post-ask.sh at the gate refuses a body that opens with a handle or carries an Options: block (exit 1, body-shape lines naming --for and --option, the board byte-identical), and posts a prose body with an ordinary bullet list
+ok 15 - post-ask.sh: --body from a pipe and from /dev/stdin, under and over 64 KB, lands byte for byte
+ok 16 - post-comment.sh: --body from a pipe and from /dev/stdin, under and over 64 KB, lands byte for byte; through a pipe attach: links and warnings work and frontmatter is refused; a directory exits 1 with the unreadable line; no stage folder left
+ok 17 - post-ask.sh at the gate refuses a body opening with a byte-order mark, and posts one opening with @Observable prose (a word then a colon)
+ok 18 - post-ask.sh at the gate refuses a body opening with @anyone, a --for handle or the board's handle, with a colon word after it, a period or ** emphasis, or Options: on line 1, the board unchanged (post-comment.sh --ask alike); @Observable and @2x prose post
+ok 19 - post-ask.sh below the gate refuses what v0.12.0 refused (line 1 not addressing the handle, the handle on line 2, a CRLF body) writing nothing; a line 1 that already addresses it is written as is, with or without --option
+ok 20 - post-comment.sh --ask refuses below ASK_KEY_ONLY_GUIDE (v129: exit 1, nothing written, one line naming 129 and the gate) and writes the key at the gate and with no guide stamp
+ok 21 - post-ask.sh with two --for handles refuses below WAITING_LIST_GUIDE (v100 and v104: exit 1, nothing written, 'one handle, or anyone'; one --for still posts) and writes the list at v105, v110, v129, v130 and with no guide stamp
+ok 22 - a numberless guide reads as older: post-comment.sh --ask refuses in one line naming no readable version number, post-ask.sh with two --for refuses naming the older build and the unreadable number, one --for writes the old form; at v100 the list refusal names the older build and guide line 100; no refusal prints an empty number
+ok 23 - post-ask.sh counts a repeated --for handle once: kim kim and kim Kim post at v100 and v130 as one handle (waiting and ask key not a list), anyone anyone posts one anyone, kim lee Kim writes [kim, lee]
+ok 24 - post-ask.sh refuses a card with a carriage return anywhere (at and below the gate), a first line that is not ---, and a closing fence that is missing or has anything after the --- (space, form feed, no-break space): exit 1, no comment, the board byte-identical, each cause named
+ok 25 - post-ask.sh on an LF card with exact fences posts and sets waiting, only waiting and modified changing (body lines waiting:, --- and modified: kept)
+ok 26 - post-ask.sh writes the reserved handle as anyone in any typed case: --for Anyone and --for ANYONE at v130 give key for: anyone and waiting for: anyone with the typed spelling in neither file, Anyone beside anyone posts one anyone
+ok 27 - post-ask.sh below the key gate (v129, two --option): --for Anyone opens line 1 with @anyone and waiting says anyone
+ok 28 - post-ask.sh still refuses anyone beside a person's handle (--for Anyone --for kim: exit 2, board byte-identical) and keeps a person's spelling (--for Kim written Kim)
+ok 29 - post-ask.sh refuses a card that is not valid UTF-8 (six frontmatter shapes and the body only, session set and unset; one under LC_ALL=C): exit 1, no comment, the board byte-identical, the file and the fix named, no awk line; the validator reports not-utf8 on each
+ok 30 - post-ask.sh posts and marks a card with a valid accented and CJK title (session set and unset); the board validates
+ok 31 - post-ask.sh whose restamp fails after the post exits 1 with the set-by-hand message: one comment, the card unchanged
+ok 32 - post-comment.sh caps --ahead at 30 s (exit 2 above it, negative or not a number), finds the card by its index.md past an index-less folder, and refuses two cards with one uuid
+ok 33 - post-comment.sh's same-second check reads a created line with one space and no by, and in block form
+ok 34 - post-comment.sh lands a comment under a card that starts with a byte-order mark, and refuses --release (a write to the card) by name first, nothing written (C and UTF-8)
+ok 35 - post-comment.sh --attach copies each file into the comment's attachments/<uuid>/ as blob.<ext> (or blob with no extension) beside an index.md of schema, kind, title, extension and the comment's own stamps; stdout is the comment uuid alone; the board validates
+ok 36 - post-comment.sh rewrites a body link attach:<basename> to the relative attachments/<uuid>/blob.<ext> path, which resolves from the comment's folder; a link in a code span is left as written
+ok 37 - post-comment.sh --attach refuses a body link naming no --attach file, two files with one basename, a missing, empty or unreadable file, a directory, and --attach with --ask: exit 2, one line, the board byte-identical
+smoke: 37 passed (sections: static, post_comment)
+rc=0

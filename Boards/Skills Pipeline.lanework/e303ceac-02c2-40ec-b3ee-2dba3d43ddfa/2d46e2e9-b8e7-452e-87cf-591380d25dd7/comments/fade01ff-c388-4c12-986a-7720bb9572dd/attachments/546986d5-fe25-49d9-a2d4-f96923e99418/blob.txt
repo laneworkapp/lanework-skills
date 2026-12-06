@@ -1,0 +1,309 @@
+RUN 3: fuzz against libyaml, seed 20261206, 30000 generated documents (+ 24 seeded controls), block scalars on (a value may be | > |+ >2 |#c)
+==================== oracle: libyaml 0.2.5, PyYAML's C loader (the version the app's Yams bundles)
+  docs                                                                             30024
+  documents the mutation split into several keys (another key may be the faulty one): not counted below as a loss 1374
+  hidden                                                                           4967
+  hidden, libyaml cannot read it                                                   2305
+  hidden, libyaml reads it differently or a key twice or the reader dropped lines  2640
+  left by both                                                                     15863
+  rewritten by both (not hidden)                                                   7932
+tests fired (a key may fire several): 0: 0, 1: 1011, 2: 382, 3: 3433, 4: 985, 5: 190; hidden by that test alone: 0: 0, 1: 709, 2: 81, 3: 2781, 4: 408, 5: 102
+FALSE HIDES (hidden, libyaml reads it, no key twice, every line taken, same tree): 0
+controls failed: 0 of 24
+LIMITS: a rewrite libyaml reads differently from the original, left unhidden by the guard: 37, by shape:
+    21  a nested block sequence on a dash line (- - z), read as the text `- z`
+      --- before
+      | extra:
+      |     tint:
+      |         - - z
+      --- after
+      | extra: {tint: ["- z"]}
+      --- before
+      | extra:
+      |   - - z
+      --- after
+      | extra: ["- z"]
+    15  a flow item that starts with `?` (libyaml: a one-pair mapping with an explicit key), read as text
+      --- before
+      | extra:
+      |    rank: {a: [a.b/c,
+      |     lanework://x/y], k: "k: v"}
+      |    kind:
+      |       - by: a
+      |         rank: ""
+      |         glyph: x-y
+      |       - '@y'
+      |       - [a.b/c, ?x]
+      |       - [~, lanework://x/y, "a #b"]
+      |    for: "x: y"
+      --- after
+      | extra:
+      |   rank: {a: ["a.b/c", "lanework://x/y"], k: "k: v"}
+      |   kind: [{by: "a", rank: "", glyph: "x-y"}, "@y", ["a.b/c", "?x"], [null, "lanework://x/y", "a #b"]]
+      |   for: "x: y"
+      --- before
+      | waiting:
+      |     - {by: [foo], glyph: [bar baz, lanework://x/y, true], rank: {k: "x: y", glyph: true, by: 2026-01-01T00:00:00Z, kind: "- z"}}
+      |     - rank:
+      |           - a.b/c
+      |           - foo
+      |       by: lanework://x/y
+      |       kind: ["%x", lanework://x/y, ?x, 2026-01-01T00:00:00Z]
+      |       b:
+      |           rank: b
+      --- after
+      | waiting:
+      |   - by: ["foo"]
+      |     glyph: ["bar baz", "lanework://x/y", true]
+      |     rank: {k: "x: y", glyph: true, by: 2026-01-01T00:00:00Z, kind: "- z"}
+      |   - rank: ["a.b/c", "foo"]
+      |     by: "lanework://x/y"
+      |     kind: ["%x", "lanework://x/y", "?x", 2026-01-01T00:00:00Z]
+      |     b: {rank: "b"}
+     1  a blank line inside a wrapped plain value (libyaml folds it to a newline; the reader joins with a space)
+      --- before
+      | extra:
+      | - bar baz
+      | 
+      |   - bar baz
+      --- after
+      | extra: ["bar baz - bar baz"]
+a rewrite this oracle's libyaml cannot read, of a key it could: 0
+a file this oracle's libyaml cannot read that the base rewrites and the guard leaves rewritten (the validator fails it before; the rewrite may make it pass): 145, by libyaml's message:
+    49  while parsing a block node
+      --- before
+      | extra:
+      | - }
+      --- after
+      | extra: ["}"]
+    40  while scanning for the next token
+      --- before
+      | tags:
+      | 
+      |  <TAB>- "k: v"
+      --- after
+      | tags: {"- \"k": "v\""}
+    22  while parsing a flow node
+      --- before
+      | waiting: [true, [{a: x-y, glyph: 12, kind: a, for: "x: y"}, [foo, - z, ""]], [[x-y, 12, "a: b"], [a.b/c, ~, 12]], {glyph: a.b/c, kind: [true, "q", 2026-01-01T00:00:00Z], b: {by: b, b: bar baz}, tint: true}]
+      --- after
+      | waiting:
+      |   - true
+      |   - [{a: "x-y", glyph: 12, kind: "a", for: "x: y"}, ["foo", "- z", ""]]
+      |   - [["x-y", 12, "a: b"], ["a.b/c", null, 12]]
+      |   - {glyph: "a.b/c", kind: [true, "q", 2026-01-01T00:00:00Z], b: {by: "b", b: "bar baz"}, tint: true}
+    22  while parsing a flow mapping
+      --- before
+      | tags: {k: [[a, b], "q"],
+      |   junk here
+      |   tint: [~, [~]]}
+      --- after
+      | tags: {k: [["a", "b"], "q"], "junk here tint": [null, [null]]}
+     4  block sequence entries are not allowed in this context
+      --- before
+      | extra:
+      |  a:
+      |   text: - z
+      |  text:
+      |   text:
+      |    - "a #b"
+      --- after
+      | extra: {a: {text: "- z"}, text: {text: ["a #b"]}}
+     4  while scanning a plain scalar
+      --- before
+      | extra:
+      | - true
+      | <TAB>
+      | - true
+      --- after
+      | extra: [true, true]
+     2  while parsing a flow sequence
+      --- before
+      | labels: [true, {for: {rank: x-y, by: "a #b", for: 3.5}, k: [true, "a: b", a #c], a: 3.5}, [{b: bar baz, text: ""}], [{k: "q"}, {by: "k: v", rank: "a #b"}, {rank: a}]]
+      --- after
+      | labels: #c], a: 3.5}, [{b: bar baz, text: ""}], [{k: "q"}, {by: "k: v", rank: "a #b"}, {rank: a}]]
+      |   - true
+      |   - {for: {rank: "x-y", by: "a #b", for: 3.5}, k: [true, "a: b", "a #c"], a: 3.5}
+      |   - [{b: "bar baz", text: ""}]
+      |   - [{k: "q"}, {by: "k: v", rank: "a #b"}, {rank: "a"}]
+     1  while parsing a block mapping
+      --- before
+      | labels:
+      | - by: 3.5
+      |   - by: 3.5
+      --- after
+      | labels: [{by: 3.5, "- by": 3.5}]
+     1  while parsing a block collection
+      --- before
+      | extra:
+      |   - [[b], "q", {a: x-y}]
+      | 
+      |   - glyph:
+      |       - true
+      |       - 3.5
+      |       - x-y
+      |     b:
+      |       - - z
+      |        - a
+      |       - a.b/c
+      | 
+      |       - a.b/c
+      --- after
+      | extra: [[["b"], "q", {a: "x-y"}], {glyph: [true, 3.5, "x-y"], b: ["- z - a", "a.b/c", "a.b/c"]}]
+==================== oracle: libyaml 0.2.1, the system ruby's Psych (rejects a `:` inside a flow plain scalar, which 0.2.5 reads)
+  docs                                                                             30024
+  documents the mutation split into several keys (another key may be the faulty one): not counted below as a loss 1374
+  hidden                                                                           4967
+  hidden, libyaml cannot read it                                                   3814
+  hidden, libyaml reads it differently or a key twice or the reader dropped lines  1140
+  left by both                                                                     15863
+  rewritten by both (not hidden)                                                   7932
+tests fired (a key may fire several): 0: 0, 1: 1011, 2: 382, 3: 3433, 4: 985, 5: 190; hidden by that test alone: 0: 0, 1: 709, 2: 81, 3: 2781, 4: 408, 5: 102
+FALSE HIDES (hidden, libyaml reads it, no key twice, every line taken, same tree): 0
+controls failed: 0 of 24
+LIMITS: a rewrite libyaml reads differently from the original, left unhidden by the guard: 25, by shape:
+    18  a nested block sequence on a dash line (- - z), read as the text `- z`
+      --- before
+      | extra:
+      |     tint:
+      |         - - z
+      --- after
+      | extra: {tint: ["- z"]}
+      --- before
+      | extra:
+      |   - - z
+      --- after
+      | extra: ["- z"]
+     6  a flow item that starts with `?` (libyaml: a one-pair mapping with an explicit key), read as text
+      --- before
+      | icon:
+      |   - [[x-y, ?x, x-y], "x: y"]
+      |   - tint: [12,
+      |      foo]
+      --- after
+      | icon: [[["x-y", "?x", "x-y"], "x: y"], {tint: [12, "foo"]}]
+      --- before
+      | extra:
+      |  - [{by: "a: b", a: 3.5, kind: 12, k: x-y}, ?x]
+      --- after
+      | extra: [[{by: "a: b", a: 3.5, kind: 12, k: "x-y"}, "?x"]]
+     1  a blank line inside a wrapped plain value (libyaml folds it to a newline; the reader joins with a space)
+      --- before
+      | extra:
+      | - bar baz
+      | 
+      |   - bar baz
+      --- after
+      | extra: ["bar baz - bar baz"]
+a rewrite this oracle's libyaml cannot read, of a key it could: 553
+  --- before
+      | tags:
+      |   - 2026-01-01T00:00:00Z
+  --- after ((<unknown>): found unexpected ':' while scanning a plain scalar at line 1 column 8)
+      | tags: [2026-01-01T00:00:00Z]
+  --- before
+      | extra:
+      |     - {text: "q", by: 12}
+      |     - tint: ''
+      |     - b:
+      |           - 12
+      |           - a
+      |           - x-y
+      |           - 2026-01-01T00:00:00Z
+      |       k: {rank: x-y, a: a}
+      |       for:
+      |           - 3.5
+      |           - 'it''s'
+  --- after ((<unknown>): found unexpected ':' while scanning a plain scalar at line 4 column 26)
+      | extra:
+      |   - {text: "q", by: 12}
+      |   - {tint: ""}
+      |   - {b: [12, "a", "x-y", 2026-01-01T00:00:00Z], k: {rank: "x-y", a: "a"}, for: [3.5, "it's"]}
+a file this oracle's libyaml cannot read that the base rewrites and the guard leaves rewritten (the validator fails it before; the rewrite may make it pass): 1261, by libyaml's message:
+  1139  (<unknown>): found unexpected ':' while scanning a plain sca
+      --- before
+      | tags:
+      |   b:
+      |   - [x-y, 12]
+      |   - kind: a.b/c
+      |     for: 3.5
+      |   - foo
+      |   rank: {kind: {for: a.b/c, k: 2026-01-01T00:00:00Z, a: ~}, for: a.b/c}
+      |   for:
+      |      k: [b]
+      --- after
+      | tags:
+      |   b: [["x-y", 12], {kind: "a.b/c", for: 3.5}, "foo"]
+      |   rank: {kind: {for: "a.b/c", k: 2026-01-01T00:00:00Z, a: null}, for: "a.b/c"}
+      |   for: {k: ["b"]}
+    56  (<unknown>): did not find expected node content while parsin
+      --- before
+      | extra:
+      | - }
+      --- after
+      | extra: ["}"]
+    39  (<unknown>): found character that cannot start any token whi
+      --- before
+      | tags:
+      | 
+      |  <TAB>- "k: v"
+      --- after
+      | tags: {"- \"k": "v\""}
+    16  (<unknown>): did not find expected ',' or '}' while parsing 
+      --- before
+      | tags: {k: [[a, b], "q"],
+      |   junk here
+      |   tint: [~, [~]]}
+      --- after
+      | tags: {k: [["a", "b"], "q"], "junk here tint": [null, [null]]}
+     4  (<unknown>): block sequence entries are not allowed in this 
+      --- before
+      | extra:
+      |  a:
+      |   text: - z
+      |  text:
+      |   text:
+      |    - "a #b"
+      --- after
+      | extra: {a: {text: "- z"}, text: {text: ["a #b"]}}
+     4  (<unknown>): found a tab character that violate indentation 
+      --- before
+      | extra:
+      | - true
+      | <TAB>
+      | - true
+      --- after
+      | extra: [true, true]
+     1  (<unknown>): did not find expected ',' or ']' while parsing 
+      --- before
+      | labels: [true, {for: {rank: x-y, by: "a #b", for: 3.5}, k: [true, "a: b", a #c], a: 3.5}, [{b: bar baz, text: ""}], [{k: "q"}, {by: "k: v", rank: "a #b"}, {rank: a}]]
+      --- after
+      | labels: #c], a: 3.5}, [{b: bar baz, text: ""}], [{k: "q"}, {by: "k: v", rank: "a #b"}, {rank: a}]]
+      |   - true
+      |   - {for: {rank: "x-y", by: "a #b", for: 3.5}, k: [true, "a: b", "a #c"], a: 3.5}
+      |   - [{b: "bar baz", text: ""}]
+      |   - [{k: "q"}, {by: "k: v", rank: "a #b"}, {rank: "a"}]
+     1  (<unknown>): did not find expected key while parsing a block
+      --- before
+      | labels:
+      | - by: 3.5
+      |   - by: 3.5
+      --- after
+      | labels: [{by: 3.5, "- by": 3.5}]
+     1  (<unknown>): did not find expected '-' indicator while parsi
+      --- before
+      | extra:
+      |   - [[b], "q", {a: x-y}]
+      | 
+      |   - glyph:
+      |       - true
+      |       - 3.5
+      |       - x-y
+      |     b:
+      |       - - z
+      |        - a
+      |       - a.b/c
+      | 
+      |       - a.b/c
+      --- after
+      | extra: [[["b"], "q", {a: "x-y"}], {glyph: [true, 3.5, "x-y"], b: ["- z - a", "a.b/c", "a.b/c"]}]

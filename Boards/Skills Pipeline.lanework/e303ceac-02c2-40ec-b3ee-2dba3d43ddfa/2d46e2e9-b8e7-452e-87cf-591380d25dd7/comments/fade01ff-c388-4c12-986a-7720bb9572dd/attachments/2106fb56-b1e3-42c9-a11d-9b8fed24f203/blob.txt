@@ -1,0 +1,36 @@
+RUN 1: population. files read 4242 (history 4231 unique index.md blobs under Boards/ tests/ skills/, plus the working tree), not frontmatter 0, not readable 1
+keys read 22362: read without error 22319 (of them a non-empty list or mapping, the only keys heal_layout rewrites: 10012), raise 43 (hb.ParseError or other: left to heal_layout), skipped as heal_layout skips them (comment inside, block scalar/anchor/alias/tag) 0
+compacted by the base: 107 files; by the branch: 107 files; files whose compact_fm result differs between base and branch: 0
+per test: keys the test had something to judge / keys it hid
+  test 1 read stops before its last line                    judged 10012  hidden 0
+  test 2 a second key                                       judged 10012  hidden 0
+  test 3 a mapping holds a key twice                        judged 10012  hidden 0
+  test 4 unquoted value holds ': ', ends ':' or starts %@`  judged 10000  hidden 0
+  test 5 flow list item a: b                                judged  1034  hidden 0
+hidden real keys: 0
+CONTROLS (seeded, in this run): each must be hidden by exactly the expected test, base and branch must differ on it
+  short-item                   want [1] got [1] branch-bytes-unchanged=True base-rewrote=True ok
+  stray-line                   want [1] got [1] branch-bytes-unchanged=True base-rewrote=True ok
+  short-key-in-item            want [1] got [1] branch-bytes-unchanged=True base-rewrote=True ok
+  col0-dash-after-indented     want [2] got [2] branch-bytes-unchanged=True base-rewrote=True ok
+  short-line-under-icon        want [1] got [1] branch-bytes-unchanged=True base-rewrote=True ok
+  short-line-under-unknown     want [1] got [1] branch-bytes-unchanged=True base-rewrote=True ok
+  dup-block                    want [3] got [3] branch-bytes-unchanged=True base-rewrote=True ok
+  dup-flow                     want [3] got [3] branch-bytes-unchanged=True base-rewrote=True ok
+  dup-quoted-and-plain         want [3] got [3] branch-bytes-unchanged=True base-rewrote=True ok
+  dup-depth-two                want [3] got [3] branch-bytes-unchanged=True base-rewrote=True ok
+  dup-flow-in-block            want [3] got [3] branch-bytes-unchanged=True base-rewrote=True ok
+  dup-top-flow                 want [3] got [3] branch-bytes-unchanged=True base-rewrote=False ok
+  long-indent                  want [4] got [4] branch-bytes-unchanged=True base-rewrote=True ok
+  pct                          want [4] got [4] branch-bytes-unchanged=True base-rewrote=True ok
+  at                           want [4] got [4] branch-bytes-unchanged=True base-rewrote=True ok
+  backtick                     want [4] got [4] branch-bytes-unchanged=True base-rewrote=True ok
+  colon-space-block-map        want [4] got [4] branch-bytes-unchanged=True base-rewrote=True ok
+  trailing-colon-in-flow-map   want [4] got [4] branch-bytes-unchanged=True base-rewrote=False ok
+  trailing-colon-block-item    want [5] got [5] branch-bytes-unchanged=True base-rewrote=True ok
+  waiting-short                want [1] got [1] branch-bytes-unchanged=True base-rewrote=True ok
+  block-created-short-by       want [1] got [1] branch-bytes-unchanged=True base-rewrote=True ok
+  flow-list-pair-wrapped       want [5] got [5] branch-bytes-unchanged=True base-rewrote=True ok
+  flow-list-pair-one-line      want [5] got [5] branch-bytes-unchanged=True base-rewrote=False ok
+  tab-line                     want [2] got [2] branch-bytes-unchanged=True base-rewrote=True ok
+controls failed: 0 of 24

@@ -1,0 +1,24 @@
+RUN 2: re-layout. distinct (key, value) collections the base reads in the population: 6043
+re-layouts written and run: 36258 (block-2 6043, block-2-dquoted 6043, block-4 6043, block-col0 6043, flow-one-line 6043, flow-wrapped 6043)
+per test: keys the test had something to judge in the re-layouts / keys it hid
+  test 1: judged 108774  hidden 0
+  test 2: judged 108774  hidden 0
+  test 3: judged 108774  hidden 0
+  test 4: judged 101705  hidden 0
+  test 5: judged    544  hidden 0
+keys hidden in re-layouts: 0; re-layouts where base and branch results differ: 0
+CONTROLS (a key written twice injected into each block re-layout whose value holds a mapping, a stray line of indent 1 into each indented one; the guard must hide the key)
+  block-2-dquoted/stray        hidden 6043 of 6043
+  block-2/dup                  hidden 6043 of 6043
+  block-2/stray                hidden 6043 of 6043
+  block-4/dup                  hidden 6043 of 6043
+  block-4/stray                hidden 6043 of 6043
+  block-col0/dup               hidden 6043 of 6043
+CONTROLS per test, written in the pinned layouts:
+  dup in block-2 list item       want [3] got [3] ok
+  dup in flow-wrapped            want [3] got [3] ok
+  short item in block-4          want [1] got [1] ok
+  pair item in wrapped flow      want [5] got [5] ok
+  long-indent in block-4         want [4] got [4] ok
+  % in col0 list                 want [4] got [4] ok
+  second key in col0 list        want [2] got [2] ok

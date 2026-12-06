@@ -1,0 +1,85 @@
+smoke: pid 50198, scratch <tmp>/lanework-smoke.hIRz0e
+smoke: waiting for the run lock /tmp/lanework-smoke.lock: held by pid 60955 (sections: static, founding, heal_board, discovery, plan, lint_ask, lint_stamps, lint_leases, lint_waiting, lint_symlinks, post_comment, watch, arm_pass, by_read, start_card, merge, migrate, lane_actors, label_kinds, versions, guide_floor, compact_form, filing_defaults, board_writes, commit_board, headers, release_gate, cite_as, heal_descriptors, lease, usage_guard, plugin, signature, import, run_lock), started Sun Dec  6 10:54:41 2026 UTC; stuck: kill 60955
+smoke: waiting for the run lock /tmp/lanework-smoke.lock: held by pid 38362 (sections: lease), started Sun Dec  6 11:04:44 2026 UTC; stuck: kill 38362
+smoke: waiting for the run lock /tmp/lanework-smoke.lock: held by pid 29463 (sections: static, founding, heal_board, discovery, plan, lint_ask, lint_stamps, lint_leases, lint_waiting, lint_symlinks, post_comment, watch, arm_pass, by_read, start_card, merge, migrate, lane_actors, label_kinds, versions, guide_floor, compact_form, filing_defaults, board_writes, commit_board, headers, release_gate, cite_as, heal_descriptors, lease, usage_guard, plugin, signature, import, run_lock), started Sun Dec  6 11:09:37 2026 UTC; stuck: kill 29463
+smoke: waiting for the run lock /tmp/lanework-smoke.lock: held by pid 31148 (sections: static, founding, label_kinds, compact_form, filing_defaults, board_writes, headers, lease), started Sun Dec  6 11:15:45 2026 UTC; stuck: kill 31148
+smoke: waiting for the run lock /tmp/lanework-smoke.lock: held by pid 54114 (sections: static, braces, guide_floor), started Sun Dec  6 11:36:38 2026 UTC; stuck: kill 54114
+smoke: section post_comment
+ok 1 - post-comment.sh lands one comment stamped by the clock, prints its uuid, and the board validates and lints clean
+ok 2 - post-comment.sh refuses a second comment in the same second, and with --ahead and --in-reply-to lands it, still within the stamp slack
+ok 3 - post-comment.sh refuses an ask that fails lint-ask, a body with frontmatter, an unknown card, and no model (exit 2), writing nothing
+ok 4 - post-comment.sh on a board at the ask-key gate refuses a look-alike (a leading handle, or options under a ?), writing nothing: a question goes through post-ask.sh
+ok 5 - post-comment.sh warns, writing the comment and exiting 0, on a first line over 40 words, a record over 340 words with nothing attached, and a record with a line asking a question; it stays quiet on a clean record, a ? in a fence, a code span or a quote, a long record with --attach, and an ask posted by post-ask.sh
+ok 6 - post-ask.sh at the gate refuses a body that opens with a handle or carries an Options: block (exit 1, body-shape lines naming --for and --option, the board byte-identical), and posts a prose body with an ordinary bullet list
+ok 7 - post-ask.sh: --body from a pipe and from /dev/stdin, under and over 64 KB, lands byte for byte
+ok 8 - post-comment.sh: --body from a pipe and from /dev/stdin, under and over 64 KB, lands byte for byte; through a pipe attach: links and warnings work and frontmatter is refused; a directory exits 1 with the unreadable line; no stage folder left
+ok 9 - post-ask.sh at the gate refuses a body opening with a byte-order mark, and posts one opening with @Observable prose (a word then a colon)
+ok 10 - post-ask.sh at the gate refuses a body opening with @anyone, a --for handle or the board's handle, with a colon word after it, a period or ** emphasis, or Options: on line 1, the board unchanged (post-comment.sh --ask alike); @Observable and @2x prose post
+ok 11 - post-ask.sh below the gate refuses what v0.12.0 refused (line 1 not addressing the handle, the handle on line 2, a CRLF body) writing nothing; a line 1 that already addresses it is written as is, with or without --option
+ok 12 - post-comment.sh --ask refuses below ASK_KEY_ONLY_GUIDE (v129: exit 1, nothing written, one line naming 129 and the gate) and writes the key at the gate and with no guide stamp
+ok 13 - post-ask.sh with two --for handles refuses below WAITING_LIST_GUIDE (v100 and v104: exit 1, nothing written, 'one handle, or anyone'; one --for still posts) and writes the list at v105, v110, v129, v130 and with no guide stamp
+ok 14 - a numberless guide reads as older: post-comment.sh --ask refuses in one line naming no readable version number, post-ask.sh with two --for refuses naming the older build and the unreadable number, one --for writes the old form; at v100 the list refusal names the older build and guide line 100; no refusal prints an empty number
+ok 15 - post-ask.sh counts a repeated --for handle once: kim kim and kim Kim post at v100 and v130 as one handle (waiting and ask key not a list), anyone anyone posts one anyone, kim lee Kim writes [kim, lee]
+ok 16 - post-ask.sh refuses a card with a carriage return anywhere (at and below the gate), a first line that is not ---, and a closing fence that is missing or has anything after the --- (space, form feed, no-break space): exit 1, no comment, the board byte-identical, each cause named
+ok 17 - post-ask.sh on an LF card with exact fences posts and sets waiting, only waiting and modified changing (body lines waiting:, --- and modified: kept)
+post-ask --for Anyone on a v130 board: want 'for: anyone' in the key and waiting, no Anyone in either file (rc 0)
+---
+schema: 1
+kind: comment
+created:  {at: 2026-12-06T11:44:39Z, by: {name: claude, kind: agent, model: smoke}}
+modified: {at: 2026-12-06T11:44:39Z, by: {name: claude, kind: agent, model: smoke}}
+ask:
+  for: Anyone
+  options:
+    - {label: A, text: "x"}
+    - {label: B, text: "y"}
+    - {label: Recap, text: "Explain this in plain terms first"}
+---
+Which store do we use?
+waiting: {for: Anyone, since: 2026-12-06T11:44:39Z, comment: 482c8b82-257f-42f3-b8a8-c5972887f9af}
+post-ask --for ANYONE on a v130 board: want 'for: anyone' in the key and waiting, no ANYONE in either file (rc 0)
+---
+schema: 1
+kind: comment
+created:  {at: 2026-12-06T11:44:40Z, by: {name: claude, kind: agent, model: smoke}}
+modified: {at: 2026-12-06T11:44:40Z, by: {name: claude, kind: agent, model: smoke}}
+ask:
+  for: ANYONE
+  options:
+    - {label: A, text: "x"}
+    - {label: B, text: "y"}
+    - {label: Recap, text: "Explain this in plain terms first"}
+---
+Which store do we use?
+waiting: {for: ANYONE, since: 2026-12-06T11:44:40Z, comment: ba9fccce-f6f1-4168-ad5f-7125fc88192a}
+post-ask --for Anyone --for anyone on a v130 board: want one handle, anyone, exit 0 (rc 0)
+---
+schema: 1
+kind: comment
+created:  {at: 2026-12-06T11:44:42Z, by: {name: claude, kind: agent, model: smoke}}
+modified: {at: 2026-12-06T11:44:42Z, by: {name: claude, kind: agent, model: smoke}}
+ask:
+  for: Anyone
+  options:
+    - {label: A, text: "x"}
+    - {label: B, text: "y"}
+    - {label: Recap, text: "Explain this in plain terms first"}
+---
+Which store do we use?
+waiting: {for: Anyone, since: 2026-12-06T11:44:42Z, comment: 762fedd7-fe9e-4a6d-b052-52d0b5b09b68}
+post-ask --for Anyone with two --option on a v129 board: want line 1 to open @anyone and waiting to say anyone (rc 0)
+---
+schema: 1
+kind: comment
+created:  {at: 2026-12-06T11:44:43Z, by: {name: claude, kind: agent, model: smoke}}
+modified: {at: 2026-12-06T11:44:43Z, by: {name: claude, kind: agent, model: smoke}}
+---
+@Anyone Which store do we use?
+
+Options:
+- A: x
+- B: y
+- Recap: Explain this in plain terms first
+waiting: {for: Anyone, since: 2026-12-06T11:44:43Z, comment: a7a462e4-99f3-42ea-9444-25baef1c560d}
+smoke: failed in section post_comment
+rc=1

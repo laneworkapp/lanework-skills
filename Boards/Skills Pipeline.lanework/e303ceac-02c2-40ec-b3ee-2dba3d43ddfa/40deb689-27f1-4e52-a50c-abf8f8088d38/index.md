@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "post-ask writes the reserved handle as typed, so --for Anyone lands as Anyone"
-order: 8192
+order: 227328
 labels:
   - {text: "work", kind: {type: "skill", text: "Skill"}}
   - text: "High"
@@ -11,7 +11,7 @@ labels:
     icon: {glyph: "exclamationmark"}
     kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-04T22:35:41Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T02:11:46Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
+modified: {at: 2026-12-06T13:02:51Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 `post-ask.sh` writes the reserved handle as `anyone`, whatever case `--for` was typed in.
 

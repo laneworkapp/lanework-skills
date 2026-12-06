@@ -1,0 +1,1 @@
+XCHECK: real bash compact_fm (base and branch) against the in-process runs on 324 documents (controls, fuzz, population sample): 0 mismatches

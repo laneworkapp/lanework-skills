@@ -1,0 +1,132 @@
+ok 66 - lease.sh stake on a CRLF card: refused, the card byte-identical
+ok 67 - lease.sh stake and release replace a spaced, quoted or block modified: written once, canonical
+ok 68 - lease.sh stake, renew and release leave a value as written when a comment sits inside it over lines (icon, creat
+...
+writes on a key the reader did not read in full:
+lease.sh stake, short-item (rc 0): labels: [{text: "a"}]|
+lease.sh stake, short-item: the validator's verdict changed: 
+lease.sh renew, short-item (rc 0): labels: [{text: "a"}]|
+lease.sh renew, short-item: the validator's verdict changed: 
+lease.sh release, short-item (rc 0): labels: [{text: "a"}]|
+lease.sh release, short-item: the validator's verdict changed: 
+lease.sh stake, stray (rc 0): labels: [{text: "a"}]|
+lease.sh stake, stray: the validator's verdict changed: 
+lease.sh renew, stray (rc 0): labels: [{text: "a"}]|
+lease.sh renew, stray: the validator's verdict changed: 
+lease.sh release, stray (rc 0): labels: [{text: "a"}]|
+lease.sh release, stray: the validator's verdict changed: 
+lease.sh stake, short-key-in-item (rc 0): labels: [{text: "a", rank: 1}]|
+lease.sh stake, short-key-in-item: the validator's verdict changed: 
+lease.sh renew, short-key-in-item (rc 0): labels: [{text: "a", rank: 1}]|
+lease.sh renew, short-key-in-item: the validator's verdict changed: 
+lease.sh release, short-key-in-item (rc 0): labels: [{text: "a", rank: 1}]|
+lease.sh release, short-key-in-item: the validator's verdict changed: 
+lease.sh stake, col0-dash (rc 0): labels: [{text: "a"}]|
+lease.sh stake, col0-dash: the validator's verdict changed: 
+lease.sh renew, col0-dash (rc 0): labels: [{text: "a"}]|
+lease.sh renew, col0-dash: the validator's verdict changed: 
+lease.sh release, col0-dash (rc 0): labels: [{text: "a"}]|
+lease.sh release, col0-dash: the validator's verdict changed: 
+lease.sh stake, icon-short (rc 0): icon: {glyph: "star"}|
+lease.sh stake, icon-short: the validator's verdict changed: 
+lease.sh renew, icon-short (rc 0): icon: {glyph: "star"}|
+lease.sh renew, icon-short: the validator's verdict changed: 
+lease.sh release, icon-short (rc 0): icon: {glyph: "star"}|
+lease.sh release, icon-short: the validator's verdict changed: 
+lease.sh stake, unknown-short (rc 0): extra: {a: 1}|
+lease.sh stake, unknown-short: the validator's verdict changed: 
+lease.sh renew, unknown-short (rc 0): extra: {a: 1}|
+lease.sh renew, unknown-short: the validator's verdict changed: 
+lease.sh release, unknown-short (rc 0): extra: {a: 1}|
+lease.sh release, unknown-short: the validator's verdict changed: 
+lease.sh stake, dup-block (rc 0): labels: [{text: "b", rank: 1}]|
+lease.sh stake, dup-block: the validator's verdict changed: 
+lease.sh renew, dup-block (rc 0): labels: [{text: "b", rank: 1}]|
+lease.sh renew, dup-block: the validator's verdict changed: 
+lease.sh release, dup-block (rc 0): labels: [{text: "b", rank: 1}]|
+lease.sh release, dup-block: the validator's verdict changed: 
+lease.sh stake, dup-flow (rc 0): labels: [{text: "b"}]|
+lease.sh stake, dup-flow: the validator's verdict changed: 
+lease.sh renew, dup-flow (rc 0): labels: [{text: "b"}]|
+lease.sh renew, dup-flow: the validator's verdict changed: 
+lease.sh release, dup-flow (rc 0): labels: [{text: "b"}]|
+lease.sh release, dup-flow: the validator's verdict changed: 
+lease.sh stake, long-indent (rc 0): labels: [{text: "a rank: 3"}]|
+lease.sh stake, long-indent: the validator's verdict changed: 
+lease.sh renew, long-indent (rc 0): labels: [{text: "a rank: 3"}]|
+lease.sh renew, long-indent: the validator's verdict changed: 
+lease.sh release, long-indent (rc 0): labels: [{text: "a rank: 3"}]|
+lease.sh release, long-indent: the validator's verdict changed: 
+lease.sh stake, pct (rc 0): labels: ["%x", "b"]|
+lease.sh stake, pct: the validator's verdict changed: FAIL Lease.lanework/77a89c9e-b572-460c-be39-5949b02d6fd8/f29006b5-9b07-414a-82c2-5cc6b780ead7/index.md: anyOf at #/properties/labels/$ref/items/$ref/anyOf (instance #/labels/0)
+FAIL Lease.lanework/77a89c9e-b572-460c-be39-5949b02d6fd8/f29006b5-9b07-414a-82c2-5cc6b780ead7/index.md: anyOf at #/properties/labels/$ref/items/$ref/anyOf (instance #/labels/1)
+lease.sh renew, pct (rc 0): labels: ["%x", "b"]|
+lease.sh renew, pct: the validator's verdict changed: FAIL Lease.lanework/77a89c9e-b572-460c-be39-5949b02d6fd8/f29006b5-9b07-414a-82c2-5cc6b780ead7/index.md: anyOf at #/properties/labels/$ref/items/$ref/anyOf (instance #/labels/0)
+FAIL Lease.lanework/77a89c9e-b572-460c-be39-5949b02d6fd8/f29006b5-9b07-414a-82c2-5cc6b780ead7/index.md: anyOf at #/properties/labels/$ref/items/$ref/anyOf (instance #/labels/1)
+lease.sh release, pct (rc 0): labels: ["%x", "b"]|
+lease.sh release, pct: the validator's verdict changed: FAIL Lease.lanework/77a89c9e-b572-460c-be39-5949b02d6fd8/f29006b5-9b07-414a-82c2-5cc6b780ead7/index.md: anyOf at #/properties/labels/$ref/items/$ref/anyOf (instance #/labels/0)
+FAIL Lease.lanework/77a89c9e-b572-460c-be39-5949b02d6fd8/f29006b5-9b07-414a-82c2-5cc6b780ead7/index.md: anyOf at #/properties/labels/$ref/items/$ref/anyOf (instance #/labels/1)
+lease.sh stake, at (rc 0): labels: ["@x", "b"]|
+lease.sh stake, at: the validator's verdict changed: FAIL Lease.lanework/77a89c9e-b572-460c-be39-5949b02d6fd8/5562decf-4724-4146-8e93-fa26a6c68459/index.md: anyOf at #/properties/labels/$ref/items/$ref/anyOf (instance #/labels/0)
+FAIL Lease.lanework/77a89c9e-b572-460c-be39-5949b02d6fd8/5562decf-4724-4146-8e93-fa26a6c68459/index.md: anyOf at #/properties/labels/$ref/items/$ref/anyOf (instance #/labels/1)
+lease.sh renew, at (rc 0): labels: ["@x", "b"]|
+lease.sh renew, at: the validator's verdict changed: FAIL Lease.lanework/77a89c9e-b572-460c-be39-5949b02d6fd8/5562decf-4724-4146-8e93-fa26a6c68459/index.md: anyOf at #/properties/labels/$ref/items/$ref/anyOf (instance #/labels/0)
+FAIL Lease.lanework/77a89c9e-b572-460c-be39-5949b02d6fd8/5562decf-4724-4146-8e93-fa26a6c68459/index.md: anyOf at #/properties/labels/$ref/items/$ref/anyOf (instance #/labels/1)
+lease.sh release, at (rc 0): labels: ["@x", "b"]|
+lease.sh release, at: the validator's verdict changed: FAIL Lease.lanework/77a89c9e-b572-460c-be39-5949b02d6fd8/5562decf-4724-4146-8e93-fa26a6c68459/index.md: anyOf at #/properties/labels/$ref/items/$ref/anyOf (instance #/labels/0)
+FAIL Lease.lanework/77a89c9e-b572-460c-be39-5949b02d6fd8/5562decf-4724-4146-8e93-fa26a6c68459/index.md: anyOf at #/properties/labels/$ref/items/$ref/anyOf (instance #/labels/1)
+lease.sh stake, backtick (rc 0): labels: ["`x", "b"]|
+lease.sh stake, backtick: the validator's verdict changed: FAIL Lease.lanework/77a89c9e-b572-460c-be39-5949b02d6fd8/c33c22ec-0999-4ab5-a900-935feb5f9467/index.md: anyOf at #/properties/labels/$ref/items/$ref/anyOf (instance #/labels/0)
+FAIL Lease.lanework/77a89c9e-b572-460c-be39-5949b02d6fd8/c33c22ec-0999-4ab5-a900-935feb5f9467/index.md: anyOf at #/properties/labels/$ref/items/$ref/anyOf (instance #/labels/1)
+lease.sh renew, backtick (rc 0): labels: ["`x", "b"]|
+lease.sh renew, backtick: the validator's verdict changed: FAIL Lease.lanework/77a89c9e-b572-460c-be39-5949b02d6fd8/c33c22ec-0999-4ab5-a900-935feb5f9467/index.md: anyOf at #/properties/labels/$ref/items/$ref/anyOf (instance #/labels/0)
+FAIL Lease.lanework/77a89c9e-b572-460c-be39-5949b02d6fd8/c33c22ec-0999-4ab5-a900-935feb5f9467/index.md: anyOf at #/properties/labels/$ref/items/$ref/anyOf (instance #/labels/1)
+lease.sh release, backtick (rc 0): labels: ["`x", "b"]|
+lease.sh release, backtick: the validator's verdict changed: FAIL Lease.lanework/77a89c9e-b572-460c-be39-5949b02d6fd8/c33c22ec-0999-4ab5-a900-935feb5f9467/index.md: anyOf at #/properties/labels/$ref/items/$ref/anyOf (instance #/labels/0)
+FAIL Lease.lanework/77a89c9e-b572-460c-be39-5949b02d6fd8/c33c22ec-0999-4ab5-a900-935feb5f9467/index.md: anyOf at #/properties/labels/$ref/items/$ref/anyOf (instance #/labels/1)
+lease.sh stake, waiting-short (rc 0): waiting: {for: "anyone"}|
+lease.sh stake, waiting-short: the validator's verdict changed: 
+lease.sh renew, waiting-short (rc 0): waiting: {for: "anyone"}|
+lease.sh renew, waiting-short: the validator's verdict changed: 
+lease.sh release, waiting-short (rc 0): waiting: {for: "anyone"}|
+lease.sh release, waiting-short: the validator's verdict changed: 
+lease.sh stake, created-short-by (rc 0): created:  {at: 2026-01-01T00:00:00Z, by: {name: smoke}}|
+lease.sh stake, created-short-by: the validator's verdict changed: 
+lease.sh renew, created-short-by (rc 0): created:  {at: 2026-01-01T00:00:00Z, by: {name: smoke}}|
+lease.sh renew, created-short-by: the validator's verdict changed: 
+lease.sh release, created-short-by (rc 0): created:  {at: 2026-01-01T00:00:00Z, by: {name: smoke}}|
+lease.sh release, created-short-by: the validator's verdict changed: 
+lease.sh stake, tags-wrapped (rc 0): tags: ["a: b", "c"]|
+lease.sh stake, tags-wrapped: the validator's verdict changed: 
+lease.sh renew, tags-wrapped (rc 0): tags: ["a: b", "c"]|
+lease.sh renew, tags-wrapped: the validator's verdict changed: 
+lease.sh release, tags-wrapped (rc 0): tags: ["a: b", "c"]|
+lease.sh release, tags-wrapped: the validator's verdict changed: 
+lease.sh stake, tab-line (rc 0): labels: [{text: "a"}]|
+lease.sh stake, tab-line: the validator's verdict changed: 
+lease.sh renew, tab-line (rc 0): labels: [{text: "a"}]|
+lease.sh renew, tab-line: the validator's verdict changed: 
+lease.sh release, tab-line (rc 0): labels: [{text: "a"}]|
+lease.sh release, tab-line: the validator's verdict changed: 
+lease.sh stake, quoted-twice (rc 0): labels: [{text: "b"}]|
+lease.sh stake, quoted-twice: the validator's verdict changed: 
+lease.sh renew, quoted-twice (rc 0): labels: [{text: "b"}]|
+lease.sh renew, quoted-twice: the validator's verdict changed: 
+lease.sh release, quoted-twice (rc 0): labels: [{text: "b"}]|
+lease.sh release, quoted-twice: the validator's verdict changed: 
+lease.sh stake, depth-two (rc 0): extra: {a: {k: 2}}|
+lease.sh stake, depth-two: the validator's verdict changed: 
+lease.sh renew, depth-two (rc 0): extra: {a: {k: 2}}|
+lease.sh renew, depth-two: the validator's verdict changed: 
+lease.sh release, depth-two (rc 0): extra: {a: {k: 2}}|
+lease.sh release, depth-two: the validator's verdict changed: 
+lease.sh stake, flow-in-block (rc 0): labels: [{text: "a", icon: {glyph: "y"}}]|
+lease.sh stake, flow-in-block: the validator's verdict changed: 
+lease.sh renew, flow-in-block (rc 0): labels: [{text: "a", icon: {glyph: "y"}}]|
+lease.sh renew, flow-in-block: the validator's verdict changed: 
+lease.sh release, flow-in-block (rc 0): labels: [{text: "a", icon: {glyph: "y"}}]|
+lease.sh release, flow-in-block: the validator's verdict changed: 
+lease.sh stake, a faulty key beside a healthy one (rc 0): extra: {a: 1}| / healthy: {p: 1, q: 2}|
+found-board.sh with a faulty template key (rc 0): extra: {a: 1}| / healthy: {p: 1, q: 2}|
+smoke: failed in section lease
+exit=1
