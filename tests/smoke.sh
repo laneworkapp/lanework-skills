@@ -4935,6 +4935,57 @@ for name, text, want in (
          {"labels": [{"type": "priority", "text": "Priority", "single": True,
                       "values": [{"text": "High", "color": "#ff0000"}, {"text": "Low"}]}]})):
     check("unchanged: " + name, lambda: read(text), want)
+# a comment straight after a closing quote or a closer: libyaml reads a comment there, in and out of {...} or [...]; both sides add a label
+T = {"type": "t"}
+for name, lab, want in (
+        ("after } over lines", "labels: [{text: a}#note\n  , {text: z}]END", [{"text": "a"}, {"text": "z"}, B, C]),
+        ("after a closing quote in a mapping", 'labels: [{text: "a"#x: y\n  }]END', [{"text": "a"}, B, C]),
+        ("after a closing } of a nested mapping", "labels: [{text: a, kind: {type: t}}#x: y\n  ]END", [{"text": "a", "kind": T}, B, C])):
+    check("comment straight after a closer or a quote: " + name,
+          lambda: sides("card", "labels", lab, "{text: b}", "{text: c}"), want)
+check('title: "abc"#note', lambda: read('title: "abc"#note'), "abc")
+check("title: 'abc'#note", lambda: read("title: 'abc'#note"), "abc")
+check('- "a"#note', lambda: read('labels:\n  - "a"#note'), ["a"])
+check("a nested list closed, then a comment", lambda: read("labels: [[a]#n\n  , b]"), [["a"], "b"])
+
+def refused_text(text):
+    try:
+        return "read as %r" % (m.parse_value(text.split("\n")),)
+    except ValueError:
+        return "unreadable"
+# a value the reader refuses (it reads none of it): the key keeps the later side's lines, byte for byte. Ours reads, theirs is later
+for name, text in (
+        ("one line, a comment after a quote in a mapping", 'labels: [{text: "a"#x: y}]'),
+        ("one line, a comment after }", "labels: [{text: a}#note]"),
+        ("one line, a comment after a quote", 'labels: ["a"#note]'),
+        ("a quoted scalar over lines, its continuation past the entry", 'labels:\n  - text: "p\n      q"\n  - text: z'),
+        ("the same, the continuation starting with #", 'labels:\n  - text: "p\n      # q"\n  - text: z'),
+        ("a line under a list that belongs to nothing", "labels:\n  - a\n  x: 1"),
+        ("a dash over a flow mapping on the next line", "labels:\n  -\n    {text: a}\n  - {text: z}"),
+        ("a commented dash over a flow mapping", "labels:\n  - # why\n    {text: a}\n  - {text: z}"),
+        ("a commented key over a flow list", "labels: # why\n  [{text: a}]")):
+    check("unreadable: " + name, lambda: refused_text(text), "unreadable")
+    check("unreadable, kept as the later side's lines: " + name,
+          lambda: ("\n%s\n" % text) in merged("card", "labels: []", "labels: [{text: early}]", text), True)
+check("unreadable: a commented key over a flow mapping", lambda: refused_text("config: # why\n  {labels: []}"), "unreadable")
+check("unreadable, kept as the later side's lines: config over a flow mapping",
+      lambda: "\nconfig: # why\n  {labels: []}\n" in merged("board", "config: {}", "config: {labels: [{type: e}]}", "config: # why\n  {labels: []}"), True)
+
+# unchanged, before and after: no comment where a quote is not a closed quote, quoted `#`, and shapes that read whole
+for name, text, want in (
+        ('a"#b, a plain value', 'title: a"#b', 'a"#b'),
+        ('a"#b inside a flow value', 'labels: [a"#b, c]', ['a"#b', "c"]),
+        ('a"#b inside a flow mapping', 'labels: [{text: a"#b}]', [{"text": 'a"#b'}]),
+        ('"a\\"#b"', 'title: "a\\"#b"', 'a"#b'),
+        ("'a''#b'", "title: 'a''#b'", "a'#b"),
+        ("it's#1 plain", "title: it's#1", "it's#1"),
+        ("a block list at its key's indent", "labels:\n- {text: a}\n- {text: b}", [{"text": "a"}, B]),
+        ("a nested list under an entry, then a sibling key",
+         "config:\n  labels:\n    - type: a\n      values:\n        - {text: x}\n        - {text: y}\n      single: true\n    - type: b",
+         {"labels": [{"type": "a", "values": [{"text": "x"}, {"text": "y"}], "single": True}, {"type": "b"}]}),
+        ("a {...} value over indented lines under an entry, then a second entry",
+         "labels:\n  - text: a\n    kind: {type: t,\n      x: 1}\n  - text: b", [{"text": "a", "kind": {"type": "t", "x": 1}}, B])):
+    check("unchanged: " + name, lambda: read(text), want)
 if bad:
     sys.exit("lanework-merge.py and comments in a value: %d cases failed" % len(bad))
 PY
