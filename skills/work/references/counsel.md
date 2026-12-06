@@ -53,7 +53,9 @@ A shaped proposal is checked before the owner's gate.
 - **When**: the shaper hands back (`shaper.md` § Hand back). Before any ask or move, the session sends it to the same counsel, by name; that one gone (a later session, a card back in Shaping) → spawn a new one for the check alone: top tier, `templates/counsel-prompt.md` with stage shape and its check line, the prompt saying it is for the check alone, counted as a consult. That one skips § Stakes, never recuses, posts only the CHECK record: the record on the thread binds.
 - **Reads**: the body against the counsel record on the thread and the bar (the sheet's sections, else `shaper.md` § Proposal).
 - **Returns**: a follow-up record, same stamp (`templates/counsel-record.md` § Check). Ready = the body stands as written. Else change, point by point; an open call to add or drop is such a point.
-- **Rounds**: change → the same shaper, by name, then a second check. Not ready after round 2 → each open point is an open call: the session writes its open-call line into the body (`writing.md` § When to ask, step 1), then asks. No third round, as for review (`team.md` § Bounding review).
+- **Rounds**: change → the same shaper, by name, then a second check. No third round, as for review (`team.md` § Bounding review).
+  - The two-check cap counts per stay in Shaping: left and came back → round 1. A later session in the same stay continues the count from the CHECK records on the thread. Thread can't show which stay a CHECK belongs to → count from round 1.
+  - Not ready after round 2 → each open point is an open call: the session writes its open-call line into the body (`writing.md` § When to ask, step 1), then asks. Except a point that only drops an open call → no ask: the session rewrites that open-call line as decided, with the reason from the CHECK record (`shaper.md` § 4).
 - **No check**: counsel recused at shaping. A top-tier session consults no one: it checks its shaper's proposal itself, same bar; one it shaped itself, the owner's gate reads first.
 
 ## Back
@@ -68,9 +70,12 @@ The same agent, by name: it still holds the card. A rule, not a judgment. Go bac
 
 Answer = a follow-up record on the thread, same stamp. Scope or priority → still the owner.
 
+Nothing goes back to a counsel that recused (§ Cost); stakes met later → a new consult (§ When).
+
 ## Cost
 
 - The recuse path reads the card and the sheets, nothing else.
 - Shut counsel down when its card closes (`lead.md` § Tear down).
 - A shape-stage counsel stops sooner, after its last check (§ Check); the build stage spawns a new one.
+- A counsel that recuses, at any stage, is done at its RECUSE reply: shut it down then.
 - The final report counts consults and recusals with the other agents (`sweep.md` § Close).

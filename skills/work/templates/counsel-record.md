@@ -23,4 +23,4 @@ The answer to a proposal check (`references/counsel.md` § Check), the whole com
 
 **CHECK: <ready | change>**
 
-- **Change**: <each point, and the section it is in>
+- **Change**: <each point, and the section it is in; an open call to drop: also why>

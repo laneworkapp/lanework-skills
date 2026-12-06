@@ -68,7 +68,7 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 |---|---|
 | `SKILL.md` | 591 |
 | `references/companions.md` | 267 |
-| `references/counsel.md` | 829 |
+| `references/counsel.md` | 944 |
 | `references/evidence.md` | 419 |
 | `references/fixer.md` | 432 |
 | `references/lead.md` | 1,190 |
@@ -82,7 +82,7 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 | `references/writing.md` | 2,227 |
 | `templates/ask.md` | 338 |
 | `templates/counsel-prompt.md` | 255 |
-| `templates/counsel-record.md` | 196 |
+| `templates/counsel-record.md` | 203 |
 | `templates/farmed-prompt.md` | 253 |
 | `templates/fixer-phase1-report.md` | 236 |
 | `templates/fixer-phase2-report.md` | 136 |
