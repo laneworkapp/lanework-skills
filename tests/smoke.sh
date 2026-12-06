@@ -9020,6 +9020,15 @@ done
 rc=0; o=$(PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" check "$SHAPES/no-such-file.md" 2>&1) || rc=$?; [ "$rc" = 2 ] || { echo "frontmatter.py check on a missing file: want rc 2 (rc $rc): $o"; exit 1; }
 rc=0; o=$(PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" 2>&1) || rc=$?; [ "$rc" = 2 ] || { echo "frontmatter.py with no command: want rc 2 (rc $rc): $o"; exit 1; }
 ok "fm_spans gives each top-level key's first and last line, fm_json the validator's values, fm_gate one line per refused file and exit 1; spans and values refuse a refused file; a missing file or no command is exit 2"
+
+# part 1 changes no script's behaviour: no script under skills/ calls the gate yet, other than lib.sh defining its wrappers (comment lines
+# aside). Part 2 re-seats the readers on it and drops this case. The pattern matches a sample call
+GATEUSE='fm_gate|fm_spans|fm_json|frontmatter\.py'; gs='x=$(fm_'; gs+='json "$f")'
+grep -qE "$GATEUSE" <<<"$gs" || { echo "shape: the no-caller pattern misses its sample"; exit 1; }
+hits=$(grep -rnE "$GATEUSE" "$SK"/*/scripts | grep -v "^$SK/lanework/scripts/frontmatter\.py:" \
+  | grep -vE "^$SK/lanework/scripts/lib\.sh:[0-9]+:(#|fm_(gate|spans|json)\(\) \{ python3 -I -B \"\\\$LIB_DIR/frontmatter\.py\")" || true)
+[ -z "$hits" ] || { echo "shape: a script calls the frontmatter gate in part 1:"; echo "$hits"; exit 1; }
+ok "no script under skills/ calls frontmatter.py or its lib.sh wrappers yet (part 1 changes no script's behaviour)"
 }
 
 # the sections, in run order: one row each. --list prints them; --only runs the named ones in this order, after the prelude

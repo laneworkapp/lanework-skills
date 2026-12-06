@@ -12,6 +12,9 @@ accepted/escapes.md	accepted	-
 accepted/retired-stamp.md	accepted	-
 accepted/empty.md	accepted	-
 accepted/trailing-blanks.md	accepted	-
+accepted/folded-plain.md	accepted	-
+accepted/folded-double-quoted.md	accepted	-
+accepted/single-quoted.md	accepted	-
 refused/quoted-key.md	quoted-key	4
 refused/blank-before-colon.md	blank-before-colon	4
 refused/no-blank-after-colon.md	no-blank-after-colon	4
@@ -20,8 +23,10 @@ refused/comment.md	comment	4
 refused/comment-after-value.md	comment	4
 refused/comment-in-flow.md	comment	4
 refused/comment-in-block.md	comment	5
+refused/comment-in-plain-title.md	comment	4
+refused/comment-in-folded-title.md	comment	5
 refused/continued-value.md	continued-value	4
-refused/continued-plain.md	continued-value	5
+refused/flow-beside-block.md	continued-value	5
 refused/continued-flow.md	continued-value	4
 refused/single-quoted.md	single-quoted	4
 refused/block-scalar.md	block-scalar	4

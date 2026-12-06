@@ -1,7 +1,7 @@
 ---
 schema: 1
 kind: card
-title: "Continued
-  over two lines"
+title: "Never closed
+order: 1024
 ---
 Body.

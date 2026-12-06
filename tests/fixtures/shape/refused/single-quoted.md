@@ -1,6 +1,6 @@
 ---
 schema: 1
 kind: card
-title: 'Single quoted'
+labels: [{text: 'a', kind: {type: text, text: Text}}]
 ---
 Body.
