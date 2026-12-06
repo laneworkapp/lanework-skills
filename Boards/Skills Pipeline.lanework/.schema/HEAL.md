@@ -1,4 +1,4 @@
-<!-- lanework-heal-catalog v10 — the board heal's rule catalog, written into .schema/ by the Lanework app. Don't edit it here: it is rewritten whenever the app ships a newer one. -->
+<!-- lanework-heal-catalog v11 — the board heal's rule catalog, written into .schema/ by the Lanework app. Don't edit it here: it is rewritten whenever the app ships a newer one. -->
 
 # The heal catalog
 
@@ -74,7 +74,7 @@ with the board's format.
   same record.
 
 **Order.** In each document the rules run in id order, each on the previous
-one's output. H20 is the one rule that reads several files at once: it runs
+one's output, except H21, which runs first: it works on the file's bytes. H20 is the one rule that reads several files at once: it runs
 last, once the board's every lane has had its own rules, over the lanes as
 they left them. The definitions a card heals against come from the board's own
 `config.labels` (after H05, H06 and H15), plus the built-in `text` kind.
@@ -514,3 +514,27 @@ stack: {}                            # after: it reads as 1, and its fit is 1
 - **Left alone**: a stack whose weights all read within 1 to 12, whatever
   they are written as (`0`, `0.4`, `oops`); a lone flagged lane and a
   collapsed one, which are in no stack.
+
+## H21 · bom-strip
+
+- **Documents**: every `index.md` the heal walks (board, lane, card, comment,
+  attachment, relation). Never an attachment's file (`blob.*`, a thumbnail or
+  any other file beside it): their bytes are never changed.
+- **Drops a fact**: no. A byte-order mark is no text a person wrote.
+
+A file whose first three bytes are the UTF-8 byte-order mark (`EF BB BF`) is
+read past the mark and healed on like any other, and when it is written the
+mark is gone. A file whose only fault is the mark is rewritten without it and
+reports this rule alone; one with other faults reports this rule beside theirs.
+The guide's rule is UTF-8 without a BOM, so writers never add the mark, and the
+app's loader reads a file that starts with one even before a heal runs.
+
+```text
+EF BB BF 2D 2D 2D 0A ...   # before: the mark, then ---
+2D 2D 2D 0A ...            # after
+```
+
+- **Left as written (skip)**: a file that starts with the mark and whose
+  frontmatter does not parse, which is reported as any unparseable file is.
+- **Left alone**: a file with no mark; a mark anywhere but the first three
+  bytes.

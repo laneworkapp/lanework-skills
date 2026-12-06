@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# lanework-heal v10
+# lanework-heal v11
 """lanework-heal: repair the known kinds of damage on a Lanework board. Python 3, standard library only.
 
     python3 .schema/bin/lanework-heal.py <board> [--apply --model M [--name N] [--session S]] [--ignore-board-copy]
@@ -37,6 +37,7 @@ Rules (`.schema/HEAL.md` has each one in full, with its before and after):
   H18 filter-days       a lane `filter` date clause's retired `value` duration, rewritten as whole `days`
   H19 filter-attachments a lane `filter` attachments clause's retired `op` and `any`/`none`, rewritten as `value: true|false`
   H20 stack-weights     a stack of lanes holding a `stack.weight` above 12, every weight rewritten as the stack's fit
+  H21 bom-strip         a leading UTF-8 byte-order mark on an `index.md`, removed (runs first: it works on the bytes)
 
 The board's copy wins: a copy of this script outside a board (an agent skill's) exits 2 where the
 board ships `.schema/bin/lanework-heal.py`, unless `--ignore-board-copy` is given.
@@ -512,7 +513,10 @@ class Doc:
         with open(path, "rb") as f:
             raw = f.read()
         self.raw = raw
-        text = raw.decode("utf-8")
+        # H21: a leading byte-order mark is not part of the text. It is read past here so the file
+        # heals on, and `text()` writes it back without the mark.
+        self.bom = raw[:3] == b"\xef\xbb\xbf"
+        text = (raw[3:] if self.bom else raw).decode("utf-8")
         self.nl = "\r\n" if "\r\n" in text.split("\n", 1)[0] + "\n" else "\n"
         lines = text.split(self.nl)
         if not lines or lines[0].rstrip() != "---":      # column 0, as the app and the validator read it
@@ -1675,7 +1679,11 @@ class Heal:
                 self.lanes.append((path, None))
             return
         mark = len(self.repairs)
-        changed = self.heal_title(doc)
+        changed = False
+        if doc.bom:
+            self.note(path, "H21", "bom-strip", "leading byte-order mark removed")   # H21
+            changed = True
+        changed = self.heal_title(doc) or changed
         try:
             changed = self.heal_stamps(doc) or changed
             facts = []

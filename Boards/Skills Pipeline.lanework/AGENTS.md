@@ -1,4 +1,4 @@
-<!-- lanework-agent-guide v130 — created and kept up to date by the Lanework app. This guide is written at two names, CLAUDE.md and AGENTS.md, kept byte-identical. Don't edit either file: both are overwritten on upgrades. Board-specific instructions live in this board's own index.md body, below its first ## heading. -->
+<!-- lanework-agent-guide v131 — created and kept up to date by the Lanework app. This guide is written at two names, CLAUDE.md and AGENTS.md, kept byte-identical. Don't edit either file: both are overwritten on upgrades. Board-specific instructions live in this board's own index.md body, below its first ## heading. -->
 
 # This folder is a Lanework kanban board
 
@@ -1220,7 +1220,9 @@ Optional rationale, in Markdown.
   missing one is read, never refused. Never write a `schema` other than
   `1`. The classic violations are an unquoted colon in a title and a
   quoted value left unclosed across a line break (see Frontmatter above).
-- Files must be UTF-8 without BOM.
+- Files must be UTF-8 without BOM: never add the mark to a file you write.
+  The app removes one it finds, in an `index.md`, when it heals the board,
+  and reads a file that starts with one meanwhile.
 - Never create a card folder without an `index.md`.
 - Never rename UUID folders.
 - Prefer atomic writes (write a temp file, then rename over the target) —
