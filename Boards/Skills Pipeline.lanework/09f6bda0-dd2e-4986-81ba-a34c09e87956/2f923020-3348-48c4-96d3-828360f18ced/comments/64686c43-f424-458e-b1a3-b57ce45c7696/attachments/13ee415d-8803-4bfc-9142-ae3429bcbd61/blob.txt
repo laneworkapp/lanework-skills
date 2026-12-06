@@ -1,0 +1,5 @@
+smoke: pid 44592, scratch <scratch>
+smoke: section shape
+shape: no lanework/scripts/frontmatter.py
+smoke: failed in section shape
+rc 1

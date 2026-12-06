@@ -1,0 +1,5 @@
+RED accepted/folded-plain.md want accepted - got: tests/fixtures/shape/accepted/folded-plain.md:4: continued-value: the value on its key's line: one scalar, or one `{...}` or `[...]`
+RED accepted/folded-double-quoted.md want accepted - got: tests/fixtures/shape/accepted/folded-double-quoted.md:4: continued-value: the value on its key's line: one scalar, or one `{...}` or `[...]`
+RED accepted/single-quoted.md want accepted - got: tests/fixtures/shape/accepted/single-quoted.md:4: single-quoted: double quotes: `key: "text"`
+RED refused/comment-in-folded-title.md want comment 5 got: tests/fixtures/shape/refused/comment-in-folded-title.md:5: continued-value: the value on its key's line: one scalar, or one `{...}` or `[...]`
+module at e5abadc5 against the new shape.tsv: 4 of 45 rows red

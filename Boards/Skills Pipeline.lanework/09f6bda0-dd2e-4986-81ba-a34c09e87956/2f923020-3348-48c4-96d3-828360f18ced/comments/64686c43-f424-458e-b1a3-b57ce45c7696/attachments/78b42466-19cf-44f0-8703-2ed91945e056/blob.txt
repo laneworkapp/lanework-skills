@@ -1,0 +1,34 @@
+frontmatter.py gate count at e5abadc5 (branch gate-part1), on copies of every *.lanework folder on the machine's project tree, agent worktrees skipped.
+Last writer: a file whose modified stamp has no by was last written by the app (the app-writes fixtures' mark); a by stamp = an agent or a script.
+
+== per repo (fixture = a folder under a tests, fixtures or screenshots path; board = any other, so the app repo's `board` row still holds test boards kept elsewhere)
+other-repo board: 242 boards, 29200 index.md files, 78 refused: single-quoted 31, continued-value 23, comment 10, blank-line 5, repeated-key 2, frontmatter-delimiters 2, byte-order-mark 2, quoted-key 1, unreadable 1, stray-text 1; last modified by agent or human (by) 48, app (modified, no by) 30
+other-repo fixture: 133 boards, 749 index.md files, 70 refused: repeated-key 21, continued-value 21, comment 14, single-quoted 14; last modified by no stamp 49, app (modified, no by) 21
+other-repo board: 1 boards, 40 index.md files, 0 refused
+other-repo board: 4 boards, 739 index.md files, 0 refused
+other-repo board: 1 boards, 366 index.md files, 0 refused
+other-repo fixture: 12 boards, 62 index.md files, 4 refused: stray-text 4; last modified by agent or human (by) 4
+other-repo board: 1 boards, 21 index.md files, 0 refused
+other-repo board: 2 boards, 449 index.md files, 0 refused
+other-repo board: 4 boards, 48 index.md files, 0 refused
+other-repo board: 8 boards, 938 index.md files, 0 refused
+lanework-skills board: 4 boards, 3262 index.md files, 0 refused
+lanework-skills fixture: 36 boards, 126 index.md files, 6 refused: repeated-key 2, frontmatter-delimiters 2, comment 2; last modified by agent or human (by) 6
+other-repo board: 2 boards, 135 index.md files, 0 refused
+other projects (outside Lanework): 20 boards, 5299 index.md files, 1 refused: blank-line 1; last modified by agent or human (by) 1
+
+== the app repo's boards, per board (names withheld: a private repo)
+Boards board 05: 17956 files, 26 refused (single-quoted 13, continued-value 10, blank-line 3); last modified with no by (app) 5
+Boards board 15: 632 files, 2 refused (continued-value 1, blank-line 1); last modified with no by (app) 0
+Boards Archive board 28: 218 files, 4 refused (single-quoted 4); last modified with no by (app) 4
+Boards Archive board 29: 62 files, 2 refused (continued-value 1, single-quoted 1); last modified with no by (app) 2
+Boards Archive board 36: 149 files, 4 refused (continued-value 4); last modified with no by (app) 4
+Boards Archive board 39: 196 files, 11 refused (single-quoted 10, continued-value 1); last modified with no by (app) 11
+Boards Archive board 41: 48 files, 1 refused (comment 1); last modified with no by (app) 1
+Boards Archive board 44: 540 files, 2 refused (continued-value 1, single-quoted 1); last modified with no by (app) 2
+(the other app-repo boards: 0 refused; 38 boards)
+
+== the 29 app-written refusals on the app repo's Boards/ and Boards Archive/, by shape
+single-quoted 19: a title in single quotes (it holds ': ' or a quote), no by on modified
+continued-value 9: a title folded onto a second line at about 80 columns (7 plain, 2 double-quoted), no by on modified
+comment 1: a plain title holding ' #', which YAML reads as a comment (the title is cut there), no by on modified

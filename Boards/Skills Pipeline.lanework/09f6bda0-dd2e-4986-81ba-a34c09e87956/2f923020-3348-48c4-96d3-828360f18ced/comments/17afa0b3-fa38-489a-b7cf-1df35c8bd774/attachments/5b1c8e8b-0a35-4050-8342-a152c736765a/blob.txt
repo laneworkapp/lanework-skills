@@ -1,0 +1,26 @@
+frontmatter.py gate count, rerun at the build head after the 2026-12-06 ruling (single-quoted and folded scalars read), on the same copies: 470 *.lanework folders, 41434 index.md files, agent worktrees skipped.
+Last writer: a modified stamp with no by = last written by the app (the app-writes fixtures' mark); a by stamp = an agent or a script.
+
+== per repo (fixture = a folder under a tests, fixtures or screenshots path; board = any other, so the app repo's board row still holds test boards kept elsewhere)
+other-repo board: 242 boards, 29200 index.md files, 24 refused: comment 10, blank-line 5, repeated-key 2, frontmatter-delimiters 2, byte-order-mark 2, quoted-key 1, unreadable 1, stray-text 1; last modified by agent or human (by) 22, app (modified, no by) 2
+other-repo fixture: 133 boards, 749 index.md files, 63 refused: repeated-key 21, continued-value 21, comment 14, single-quoted 7; last modified by no stamp 49, app (modified, no by) 14
+other-repo board: 1 boards, 40 index.md files, 0 refused
+other-repo board: 4 boards, 739 index.md files, 0 refused
+other-repo board: 1 boards, 366 index.md files, 0 refused
+other-repo fixture: 12 boards, 62 index.md files, 4 refused: stray-text 4; last modified by agent or human (by) 4
+other-repo board: 1 boards, 21 index.md files, 0 refused
+other-repo board: 2 boards, 449 index.md files, 0 refused
+other-repo board: 4 boards, 48 index.md files, 0 refused
+other-repo board: 8 boards, 938 index.md files, 0 refused
+lanework-skills board: 4 boards, 3262 index.md files, 0 refused
+lanework-skills fixture: 36 boards, 126 index.md files, 6 refused: repeated-key 2, frontmatter-delimiters 2, comment 2; last modified by agent or human (by) 6
+other-repo board: 2 boards, 135 index.md files, 0 refused
+other projects (outside Lanework): 20 boards, 5299 index.md files, 1 refused: blank-line 1; last modified by agent or human (by) 1
+
+== the app repo's Boards/ and Boards Archive/, per board (names withheld: a private repo)
+Boards board 05: 17956 files, 3 refused (blank-line 3); last modified with no by (app) 0
+Boards board 15: 632 files, 1 refused (blank-line 1); last modified with no by (app) 0
+Boards Archive board 41: 48 files, 1 refused (comment 1); last modified with no by (app) 1
+(the other 43 boards there: 0 refused)
+
+== app-written refusals left on those boards: 1 (comment 1)
