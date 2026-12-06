@@ -5904,6 +5904,49 @@ assert by["Critical"]["kind"]["type"] == "priority" and by["Odd"]["kind"]["type"
 PYEND
 setdef "$DP" Frontier -
 ok "card-defaults: a kinded entry's rank stays an integer on the card (listed-kind and undefined-kind alike), while bare 2026 and {text: 1.10} still read as typed names"
+
+# 9. a comment in a lane's card-defaults or the board's config (card 796fa76d): read out, never a label or a key it is not; a value a comment cuts short is refused
+FCW="$SK/work/scripts/file-card.sh"; CDF=""
+cd_ok() {   # cd_ok <name> <card-defaults text, after "card-defaults: ">: the card gets exactly real and b
+  setdef "$DP" Frontier "=$2"; local rc=0 o; o=$("$FCW" "$DP" Frontier "CD $1" --body "$T/t.md" --model smoke 2>"$T/cd-err") || rc=$?
+  [ "$rc" = 0 ] && [ "$(labels_of "$DP" "$(basename "$o")")" = "labels: [{text: real, $TXT}, {text: b, $TXT}]" ] \
+    || CDF="${CDF}$1 (rc $rc): $(labels_of "$DP" "$(basename "${o:-x}")" 2>&1 | head -1) $(cat "$T/cd-err")"$'\n'; }
+cd_refused() {   # cd_refused <name> <text>: file-card.sh and file-ticket.sh exit 1 and write nothing
+  setdef "$DP" Frontier "=$2"; local s rc=0 rc2=0; s=$(sum "$DP")
+  "$FCW" "$DP" Frontier "CD $1" --body "$T/t.md" --model smoke >/dev/null 2>"$T/cd-err" || rc=$?
+  "$SK/plan/scripts/file-ticket.sh" "$DP" "CD $1" --type task --body "$T/t.md" --model smoke >/dev/null 2>>"$T/cd-err" || rc2=$?
+  [ "$rc$rc2" = 11 ] && [ "$s" = "$(sum "$DP")" ] || CDF="${CDF}$1: want exit 1 twice and nothing written (rc $rc, $rc2)"$'\n'; }
+cd_ok "a comment after a comma, value on the next line" $'{labels: [real, # why\n    b]}'
+cd_ok "a comment right after a comma" $'{labels: [real,#c\n    b]}'
+cd_ok "a comment inside the mapping ahead of labels" $'{a: 1, # why\n  labels: [real, b]}'
+cd_ok "a comment after the brace" $'{#c\n  labels: [real, b]}'
+cd_ok "comments on lines of a block list (passes before and after)" $'# note\n  labels:\n    # a line\n    - real # trailing\n    - b'
+cd_ok "labels: # note above a block list (passes before and after)" $'\n  labels: # note\n    - real\n    - b'
+cd_refused "a flow item cut by a comment" $'{labels: [a # why\n    b]}'
+cd_refused "a block item cut by a comment" $'\n  labels:\n    - a # why\n        b'
+setdef "$DP" Frontier -
+# the board's config: filing reads the kinds through the same rule
+CFB="$T/Cfg.lanework"; "$SK/lanework/scripts/found-board.sh" "$CFB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" \
+  --var project=Acme --var verified=x --labels priority --model smoke >/dev/null
+cfg_set() { python3 -B - "$CFB/index.md" "$1" <<'PY'
+import sys
+p = sys.argv[1]; s = open(p).read(); a = s.index("config:\n"); b = s.index("created:")
+open(p, "w").write(s[:a] + "config:\n  labels:\n" + sys.argv[2] + s[b:])
+PY
+}
+cfg_card() { "$FCW" "$CFB" Ideas "Cfg $1" --body "$T/t.md" --model smoke --label "$2" 2>/dev/null; }   # prints the card's path
+cfg_set $'    - {type: sk, # why\n      text: Skill}\n'
+o=$(cfg_card one foo:sk) && grep '^labels:' "$o/index.md" | grep -qF 'Skill' || CDF="${CDF}config: a comment inside a kind's flow lost its text: $(grep '^labels:' "${o:-/dev/null}/index.md" 2>&1)"$'\n'
+cfg_set $'    - {type: cl, text: Closed, closed: true, # why\n      values: [{text: a}, {text: b}]}\n'
+s=$(sum "$CFB"); rc=0; cfg_card two zzz:cl >/dev/null || rc=$?
+[ "$rc" = 1 ] && [ "$s" = "$(sum "$CFB")" ] || CDF="${CDF}config: a value outside a closed kind with a comment before its values: want exit 1, nothing written (rc $rc)"$'\n'
+cfg_set $'    - {type: sk, text: Skill #c\n      more}\n'
+s=$(sum "$CFB"); rc=0; cfg_card three foo:sk >/dev/null || rc=$?
+[ "$rc" = 1 ] && [ "$s" = "$(sum "$CFB")" ] || CDF="${CDF}config: a kind cut short by a comment: want exit 1, nothing written (rc $rc)"$'\n'
+cfg_set $'    - type: tg # why\n      text: Tag\n      note: |\n        has # inside\n        more\n    - type: u2\n      text: U2 # note\n'
+o=$(cfg_card four x:tg) && grep '^labels:' "$o/index.md" | grep -qF 'Tag' || CDF="${CDF}config: a | value holding # and a commented key line (passes before and after): $(grep '^labels:' "${o:-/dev/null}/index.md" 2>&1)"$'\n'
+[ -z "$CDF" ] || { echo "a comment in card-defaults or config:"; printf '%s' "$CDF"; exit 1; }
+ok "a lane's card-defaults and the board's config are read with their comments out: a comment after { [ or , or inside the mapping adds no label and loses no key (a closed kind still closes, a kind keeps its text); a value a comment cuts short exits 1 and writes nothing, in file-card.sh and file-ticket.sh; comments on block lines, labels: # note and a | value holding # still file"
 }
 
 sec_board_writes() {
@@ -6627,6 +6670,29 @@ for second in 'modified :' 'modified:'; do
 done
 [ -z "$RKF" ] || { echo "restamps of spelled order and modified keys:"; printf '%s' "$RKF"; exit 1; }
 ok "move-card.sh, label-card.sh and post-ask.sh replace a spaced, quoted or block key, each written once; two lines of a key both take the new value and post-ask.sh writes waiting once"
+
+# label-card.sh and a comment in the card's labels (card 796fa76d): one rule for where a comment opens, a value it cuts short is refused, the carried comment stays a comment
+ULN="$T/ul-noschema.lanework"; rm -rf "$ULN"; cp -R "$ULB" "$ULN"; rm -rf "$ULN/.schema"; ULNI=$(lanedir "$ULN" Ideas)
+UC1=abcd0000-0000-4000-8000-0000000000d1; UC2=abcd0000-0000-4000-8000-0000000000d2; UC3=abcd0000-0000-4000-8000-0000000000d3; UC4=abcd0000-0000-4000-8000-0000000000d4
+LCF=""; vfile() { local o; o=$(python3 "$VAL/bin/lanework-validate.py" --schema "$VAL" "$1") && ! grep -q DEPRECATED <<<"$o"; }   # one card: clean
+ul_card $UC1 $'[a # why\n    b]'; cp -R "$ULI/$UC1" "$ULNI/$UC1"
+for b in "$ULB" "$ULN"; do   # with a validator the app's refusal already stops it (passes before and after); with none the read has to
+  d=$([ "$b" = "$ULB" ] && echo "$ULI" || echo "$ULNI"); s=$(sum "$b"); rc=0; "$LC" "$b" "$d/$UC1" newone --model smoke >/dev/null 2>"$T/lc-err" || rc=$?
+  [ "$rc" = 1 ] && [ "$s" = "$(sum "$b")" ] || LCF="${LCF}[a # why / b] on ${b##*/}: want exit 1, nothing written (rc $rc)"$'\n'
+done
+grep -q 'unreadable card' "$T/lc-err" || LCF="${LCF}the refusal does not say the card is unreadable: $(cat "$T/lc-err")"$'\n'
+ul_card $UC2 '[{text: a, kind: {type: text}}]#why'
+rc=0; "$LC" "$ULB" "$ULI/$UC2" newone --model smoke >/dev/null 2>"$T/lc-err" || rc=$?
+{ [ "$rc" = 0 ] && grep -q '^labels:.* #why$' "$ULI/$UC2/index.md" && vfile "$ULI/$UC2/index.md" >/dev/null; } || LCF="${LCF}a comment after the closing bracket: want it kept after a blank, the board valid (rc $rc): $(grep '^labels' "$ULI/$UC2/index.md")"$'\n'
+ULI0=$ULI; ULI=$ULNI; ul_card $UC3 $'[{text: a, kind: {type: text}},#why\n    {text: b, kind: {type: text}}, {text: c, kind: {type: text}}]'; ULI=$ULI0   # the validator reads `,#why` as text: a board with none
+rc=0; "$LC" "$ULN" "$ULNI/$UC3" newone --model smoke >/dev/null 2>"$T/lc-err" || rc=$?
+{ [ "$rc" = 0 ] && grep -qx 'labels: #why' "$ULNI/$UC3/index.md" && vfile "$ULNI/$UC3/index.md"; } || LCF="${LCF}a comment after a comma on the key line: want 'labels: #why', the card valid (rc $rc): $(sed -n '/^labels/p;/^waiting/q' "$ULNI/$UC3/index.md" | head -3)"$'\n'
+ul_card $UC4 $'# top\n  # owner note\n  - {text: a, kind: {type: text}} # trailing'
+rc=0; "$LC" "$ULB" "$ULI/$UC4" newone --model smoke >/dev/null 2>"$T/lc-err" || rc=$?
+{ [ "$rc" = 0 ] && grep -q 'owner note' "$ULI/$UC4/index.md" && grep -q 'trailing' "$ULI/$UC4/index.md" && grep -q '# top' "$ULI/$UC4/index.md" && vfile "$ULI/$UC4/index.md" >/dev/null \
+  && lv=$(labels_of "$ULB" $UC4) && grep -q 'text: a,.*text: newone' <<<"$lv"; } || LCF="${LCF}a commented block list (passes before and after): rc $rc: $(cat "$T/lc-err") $(sed -n 1,12p "$ULI/$UC4/index.md")"$'\n'
+[ -z "$LCF" ] || { echo "label-card.sh and a comment in labels:"; printf '%s' "$LCF"; exit 1; }
+ok "label-card.sh: a labels value a comment cuts short is refused, exit 1 and nothing written (the line says the card is unreadable), also on a board with no validator; a comment after the closing bracket or after a comma on the key line is kept as a comment, after a blank, and the board validates; a commented block list ends right"
 }
 
 sec_commit_board() {
@@ -8225,6 +8291,39 @@ done
 waitfor '[ -z "$(timers_left 0 " S-rk ")" ]' || RKF="${RKF}a timer of these cases is left"$'\n'
 [ -z "$RKF" ] || { echo "restamps of a spelled modified key:"; printf '%s' "$RKF"; exit 1; }
 ok "lease.sh stake and release replace a spaced, quoted or block modified: written once, canonical"
+# a value that holds a comment over several lines (card 796fa76d): stake, renew and release leave it as written, never a key the comment ate;
+# a value with no comment is still compacted (controls: a `#` in quotes or a word, a quoted value over two lines, a comment on the key's own line)
+ckey() { awk -v k="$2" '$0 ~ ("^" k ":") {f=1; print; next} f && /^[ \t]/ {print; next} {f=0}' "$1"; }   # ckey <file> <key>: the key's lines
+CMF=""
+cm_keys=(icon created x1 x2 x3 x4 x5 x6)
+cm_texts=($'icon: {glyph: star, # why\n  tint: x}\n'
+  $'created:  {at: 2026-01-01T00:00:00Z, # why\n  by: {name: smoke, kind: agent, model: smoke}}\n'
+  $'x1: {a: 1,#c\n  b: 2}\n' $'x2: {#c\n  a: 2}\n' $'x3: {"glyph":#why\n  star}\n'
+  $'x4:\n  - a # why\n  - b\n' $'x5:\n  - a # why\n      b\n' $'x6:\n  k: a # why\n    b: 1\n')
+for i in "${!cm_keys[@]}"; do
+  k=${cm_keys[$i]}; c=$(lcard "Comment $k"); f=$(lcf "$c")
+  if [ "$k" = created ]; then CX="${cm_texts[$i]}" perl -0pi -e 's/^created:.*\n/$ENV{CX}/m' "$f"
+  else CX="${cm_texts[$i]}" perl -0pi -e 's/^(order: 1024\n)/$1$ENV{CX}/m' "$f"; fi
+  before=$(ckey "$f" "$k"); [ "$(grep -c . <<<"$before")" -ge 2 ] || { echo "fixture: $k is not over lines"; exit 1; }
+  for w in stake renew release; do
+    rc=0; L S-cmt "$w" "$LB" "$c" --model smoke >/dev/null 2>"$T/cm-err" || rc=$?
+    [ "$rc" = 0 ] && [ "$(ckey "$f" "$k")" = "$before" ] || CMF="${CMF}lease.sh $w, $k (rc $rc): $(ckey "$f" "$k" | tr '\n' '|')"$'\n'
+    case $w in stake|renew) grep -q 'session: "S-cmt"' "$f" || CMF="${CMF}lease.sh $w, $k: the lease did not land"$'\n' ;; release) ! grep -q '^claimed:' "$f" || CMF="${CMF}lease.sh release, $k: still claimed"$'\n' ;; esac
+  done
+  rm -rf "$(dirname "$f")"
+done
+# controls: compacted as today, on the same three writes
+cm_keys=(y1 y2 y3); cm_texts=($'y1:\n  glyph: "a #b"\n  tint: c#d\n' $'y2:\n  glyph: "a #\n    b"\n  tint: c\n' $'y3: # note\n  glyph: g\n  tint: c\n')
+for i in "${!cm_keys[@]}"; do
+  k=${cm_keys[$i]}; c=$(lcard "Plain $k"); f=$(lcf "$c"); CX="${cm_texts[$i]}" perl -0pi -e 's/^(order: 1024\n)/$1$ENV{CX}/m' "$f"
+  rc=0; L S-cmt stake "$LB" "$c" --model smoke >/dev/null 2>"$T/cm-err" || rc=$?
+  [ "$rc" = 0 ] && [ "$(ckey "$f" "$k" | grep -c .)" = 1 ] || CMF="${CMF}lease.sh stake, $k: want one compact line (rc $rc): $(ckey "$f" "$k" | tr '\n' '|')"$'\n'
+  v=$(ckey "$f" "$k"); case $k in y1) grep -qF 'a #b' <<<"$v" || CMF="${CMF}lease.sh stake, $k: the quoted value changed"$'\n' ;; y2) grep -qF 'a # b' <<<"$v" || CMF="${CMF}lease.sh stake, $k: the quoted value changed"$'\n' ;; y3) grep -qF '# note' <<<"$v" || CMF="${CMF}lease.sh stake, $k: the key's comment was lost"$'\n' ;; esac
+  L S-cmt release "$LB" "$c" --model smoke >/dev/null 2>&1 || true; rm -rf "$(dirname "$f")"
+done
+waitfor '[ -z "$(timers_left 0 " S-cmt ")" ]' || CMF="${CMF}a timer of these cases is left"$'\n'
+[ -z "$CMF" ] || { echo "lease writes on a value that holds a comment:"; printf '%s' "$CMF"; exit 1; }
+ok "lease.sh stake, renew and release leave a value as written when a comment sits inside it over lines (icon, created, a flow with the comment after { or , or a quoted key's colon, a block list or map with a deeper line under a commented item), the lease landing each time; a # in quotes or a word, a quoted value over two lines and a comment on the key's own line are still compacted"
 }
 
 sec_usage_guard() {

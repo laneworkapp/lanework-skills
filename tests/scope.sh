@@ -304,8 +304,8 @@ skills/lanework/templates/datapoint-lanes.md              braces founding heal_d
 skills/lanework/templates/design-loop-lanes.md            braces founding heal_descriptors label_kinds lane_actors lint_ask signature usage_guard
 skills/lanework/templates/index.md                        founding label_kinds lane_actors signature
 skills/lanework/templates/label-kinds.md                  full
-skills/lanework/templates/pipeline-index.md               arm_pass board_writes braces by_read compact_form discovery founding headers heal_board heal_descriptors label_kinds lane_actors lease lint_ask lint_leases lint_stamps lint_waiting merge migrate post_comment signature start_card usage_guard watch
-skills/lanework/templates/pipeline-lanes.md               arm_pass board_writes braces by_read compact_form discovery founding headers heal_board heal_descriptors label_kinds lane_actors lease lint_ask lint_leases lint_stamps lint_waiting merge migrate post_comment signature start_card usage_guard watch
+skills/lanework/templates/pipeline-index.md               arm_pass board_writes braces by_read compact_form discovery filing_defaults founding headers heal_board heal_descriptors label_kinds lane_actors lease lint_ask lint_leases lint_stamps lint_waiting merge migrate post_comment signature start_card usage_guard watch
+skills/lanework/templates/pipeline-lanes.md               arm_pass board_writes braces by_read compact_form discovery filing_defaults founding headers heal_board heal_descriptors label_kinds lane_actors lease lint_ask lint_leases lint_stamps lint_waiting merge migrate post_comment signature start_card usage_guard watch
 skills/merge/SKILL.md                                     founding label_kinds lane_actors merge signature usage_guard watch
 skills/merge/references/rules.md                          founding label_kinds lane_actors merge signature usage_guard watch
 skills/merge/scripts/lanework-merge.py                    braces founding label_kinds merge signature usage_guard
@@ -351,7 +351,7 @@ skills/work/references/traps.md                           founding label_kinds l
 skills/work/references/writing.md                         board_writes braces commit_board founding headers label_kinds lane_actors lease lint_leases merge signature start_card usage_guard watch
 skills/work/scripts/ask-key.py                            board_writes braces cite_as commit_board compact_form discovery filing_defaults founding headers label_kinds lane_actors lease lint_ask lint_leases lint_stamps lint_symlinks lint_waiting migrate plan post_comment signature start_card usage_guard watch
 skills/work/scripts/commit-board.sh                       board_writes commit_board founding label_kinds lease signature start_card usage_guard
-skills/work/scripts/file-card.sh                          arm_pass board_writes braces commit_board founding heal_board heal_descriptors label_kinds lane_actors lease lint_ask lint_leases lint_stamps lint_waiting post_comment signature start_card usage_guard
+skills/work/scripts/file-card.sh                          arm_pass board_writes braces commit_board filing_defaults founding heal_board heal_descriptors label_kinds lane_actors lease lint_ask lint_leases lint_stamps lint_waiting post_comment signature start_card usage_guard
 skills/work/scripts/label-card.sh                         board_writes braces founding label_kinds lease signature start_card usage_guard
 skills/work/scripts/lint-ask.sh                           board_writes braces cite_as commit_board compact_form discovery filing_defaults founding headers label_kinds lane_actors lease lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature start_card usage_guard watch
 skills/work/scripts/lint-leases.sh                        by_read founding label_kinds lease lint_leases lint_symlinks signature start_card usage_guard
