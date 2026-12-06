@@ -4704,6 +4704,63 @@ for L in $BOM_LOCALES; do
   bom_refused "start-card.sh on a marked card ($L)" "$rc" "$T/bom-err" "$BSID" "$BSC" "$s0"
 done
 ok "start-card.sh refuses a card that starts with a byte-order mark by name, before the stake, nothing written (C and UTF-8)"
+
+# 17. --comment read once: a pipe or /dev/stdin lands whole (the START byte-identical to what a file lands), card in Active, lease this
+# session's; a directory is the unreadable refusal; a piped body that is no START writes nothing; the script's copy of --comment
+# (start-card-comment.*) is gone after a success, each refusal, a failed stake and a signal (during the stake and during the record)
+scsb() { awk 'NR > 1 && $0 == "---" { c = 1; next } c' "$(grep -l -F -- "$2" "$(dirname "$(scf "$1")")"/comments/*/index.md | head -1)"; }   # the START's body, after its frontmatter
+scleft() { ls "$SCT"/start-card-comment.* 2>/dev/null || true; }
+{ printf '**START: piped small.**\n'; } > "$T/sc17-small.md"
+{ printf '**START: piped large.**\n\n'; awk 'BEGIN { for (i = 0; i < 4000; i++) printf "- line %d of the piped START, with some words in it\n", i }'; } > "$T/sc17-large.md"
+for sz in small large; do
+  S17="$T/sc17-$sz.md"; K17=$(sed -n '1s/\*//gp' "$S17")
+  R17=$(scard Approved "Start 17 ref $sz"); AS S-st "$SCS" "$SB" "$R17" --comment "$S17" --model smoke >/dev/null 2>"$T/sc.err" || scfail "17: a $sz START from a file: exit $?"
+  REF="$T/sc17-ref-$sz"; scsb "$R17" "${K17#START}" > "$REF"; [ -s "$REF" ] || scfail "17: the reference START of the $sz source is empty"
+  for how in procsub stdin-file stdin-pipe; do
+    C17=$(scard Approved "Start 17 $how $sz"); rc=0
+    case $how in
+      procsub)    O=$(AS S-st "$SCS" "$SB" "$C17" --comment <(cat "$S17") --model smoke 2>"$T/sc.err") || rc=$? ;;
+      stdin-file) O=$(AS S-st "$SCS" "$SB" "$C17" --comment /dev/stdin --model smoke <"$S17" 2>"$T/sc.err") || rc=$? ;;
+      stdin-pipe) O=$(cat "$S17" | AS S-st "$SCS" "$SB" "$C17" --comment /dev/stdin --model smoke 2>"$T/sc.err") || rc=$? ;;
+    esac
+    scsb "$C17" "${K17#START}" > "$T/sc17-got"
+    [ "$rc" = 0 ] && [ "$(sclane "$C17")" = Active ] && [ "$(scsess "$C17")" = S-st ] && [ "$(scn "$C17" "${K17#START}")" = 1 ] && cmp -s "$REF" "$T/sc17-got" && [ -z "$(scleft)" ] \
+      || scfail "17: a $sz START through $how (rc $rc): want it byte-identical to a file's, the card in Active, the lease this session's, no copy left ($(wc -c < "$T/sc17-got") of $(wc -c < "$REF") bytes landed)"
+  done
+done
+# a directory: the unreadable refusal, the caller's path named, nothing written; a piped body that is no START: exit 1, nothing written
+C17=$(scard Approved "Start 17 refusals"); H=$(sum "$SB"); rc=0; O=$(AS S-st "$SCS" "$SB" "$C17" --comment "$T" --model smoke 2>"$T/sc.err") || rc=$?
+[ "$rc" = 1 ] && [ "$H" = "$(sum "$SB")" ] && grep -q -F "cannot read --comment $T" "$T/sc.err" && ! grep -q 'no START record' "$T/sc.err" && [ -z "$(scleft)" ] \
+  || scfail "17: a directory as --comment (rc $rc): want exit 1, the board byte for byte, the unreadable refusal naming the path, no copy left"
+rc=0; O=$(printf 'Not a start.\n' | AS S-st "$SCS" "$SB" "$C17" --comment /dev/stdin --model smoke 2>"$T/sc.err") || rc=$?
+[ "$rc" = 1 ] && [ "$H" = "$(sum "$SB")" ] && grep -q 'no START record' "$T/sc.err" && [ -z "$(scleft)" ] || scfail "17: a piped body that is no START (rc $rc): want exit 1, the board byte for byte, no copy left"
+# a failed stake (another session holds the card): exit 1, the board byte for byte, no copy left
+C18=$(scard Approved "Start 17 held"); AS S-other "$SLS" stake "$SB" "$C18" --model smoke >/dev/null; H=$(sum "$SB")
+rc=0; O=$(printf '**START: held.**\n' | AS S-st "$SCS" "$SB" "$C18" --comment /dev/stdin --model smoke 2>"$T/sc.err") || rc=$?
+[ "$rc" = 1 ] && [ "$H" = "$(sum "$SB")" ] && grep -q 'held by session S-other' "$T/sc.err" && [ -z "$(scleft)" ] || scfail "17: a failed stake (rc $rc): want exit 1, the board byte for byte, no copy left"
+# a TERM to start-card.sh alone during the stake (undone, no copy left) and during the record (the record still reads its copy: the START lands, kept)
+cat > "$T/sc-lease-wrap" <<'WRAP'
+#!/bin/bash
+# smoke stand-in for lease.sh: SC_GATE/hold-lease holds a stake until SC_GATE/go (marking SC_GATE/in-lease); else the real script
+G="${SC_GATE:-}"
+if [ "${1:-}" = stake ] && [ -n "$G" ] && [ -f "$G/hold-lease" ]; then rm -f "$G/hold-lease"; : > "$G/in-lease"; i=0
+  while [ ! -f "$G/go" ] && [ "$i" -lt 600 ]; do sleep 0.05; i=$((i + 1)); done; rm -f "$G/go"; fi
+exec "$(dirname "$0")/lease.real.sh" "$@"
+WRAP
+mv "$SLOW/lanework/scripts/lease.sh" "$SLOW/lanework/scripts/lease.real.sh"; cp "$T/sc-lease-wrap" "$SLOW/lanework/scripts/lease.sh"; chmod +x "$SLOW/lanework/scripts/lease.sh"
+sccopy() { local i=0; while [ -z "$(scleft)" ] && [ "$i" -lt 400 ]; do sleep 0.05; i=$((i + 1)); done; }   # the copy exists once the script is past its checks
+G5=$(scard Approved "Start 17, TERM in the stake"); : > "$SG/hold-lease"; scbg "$SB" "$G5"
+scin lease || scfail "17: lease.sh never ran"; [ -n "$(scleft)" ] || scfail "17: no copy of --comment while the stake runs"
+kill -TERM "$SCBG"; i=0; while ls "$SCT"/start-card.* >/dev/null 2>&1 && [ "$i" -lt 400 ]; do sleep 0.05; i=$((i + 1)); done; : > "$SG/go"; rc=0; wait "$SCBG" || rc=$?
+[ "$rc" = 143 ] && [ "$(sclane "$G5")" = Approved ] && ! grep -q '^claimed:' "$(scf "$G5")" && [ "$(scn "$G5" START)" = 0 ] && [ -z "$(scleft)" ] \
+  || scfail "17: TERM during the stake (rc $rc): want exit 143, the card in Approved, no lease, no START, no copy left"
+G6=$(scard Approved "Start 17, TERM in the record"); : > "$SG/hold-post-comment"; scbg "$SB" "$G6"
+scin post-comment || scfail "17: post-comment.sh never ran"; kill -TERM "$SCBG"; sctrap; : > "$SG/go"; rc=0; wait "$SCBG" || rc=$?
+[ "$rc" = 143 ] && [ "$(sclane "$G6")" = Active ] && [ "$(scsess "$G6")" = S-st ] && [ "$(scn "$G6" '**START: build it.**')" = 1 ] && [ -z "$(scleft)" ] \
+  || scfail "17: TERM during the record (rc $rc): want exit 143, the START landed whole from the copy (Active, leased), no copy left"
+AS S-st "$SLS" release "$SB" "$G6" --model smoke >/dev/null
+validate "$SB" >/dev/null || scfail "17: the board does not validate"
+ok "start-card.sh reads --comment once: a pipe, /dev/stdin from a file and /dev/stdin from a pipe, under and over 64 KB, land a START byte-identical to a file's (card in Active, lease this session's); a directory is the unreadable refusal naming the path; a piped body that is no START writes nothing; its copy is gone after a success, a refusal, a failed stake and a TERM during the stake or the record (the record still lands whole)"
 }
 
 sec_merge() {
