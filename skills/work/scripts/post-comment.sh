@@ -127,11 +127,11 @@ LO=$("$(dirname "${BASH_SOURCE[0]}")/lint-ask.sh" ${ASKK:+--writing} "$STAGE/$CO
 if [ -z "$ASKK" ] && grep -q '^warning: look-alike' <<<"$LO"; then
   printf '%s\n' "$LO" >&2; echo "post-comment.sh: the body reads like a question; post it with post-ask.sh; nothing written" >&2; exit 1
 fi
-[ -z "$LO" ] || printf '%s\n' "$LO" >&2
+[ -z "$LO" ] || side_note "$LO"
 
 LEASE="$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lease.sh"; HELD=""
 if [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] && [ ! -f "$LEASE" ]; then
-  echo "post-comment.sh: note: no lanework/scripts/lease.sh beside work; the lease is not checked" >&2
+  side_note "post-comment.sh: note: no lanework/scripts/lease.sh beside work; the lease is not checked"
 elif [ -n "${CLAUDE_CODE_SESSION_ID:-}" ]; then
   rc=0; "$LEASE" check "$BOARD" "$CID" --model "$MODEL" --name "$NAME" >/dev/null || rc=$?
   case $rc in
@@ -167,7 +167,7 @@ if [ -n "$RELEASE" ]; then
     "$LEASE" release "$BOARD" "$CID" --model "$MODEL" --name "$NAME" >/dev/null \
       || { echo "post-comment.sh: comment $COID landed, but lease.sh release failed; release by hand" >&2; exit 1; }
   else
-    echo "post-comment.sh: --release: this session holds no lease on ${CID:0:8}; nothing released" >&2
+    side_note "post-comment.sh: --release: this session holds no lease on ${CID:0:8}; nothing released"
   fi
 fi
 sign_board "$BOARD"   # after --release too: a failed release exits 1 above, unsigned

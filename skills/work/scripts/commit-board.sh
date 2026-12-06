@@ -109,13 +109,13 @@ release() {
     local h c=""; h=$(git rev-parse HEAD 2>/dev/null || true)
     if [ -n "$LANDED" ] && [ -n "$NEW" ]; then
       if [ "$h" = "$PRE" ]; then
-        if restore && [ -n "$OK" ]; then echo "commit-board.sh: HEAD reset to ${PRE:0:8} during the run, after ${NEW:0:8} was pushed; the index restored to what was staged before the run" >&2; fi
+        if restore && [ -n "$OK" ]; then side_note "commit-board.sh: HEAD reset to ${PRE:0:8} during the run, after ${NEW:0:8} was pushed; the index restored to what was staged before the run"; fi
       elif git merge-base --is-ancestor "$NEW" HEAD 2>/dev/null; then git reset -q -- "${ADD[@]}" || true; c=$NEW
-      else echo "commit-board.sh: HEAD moved to ${h:0:8} during the run, off ${NEW:0:8}; the index left as it is" >&2; fi
+      else side_note "commit-board.sh: HEAD moved to ${h:0:8} during the run, off ${NEW:0:8}; the index left as it is"; fi
     elif [ -n "$PRE" ] && [ "$h" != "$PRE" ]; then git reset -q -- "${ADD[@]}" || true; c=$h; fi
     if [ -n "$PUSH" ] && [ -z "$OK" ] && [ -z "$TIMED" ] && [ -n "$c" ]; then   # UP is set before the trap; a missing ref reads as not confirmed
-      if git merge-base --is-ancestor "$c" "$UP" 2>/dev/null; then echo "commit-board.sh: interrupted: ${c:0:8} committed and pushed" >&2
-      else echo "commit-board.sh: interrupted: ${c:0:8} committed, not confirmed pushed (origin/$BRANCH does not hold it)" >&2; fi
+      if git merge-base --is-ancestor "$c" "$UP" 2>/dev/null; then side_note "commit-board.sh: interrupted: ${c:0:8} committed and pushed"
+      else side_note "commit-board.sh: interrupted: ${c:0:8} committed, not confirmed pushed (origin/$BRANCH does not hold it)"; fi
     fi
   fi
   if own; then rm -rf "$LOCK" || true; fi; rm -rf "$STAGE" "$LOCK.$$" 2>/dev/null || true; [ -n "$KEEP" ] || [ -z "$SAVED" ] || rm -f "$SAVED" || true
@@ -128,7 +128,7 @@ reclaim() {   # reclaim <dead pid>: move the lock aside, keep it gone only if it
   local aside="$LOCK.stale.$$"
   mvdir "$LOCK" "$aside" || return 0
   if [ "$(cat "$aside/pid" 2>/dev/null || true)" = "$1" ]; then
-    rm -rf "$aside"; echo "commit-board.sh: reclaimed the lock of pid ${1:-none}, no longer running" >&2
+    rm -rf "$aside"; side_note "commit-board.sh: reclaimed the lock of pid ${1:-none}, no longer running"
   else
     mvdir "$aside" "$LOCK" || rm -rf "$aside"   # its holder finds the lock not its own and stops
   fi
@@ -140,7 +140,7 @@ take_lock() {
     pid=$(cat "$LOCK/pid" 2>/dev/null || true)
     if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then reclaim "$pid"; continue; fi
     if [ -z "$pid" ] && [ -d "$LOCK" ] && [ $(( $(date +%s) - $(stat -f %m "$LOCK" 2>/dev/null || date +%s) )) -gt 10 ]; then reclaim ""; continue; fi
-    [ -n "$said" ] || { echo "commit-board.sh: waiting on the lock held by pid ${pid:-?} ($LOCK)" >&2; said=1; }
+    [ -n "$said" ] || { side_note "commit-board.sh: waiting on the lock held by pid ${pid:-?} ($LOCK)"; said=1; }
     [ $(( $(date +%s) - start )) -lt 300 ] || { echo "commit-board.sh: the lock is still held by pid ${pid:-?} after 300 s; nothing committed" >&2; exit 1; }
     sleep 0.2
   done
@@ -181,7 +181,7 @@ sync() {
   if ! git fetch -q origin 2>"$STAGE/fetch.err"; then
     sed 's/^/  /' "$STAGE/fetch.err" >&2 2>/dev/null || true
     [ -z "$PUSH" ] || { echo "commit-board.sh: fetch from origin failed; nothing committed" >&2; exit 1; }
-    echo "commit-board.sh: fetch from origin failed; committing locally" >&2; return 0
+    side_note "commit-board.sh: fetch from origin failed; committing locally"; return 0
   fi
   git rev-parse -q --verify "$UP" >/dev/null || return 0   # the branch is not on origin yet
   local base in ours
@@ -205,7 +205,7 @@ sync() {
 }
 
 # sync_index: the real index for the named paths = HEAD's, so a later plain `git commit` cannot revert the board write
-sync_index() { git reset -q -- "${ADD[@]}" || echo "commit-board.sh: warning: could not sync the real index for the named paths (git reset)" >&2; }
+sync_index() { git reset -q -- "${ADD[@]}" || side_note "commit-board.sh: warning: could not sync the real index for the named paths (git reset)"; }
 # save_owner, before the first commit: the owner's staged entries under the named paths that differ from PRE, as
 # --index-info lines in $SAVED (each name first removed, mode 0, then its entries; a deletion has none), and the
 # intent-to-add names (`add -N`, invisible to a plain diff, no blob to save) in ITA
@@ -220,16 +220,16 @@ save_owner() {
 # $SAVED fails (empty: nothing to put back)
 restore_index() {
   git reset -q -- "${ADD[@]}" || return 1
-  [ -e "$SAVED" ] || { echo "commit-board.sh: the saved entries ($SAVED) are gone" >&2; return 1; }
+  [ -e "$SAVED" ] || { side_note "commit-board.sh: the saved entries ($SAVED) are gone"; return 1; }
   [ ! -s "$SAVED" ] || git update-index -z --index-info < "$SAVED" || return 1
   local f; [ "${#ITA[@]}" -eq 0 ] || for f in "${ITA[@]}"; do { [ ! -e "$f" ] && [ ! -L "$f" ]; } || git add -N -f -- "$f" || return 1; done
 }
 # restore: restore_index, or say so, keep $SAVED and print how to put it back
 restore() {
   restore_index && { KEEP=""; return 0; }
-  KEEP=1; echo "commit-board.sh: warning: could not restore the index for the named paths" >&2
-  [ ! -e "$SAVED" ] || { printf 'commit-board.sh: the saved entries are kept in %s; to put them back:\n  git reset -q --' "$SAVED"; printf ' %q' "${ADD[@]}"
-    printf '\n  git update-index -z --index-info < %q\n' "$SAVED"; [ "${#ITA[@]}" -eq 0 ] || { printf '  git add -N --'; printf ' %q' "${ITA[@]}"; printf '\n'; }; } >&2
+  KEEP=1; side_note "commit-board.sh: warning: could not restore the index for the named paths"
+  [ ! -e "$SAVED" ] || side_note "$(printf 'commit-board.sh: the saved entries are kept in %s; to put them back:\n  git reset -q --' "$SAVED"; printf ' %q' "${ADD[@]}"
+    printf '\n  git update-index -z --index-info < %q\n' "$SAVED"; [ "${#ITA[@]}" -eq 0 ] || { printf '  git add -N --'; printf ' %q' "${ITA[@]}"; printf '\n'; })"
   return 1
 }
 STASH0=$(git stash list | wc -l | tr -d ' ')
@@ -242,7 +242,7 @@ for try in 1 2 3 4 5; do
   ADD=()   # a named path gone from disk and never committed (a card filed and moved since HEAD) has nothing to add
   for r in "${REL[@]}"; do
     if [ -e "$r" ] || [ -L "$r" ] || [ -n "$(GIT_INDEX_FILE="$IDX" git ls-files -- "$r")" ]; then ADD+=("$r")
-    elif [ "$try" -eq 1 ]; then echo "commit-board.sh: note: $r is neither on disk nor in HEAD; skipped" >&2; fi
+    elif [ "$try" -eq 1 ]; then side_note "commit-board.sh: note: $r is neither on disk nor in HEAD; skipped"; fi
   done
   [ "${#ADD[@]}" -gt 0 ] || { echo "commit-board.sh: none of the named paths is on disk or in HEAD; nothing committed" >&2; exit 1; }
   GIT_INDEX_FILE="$IDX" git add -A -- "${ADD[@]}" 2>"$STAGE/add.err" || { sed 's/^/  /' "$STAGE/add.err" >&2; echo "commit-board.sh: git cannot add those paths; nothing committed" >&2; exit 1; }
@@ -269,12 +269,12 @@ for try in 1 2 3 4 5; do
     TIMED=1; c=${NEW:-$AHEAD}; echo "commit-board.sh: push timed out after $LIM s; ${c:0:8} committed, not confirmed pushed; run --push again" >&2; exit 1
   fi
   if [ -n "$AHEAD" ]; then
-    echo "commit-board.sh: push of ${AHEAD:0:8} rejected (try $try of 5); retrying" >&2
-    sed 's/^/  git: /' "$STAGE/push.err" >&2 2>/dev/null || echo "  git: git push output unavailable" >&2
+    side_note "commit-board.sh: push of ${AHEAD:0:8} rejected (try $try of 5); retrying"
+    sed 's/^/  git: /' "$STAGE/push.err" >&2 2>/dev/null || side_note "  git: git push output unavailable"
     sleep 1; continue
   fi
-  echo "commit-board.sh: push rejected (try $try of 5); un-committing ${NEW:0:8} (ref only, files stay) and retrying" >&2
-  sed 's/^/  git: /' "$STAGE/push.err" >&2 2>/dev/null || echo "  git: git push output unavailable" >&2
+  side_note "commit-board.sh: push rejected (try $try of 5); un-committing ${NEW:0:8} (ref only, files stay) and retrying"
+  sed 's/^/  git: /' "$STAGE/push.err" >&2 2>/dev/null || side_note "  git: git push output unavailable"
   mine
   git update-ref "refs/heads/$BRANCH" "$NEW^" "$NEW"
   if restore; then KEPT="the index restored to what was staged before the run"
@@ -282,7 +282,7 @@ for try in 1 2 3 4 5; do
   LANDED=""; PRE=""   # nothing of ours on HEAD; the index is the owner's again
   sleep 1
 done
-[ "$(git stash list | wc -l | tr -d ' ')" = "$STASH0" ] || echo "commit-board.sh: WARNING: the stash count changed while committing; tell the coordinator" >&2
+[ "$(git stash list | wc -l | tr -d ' ')" = "$STASH0" ] || side_note "commit-board.sh: WARNING: the stash count changed while committing; tell the coordinator"
 [ -n "$OK" ] || [ -z "$AHEAD" ] || { echo "commit-board.sh: push failed 5 times; ${AHEAD:0:8} (an earlier commit) committed, not pushed" >&2; exit 1; }
 [ -n "$OK" ] || { echo "commit-board.sh: push failed 5 times; nothing committed, files on disk, $KEPT" >&2; exit 1; }
 git log --oneline -1 "${NEW:-${AHEAD:-HEAD}}" | cat   # the run's commit, whatever HEAD is now (an owner's reset during the push)

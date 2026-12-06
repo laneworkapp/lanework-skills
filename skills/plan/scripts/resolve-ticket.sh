@@ -87,7 +87,7 @@ fi
 
 LEASE="$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lease.sh"; HELD=""
 if [ ! -f "$LEASE" ]; then
-  echo "resolve-ticket.sh: note: no lanework/scripts/lease.sh beside plan; the lease is not checked" >&2
+  side_note "resolve-ticket.sh: note: no lanework/scripts/lease.sh beside plan; the lease is not checked"
 else
   rc=4
   if [ -n "${CLAUDE_CODE_SESSION_ID:-}" ]; then rc=0; "$LEASE" check "$BOARD" "$CID" --model "$MODEL" --name "$NAME" >/dev/null || rc=$?; fi
@@ -115,7 +115,7 @@ printf 'resolved %s -> %s (order %s)\n' "${CID:0:8}" "$LANE_TITLE" "$ORDER"
 RC=0
 if [ -n "$HELD" ]; then
   "$LEASE" release "$BOARD" "$CID" --model "$MODEL" --name "$NAME" >/dev/null \
-    || { RC=1; echo "resolve-ticket.sh: ${CID:0:8} resolved, but lease.sh release failed: release by hand" >&2; }
+    || { RC=1; side_note "resolve-ticket.sh: ${CID:0:8} resolved, but lease.sh release failed: release by hand"; }
 fi
 
 # ---- unblock: Blocked tickets whose every dependency is now Resolved -> bottom of Frontier ----

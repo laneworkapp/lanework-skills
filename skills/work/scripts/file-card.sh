@@ -55,7 +55,7 @@ VAL="$BOARD/.schema/bin/lanework-validate.py"
 if [ -f "$VAL" ]; then
   OUT=$(python3 -I "$VAL" "$LANE/$CARD_ID/index.md" 2>&1) && ! grep -q DEPRECATED <<<"$OUT" || { printf '%s\n' "$OUT" >&2; echo "file-card.sh: the card fails the board's validator: $LANE/$CARD_ID" >&2; exit 1; }
 else
-  echo "file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated" >&2
+  side_note "file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated"
 fi
 sign_board "$BOARD"
 printf '%s\n' "$LANE/$CARD_ID"

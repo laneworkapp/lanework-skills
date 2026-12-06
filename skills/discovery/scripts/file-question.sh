@@ -109,9 +109,9 @@ if [ -x "$LINT_SCRIPT" ]; then
   if grep -q '^body-shape: ' <<<"$LINT_OUT"; then   # a keyed question whose --ask body still carries a handle or an options block
     grep '^body-shape: ' <<<"$LINT_OUT" >&2; echo "file-question.sh: the --ask body is the old form; nothing written" >&2; exit 1
   fi
-  [ -z "$LINT_OUT" ] || printf 'file-question.sh: lint-ask warning:\n%s\n' "$LINT_OUT" >&2
+  [ -z "$LINT_OUT" ] || side_note "file-question.sh: lint-ask warning:"$'\n'"$LINT_OUT"
 else
-  echo "file-question.sh: warning: no lint-ask.sh at $LINT_SCRIPT" >&2
+  side_note "file-question.sh: warning: no lint-ask.sh at $LINT_SCRIPT"
 fi
 
 render "$STAGE/fm.md" cite "$CITE" title "$CARD_TITLE" order "$(next_order "$ASKED")" \
