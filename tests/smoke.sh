@@ -5922,6 +5922,9 @@ cd_ok "a comment inside the mapping ahead of labels" $'{a: 1, # why\n  labels: [
 cd_ok "a comment after the brace" $'{#c\n  labels: [real, b]}'
 cd_ok "comments on lines of a block list (passes before and after)" $'# note\n  labels:\n    # a line\n    - real # trailing\n    - b'
 cd_ok "labels: # note above a block list (passes before and after)" $'\n  labels: # note\n    - real\n    - b'
+for h in '|#c' '|-#c' '>+#c' '|2#c' '| # x'; do   # a block scalar whose header carries a comment with no blank before it: its text lines are text
+  cd_ok "a block scalar header '$h' holding # and a later line" $'\n  note: '"$h"$'\n    a # x\n    b\n  labels: [real, b]'
+done
 cd_refused "a flow item cut by a comment" $'{labels: [a # why\n    b]}'
 cd_refused "a block item cut by a comment" $'\n  labels:\n    - a # why\n        b'
 setdef "$DP" Frontier -
@@ -5945,6 +5948,10 @@ s=$(sum "$CFB"); rc=0; cfg_card three foo:sk >/dev/null || rc=$?
 [ "$rc" = 1 ] && [ "$s" = "$(sum "$CFB")" ] || CDF="${CDF}config: a kind cut short by a comment: want exit 1, nothing written (rc $rc)"$'\n'
 cfg_set $'    - type: tg # why\n      text: Tag\n      note: |\n        has # inside\n        more\n    - type: u2\n      text: U2 # note\n'
 o=$(cfg_card four x:tg) && grep '^labels:' "$o/index.md" | grep -qF 'Tag' || CDF="${CDF}config: a | value holding # and a commented key line (passes before and after): $(grep '^labels:' "${o:-/dev/null}/index.md" 2>&1)"$'\n'
+for h in '|#c' '>+#c'; do
+  cfg_set $'    - type: tg\n      text: Tag\n      note: '"$h"$'\n        has # inside\n        more\n'
+  o=$(cfg_card five x:tg) && grep '^labels:' "$o/index.md" | grep -qF 'Tag' || CDF="${CDF}config: a block scalar header '$h' holding # and a later line: $(grep '^labels:' "${o:-/dev/null}/index.md" 2>&1)"$'\n'
+done
 [ -z "$CDF" ] || { echo "a comment in card-defaults or config:"; printf '%s' "$CDF"; exit 1; }
 ok "a lane's card-defaults and the board's config are read with their comments out: a comment after { [ or , or inside the mapping adds no label and loses no key (a closed kind still closes, a kind keeps its text); a value a comment cuts short exits 1 and writes nothing, in file-card.sh and file-ticket.sh; comments on block lines, labels: # note and a | value holding # still file"
 }
