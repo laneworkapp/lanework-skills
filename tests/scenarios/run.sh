@@ -1,6 +1,6 @@
 #!/bin/bash
 # run.sh: run the rule scenarios with the Claude Code CLI, headless, against this checkout's skills/. Costs money; never part of smoke.
-# usage: tests/scenarios/run.sh [--only <name>]... [--reps N] [--model M] [--keep] [--max-usd X] [--timeout S] [--no-agent]
+# usage: tests/scenarios/run.sh [--only <name>]... [--reps N] [--model M] [--keep] [--max-usd X] [--timeout S] [--no-agent] | --self-test
 #   <name>: a scenario file's name, with or without its number and .sh. Default: every scenario, once each, on sonnet.
 #   --no-agent: setup and check only, no claude run (free; for working on a fixture: most checks then fail, as nothing acted).
 #   --keep keeps every run's temp dir (a failed run's is always kept). --max-usd: the CLI's per-run budget (default 3).
@@ -9,12 +9,14 @@
 # `claude -p` with its working directory there, the plugin loaded from this checkout (--plugin-dir, user settings and plugins off),
 # bash sandboxed to that dir, file edits under this repo denied, then check(). One line per run: `ok` or `not ok` with the reason,
 # then a total. A run whose transcript never touches this checkout's skills/ is `not ok` (the text under test was not loaded).
-# A run that changes anything under this checkout's Boards/ is `not ok`.
+# A run whose Bash commands name this checkout's Boards/, or whose Edit/Write targets it, is `not ok` (a Read of a board is fine).
+#   --self-test: run the two transcript checks over hand-written transcript lines; needs no claude, no agent.
 # Exit: 0 every run passed; 1 a run failed; 2 usage or a missing tool.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 MAIN="$(dirname "$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)")"
+. "$HERE/lib.sh"
 ONLY=(); REPS=1; MODEL=sonnet; KEEP=0; NOAGENT=0; MAXUSD=3; TIMEOUT=900
 usage() { echo "run: $1" >&2; sed -n '3,6p' "$0" | sed 's/^# //' >&2; exit 2; }
 while [ $# -gt 0 ]; do
@@ -26,6 +28,7 @@ while [ $# -gt 0 ]; do
     --timeout) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || usage "--timeout needs seconds"; TIMEOUT=$2; shift 2 ;;
     --keep) KEEP=1; shift ;;
     --no-agent) NOAGENT=1; shift ;;
+    --self-test) transcript_selftest; exit $? ;;
     *) usage "unknown argument: $1" ;;
   esac
 done
@@ -56,14 +59,13 @@ print(json.dumps({"sandbox": {"enabled": True, "autoAllowBashIfSandboxed": True,
 PY
 )
 
-# summary <transcript> <reply file>: "<cost> <seconds> <turns> <skills-loaded 0|1> <plugin path>" from the stream-json transcript;
+# summary <transcript> <reply file>: "<cost> <seconds> <turns> <plugin path>" from the stream-json transcript;
 # the agent's final chat reply goes to <reply file>, for a check() that reads what the agent said
 summary() {
-  python3 - "$1" "$ROOT/skills/" "$2" <<'PY'
+  python3 -B - "$1" "$2" <<'PY'
 import json, sys
-cost = secs = turns = 0; loaded = 0; plugin = "-"; reply = ""
+cost = secs = turns = 0; plugin = "-"; reply = ""
 for line in open(sys.argv[1], errors="replace"):
-    if sys.argv[2] in line: loaded = 1
     try: d = json.loads(line)
     except ValueError: continue
     if d.get("type") == "system" and d.get("subtype") == "init":
@@ -72,8 +74,8 @@ for line in open(sys.argv[1], errors="replace"):
     if d.get("type") == "result":
         cost = d.get("total_cost_usd") or 0; secs = (d.get("duration_ms") or 0) / 1000; turns = d.get("num_turns") or 0
         reply = d.get("result") or ""
-open(sys.argv[3], "w").write(reply)
-print("%.4f %.0f %d %d %s" % (cost, secs, turns, loaded, plugin.replace(" ", "%20")))
+open(sys.argv[2], "w").write(reply)
+print("%.4f %.0f %d %s" % (cost, secs, turns, plugin.replace(" ", "%20")))
 PY
 }
 
@@ -84,7 +86,6 @@ for name in "${NAMES[@]}"; do
     n=$((n+1))
     R=$(mktemp -d "${TMPDIR:-/tmp}/lanework-scenario.XXXXXX"); R=$(cd "$R" && pwd -P)
     W="$R/work"; STATE="$R/state"; mkdir -p "$W/.tmp" "$STATE"
-    touch "$R/started"
     # setup: in a subshell, no session id (fixture writes take no lease)
     if ! ( export ROOT SK="$ROOT/skills" W STATE TMPDIR="$W/.tmp"; unset CLAUDE_CODE_SESSION_ID CLAUDE_PID CLAUDE_MODEL
            cd "$W" && . "$HERE/lib.sh" && . "$HERE/$name.sh" && setup ) > "$R/setup.log" 2>&1; then
@@ -109,12 +110,13 @@ for name in "${NAMES[@]}"; do
           --max-turns "$TURNS" --max-budget-usd "$MAXUSD" --no-session-persistence \
           --output-format stream-json --verbose "$PROMPT" ) > "$R/transcript.jsonl" 2> "$R/claude.err"
     rc=$?
-    read -r cost secs turns loaded plugin < <(summary "$R/transcript.jsonl" "$STATE/reply")
+    read -r cost secs turns plugin < <(summary "$R/transcript.jsonl" "$STATE/reply")
+    read -r boards loaded < <(transcript_checks "$R/transcript.jsonl" "$ROOT")
     total_cost=$(python3 -c "print(round($total_cost + $cost, 4))"); total_secs=$(python3 -c "print(round($total_secs + $secs))")
     why=$( export ROOT SK="$ROOT/skills" W STATE; cd "$W" && . "$HERE/lib.sh" && . "$HERE/$name.sh" && check 2>&1 ); ok=$?
     if [ "${plugin//%20/ }" != "$ROOT" ]; then ok=1; why="the lanework plugin loaded from ${plugin//%20/ }, not this checkout"
     elif [ "$loaded" != 1 ]; then ok=1; why="no skill text from this checkout was loaded (rc $rc); $why"
-    elif [ -n "$(find "$ROOT/Boards" -newer "$R/started" ! -name .DS_Store -print -quit 2>/dev/null)" ]; then ok=1; why="a file under Boards/ changed during the run"
+    elif [ "$boards" = 1 ]; then ok=1; why="the agent's commands named the repo's real Boards/"
     fi
     tail=$(printf ' # $%s, %ss, %s turns' "$cost" "$secs" "$turns")
     if [ $ok -eq 0 ]; then

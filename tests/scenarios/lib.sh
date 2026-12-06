@@ -100,3 +100,60 @@ get() { awk -F'\t' -v k="$1" '$1==k{v=$2} END{print v}' "$STATE/vars"; }
 
 # fail <reason>: the check's verdict line
 fail() { echo "$1"; return 1; }
+
+# transcript_checks <transcript.jsonl> <root>: "<boards> <loaded>", each 0|1, from the agent's tool calls in a stream-json transcript.
+# boards=1: an Edit/Write/NotebookEdit path under <root>/Boards, or a Bash command naming <root>/Boards at all (it can't be proven
+#   read-only). A Read of a board file is not flagged. Only the absolute path counts, not `~` forms. The harness's own reads
+#   (install_guide) never reach the transcript.
+# loaded=1: a Skill call for `lanework:*`, a Read of a path under <root>/skills, or a Bash command naming <root>/skills
+#   (with or without a trailing slash). run.sh has already checked that the plugin loaded from this checkout.
+transcript_checks() {
+  python3 -B - "$1" "$2" <<'PY'
+import json, re, sys
+root = sys.argv[2].rstrip("/")
+def named(text, sub):
+    return re.search(re.escape(root + "/" + sub) + r"(?![A-Za-z0-9_.-])", text) is not None
+def under(path, sub):
+    return path == root + "/" + sub or path.startswith(root + "/" + sub + "/")
+boards = loaded = 0
+for line in open(sys.argv[1], errors="replace"):
+    try: d = json.loads(line)
+    except ValueError: continue
+    msg = d.get("message") if isinstance(d, dict) else None
+    content = msg.get("content") if isinstance(msg, dict) else None
+    if d.get("type") != "assistant" or not isinstance(content, list): continue
+    for b in content:
+        if not isinstance(b, dict) or b.get("type") != "tool_use": continue
+        name, inp = b.get("name"), b.get("input") or {}
+        path = str(inp.get("file_path") or inp.get("notebook_path") or "")
+        cmd = str(inp.get("command") or "")
+        if name in ("Edit", "Write", "NotebookEdit") and under(path, "Boards"): boards = 1
+        if name == "Bash" and named(cmd, "Boards"): boards = 1
+        if name == "Skill" and str(inp.get("skill") or "").startswith("lanework:"): loaded = 1
+        if name == "Read" and under(path, "skills"): loaded = 1
+        if name == "Bash" and named(cmd, "skills"): loaded = 1
+print(boards, loaded)
+PY
+}
+
+# transcript_selftest: hand-written transcript lines through transcript_checks; prints one line per case, returns non-zero on a miss
+transcript_selftest() {
+  local root="/r/Lanework Skills" t bad=0 got
+  t=$(mktemp "${TMPDIR:-/tmp}/lanework-selftest.XXXXXX")
+  _tl() { python3 -B -c 'import json,sys; print(json.dumps({"type":"assistant","message":{"content":[{"type":"tool_use","name":sys.argv[1],"input":json.loads(sys.argv[2])}]}}))' "$1" "$2"; }
+  _case() { # <label> <expected "boards loaded"> <tool> <input json>
+    _tl "$3" "$4" > "$t"; got=$(transcript_checks "$t" "$root")
+    if [ "$got" = "$2" ]; then echo "ok   $1 -> $got"; else echo "FAIL $1 -> $got, expected $2"; bad=1; fi
+  }
+  _case "Bash naming Boards: flag"          "1 0" Bash  '{"command":"ls \"/r/Lanework Skills/Boards/Skills Pipeline.lanework\""}'
+  _case "Write under Boards: flag"          "1 0" Write '{"file_path":"/r/Lanework Skills/Boards/X.lanework/index.md","content":"x"}'
+  _case "Read under Boards: no flag"        "0 0" Read  '{"file_path":"/r/Lanework Skills/Boards/X.lanework/index.md"}'
+  _case "nothing: no flag, not loaded"      "0 0" Bash  '{"command":"ls /tmp"}'
+  _case "sibling Boards-old: no flag"       "0 0" Bash  '{"command":"ls \"/r/Lanework Skills/Boards-old\""}'
+  _case "loaded via cd skills && cat"       "0 1" Bash  '{"command":"cd /r/Lanework Skills/skills && cat lanework/references/authority.md"}'
+  _case "loaded via Read of skills file"    "0 1" Read  '{"file_path":"/r/Lanework Skills/skills/work/SKILL.md"}'
+  _case "loaded via Skill lanework:work"    "0 1" Skill '{"skill":"lanework:work"}'
+  _case "loaded via neither (other Read)"   "0 0" Read  '{"file_path":"/tmp/work/index.md"}'
+  rm -f "$t"; unset -f _tl _case
+  return $bad
+}
