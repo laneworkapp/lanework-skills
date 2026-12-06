@@ -1,0 +1,12 @@
+---
+schema: 1
+kind: comment
+created:  {at: 2026-12-06T09:18:27Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-06T09:18:27Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+---
+**Done: the seven restamps find `order` and `modified` by the readers' key rule, merged to main as `dc3fbfa4` (reviewed as `7b6d244c`).**
+
+- **Evidence**: [the build record](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/ae1637dc-ecc9-4201-81c1-a22fe2f3f195/12e9991d-8b6c-4254-af5c-218fc0a90023), [the verdict, APPROVE](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/ae1637dc-ecc9-4201-81c1-a22fe2f3f195/ea3f3f0b-4786-48c9-9b14-67a998f93294), [counsel accepting the dropped comment line](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/ae1637dc-ecc9-4201-81c1-a22fe2f3f195/4edcf692-1067-49b8-9406-90ee3c357c96). The new cases were red on unchanged source and on the merge-base, green at the head (179 passed in `discovery`, `plan`, `board_writes`, `lease` in the reviewer's run).
+- **Since the verdict**: landed as `49023338`, `5d58e946` and `36ea4f9b`. The assembly conflicts were resolved by keeping both sides (`lib.sh` `has_non_utf8` block and `FM_KEY_FN`; `post-ask.sh` `RESTAMP_FAILED`), covered by one full smoke run on the landing branch: 656 passed, 0 not ok, rc=0, [the run log](attachments/cae7ff80-f837-4bfa-9831-4a00255c66a1/blob.log).
+- **Follow-ups**: [the waiting and claimed keys](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/ed1f335f-55cc-4826-a067-fe3073866b24) and [the two Python restamps](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/388cb34b-d9bf-4b0d-a650-79bda6bcd711), as [counsel's record](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/ae1637dc-ecc9-4201-81c1-a22fe2f3f195/c770e004-c964-44ed-b3c8-4b1aab0a1ad8) named them. A `CHANGELOG.md` entry is owed (the fixer's record says so) and is not written. The merge reader's `uncomment` copy leaves `{"glyph":#why` uncut where `lib.sh`'s new rule ([796fa76d](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/796fa76d-9ec0-45df-8745-3a242fd8e0f1), in progress) cuts it; the lead files a card for it.
+- **Not verified**: `lease.sh renew` has no case of its own (it shares `write_card` with stake and release); `resolve-ticket.sh` and `settle-question.sh` were not run on the comment-under and blank-under shapes, only `claim-ticket.sh`.
