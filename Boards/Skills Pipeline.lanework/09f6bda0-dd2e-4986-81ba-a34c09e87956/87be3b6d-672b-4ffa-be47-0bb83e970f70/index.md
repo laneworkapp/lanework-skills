@@ -5,10 +5,10 @@ title: "label-card prints a traceback for a card it cannot read or write"
 order: 15360
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}, {text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-05T17:10:50Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T01:49:12Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-06T02:04:16Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 claimed:
   by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-06T02:19:12Z
+  until: 2026-12-06T02:34:17Z
 ---
 `label-card.sh` run on a card it cannot read or write says so in one line that names the card, instead of printing a Python traceback.
 

@@ -9,7 +9,7 @@ labels:
   - {text: "plan", kind: {type: "skill", text: "Skill"}}
   - {text: "discovery", kind: {type: "skill", text: "Skill"}}
 created:  {at: 2026-12-05T22:33:23Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T01:33:52Z}
+modified: {at: 2026-12-06T01:59:42Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 No script write puts a wrong key or item into a file because a value holds a comment: compaction leaves such a value as written, and the reads that feed a write take the comments out.
 
@@ -48,7 +48,7 @@ All in `lib.sh`; `heal-board.py` is untouched.
 3. **Reads that feed a write** go through one shared read that takes the comments out: the card's `labels` (today), a lane's `card-defaults` (both the plain and the typed read), and the board's `config`. `union_labels` builds its kind definitions from that same `config` (`hb.normalize_definition` on its `labels`), not through `hb.config_labels`, which opens the file again.
 4. **A comment that cuts a value short** makes the shared read raise `hb.ParseError`, so the existing handlers refuse: exit 1, nothing written.
    - Cut short: a comment, trailing or on its own line, falls inside a value and the next content follows with no separator between. In a flow value: the text before the comment does not end in `{`, `[`, `,` or `:`, and the next content does not start with `,`, `]` or `}`. A next `:` is cut short too: the app refuses `{a #c` then `: 1}`, quoted key or not. In a block value: an unquoted value, and the next content line is indented deeper than the key or dash that holds it.
-   - Card `labels`: the raise sits inside the guard that [the label-card read errors card](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/87be3b6d-7f24-427c-a2d6-ae5bf0a2e91d) adds, so the line names the card.
+   - Card `labels`: the raise sits inside the guard that [the label-card read errors card](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/87be3b6d-672b-4ffa-be47-0bb83e970f70) adds, so the line names the card.
 5. **The carried key-line comment keeps a blank before it.** `union_labels` appends it as written. With the wider rule, `labels: [{text: a,#why` would be written back as `labels:#why`, which is not a comment (measured on a copy: the staged card fails the validator). It adds one space where there was none.
 
 Not here: the reader itself and `{a: b: c}` ([the heal-side card](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/f5a75f7f-ab0f-47e8-ab34-c6d87e9389dc)); the merge reader ([its card](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/fe2768fd-6ee4-4f83-bf36-0304b6fa00be)).
@@ -110,7 +110,7 @@ Each case fails before the change unless marked.
 - A commented value stays uncompacted, so a heal may go on proposing H17 for it.
 - A filing that succeeds today exits 1 when the lane default or the board `config` it reads is cut short.
 - The cut-short test is new logic over a reader that has none. The refusal must not turn away a value the app reads; the passing cases on `|`, `- text: a # why` and `labels: # note`, and the review, hold that.
-- Depends on [the label-card read errors card](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/87be3b6d-7f24-427c-a2d6-ae5bf0a2e91d) merging first: its change is not in `lib.sh` on `main` yet.
+- Depends on [the label-card read errors card](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/87be3b6d-672b-4ffa-be47-0bb83e970f70) merging first: its change is not in `lib.sh` on `main` yet.
 - [The restamp card](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/ae1637dc-ecc9-4201-81c1-a22fe2f3f195) edits `lib.sh` and `lease.sh` elsewhere: a rebase. [The heal v11 card](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/18debd69-8c5b-44be-be2f-52eed130ba91) changes `Doc` in `heal-board.py`, which this calls: re-run the cases after it. The other fixes in flight need nothing.
 - Same functions, never built in parallel: [the dropped labels line](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/7659d3f3-db52-4194-a10b-a2f619c594ba) and [file-card and UTF-8](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/686550c2-1c78-4807-a433-1a66fc396de8).
 

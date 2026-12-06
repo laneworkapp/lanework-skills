@@ -5,10 +5,10 @@ title: "The virama test in migrate's inexact() is dead code"
 order: 25600
 labels: [{text: "migrate", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-04T16:13:44Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T01:44:31Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-06T01:59:34Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 claimed:
   by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-06T02:14:29Z
+  until: 2026-12-06T02:29:34Z
 ---
 The virama test in migrate's `inexact()` can never be the reason a label is called inexact, so it reads as a guard and guards nothing.
 

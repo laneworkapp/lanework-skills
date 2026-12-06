@@ -1,0 +1,308 @@
+
+== R01 start-card: Approved kept (control), card in Ideas
+start-card.sh: 4babdd29 is in Ideas, not Approved: a card starts from Approved (or re-starts in Active); nothing written
+exit 1
+card in: "Ideas"
+
+== R02 start-card: Approved renamed Ready, card in Ideas
+move-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+started 9ffdbc6a in Active
+lanework://3484220e-1478-4449-a172-54e0833b4ca1/9ffdbc6a-2460-496a-92cd-5be0e2353e41
+exit 0
+card in: "Active"
+
+exit 0
+
+== R03 start-card: Active renamed Doing
+start-card.sh: no working lane (Active, Working) on <scratch>/r03.lanework; nothing written
+exit 1
+
+== R04 start-card: plan board, Frontier kept (control)
+start-card.sh: a plan board: claim a ticket with plan/scripts/claim-ticket.sh; nothing written
+exit 1
+
+== R05 start-card: plan board, Frontier renamed Next
+move-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+started 8cee06ec in Working
+lanework://cf09d2e5-b422-47fe-8a4f-6fb06c7ec404/8cee06ec-c557-40f7-afeb-35b99435dfe7
+exit 0
+card in: "Working"
+
+exit 0
+
+== R06 claim-ticket: Working renamed Doing
+claim-ticket.sh: no Working lane on <scratch>/r06 Plan.lanework
+exit 1
+
+== R07 move-card unstaked note: Active kept (control)
+move-card.sh: note: 87be2f2c went into Active unstaked: this session holds no lease on it (never-held); start a card with work/scripts/start-card.sh
+move-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+<scratch>/r07.lanework/e06891a1-5e0e-4823-85b9-779c5ec5c987/87be2f2c-0d90-4e45-bf85-d17552cc67f3
+exit 0
+
+== R08 move-card: Active renamed Doing
+move-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+<scratch>/r08.lanework/9c10be02-3045-4c0a-8abd-5faf4fff00db/85495511-a02e-475d-99bd-a134ad2bab15
+exit 0
+
+== R09 lint-leases and arm-pass unstaked: Active kept (control)
+leased cards: 0, lease lost: 0, two STARTs: 0, lapsed: 0, no lease: 1
+<scratch>/r09.lanework/de4cfdea-2fbc-4680-8abd-00c056b5ad03/6f1c016e-e311-4d5e-b892-6f3dd1643a60: worked without a lease 48948675-de9f-4d5a-a8a6-a30161702974 2026-01-01T00:00:00Z
+exit 1
+arm | lane=Active | card=worked-card
+unstaked | lane=Active | card=worked-card
+exit 0
+
+== R10 lint-leases and arm-pass unstaked: Active renamed Doing
+leased cards: 0, lease lost: 0, two STARTs: 0, lapsed: 0, no lease: 0
+exit 0
+
+exit 0
+
+== R11 arm-pass: finished card in Done (owner comment + open ask), control
+
+exit 0
+
+== R12 arm-pass: Done renamed Shipped
+unmarked | lane=Shipped | card=finished
+comment | lane=Shipped | card=finished2
+exit 0
+
+== R13 arm-pass: Done spelled done, then DONE
+
+exit 0
+comment | lane=DONE | card=finished
+exit 0
+
+== R14 arm-pass: Approved, Shaping, Active kept (control: one card each)
+arm | lane=Shaping | card=in-Shaping
+arm | lane=Approved | card=in-Approved
+arm | lane=Active | card=in-Active
+exit 0
+
+== R15 arm-pass: the same three renamed Design, Ready, Doing
+
+exit 0
+
+== R16 arm-pass: two cards in Approved (only the first is armed), then Approved renamed and passed as an agent lane title
+arm | lane=Approved | card=first
+exit 0
+arm | lane=Ready | card=first
+arm | lane=Ready | card=second
+exit 0
+
+== R17 arm-pass none lane: ask with no waiting in Deferred (control), then renamed Later
+
+exit 0
+unmarked | lane=Later | card=put-off
+exit 0
+
+== R18 file-ticket: dependency in Resolved, control
+lanework://a5f29e25-89b2-4982-beaf-86be96a8b075/334074b1-addb-4f51-a9b6-fc9da7a05a29
+short id 334074b1
+T2 -> Frontier
+exit 0
+
+== R19 file-ticket and frontier: Resolved renamed Closed
+lanework://9418bb05-f64f-4f34-972f-a3ded2406647/125f014a-e9c5-4091-b3ee-2fbebf800aac
+short id 125f014a
+T2 -> Blocked
+exit 0
+== Frontier
+== Blocked
+T2: child  [125f014a](lanework://9418bb05-f64f-4f34-972f-a3ded2406647/125f014a-e9c5-4091-b3ee-2fbebf800aac)
+    waits on T1 (Closed)
+== Working
+exit 0
+
+== R20 file-ticket: dependency in Out of scope, control
+file-ticket.sh: T1 is Out of scope: rule this ticket out too, or drop the dependency
+exit 1
+
+== R21 file-ticket and frontier: Out of scope renamed Dropped
+lanework://376f3de2-2051-4295-a45c-72124219c32c/0610fe28-448f-48e4-9eff-23c5834d178f
+short id 0610fe28
+T2 -> Blocked
+exit 0
+== Frontier
+== Blocked
+T2: child  [0610fe28](lanework://376f3de2-2051-4295-a45c-72124219c32c/0610fe28-448f-48e4-9eff-23c5834d178f)
+    waits on T1 (Dropped)
+== Working
+exit 0
+
+== R22 file-ticket: Blocked renamed, Frontier renamed
+file-ticket.sh: no Blocked lane on <scratch>/r22 Plan.lanework
+exit 1
+file-ticket.sh: no Frontier lane on <scratch>/r22b Plan.lanework
+exit 1
+
+== R23 frontier: Frontier, Blocked, Working renamed
+== Frontier
+== Blocked
+== Working
+exit 0
+
+== R24 resolve-ticket unblock: control
+resolved 0ecc49ad -> Resolved (order 1024)
+unblocked T2
+lanework://631b04c5-f292-4410-ace9-c8d6cf72a14a/0ecc49ad-c0a5-48d8-b8f9-b0dc6748c218
+exit 0
+child in: "Frontier"
+
+== R25 resolve-ticket: Blocked renamed Waiting
+resolved 7033689c -> Resolved (order 1024)
+lanework://594490aa-08e5-4bb8-a55e-8deb0ffa47cc/7033689c-57a7-4591-a9b7-47fbb28aba96
+exit 0
+child in: "Waiting"
+
+== R26 resolve-ticket: Frontier renamed Next
+resolved 277569a9 -> Resolved (order 1024)
+lanework://aa502dbb-a9d2-4e0a-b3c1-71b6703518b7/277569a9-2915-4899-b049-cd8b28ea100f
+exit 0
+child in: "Blocked"
+
+== R27 resolve-ticket: Resolved renamed; Working renamed; Out of scope renamed
+resolve-ticket.sh: no lane titled Resolved
+exit 1
+resolve-ticket.sh: e6509e9e is in Doing, not Working: claim it first (claim-ticket.sh)
+exit 1
+resolve-ticket.sh: no lane titled Out of scope
+exit 1
+
+== R28 resolve-ticket --to out-of-scope: ticket in a lane titled 'Blocked Working'
+resolved 50f7e36e -> Out of scope (order 1024)
+lanework://ef2f695a-8145-4005-842a-6ae1e74902b6/50f7e36e-a8af-4441-8a72-3a36b8c88037
+exit 0
+
+== R29 file-question: Asked renamed Open
+file-question.sh: no Asked lane on <scratch>/r29 Discovery.lanework
+exit 1
+
+== R30 file-record: Decisions renamed; Asked renamed
+file-record.sh: no Decisions lane on <scratch>/r30 Discovery.lanework (add it, with the record and status label kinds: templates/lanes.md, templates/board.md)
+exit 1
+file-record.sh: no Asked lane on <scratch>/r30 Discovery.lanework
+exit 1
+
+== R31 settle-question: Settled renamed; Parked renamed
+settle-question.sh: no lane titled Settled
+exit 1
+settle-question.sh: no lane titled Parked
+exit 1
+
+== R32 file-ticket: the board's ticket kind lists only Interview in place of Grilling
+14:        - {text: "Interview", rank: 1, icon: {glyph: "bubble.left.and.bubble.
+labels:
+  - {text: "Grilling", rank: 1, icon: {glyph: "bubble.left.and.bubble.right"}, kind: {type: "ticket", text: "Ticket"}}
+
+== R33 file-record: the board defines record as {Architecture, Product} and status as {live}
+config:
+  show-card-body: 3
+  labels:
+    - {type: "round", text: "Round", single: true}
+    - {type: "record", text: "Record", single: true, values: [{text: "Architecture", rank: 1}, {text: "Product", rank: 2}]}
+    - type: "status"
+      text: "Status"
+      single: true
+      values: [{text: "live", rank: 1}, {text: "deprecated", rank: 2}, {text: "superseded", rank: 3}]
+created:  {at: 2026-12-06T01:53:06Z, by: {name: claude, kind: agent, model: scratch}}
+labels:
+  - {text: "ADR", rank: 1, kind: {type: "record", text: "Record"}}
+  - {text: "accepted", rank: 1, kind: {type: "status", text: "Status"}}
+
+== R34 file-question: the board defines no round kind
+config:
+  show-card-body: 3
+  labels:
+    - {type: "record", text: "Record", single: true, values: [{text: "ADR", rank: 1}, {text: "PDR", rank: 2}]}
+    - type: "status"
+      text: "Status"
+      single: true
+      values: [{text: "accepted", rank: 1}, {text: "deprecated", rank: 2}, {text: "superseded", rank: 3}]
+created:  {at: 2026-12-06T01:53:11Z, by: {name: claude, kind: agent, model: scratch}}
+labels: [{text: "Round 1", kind: {type: round, text: Round}}]
+
+== R35 heal-descriptors: Agent lanes bullet renamed Unasked lanes
+lane set: pipeline
+board sheet: insert-permission the Agent lanes line
+1 changes in 1 files
+digest 1e1325903299c00b
+exit 0
+30:- **Agent lanes**: Shaping, Approved and Active: agents act on cards there unasked. Els
+31:- **Unasked lanes**: Shaping, Approved and Active: agents act on cards there unasked. E
+
+== R36 heal-descriptors: two of eight lanes renamed
+lane set: pipeline
+lanes outside the set, left as written: Design, Ready
+board sheet: insert-permission the Agent lanes line
+1 changes in 1 files (dry run: --apply to write)
+digest 44286b20965fb8eb
+exit 0
+lane set: pipeline
+lanes outside the set, left as written: Design, Ready
+board sheet: insert-permission the Agent lanes line
+1 changes in 1 files
+digest 44286b20965fb8eb
+exit 0
+30:- **Agent lanes**: Active: agents act on cards there unasked. Elsewhere they may read, link, research and a
+
+== R37 heal-descriptors: three of eight renamed
+no known lane set (lanes: Design, Ready, Ideas, Issues, Proposed, Doing, Done, Tasks): no descriptor changes
+0 changes in 0 files
+digest e3b0c44298fc1c14
+exit 0
+
+== R38 heal-descriptors: Two human gates renamed, Agent lanes absent
+lane set: pipeline
+board sheet: insert-permission the Agent lanes line
+1 changes in 1 files
+digest 4fdd4543eb5c4fe9
+exit 0
+28:- **Flow**: Ideas to Shaping to Propo
+29:- **Owner gates**: triage out of Idea
+30:- **A card is ready to build** when i
+31:- **Verified means** tests, run on th
+32:- **The body is the spec, the thread 
+33:- **Git**: this board lives in the Sc
+34:- **Agent lanes**: Shaping, Approved 
+
+== R39 heal-descriptors: released Flow sentence and Tasks clause under another bullet name
+lane set: pipeline
+0 changes in 0 files
+digest e3b0c44298fc1c14
+exit 0
+
+== R40 reserved name tracker
+move-card.sh: tracker is a reserved name; sign as yourself; nothing written
+exit 2
+
+== R41 one Active lane, several spellings: which readers still see it (1 = sees a worked card; heal 0 = in the set)
+title: Active                      lint-leases=1 arm-pass=1 heal-outside-set=0 move-card=unstaked
+title: "Active"                    lint-leases=1 arm-pass=1 heal-outside-set=0 move-card=unstaked
+title: "Active" # build            lint-leases=0 arm-pass=1 heal-outside-set=0 move-card=unstaked
+title: Active # build              lint-leases=0 arm-pass=1 heal-outside-set=0 move-card=unstaked
+title: "Active "                   lint-leases=0 arm-pass=1 heal-outside-set=1 move-card=no lane "Active" on <scratch>/tme.lanework
+title: "\\u0041ctive"              lint-leases=0 arm-pass=1 heal-outside-set=1 move-card=unstaked
+title: active                      lint-leases=0 arm-pass=0 heal-outside-set=0 move-card=no lane "Active" on <scratch>/tmg.lanework
+title: "Active" nokind             lint-leases=0 arm-pass=1 heal-outside-set=0 move-card=no lane "Active" on <scratch>/tmi.lanework
+
+== R42 start-card: Approved lane with no kind key, card in Ideas (the gate)
+move-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+started 1191ee2a in Active
+lanework://7ec540e9-98b7-4397-a34c-75027a3eea5c/1191ee2a-6688-4f15-8f1e-a3e5cba05363
+exit 0
+card in: "Active"
+
+exit 0
+
+== R43 start-card: lane titled approved (lower case), card in Ideas
+move-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+started 56aaf6d7 in Active
+lanework://b98b95e2-caf0-425e-97c9-6d09392f57d5/56aaf6d7-5b56-42d8-8f66-0bc239fbc108
+exit 0
+card in: "Active"
+
+exit 0
+
+population: boards under the scratch folder: 53

@@ -1,0 +1,25 @@
+branches with tests/smoke.sh edits, read 2026-12-06 02:05Z against main dc0b27aa (sec_braces = lines 1789-2034 of tests/smoke.sh on main)
+old-side hunk starts are lines of each branch's own merge-base; none sits inside sec_braces
+
+branch                  merge-base  smoke.sh edits     hunks at (old side)              inside sec_braces
+add-context             e5aaa64a    +68 uncommitted    1281 2787 3952                   no
+record-warnings         cd9f472a    +20 committed      2982                             no
+worktree-agent-ad8f062f 6395c0b3    +43 committed      3002                             no
+build-fswatch-check     dc0b27aa    +19/-1 uncommitted 3298 4377                        no
+build-guide-leftovers   8197922a    +7 committed       2260                             no
+build-merge-reader      8197922a    +151 committed     4406                             no
+build-migrate-pair      8197922a    +43/-1 committed   4580                             no
+build-piped-body        dc0b27aa    +109 committed     1344 1535 3012 5262 5418         no
+fix-heal-bom            88fea03f    +116/-47 committed 1041-1091                        no
+fix-label-read          88fea03f    +36 uncommitted    5664                             no
+fix-restamp             88fea03f    +143 committed     188 1493 1786 5672 7250          no (1786 is the end of sec_plan; 188 is a top-level helper, so that branch is `full` already)
+fix-side-note           88fea03f    +138 uncommitted   5606 (and tests/scope.sh 18/18)  no
+fix-utf8                88fea03f    +51 uncommitted    3139                             no
+no smoke.sh edit: scenarios, build-sweep-rules, smoke-scope, inventory-8197922a, card/import-scripts
+
+tests/scope.sh rows naming braces: 46, among them file-card, post-comment, post-ask, label-card, move-card, start-card, lease.sh,
+found-board, every discovery and plan script, lanework-merge.py, merge-board.sh, heal-descriptors.py, work/references/writing.md.
+So nearly every script branch's scoped run carries braces (64 of 90 minutes in the timed run, alone on the machine).
+
+machine at the read: 10 cores, load 76 / 85 / 83. /tmp/lanework-smoke.lock held by pid 7458 since 01:18Z, 29 sections, braces among them.
+The lock is polled once a second by each waiter: whichever waiter polls first takes it, so the queue has no order.

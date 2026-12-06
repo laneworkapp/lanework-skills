@@ -5,10 +5,10 @@ title: "post-ask fails unpredictably on a card with a byte that is not UTF-8"
 order: 18432
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}, {text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-05T21:31:36Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T01:49:28Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-06T02:04:32Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 claimed:
   by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-06T02:19:28Z
+  until: 2026-12-06T02:34:32Z
 ---
 `post-ask.sh` refuses a card whose `index.md` is not valid UTF-8 before anything is written, and a restamp that fails after the post exits 1 with the set-by-hand message.
 

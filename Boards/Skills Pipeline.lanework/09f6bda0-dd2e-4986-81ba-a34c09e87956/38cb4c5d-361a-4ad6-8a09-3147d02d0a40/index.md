@@ -8,10 +8,10 @@ labels:
   - {text: "work", kind: {type: "skill", text: "Skill"}}
   - {text: "lanework", kind: {type: "skill", text: "Skill"}}
 created:  {at: 2026-12-04T18:18:28Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T01:43:28Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-06T01:58:28Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 claimed:
   by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-06T02:13:24Z
+  until: 2026-12-06T02:28:28Z
 ---
 Three leftovers from two reviews are cleared: one word matches the scripts' wording, one unreachable message branch is gone, and smoke pins two more guide-file states.
 
