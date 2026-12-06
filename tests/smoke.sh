@@ -8939,6 +8939,89 @@ L="$RL/no/such/dir/lock"; : > "$RLOG"; rc=0; rl_run h "$L" || rc=$?
 ok "run lock: a lock path that cannot be made stops the run non-zero, naming it, before any section"
 }
 
+sec_shape() {
+# the frontmatter gate, lanework/scripts/frontmatter.py: every fixture under tests/fixtures/shape/ gets the verdict its row in shape.tsv names,
+# one line `<path>:<line>: <rule>: <the written form>` for a refused one, nothing for an accepted one
+FM="$SK/lanework/scripts/frontmatter.py"; SHAPES="$ROOT/tests/fixtures/shape"
+[ -f "$FM" ] || { echo "shape: no lanework/scripts/frontmatter.py"; exit 1; }
+n=0; bad=""; rules=""
+while IFS=$'\t' read -r f rule line; do
+  case "$f" in ''|'#'*) continue ;; esac; n=$((n + 1)); rules="$rules $rule"
+  rc=0; out=$(PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" check "$SHAPES/$f" 2>&1) || rc=$?
+  if [ "$rule" = accepted ]; then
+    [ "$rc" = 0 ] && [ -z "$out" ] || bad="$bad"$'\n'"$f: want accepted, got rc $rc: $out"
+  else
+    [ "$rc" = 1 ] && [[ "$out" == "$SHAPES/$f:$line: $rule: "?* ]] && [ "$(grep -c . <<<"$out")" = 1 ] || bad="$bad"$'\n'"$f: want $rule at line $line, got rc $rc: $out"
+  fi
+done < "$SHAPES/shape.tsv"
+[ -z "$bad" ] || { echo "frontmatter.py check against shape.tsv ($n rows):$bad"; exit 1; }
+listed=$(cut -f1 "$SHAPES/shape.tsv" | grep -v '^#' | sort); onfile=$(cd "$SHAPES" && find accepted refused -type f -name '*.md' | sort)
+[ "$listed" = "$onfile" ] && [ "$n" -ge 30 ] || { echo "shape.tsv and the fixtures on disk differ ($n rows):"; diff <(echo "$listed") <(echo "$onfile"); exit 1; }
+for r in quoted-key blank-before-colon no-blank-after-colon tab-indent comment continued-value single-quoted block-scalar anchor-alias-tag \
+  question-key repeated-key bad-escape not-utf8 blank-line indent; do
+  case " $rules " in *" $r "*) ;; *) echo "shape.tsv: no refused fixture for the card's rule $r"; exit 1 ;; esac
+done
+mine=$(PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" rules | cut -f1 | sort); used=$(tr ' ' '\n' <<<"$rules" | grep -v '^accepted$' | grep . | sort -u)
+[ "$mine" = "$used" ] || { echo "frontmatter.py rules and the refused rules of shape.tsv differ:"; diff <(echo "$mine") <(echo "$used"); exit 1; }
+ok "frontmatter.py check: each of the $n fixtures in shape.tsv gets its verdict (accepted, or its one rule at its line); every rule has a fixture"
+
+# accepted files read as the board's validator reads them: the accepted fixtures, the app-written ones, the founded ones and every template
+# under skills/ with frontmatter (its slots filled: a label slot with nothing, any other with x) pass the gate, and the module's values equal
+# the validator's read_document. Control: a refused fixture through the same harness is named
+SF="$T/shape-files"; mkdir -p "$SF/tpl"; : > "$SF/list"
+for f in "$SHAPES"/accepted/*.md "$ROOT"/tests/fixtures/app-writes/*.md "$ROOT"/tests/fixtures/founded-*-index.md; do
+  [ "${f##*/}" = README.md ] || printf '%s\0' "$f" >> "$SF/list"
+done
+k=0; while IFS= read -r -d '' f; do
+  [ "$(head -1 "$f")" = "---" ] || continue; k=$((k + 1))
+  sed -e 's/{{labels}}//g' -e 's/{{label_entries}}//g' -e 's/{{[a-z_]*}}/x/g' "$f" > "$SF/tpl/$k.md"; printf '%s\0' "$SF/tpl/$k.md" >> "$SF/list"
+done < <(find "$SK" -path '*/templates/*.md' -print0 | sort -z)
+[ "$k" -ge 10 ] || { echo "shape: only $k templates with frontmatter found under skills/"; exit 1; }
+shape_same() { PYTHONDONTWRITEBYTECODE=1 python3 -B - "$FM" "$VAL/bin/lanework-validate.py" "$1" <<'PY'
+import importlib.util, sys
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod); return mod
+fm, val = load("frontmatter", sys.argv[1]), load("validator", sys.argv[2])
+paths = [p for p in open(sys.argv[3], "rb").read().decode().split("\0") if p]
+bad = []
+for p in paths:
+    refusal = fm.gate(open(p, "rb").read())[0]
+    if refusal:
+        bad.append("%s: refused, %s at line %d" % (p, refusal[0], refusal[1]))
+    elif fm.read_values(p) != val.read_document(p):
+        bad.append("%s: read as %r, the validator reads %r" % (p, fm.read_values(p), val.read_document(p)))
+print("\n".join(bad) if bad else "same %d" % len(paths))
+sys.exit(1 if bad else 0)
+PY
+}
+nf=$(tr -cd '\0' < "$SF/list" | wc -c | tr -d ' '); out=$(shape_same "$SF/list") && [ "$out" = "same $nf" ] || { echo "shape: an accepted file refused or read differently:"; echo "$out"; exit 1; }
+printf '%s\0' "$SHAPES/refused/repeated-key.md" > "$SF/control"; rc=0; ctl=$(shape_same "$SF/control") || rc=$?
+[ "$rc" = 1 ] && grep -q 'repeated-key at line 6' <<<"$ctl" || { echo "shape: the harness control (a refused fixture) was not named (rc $rc): $ctl"; exit 1; }
+ok "frontmatter.py: the accepted fixtures, app-written fixtures, founded fixtures and $k filled templates ($nf files) pass the gate and read as the board validator reads them; a refused one is named"
+
+# the value reader is the validator's, copied unchanged: the TRANSCRIBED block of frontmatter.py is ask-key.py's, byte for byte
+tb() { awk '/^# ======== TRANSCRIBED from /{on=1} on{print} /^# ======== end TRANSCRIBED ========$/{on=0}' "$1"; }
+[ -n "$(tb "$SK/work/scripts/ask-key.py")" ] && [ "$(tb "$FM")" = "$(tb "$SK/work/scripts/ask-key.py")" ] \
+  || { echo "shape: frontmatter.py's TRANSCRIBED block is not ask-key.py's:"; diff <(tb "$SK/work/scripts/ask-key.py") <(tb "$FM") | head -20; exit 1; }
+ok "frontmatter.py's TRANSCRIBED block (the validator's reader) is ask-key.py's, byte for byte"
+
+# spans and values, and the lib.sh wrappers: fm_gate, fm_spans, fm_json
+sp=$( (. "$SK/lanework/scripts/lib.sh"; fm_spans "$SHAPES/accepted/dash-map.md") ) || { echo "fm_spans on dash-map.md failed: $sp"; exit 1; }
+[ "$sp" = "$(printf 'schema\t2\t2\nkind\t3\t3\ntitle\t4\t4\nlabels\t5\t13\ncreated\t14\t14\nmodified\t15\t15')" ] || { echo "fm_spans dash-map.md:"; echo "$sp"; exit 1; }
+js=$( (. "$SK/lanework/scripts/lib.sh"; fm_json "$SHAPES/accepted/block-map.md") ) && [ "$(python3 -c 'import json,sys; print(json.loads(sys.stdin.read())["claimed"]["by"]["session"])' <<<"$js")" = 8a1a40af ] \
+  || { echo "fm_json block-map.md: $js"; exit 1; }
+rc=0; g=$( (. "$SK/lanework/scripts/lib.sh"; fm_gate "$SHAPES/accepted/flow.md" "$SHAPES/refused/comment.md" "$SHAPES/accepted/crlf.md") ) || rc=$?
+[ "$rc" = 1 ] && [ "$g" = "$SHAPES/refused/comment.md:4: comment: $(PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" rules | awk -F'\t' '$1 == "comment" { print $2 }')" ] \
+  || { echo "fm_gate over two accepted files and a refused one: want rc 1 and one line naming the refused one (rc $rc): $g"; exit 1; }
+for c in "spans:refused/blank-line.md" "values:refused/quoted-key.md"; do
+  rc=0; o=$(PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" "${c%%:*}" "$SHAPES/${c#*:}" 2>&1) || rc=$?
+  [ "$rc" = 1 ] && [ "$(grep -c . <<<"$o")" = 1 ] && [[ "$o" == "$SHAPES/${c#*:}:"* ]] || { echo "frontmatter.py ${c%%:*} on a refused file: want rc 1 and its refusal line alone (rc $rc): $o"; exit 1; }
+done
+rc=0; o=$(PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" check "$SHAPES/no-such-file.md" 2>&1) || rc=$?; [ "$rc" = 2 ] || { echo "frontmatter.py check on a missing file: want rc 2 (rc $rc): $o"; exit 1; }
+rc=0; o=$(PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" 2>&1) || rc=$?; [ "$rc" = 2 ] || { echo "frontmatter.py with no command: want rc 2 (rc $rc): $o"; exit 1; }
+ok "fm_spans gives each top-level key's first and last line, fm_json the validator's values, fm_gate one line per refused file and exit 1; spans and values refuse a refused file; a missing file or no command is exit 2"
+}
+
 # the sections, in run order: one row each. --list prints them; --only runs the named ones in this order, after the prelude
 SECTIONS='
 static
@@ -8977,6 +9060,7 @@ plugin
 signature
 import
 run_lock
+shape
 '
 usage() { echo "smoke: $1" >&2; echo "usage: tests/smoke.sh [--list | --only <section>[,<section>...]] [<scratch dir>]" >&2; exit 2; }
 SCRATCH=""; LISTING=""; ONLY=""; ONLYSET=""

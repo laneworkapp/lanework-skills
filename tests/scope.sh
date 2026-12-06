@@ -252,8 +252,9 @@ PY
 
 # the map: <pattern> <section>... | full | -   (first match wins; static is implied in every row)
 : <<'MAP'
-tests/fixtures/app-writes/*                               merge
+tests/fixtures/app-writes/*                               merge shape
 tests/fixtures/import/*                                   import
+tests/fixtures/shape/*                                    shape
 tests/scope.sh                                            -
 Boards/Skills?Pipeline.lanework/.schema/*                 full
 skills/lanework/scripts/lib.sh                            full
@@ -351,7 +352,7 @@ skills/work/references/team.md                            founding label_kinds l
 skills/work/references/tiers.md                           founding label_kinds lane_actors lease merge signature usage_guard watch
 skills/work/references/traps.md                           founding label_kinds lane_actors lease merge signature usage_guard watch
 skills/work/references/writing.md                         board_writes braces commit_board founding headers label_kinds lane_actors lease lint_leases merge signature start_card usage_guard watch
-skills/work/scripts/ask-key.py                            board_writes braces cite_as commit_board compact_form discovery filing_defaults founding guide_floor headers label_kinds lane_actors lease lint_ask lint_leases lint_stamps lint_symlinks lint_waiting migrate plan post_comment signature start_card usage_guard watch
+skills/work/scripts/ask-key.py                            board_writes braces cite_as commit_board compact_form discovery filing_defaults founding guide_floor headers label_kinds lane_actors lease lint_ask lint_leases lint_stamps lint_symlinks lint_waiting migrate plan post_comment shape signature start_card usage_guard watch
 skills/work/scripts/commit-board.sh                       board_writes commit_board founding label_kinds lease signature start_card usage_guard
 skills/work/scripts/file-card.sh                          arm_pass board_writes braces commit_board filing_defaults founding guide_floor heal_board heal_descriptors label_kinds lane_actors lease lint_ask lint_leases lint_stamps lint_waiting post_comment signature start_card usage_guard
 skills/work/scripts/label-card.sh                         board_writes braces founding label_kinds lease signature start_card usage_guard
@@ -374,9 +375,9 @@ skills/work/templates/result-record.md                    label_kinds lease sign
 skills/work/templates/review-verdict.md                   label_kinds lease signature
 tests/check-refs.sh                                       label_kinds
 tests/check-sizes.sh                                      label_kinds
-tests/fixtures/founded-discovery-index.md                 label_kinds
-tests/fixtures/founded-pipeline-index.md                  label_kinds
-tests/fixtures/founded-plain-index.md                     label_kinds
+tests/fixtures/founded-discovery-index.md                 label_kinds shape
+tests/fixtures/founded-pipeline-index.md                  label_kinds shape
+tests/fixtures/founded-plain-index.md                     label_kinds shape
 tests/import-case.py                                      import
 tests/merge-case.sh                                       merge
 tests/fixtures/ask-vectors/*                              lint_ask
