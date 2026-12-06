@@ -258,6 +258,7 @@ tests/fixtures/shape/*                                    shape
 tests/scope.sh                                            -
 Boards/Skills?Pipeline.lanework/.schema/*                 full
 skills/lanework/scripts/lib.sh                            full
+skills/lanework/scripts/frontmatter.py                    full
 .claude-plugin/plugin.json                                plugin signature
 CLAUDE.md                                                 heal_board release_gate versions
 README.md                                                 label_kinds
