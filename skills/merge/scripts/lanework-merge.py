@@ -121,6 +121,42 @@ def is_trash(loc):
 
 # ---------------------------------------------------------------- mini YAML (the frontmatter subset boards use)
 
+def uncomment(lines):
+    """The lines of one key without their comments. A second copy of the rule in lib.sh uncomment (this script is installed alone
+    and can load nothing beside it): a `#` outside quotes opens a comment at the start of a line or after a blank; plus, inside
+    {...} or [...], straight after `{`, `[` or `,`. Quotes and brackets carry from line to line, so it runs before lines are joined."""
+    code, q, depth, start = [], None, 0, True
+    for line in lines:
+        i, cut = 0, None
+        if not q and not depth:
+            start = True   # a quote opens only where a scalar starts
+        while i < len(line):
+            c, after = line[i], line[i + 1:i + 2]
+            if q:
+                if q == '"' and c == '\\':
+                    i += 1
+                elif c == q and q == "'" and after == "'":
+                    i += 1
+                elif c == q:
+                    q = None
+            elif c == '#' and (i == 0 or line[i - 1] in ' \t' or (depth and line[i - 1] in '{[,')):
+                cut = i
+                break
+            elif c in '"\'' and start:
+                q, start = c, False
+            elif c in '[{' and (start or depth):
+                depth, start = depth + 1, True
+            elif c in ']}' and depth:
+                depth, start = depth - 1, False
+            elif (c == ',' and depth) or (c == ':' and (depth or after in ('', ' ', '\t'))):
+                start = True
+            elif c not in ' \t' and not (c == '-' and start and after in ('', ' ')):
+                start = False
+            i += 1
+        code.append(line if cut is None else line[:cut].rstrip(' \t'))
+    return code
+
+
 class Flow:
     def __init__(self, t):
         self.t, self.i = t, 0
@@ -179,7 +215,10 @@ class Flow:
             if self.peek() != ':':
                 raise ValueError('expected :')
             self.i += 1
-            d[k] = None if self.peek() in ',}' else self.value()
+            c, start = self.peek(), self.i
+            d[k] = None if c in ',}' else self.value()
+            if c not in '{["\'' and re.search(r':[ \t]', self.t[start:self.i]):   # not YAML: refused, never read as one value
+                raise ValueError('": " in a plain value')
             if self.peek() == ',':
                 self.i += 1
 
@@ -231,8 +270,11 @@ def block(items, i, ind):
         while i < len(items) and items[i][0] == ind and (items[i][1] == '-' or items[i][1].startswith('- ')):
             rest = items[i][1][1:].lstrip()
             col = ind + len(items[i][1]) - len(rest)
-            if not rest:
-                v, i = block(items, i + 1, items[i + 1][0])
+            if not rest:   # no deeper line: an empty item
+                if i + 1 < len(items) and items[i + 1][0] > ind:
+                    v, i = block(items, i + 1, items[i + 1][0])
+                else:
+                    v, i = None, i + 1
             elif re.match(r'^[^\s"\'\[{][^:]*:(\s|$)', rest) or re.match(r'^"[^"]*":(\s|$)', rest):
                 sub = [(col, rest)] + [it for it in items[i + 1:]]
                 v, j = block(sub, 0, col)
@@ -254,7 +296,7 @@ def block(items, i, ind):
                     rest += ' ' + items[i][1]
                     i += 1
             d[k] = scalar(rest)
-        elif i < len(items) and (items[i][0] > ind or (items[i][0] == ind and items[i][1].startswith('- '))):
+        elif i < len(items) and (items[i][0] > ind or (items[i][0] == ind and (items[i][1] == '-' or items[i][1].startswith('- ')))):
             d[k], i = block(items, i, items[i][0])
         else:
             d[k] = None
@@ -263,8 +305,9 @@ def block(items, i, ind):
 
 def parse_value(lines):
     """lines of one top-level key (first line 'key: ...'). Returns the value."""
+    lines = uncomment(lines)
     first = lines[0].split(':', 1)[1].strip()
-    rest = [l for l in lines[1:] if l.strip() and not l.strip().startswith('#')]
+    rest = [l for l in lines[1:] if l.strip()]
     if first:
         return scalar(' '.join([first] + [l.strip() for l in rest]))
     if not rest:
@@ -287,6 +330,15 @@ def dump(v):
     if isinstance(v, (int, float)):
         return repr(v)
     return json.dumps(v, ensure_ascii=False)
+
+
+def no_empty(v):
+    """v without the empty (null) items of its lists, nested ones included: a merge never writes one (the validator fails it)."""
+    if isinstance(v, list):
+        return [no_empty(x) for x in v if x is not None]
+    if isinstance(v, dict):
+        return {k: no_empty(x) for k, x in v.items()}
+    return v
 
 
 def dkey(k):
@@ -560,14 +612,14 @@ def merge_doc(base, ours, theirs, kind, singles):
             pick = lo
         elif k == 'labels' and lo and lt:
             try:
-                v = merge_labels(parse_value(lb) if lb else [], parse_value(lo), parse_value(lt), win, singles)
+                v = no_empty(merge_labels(parse_value(lb) if lb else [], parse_value(lo), parse_value(lt), win, singles))
                 pick = key_lines('labels', v) if v else None
             except (ValueError, IndexError):
                 pick = lt if win == 'theirs' else lo
         elif k == 'reactions' and kind == 'comment':
             # a reaction never restamps `modified`, so no side is later: a 3-way union, a removal on one side held
             try:
-                v = merge_reactions(*[parse_value(x) if x else [] for x in (lb, lo, lt)], win)
+                v = no_empty(merge_reactions(*[parse_value(x) if x else [] for x in (lb, lo, lt)], win))
             except (ValueError, IndexError):
                 v = None
             if v is None:
@@ -577,7 +629,7 @@ def merge_doc(base, ours, theirs, kind, singles):
                 pick = same[0] if same else key_lines('reactions', v) if v else None
         elif k == 'config' and kind == 'board' and lo and lt:
             try:
-                v = merge_config(parse_value(lb) if lb else {}, parse_value(lo), parse_value(lt), win)
+                v = no_empty(merge_config(parse_value(lb) if lb else {}, parse_value(lo), parse_value(lt), win))
                 pick = key_lines('config', v) if v else None
             except (ValueError, IndexError):
                 pick = lt if win == 'theirs' else lo
