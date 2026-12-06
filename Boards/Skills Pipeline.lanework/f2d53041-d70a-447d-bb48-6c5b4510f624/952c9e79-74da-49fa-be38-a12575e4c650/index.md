@@ -3,9 +3,14 @@ schema: 1
 kind: card
 title: "The merge reader leaves a comment after a quoted key's colon in a flow value uncut"
 order: 43008
-labels: [{text: "merge", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "merge", kind: {type: "skill", text: "Skill"}}
+  - text: "Low"
+    rank: 3
+    icon: {glyph: "arrow.down"}
+    kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-06T09:18:53Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T15:21:59Z}
+modified: {at: 2026-12-06T18:32:34Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "board watch"}}
 ---
 The merge script's copy of `uncomment` cuts a `#` straight after a quoted key's colon in a flow value, as `lib.sh` does. **No build of its own: [the reader card](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/77e02bc4-69da-4ce6-a7d5-1475a11cc231) is the build card.** One fixer, one branch, one review, one run; this card's work is the second commit of that branch.
 

@@ -3,9 +3,14 @@ schema: 1
 kind: card
 title: "Smoke fails commit_board when started under nohup"
 order: 38912
-labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "work", kind: {type: "skill", text: "Skill"}}
+  - text: "Low"
+    rank: 3
+    icon: {glyph: "arrow.down"}
+    kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-06T08:39:13Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T15:21:59Z}
+modified: {at: 2026-12-06T18:32:31Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "board watch"}}
 ---
 **The smoke commit_board section fails whenever the run starts with SIGHUP ignored, as `nohup` does.** The HUP-forwarding case in `tests/smoke.sh` resets only INT for the wrapped run (`$SIG{INT} = "DEFAULT"`), so a HUP the run inherited as ignored stays ignored in the push, its hook and its `sleep`; the forwarded HUP ends nothing, the 30 s alarm fires, and the section fails with "HUP to the push wrapper did not end the run".
 

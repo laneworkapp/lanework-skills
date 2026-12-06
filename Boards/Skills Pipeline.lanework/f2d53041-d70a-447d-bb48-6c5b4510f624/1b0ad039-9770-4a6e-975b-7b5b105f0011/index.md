@@ -3,9 +3,11 @@ schema: 1
 kind: card
 title: "A stray __pycache__ folder fails static, usage_guard and tests/scope.sh"
 order: 34816
-labels: [{text: "repo", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "repo", kind: {type: "skill", text: "Skill"}}
+  - {text: "Medium", rank: 2, kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}}
 created:  {at: 2026-12-06T02:56:34Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T13:56:57Z}
+modified: {at: 2026-12-06T18:32:27Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "board watch"}}
 ---
 **A stray `__pycache__` folder under `skills/*/scripts/` makes three test checks fail or die: the `static` section, the `usage_guard` section, and scope mode of `tests/scope.sh`; the fix is to ignore the folder in git and to make `usage_guard` skip what is not a file.**
 

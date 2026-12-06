@@ -3,9 +3,15 @@ schema: 1
 kind: card
 title: "A unicode escape with a sign, a blank or an underscore is read as a character"
 order: -614.4
-labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}, {text: "work", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "lanework", kind: {type: "skill", text: "Skill"}}
+  - {text: "work", kind: {type: "skill", text: "Skill"}}
+  - text: "Low"
+    rank: 3
+    icon: {glyph: "arrow.down"}
+    kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-06T15:10:13Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T16:25:48Z}
+modified: {at: 2026-12-06T18:32:33Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "board watch"}}
 ---
 `read_double` in `lanework/scripts/heal-board.py` takes a `\u` only before exactly four ASCII hex digits, and `ask-key.py` matches the digits of `\x`, `\u` and `\U` whole, so a key holding a shape libyaml refuses is left as written and never written back with a changed character.
 

@@ -3,9 +3,11 @@ schema: 1
 kind: card
 title: "A smoke check in board_writes never runs: has_bom is called where lib.sh is not loaded"
 order: 37888
-labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "work", kind: {type: "skill", text: "Skill"}}
+  - {text: "Medium", rank: 2, kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}}
 created:  {at: 2026-12-06T09:59:46Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T15:21:59Z}
+modified: {at: 2026-12-06T18:32:27Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "board watch"}}
 ---
 In `tests/smoke.sh`, `sec_board_writes` calls `has_bom` where `lib.sh` is not loaded, so the "remedy" case can never fail on a surviving mark. A smoke run prints `has_bom: command not found` twice (C and UTF-8).
 

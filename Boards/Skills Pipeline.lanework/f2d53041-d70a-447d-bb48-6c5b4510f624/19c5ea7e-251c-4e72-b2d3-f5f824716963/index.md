@@ -3,9 +3,14 @@ schema: 1
 kind: card
 title: "lint-stamps misses a stamp's inner keys in a quoted or spaced spelling"
 order: -921.6
-labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "work", kind: {type: "skill", text: "Skill"}}
+  - text: "Low"
+    rank: 3
+    icon: {glyph: "arrow.down"}
+    kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-06T14:58:27Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T16:25:48Z}
+modified: {at: 2026-12-06T18:32:32Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "board watch"}}
 ---
 `lint-stamps.sh` finds a future `created.at`, `modified.at` or `waiting.since` under any spelling of the inner key that the validator passes (`{"at": ...}`, `{at : ...}`, a block `"at":` or `at :`, `'since':`), and names the field in its plain form.
 

@@ -3,9 +3,11 @@ schema: 1
 kind: card
 title: "A comment's author is read only in its plain spelling by the shell readers: any spelling the validator passes must read the same"
 order: -204.79999999999995
-labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "lanework", kind: {type: "skill", text: "Skill"}}
+  - {text: "Medium", rank: 2, kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}}
 created:  {at: 2026-12-06T15:30:10Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T16:25:48Z}
+modified: {at: 2026-12-06T18:32:30Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "board watch"}}
 ---
 A comment's author (`by`, `kind`, `session`, `name` inside `created`) is read by the shell readers only when the inner keys are written plain, so a comment spelled `by :`, `kind :`, `session :`, `name :` or `"by":` reads as another author, and an agent's comment can read as the owner's.
 

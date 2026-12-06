@@ -3,9 +3,11 @@ schema: 1
 kind: card
 title: "The merge reader still misreads four value shapes"
 order: 41984
-labels: [{text: "merge", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "merge", kind: {type: "skill", text: "Skill"}}
+  - {text: "Medium", rank: 2, kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}}
 created:  {at: 2026-12-06T03:37:23Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T15:21:59Z}
+modified: {at: 2026-12-06T18:32:31Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "board watch"}}
 ---
 `parse_value` in the merge script returns what a YAML parser reads or raises, so no merge writes a misread value for any of four shapes. This is the build card for [the quoted-key comment card](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/952c9e79-74da-49fa-be38-a12575e4c650): one branch, one run.
 

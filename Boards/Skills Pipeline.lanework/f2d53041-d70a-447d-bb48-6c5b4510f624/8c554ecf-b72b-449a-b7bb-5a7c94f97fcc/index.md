@@ -3,9 +3,11 @@ schema: 1
 kind: card
 title: "A frontmatter rewrite writes a control character raw, so the file no longer parses"
 order: -512
-labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "lanework", kind: {type: "skill", text: "Skill"}}
+  - {text: "Medium", rank: 2, kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}}
 created:  {at: 2026-12-06T14:57:59Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T16:25:48Z}
+modified: {at: 2026-12-06T18:32:29Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "board watch"}}
 ---
 `emit_str` in `lanework/scripts/heal-board.py` writes every character libyaml will not read back from a quoted string as a `\uNNNN` escape, so a rewrite never leaves a control byte in a file or loses a value to a traceback.
 

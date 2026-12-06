@@ -6,8 +6,9 @@ order: -819.2
 labels:
   - {text: "discovery", kind: {type: "skill", text: "Skill"}}
   - {text: "plan", kind: {type: "skill", text: "Skill"}}
+  - {text: "Medium", rank: 2, kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}}
 created:  {at: 2026-12-06T14:58:40Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T16:25:48Z}
+modified: {at: 2026-12-06T18:32:28Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "board watch"}}
 ---
 Scenarios 09 (`discovery`) and 10 (`plan`) fail because the rule text lets an agent stop without putting the question on a card: it asks in chat or does nothing, and the owner has nowhere to answer. Two wording fixes in the files the agents already read.
 

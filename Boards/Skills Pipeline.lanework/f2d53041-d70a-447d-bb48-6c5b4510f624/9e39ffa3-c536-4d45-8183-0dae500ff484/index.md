@@ -3,9 +3,15 @@ schema: 1
 kind: card
 title: "Shipped scripts skip checks or fail from a read-only working directory because they use here-documents and here-strings"
 order: -102.39999999999998
-labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "lanework", kind: {type: "skill", text: "Skill"}}
+  - text: "High"
+    rank: 1
+    color: "#E07A1F"
+    icon: {glyph: "exclamationmark"}
+    kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-06T15:31:08Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T16:25:48Z}
+modified: {at: 2026-12-06T18:32:26Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "board watch"}}
 ---
 A user whose agent works from a read-only folder under a sandbox gets scripts that fail with a wrong message, and some that write with a check skipped; after this card no shipped shell script uses a here-document or a here-string, and smoke refuses a new one.
 

@@ -3,9 +3,11 @@ schema: 1
 kind: card
 title: "Scenario runs fail when the agent cd's into the checkout: bash 3.2 here-documents land in the denied working directory"
 order: -307.19999999999993
-labels: [{text: "repo", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "repo", kind: {type: "skill", text: "Skill"}}
+  - {text: "Medium", rank: 2, kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}}
 created:  {at: 2026-12-06T15:25:10Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T16:25:48Z}
+modified: {at: 2026-12-06T18:32:27Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "board watch"}}
 ---
 Scenario runs that `cd` into the checkout fail every bash here-document and measure nothing; after this card the runner lets the temp file land somewhere writable and marks any run that still shows the error as void, not failed.
 

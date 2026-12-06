@@ -3,9 +3,14 @@ schema: 1
 kind: card
 title: "lint-stamps matches the created, modified and waiting keys only in their plain spelling"
 order: 36864
-labels: [{text: "work", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "work", kind: {type: "skill", text: "Skill"}}
+  - text: "Low"
+    rank: 3
+    icon: {glyph: "arrow.down"}
+    kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-06T09:24:08Z, by: {name: shaper, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T15:21:59Z}
+modified: {at: 2026-12-06T18:32:32Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "board watch"}}
 ---
 `lint-stamps.sh` finds a future `created`, `modified` or `waiting` stamp under any spelling of its key that the validator passes (`modified :`, `"waiting":`, `'created':`), and names the field in its plain form.
 

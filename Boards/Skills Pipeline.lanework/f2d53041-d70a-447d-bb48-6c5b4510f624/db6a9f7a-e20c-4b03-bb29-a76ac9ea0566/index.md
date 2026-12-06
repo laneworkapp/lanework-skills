@@ -3,9 +3,11 @@ schema: 1
 kind: card
 title: "The compaction guard misses five groups of lossy shapes: a dash item, a ? item, a tab in a line's blanks, a blank line or a stray line in a wrapped value"
 order: 44032
-labels: [{text: "lanework", kind: {type: "skill", text: "Skill"}}]
+labels:
+  - {text: "lanework", kind: {type: "skill", text: "Skill"}}
+  - {text: "Medium", rank: 2, kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}}
 created:  {at: 2026-12-06T11:50:34Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T15:21:59Z}
+modified: {at: 2026-12-06T18:32:30Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "board watch"}}
 ---
 A script write leaves a frontmatter key as written when the reader would take it for something it is not, in the five shapes the guard of [the compaction-guard card](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/2d46e2e9-b8e7-452e-87cf-591380d25dd7) still lets through, and the docs row says what the guard does.
 
