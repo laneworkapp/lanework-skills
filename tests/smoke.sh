@@ -3329,6 +3329,25 @@ rc=$(gl "$FL" "$FU" --for anyone); FQ=$(cat "$T/gate-out.txt")
   && [ "$(grep -v "comment: $FQ}\$" "$FC" | sed -e '1,/^---$/!b' -e '/^modified:/d')" = "$(sed -e '1,/^---$/!b' -e '/^modified:/d' "$T/fence-card.md")" ] \
   || { echo "post-ask on an LF card: want the question posted, waiting set, nothing else but modified changed (rc $rc)"; cat "$T/gate-err.txt"; diff "$T/fence-card.md" "$FC" || true; exit 1; }
 ok "post-ask.sh on an LF card with exact fences posts and sets waiting, only waiting and modified changing (body lines waiting:, --- and modified: kept)"
+# the reserved handle is written `anyone` whatever case --for was typed in (the key's for, waiting.for, the old form's @ handle); people's handles keep the spelling typed.
+# Every failing case is named before the exit.
+AB=""
+for sp in Anyone ANYONE; do
+  AR="$T/AnyoneKey$sp.lanework"; AU=$(gbd "$AR"); mkguide "$AR" 130; rc=$(gl "$AR" "$AU" --for "$sp"); AA=$(ls "$AR"/*/"$AU"/comments/"$(cat "$T/gate-out.txt")"/index.md 2>/dev/null || true)
+  [ "$rc" = 0 ] && [ -n "$AA" ] && grep -qx '  for: anyone' "$AA" && grep -q '^waiting: {for: anyone, ' "$AR"/*/"$AU"/index.md && ! grep -q 'Anyone\|ANYONE' "$AA" "$AR"/*/"$AU"/index.md \
+    || { echo "post-ask --for $sp on a v130 board: want 'for: anyone' in the key and waiting, no $sp in either file (rc $rc)"; cat "$T/gate-err.txt"; [ -z "$AA" ] || cat "$AA"; grep '^waiting:' "$AR"/*/"$AU"/index.md || true; AB=1; }
+done
+AR="$T/AnyoneRepeat.lanework"; AU=$(gbd "$AR"); mkguide "$AR" 130; rc=$(gl "$AR" "$AU" --for Anyone --for anyone); AA=$(ls "$AR"/*/"$AU"/comments/"$(cat "$T/gate-out.txt")"/index.md 2>/dev/null || true)
+[ "$rc" = 0 ] && [ -n "$AA" ] && grep -qx '  for: anyone' "$AA" && grep -q '^waiting: {for: anyone, ' "$AR"/*/"$AU"/index.md && ! grep -q 'Anyone' "$AA" "$AR"/*/"$AU"/index.md \
+  || { echo "post-ask --for Anyone --for anyone on a v130 board: want one handle, anyone, exit 0 (rc $rc)"; cat "$T/gate-err.txt"; [ -z "$AA" ] || cat "$AA"; grep '^waiting:' "$AR"/*/"$AU"/index.md || true; AB=1; }
+# pins, green before and after: anyone beside a person is still refused with nothing written; a person's handle keeps its spelling
+AR="$T/AnyoneKim.lanework"; AU=$(gbd "$AR"); mkguide "$AR" 130; A0=$(sum "$AR"); rc=$(gl "$AR" "$AU" --for Anyone --for kim)
+[ "$rc" = 2 ] && [ "$A0" = "$(sum "$AR")" ] || { echo "post-ask --for Anyone --for kim: want exit 2, board byte-identical (rc $rc)"; cat "$T/gate-err.txt"; AB=1; }
+AR="$T/AnyoneKimCase.lanework"; AU=$(gbd "$AR"); mkguide "$AR" 130; rc=$(gl "$AR" "$AU" --for Kim); AA=$(ls "$AR"/*/"$AU"/comments/"$(cat "$T/gate-out.txt")"/index.md 2>/dev/null || true)
+[ "$rc" = 0 ] && [ -n "$AA" ] && grep -qx '  for: Kim' "$AA" && grep -q '^waiting: {for: Kim, ' "$AR"/*/"$AU"/index.md || { echo "post-ask --for Kim: want Kim written as typed (rc $rc)"; cat "$T/gate-err.txt"; AB=1; }
+[ -z "$AB" ] || exit 1
+ok "post-ask.sh writes the reserved handle as anyone in any typed case: --for Anyone and --for ANYONE at v130 give key for: anyone and waiting for: anyone with the typed spelling in neither file, Anyone beside anyone posts one anyone"
+ok "post-ask.sh still refuses anyone beside a person's handle (--for Anyone --for kim: exit 2, board byte-identical) and keeps a person's spelling (--for Kim written Kim)"
 # post-ask.sh and a card that is not valid UTF-8 (lib.sh utf8_free), anywhere in it: refused before anything lands, with the session id set
 # (lease check) and unset (restamp) alike, under a UTF-8 locale (a C locale does not reproduce the awk crash). The validator names
 # not-utf8 on each such card. Every failing shape is named before the exit
@@ -8259,6 +8278,70 @@ done
 waitfor '[ -z "$(timers_left 0 " S-cmt ")" ]' || CMF="${CMF}a timer of these cases is left"$'\n'
 [ -z "$CMF" ] || { echo "lease writes on a value that holds a comment:"; printf '%s' "$CMF"; exit 1; }
 ok "lease.sh stake, renew and release leave a value as written when a comment sits inside it over lines (icon, created, a flow with the comment after { or , or a quoted key's colon, a block list or map with a deeper line under a commented item), the lease landing each time; a # in quotes or a word, a quoted value over two lines and a comment on the key's own line are still compacted"
+# a key the reader did not read in full (card 2d46e2e9): stake, renew and release leave its lines byte for byte, the lease landing each time and
+# the validator's verdict unchanged; found-board.sh does the same for a template; the layouts compaction rewrites today are pinned
+hkey() { awk -v k="$2" '$0 ~ ("^" k ":") {f=1; print; next} f && /^([ \t]|-)/ {print; next} {f=0}' "$1"; }   # hkey <file> <key>: the key's lines, a column-0 `- ` item included
+hkv() { { python3 "$LB/.schema/bin/lanework-validate.py" "$1" 2>&1 || true; } | grep '^FAIL' | sed 's/ — .*//' || true; }   # the validator's verdict on one file, its line number out
+HKF=""
+hk_keys=(labels labels labels labels icon extra labels labels labels labels labels labels waiting created tags labels labels extra labels)
+hk_names=(short-item stray short-key-in-item col0-dash icon-short unknown-short dup-block dup-flow long-indent pct at backtick waiting-short created-short-by tags-wrapped tab-line quoted-twice depth-two flow-in-block)
+hk_texts=($'labels:\n  - {text: a}\n - {text: b}\n  - {text: c}\n'
+  $'labels:\n  - {text: a}\n  junk here\n  - {text: b}\n'
+  $'labels:\n  - text: a\n    rank: 1\n   color: red\n  - text: b\n'
+  $'labels:\n  - {text: a}\n- {text: b}\n'
+  $'icon:\n  glyph: star\n tint: x\n'
+  $'extra:\n  a: 1\n b: 2\n'
+  $'labels:\n  - text: a\n    rank: 1\n    text: b\n'
+  $'labels:\n  - {text: a, text: b}\n'
+  $'labels:\n  - text: a\n      rank: 3\n'
+  $'labels:\n  - %x\n  - b\n'
+  $'labels:\n  - @x\n  - b\n'
+  $'labels:\n  - `x\n  - b\n'
+  $'waiting:\n  for: anyone\n since: 2026-01-01T00:00:00Z\n'
+  $'created:\n  at: 2026-01-01T00:00:00Z\n  by:\n    name: smoke\n   kind: agent\n'
+  $'tags: [a: b,\n  c]\n'
+  $'labels:\n  - {text: a}\n\t- {text: b}\n'
+  $'labels:\n  - text: a\n    "text": b\n'
+  $'extra:\n  a:\n    k: 1\n    k: 2\n'
+  $'labels:\n  - text: a\n    icon: {glyph: x, glyph: y}\n')
+for i in "${!hk_keys[@]}"; do
+  k=${hk_keys[$i]}; c=$(lcard "Hidden ${hk_names[$i]}"); f=$(lcf "$c")
+  if [ "$k" = created ]; then CX="${hk_texts[$i]}" perl -0pi -e 's/^created:.*\n/$ENV{CX}/m' "$f"
+  else CX="${hk_texts[$i]}" perl -0pi -e 's/^(order: 1024\n)/$1$ENV{CX}/m' "$f"; fi
+  before=$(hkey "$f" "$k"); [ "$(grep -c . <<<"$before")" -ge 2 ] || { echo "fixture: ${hk_names[$i]} is not over lines"; exit 1; }
+  vb=$(hkv "$f")
+  for w in stake renew release; do
+    rc=0; L S-hk "$w" "$LB" "$c" --model smoke >/dev/null 2>"$T/hk-err" || rc=$?
+    [ "$rc" = 0 ] && [ "$(hkey "$f" "$k")" = "$before" ] || HKF="${HKF}lease.sh $w, ${hk_names[$i]} (rc $rc): $(hkey "$f" "$k" | tr '\n' '|')"$'\n'
+    [ "$(hkv "$f")" = "$vb" ] || HKF="${HKF}lease.sh $w, ${hk_names[$i]}: the validator's verdict changed: $(hkv "$f")"$'\n'
+    case $w in stake|renew) grep -q 'session: "S-hk"' "$f" || HKF="${HKF}lease.sh $w, ${hk_names[$i]}: the lease did not land"$'\n' ;; release) ! grep -q '^claimed:' "$f" || HKF="${HKF}lease.sh release, ${hk_names[$i]}: still claimed"$'\n' ;; esac
+  done
+  rm -rf "$(dirname "$f")"
+done
+# a faulty key beside a healthy one: the faulty one stays whole, the healthy one is still compacted
+c=$(lcard "Hidden beside"); f=$(lcf "$c"); CX=$'extra:\n  a: 1\n b: 2\nhealthy:\n  p: 1\n  q: 2\n' perl -0pi -e 's/^(order: 1024\n)/$1$ENV{CX}/m' "$f"
+rc=0; L S-hk stake "$LB" "$c" --model smoke >/dev/null 2>"$T/hk-err" || rc=$?
+{ [ "$rc" = 0 ] && [ "$(hkey "$f" extra)" = $'extra:\n  a: 1\n b: 2' ] && [ "$(hkey "$f" healthy)" = 'healthy: {p: 1, q: 2}' ]; } || HKF="${HKF}lease.sh stake, a faulty key beside a healthy one (rc $rc): $(hkey "$f" extra | tr '\n' '|') / $(hkey "$f" healthy | tr '\n' '|')"$'\n'
+L S-hk release "$LB" "$c" --model smoke >/dev/null 2>&1 || true; rm -rf "$(dirname "$f")"
+# pins: the layouts compaction rewrites today, written as before (a comment line inside a value and a top-level one-line value stay as written)
+hp_texts=($'pa:\n  - a\n  - b\n' $'pb:\n    - a\n    - b\n' $'pc:\n- a\n- b\n' $'pd: [a,\n  b]\n' $'pe:\n  - a\n\n  - b\n' $'pf:\n  - a\n  # c\n  - b\n'
+  $'pg:\n  - "a: b"\n  - c\n' $'ph:\n  - a:b\n  - c\n' $'pi:\n  - foo\n    bar\n  - c\n' $'project: Fix: it\n' $'pk:\n  - x: 1\n    y: 2\n  - x: 3\n    y: 4\n' $'pm:\n  a:\n    b: 1\n    c: 2\n' $'pn:\n  - "%x"\n  - \'@y\'\n')
+hp_want=($'pa: ["a", "b"]' $'pb: ["a", "b"]' $'pc: ["a", "b"]' $'pd: ["a", "b"]' $'pe: ["a", "b"]' $'pf:\n  - a\n  # c\n  - b'
+  $'pg: ["a: b", "c"]' $'ph: ["a:b", "c"]' $'pi: ["foo bar", "c"]' $'project: Fix: it' $'pk: [{x: 1, y: 2}, {x: 3, y: 4}]' $'pm: {a: {b: 1, c: 2}}' $'pn: ["%x", "@y"]')
+c=$(lcard "Pins"); f=$(lcf "$c")
+for i in "${!hp_texts[@]}"; do CX="${hp_texts[$i]}" perl -0pi -e 's/^(order: 1024\n)/$1$ENV{CX}/m' "$f"; done
+rc=0; L S-hk stake "$LB" "$c" --model smoke >/dev/null 2>"$T/hk-err" || rc=$?
+[ "$rc" = 0 ] || HKF="${HKF}lease.sh stake on the pins (rc $rc)"$'\n'
+for i in "${!hp_want[@]}"; do k=${hp_want[$i]%%:*}; [ "$(hkey "$f" "$k")" = "${hp_want[$i]}" ] || HKF="${HKF}pin $k: want $(tr '\n' '|' <<<"${hp_want[$i]}"), got $(hkey "$f" "$k" | tr '\n' '|')"$'\n'; done
+L S-hk release "$LB" "$c" --model smoke >/dev/null 2>&1 || true; rm -rf "$(dirname "$f")"
+# found-board.sh with a template holding a faulty key: the key lands as written, the template's healthy key is compacted
+hk_idx="$T/hk-index.md"; perl -0pe 's/^(config: .*\n)/$1extra:\n  a: 1\n b: 2\nhealthy:\n  p: 1\n  q: 2\n/m' "$SK/lanework/templates/pipeline-index.md" > "$hk_idx"
+HKB="$T/Hidden Pipeline.lanework"; rc=0
+"$SK/lanework/scripts/found-board.sh" "$HKB" --index "$hk_idx" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=x --var verified=x --model smoke >/dev/null 2>"$T/hk-err" || rc=$?
+{ [ "$rc" = 0 ] && [ "$(hkey "$HKB/index.md" extra)" = $'extra:\n  a: 1\n b: 2' ] && [ "$(hkey "$HKB/index.md" healthy)" = 'healthy: {p: 1, q: 2}' ]; } || HKF="${HKF}found-board.sh with a faulty template key (rc $rc): $(hkey "$HKB/index.md" extra | tr '\n' '|') / $(hkey "$HKB/index.md" healthy | tr '\n' '|')"$'\n'
+waitfor '[ -z "$(timers_left 0 " S-hk ")" ]' || HKF="${HKF}a timer of these cases is left"$'\n'
+[ -z "$HKF" ] || { echo "writes on a key the reader did not read in full:"; printf '%s' "$HKF"; exit 1; }
+ok "lease.sh stake, renew and release leave a key as written when the reader would take it short or wrong (a short item, a stray line, a short key, a column-0 item, a short line under icon, waiting, an unknown key or a block created, a key twice in a block or a flow, a long-indented key line, a value starting with % @ or a backtick, a two-line flow item a: b, a tab-indented line), the lease landing and the validator's verdict unchanged; a healthy key beside one is still compacted; found-board.sh does the same for a template; the pinned layouts are still written as before"
 }
 
 sec_usage_guard() {
