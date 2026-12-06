@@ -19,11 +19,11 @@ Per board, after the authority chain:
 
 | workload | shows up | who acts |
 |---|---|---|
-| **Unanswered question** | any lane: `waiting` in the frontmatter, or a thread ending in a question. `waiting.for` (or a list holding it) / the mention names the human (`anyone`, `human`, `operator`, an absent `for` or their handle all do) → on them; addressed to an agent → on you | answer, or surface |
-| **Approved, unstarted** | Approved, no live lease | farm: build, in pick order (`lanework/references/reading.md` § Pick order) |
-| **Approved, unruled** | Approved or Active, with an open call and no ruling | don't build; post or re-post the ask (`writing.md` § When to ask), report it |
+| **Unanswered question** | any lane: `waiting` in the frontmatter, or a thread ending in a question. For a human (who counts: guide § Mentions) → on them; addressed to an agent → on you | answer, or surface |
+| **Approved, unstarted** | Approved, no live lease, every open call in the body ruled by a comment | farm: build, in pick order (`lanework/references/reading.md` § Pick order) |
+| **Approved, unruled** | Approved or Active, an open call with no ruling comment (a recommended option is none) | don't build; post or re-post the ask (`writing.md` § When to ask), report it |
 | **Owner action, no ask** | any lane: a record leaves an owner action (not the gate's own step) as the next step and the card has no `waiting` | you: post the ask (`writing.md` § When to ask), report it |
-| **Ask, no mark** | any lane: an ask (agent comment with the `ask` key) with no later human comment (an Add Context click is none: `writing.md` § Context), none in reply to it, and the card has no `waiting`; `scripts/lint-waiting-clears.sh <board>` lists it (`NO-QUOTE`), the arming pass prints `unmarked` (not in `none` lanes) | you: read the card; still open → set `waiting` on it (the guide's § Mentions) and report it; settled off the board → report it, no mark, post nothing |
+| **Ask, no mark** | any lane: an ask, no `waiting` on the card, no human comment after the ask or in reply to it (an Add Context click is none: `writing.md` § Context). Listed by `scripts/lint-waiting-clears.sh <board>` (`NO-QUOTE`) and the arming pass (`unmarked`, not in `none` lanes) | you: read the card. Still open → set `waiting` on it (guide § Mentions), report it. Settled off the board → report it; no mark, post nothing |
 | **Malformed question** | any lane: `scripts/lint-ask.sh --board <board>` prints `malformed`: an `ask` key breaking the spec (no buttons in the app) | you: report it with its reason code; your own → post a corrected ask with `post-ask.sh`, never edit the posted one |
 | **Look-alike** | any lane: `lint-ask.sh --board` prints `look-alike`: no `ask` key, a body that reads like a question (a leading handle, or option lines) | report it; a board not yet migrated → offer `migrate/` |
 | **Active, stalled** | Active, its lease lapsed or none, no thread movement | resume, or report why stuck |
@@ -40,7 +40,7 @@ Per board, after the authority chain:
 - `waiting` set → report. No move, no second ask.
 - **Back below the bar** → **Shaping to advance**. Counted from the newest hand-back (the closing record of `shaper.md` § 5, whatever its stamp name) or `CHECK` record, any of:
   - a later owner comment that answers no ask;
-  - `modified` later and with no `by`, unless an answered ask's open-call line is still unfolded and `modified.at` is not later than the answer's `created.at` (the owner's answer, not a bounce); later than it → a later owner write;
+  - `modified` later, with no `by`: an owner write. Except when an answered ask's open-call line is still unfolded and `modified.at` is not later than the answer's `created.at`: that is the owner's answer, not a bounce;
   - a later `**START:` (shaping began again, never handed back).
 - **Not shown unmoved** → report it (at the bar, not moved); no reshape, check, fold or move. Any of:
   - no hand-back record on the thread (an owner-written card, a shaper that died before its record);
@@ -68,15 +68,20 @@ Always before, or alongside, farming. Per board: what waits on the human (gates,
 ## 4. Farm
 
 - Execution leaves the main session. Synthesis, review of agent output, and every judgment-call board write stay.
-- The farming session stakes each card before farming it (`lanework/scripts/lease.sh`, rules in `lanework/references/lease.md`), and releases it in the card's closing write. The subagent never stakes.
+- Stake each card before farming it, release it in the card's closing write (`lanework/references/lease.md`). Who stakes: `team.md` § Roster.
 - Session below the top tier → counsel before each hand-off (`counsel.md`).
 - Tier: `tiers.md`. Prompt: `templates/farmed-prompt.md`; shaping adds `shaper.md`.
 - Workflow-scale orchestration needs the user's explicit opt-in. A handful of Agent-tool subagents doesn't. Enough parallel work for a workflow → say so and ask.
 - Substantial coding (≥2 independent Approved cards, or review independence matters) → a build team, `team.md`. Below that, work the card directly.
+- **Building a card**, farmed or direct, in order:
+  1. Open calls: each one in the body ruled by a comment? No → **Approved, unruled**: ask, don't build (`writing.md` § When to ask).
+  2. Start: `scripts/start-card.sh` (`lead.md` § Dispatch).
+  3. Build and verify as the repo `CLAUDE.md` and the board sheet say; journal on the thread.
+  4. Close: `templates/result-record.md`, with `--release` (`lead.md` § Merge).
 
 ## 5. Close
 
 - **An unfiled finding is lost.** Anything uncovered but not worked gets a card before the sweep ends, after a duplicate search on the **mechanism**, not your title phrasing. Grep Done too.
 - Every touched card: thread updated, stamps correct.
 - Board commits per the board's git rules (`lanework/references/writes.md`).
-- Final report: what moved, what shipped, what waits on the user, cost (agents, tiers).
+- Final report: what moved, what shipped, what waits on the user, cost (agents and tiers; counsel consults and recusals counted with them).

@@ -6,8 +6,8 @@ Two parts: the comment, and the walk attached to it (`scripts/post-comment.sh �
 
 - `**Blocking**: none.` on one line when clean.
 - **Questions for the lead** sits above Notes; leave it out when none.
-- **Notes**: only what a person could act on, or a result someone will cite. `**Notes**: none.` on one line when empty.
-- **Checked**: only what the walk adds to the thread. One bullet per item that departs from a clean pass (REASONED, a path not run, a count without its total), per limit seen, per run of your own. A run that confirms the fixer's record links that record and says "reproduced": never its output again. All clean → the first line alone.
+- **Notes**: only what a person could act on, or a result someone will cite; a check that came up clean goes in the walk only. `**Notes**: none.` on one line when empty.
+- **Checked**: only what the walk adds to the thread. One bullet per item that departs from a clean pass (REASONED, a path not run, a count without its total), per limit seen, per run of your own. Evidence the fixer already posted is linked, never restated: a run that confirms the fixer's record links that record and says "reproduced" (`references/writing.md` § The record). All clean → the first line alone.
 - **Hypotheses**: adversarial reviews only; the count here, the list in the walk.
 
 ## The comment

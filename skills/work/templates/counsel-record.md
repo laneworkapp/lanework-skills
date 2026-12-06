@@ -1,6 +1,6 @@
 # Counsel record
 
-Rules: `references/counsel.md`. A record (`references/writing.md` § The record): never mentions the human, no question in it.
+Rules: `references/counsel.md`. A record (`references/writing.md` § Record vs ask, § The record).
 
 A decision: post everything between the line and § Check as the comment body. Drop a label that has nothing, except **Open calls** and **Back if**: write `none`.
 

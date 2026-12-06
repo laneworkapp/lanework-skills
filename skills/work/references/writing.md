@@ -35,7 +35,7 @@ When:
 
 - **Filing a card with an open call** → its asks go out in the same pass as the founding record.
 - **Found later** (in Approved, Active, a review) → ask then, and stop the work that depends on it.
-- **Approval rules nothing.** Approving moves the card; its open calls stay open (`lanework/references/board-kinds.md`). No build until each has a ruling comment.
+- **Approval rules nothing.** Approving moves the card; its open calls stay open (`lanework/references/board-kinds.md`). A recommended option rules nothing either. No build until each has a ruling comment.
 - **Owner in a live chat** → the ask still goes on the card. The chat only links to it ("asked on [<short id>](lanework://…)"). Before sending a reply, scan it for questions on a card's options, scope or next step: each is an ask on that card first. No card yet → file it, then ask on it. A ruling given in chat: § Rulings given off the board.
 
 **Owner action** = something only the owner can do that the card's next step waits on: run a trial, cut a release, run commands on their machine.

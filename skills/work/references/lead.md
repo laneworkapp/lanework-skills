@@ -24,8 +24,9 @@ Project specifics (gate command, what green means, blast radius, remote/PR) come
 
 Read every candidate card whole (`lanework/references/reading.md`). Then:
 
-1. Pick order: `lanework/references/reading.md` § Pick order (build-blockers, then priority, then lane order).
-2. Two cards on one surface = a **merge-ordering fact**. Plan the serialization at dispatch.
+1. An open call in a card's body with no ruling comment → no dispatch: ask it (`writing.md` § When to ask), report it.
+2. Pick order: `lanework/references/reading.md` § Pick order.
+3. Two cards on one surface = a **merge-ordering fact**. Plan the serialization at dispatch.
 
 ## Dispatch
 
@@ -36,8 +37,13 @@ git -C <repo> fetch origin                                                      
 git -C <repo> worktree add -b <slug> .claude/worktrees/<slug> origin/main           # or main
 ```
 
-- **The lead is the session that holds the lease.** Start each card before the fixer gets its worktree, in one call: `scripts/start-card.sh <board> <card-uuid> --comment <START file> --model m --session <label>` stakes the lease, moves the card into the working lane (Active; already there: no move) and posts the START (`writing.md` § START). From Approved only, or a re-start in Active. Never stake and move apart: a card worked unleased is what `scripts/lint-leases.sh` reports. Exit 1 = refused (held by another session, the wrong lane, or the move or record failed: the card goes back, a lease the call made is released), exit 3 = lost. Lease rules, and the two-minute block over a lapsed lease: `lanework/references/lease.md`. Release it on the closing record: `scripts/post-comment.sh` with `--release`. Exit 1 after that comment landed = the release failed: run `lanework/scripts/lease.sh release <board> <card-uuid> --model m`, never repost. The fixer's plan: a record under this lease (`writing.md` § START).
-- **Fixer prompt** = `templates/farmed-prompt.md` + the worktree's absolute path + the branch + `fixer.md` + both phase-report templates. Tier: `tiers.md`, or the counsel record's.
+- **The lead holds the lease**, never the fixer (`team.md` § Roster).
+- **Start** each card before its fixer gets a worktree, in one call: `scripts/start-card.sh <board> <card-uuid> --comment <START file> --model m --session <label>`. It stakes the lease, moves the card into Active (already there: no move) and posts the START (`writing.md` § START). From Approved, or a re-start in Active. Never stake and move apart: `scripts/lint-leases.sh` reports a card worked unleased.
+  - Exit 1 = refused: held by another session, the wrong lane, or the move or record failed. The card goes back; a lease the call made is released.
+  - Exit 3 = lost. Lease rules, and the two-minute block over a lapsed lease: `lanework/references/lease.md`.
+- **Release** on the closing record: `scripts/post-comment.sh --release`. Exit 1 after that comment landed = the release failed → `lanework/scripts/lease.sh release <board> <card-uuid> --model m`, never repost.
+- The fixer's plan: a record under this lease (`writing.md` § START).
+- **Fixer prompt** = `templates/farmed-prompt.md` + the worktree's absolute path + the branch + `fixer.md` + both phase-report templates. Tier: `tiers.md`.
 - **Reviewer**, on Phase-2 arrival: prompt = card path + branch + both phase reports + `reviewer.md` + the stance and its trigger (`team.md` § Review stance). Tier per stance.
 - **Adversarial** → also a scratch worktree at the merge-base, its path in the prompt:
   `git -C <repo> worktree add --detach .claude/worktrees/<slug>-review $(git -C <repo> merge-base main <slug>)`
@@ -73,15 +79,15 @@ All required:
 
 After merging:
 
-- Close the card per the board's flow, evidence in the closing record (`writing.md`), posted with `--release` (§ Dispatch). A felt check or decision still owed = a separate ask. **A partial fix doesn't close the card**: journal what landed and what remains.
+- Close the card per the board's flow: the closing record (`templates/result-record.md`), posted with `--release` (§ Dispatch). A felt check or decision still owed → an ask (`writing.md` § Short form). **A partial fix doesn't close the card**: journal what landed and what remains.
 - Post CROSS-POST on each related card, once the fix has actually landed.
-- File the reviewer's NOTEs worth keeping as cards (duplicate search per `sweep.md` § Close).
+- File the reviewer's NOTEs worth keeping as cards (duplicate search per `sweep.md` § Close). NOTEs never block (`team.md` § Bounding review).
 - **Cross-post a retraction as loudly as a result.**
 - **An umbrella card isn't done when its children are.** Summarize and close it explicitly.
 
 ## Tear down
 
-- Reviewer: when its branch merges. Fixer and counsel: when the card closes. Structured shutdown request; prose terminates nothing.
+- Each agent when `team.md` § Roster's "lives until" says. Structured shutdown request; prose terminates nothing.
 - **Acknowledged ≠ exited.** Audit at campaign end: `ps -eo pid,etime,rss,command | grep '[-]-agent-'`, filtered to this session's agents. Other sessions' agents aren't yours.
 - Memory held by a dead agent → kill the dead one. Never shut down a working agent instead: it once lost a finished reviewer's verdict.
 - **Never remove a live agent's worktree.** Confirm it's gone, then `git -C <repo> worktree remove`: the fixer's after merge, the scratch one after the verdict. Delete the merged branch.

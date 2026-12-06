@@ -1,6 +1,6 @@
 # Result record
 
-Rules: `references/writing.md` § The record. Two uses: the record of a build (the fixer's or the lead's evidence), and the record that closes a card. A record: never mentions the human, asks nothing. A check or a choice still owed → its own ask (`templates/ask.md`), never a line here.
+Rules: `references/writing.md` § Record vs ask, § The record. Two uses: the record of a build (the fixer's or the lead's evidence), and the record that closes a card. A check or a choice still owed → its own ask, never a line here (`references/writing.md` § Short form).
 
 Post everything below a line as the comment body. Drop a label that has nothing, except **Not verified**: write `none`.
 
@@ -19,7 +19,7 @@ Post everything below a line as the comment body. Drop a label that has nothing,
 
 ## Closing
 
-Says only what the thread does not hold yet. The build record and the verdicts are linked, never summarised again.
+Says only what the thread does not hold yet (`references/writing.md` § The record).
 
 ---
 

@@ -1,10 +1,6 @@
 # Ask
 
-The one comment that asks the human: a question, its `ask` frontmatter key written by `scripts/post-ask.sh`. Rules: `references/writing.md` § The ask. This file is the body, prose: no handle, no option lines.
-
-- **Options** (the usual ask): `--option "<Label>: <text>"` per option, two or more; the script adds Recap last.
-- **For a named person**, a gate the board's sheet names: `--for <handle>`; several people: one `--for` each. Otherwise `--for anyone`.
-- **No options** (an imperative, "reply here when done"): no `--option`.
+The one comment that asks the human. This file is its body; `scripts/post-ask.sh` writes the `ask` key from its flags. Rules, body and flags: `references/writing.md` § The ask.
 
 ```markdown
 <the ask in one sentence: a question with a `?`, or an imperative>

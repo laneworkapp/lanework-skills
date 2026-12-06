@@ -1,6 +1,6 @@
 # Counsel
 
-One agent per card and stage on the **top** tier (`tiers.md`). Makes the card's key calls before any work is handed off, posts them, leaves. Lets the session (lead, watch, sweep) run on a cheaper model. Holds nothing: no lease, worktree, slot, merge or move; writes no code; never mentions the human.
+One agent per card and stage on the **top** tier (`tiers.md`). Makes the card's key calls before any work is handed off, posts them, leaves. Lets the session (lead, watch, sweep) run on a cheaper model. Holds nothing, writes no code (`team.md` § Roster).
 
 ## When
 
@@ -26,7 +26,7 @@ Before the stake (`lead.md` § Dispatch; a watch: `watch/references/responding.m
    - **Recuse** (§ Stakes): no board write. Reply, one line: `RECUSE: <why>; tier <t>`. The session quotes it in its START or plan record.
    - **Decide**: reads the code it needs, posts the record (`templates/counsel-record.md`) with `scripts/post-comment.sh --name counsel`, its own `--model`, no `--session`. Replies with the comment uuid and one line.
      The record holds decisions and what must be delivered, not implementation detail: a wrong detail there cascades through every worker.
-3. The session acts on the record: tier, stance, split and order as written. Each open call → the session posts the ask (`writing.md` § When to ask; at shaping, after § Check); nothing is built past an open call (`sweep.md`: Approved, unruled).
+3. The session acts on the record: tier, stance, split and order as written. Each open call → the session asks it, and builds nothing past it (`writing.md` § When to ask; at shaping, after § Check).
 
 ## Stakes
 
@@ -50,7 +50,8 @@ Recuse = tightly specified, one obvious way, cheap to undo.
 
 A shaped proposal is checked before the owner's gate.
 
-- **When**: the shaper hands back (`shaper.md` § Hand back). Before any ask or move, the session sends it to the same counsel, by name; that one gone (a later session, a card back in Shaping) → spawn a new one for the check alone: top tier, `templates/counsel-prompt.md` with stage shape and its check line, the prompt saying it is for the check alone, counted as a consult. That one skips § Stakes, never recuses, posts only the CHECK record: the record on the thread binds.
+- **When**: the shaper hands back (`shaper.md` § Hand back). Before any ask or move → the same counsel, by name.
+  - That one gone (a later session, a card back in Shaping) → a new one for the check alone: top tier, `templates/counsel-prompt.md`, stage shape, `For the check alone: yes`. Counted as a consult. It skips § Stakes, never recuses, posts only the CHECK record: the record already on the thread binds.
 - **Reads**: the body against the counsel record on the thread and the bar (the sheet's sections, else `shaper.md` § Proposal).
 - **Returns**: a follow-up record, same stamp (`templates/counsel-record.md` § Check). Ready = the body stands as written. Else change, point by point; an open call to add or drop is such a point.
 - **Rounds**: change → the same shaper, by name, then a second check. No third round, as for review (`team.md` § Bounding review).
@@ -70,12 +71,9 @@ The same agent, by name: it still holds the card. A rule, not a judgment. Go bac
 
 Answer = a follow-up record on the thread, same stamp. Scope or priority → still the owner.
 
-Nothing goes back to a counsel that recused (§ Cost); stakes met later → a new consult (§ When).
+Nothing goes back to a counsel that recused: it is gone (§ Cost). Stakes met later → a new consult (§ When).
 
 ## Cost
 
 - The recuse path reads the card and the sheets, nothing else.
-- Shut counsel down when its card closes (`lead.md` § Tear down).
-- A shape-stage counsel stops sooner, after its last check (§ Check); the build stage spawns a new one.
-- A counsel that recuses, at any stage, is done at its RECUSE reply: shut it down then.
-- The final report counts consults and recusals with the other agents (`sweep.md` § Close).
+- Shut down when `team.md` § Roster's "lives until" says (`lead.md` § Tear down): a recusal at its RECUSE reply. A shape-stage counsel is not kept for the build: the build stage spawns a new one.

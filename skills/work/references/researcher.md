@@ -1,6 +1,6 @@
 # Researcher
 
-One factual question a card waits on → one sourced answer on its thread. Reads the web and the repo; writes that record, nothing else. Stakes, moves and decides nothing; never mentions the human.
+One factual question a card waits on → one sourced answer on its thread. Reads the web and the repo; writes that record, nothing else. Stakes, moves and decides nothing.
 
 ## When
 
@@ -10,8 +10,8 @@ One factual question a card waits on → one sourced answer on its thread. Reads
 ## Dispatch
 
 - The session spawns: one question per researcher, several in parallel.
-- Prompt: `templates/farmed-prompt.md`, this file, and the question, written generic (§ Privacy).
-- Tier: `references/tiers.md`, sonnet default, or the counsel record's.
+- Prompt: `templates/farmed-prompt.md`, a research task (§ Privacy: the question written generic).
+- Tier: `references/tiers.md`.
 - No lease: a lookup stakes none. Another session's live lease on the card → no researcher, relay (`references/companions.md`).
 - Counsel needing a fact names it in its reply line or a `Back if` condition, never under Open calls. The session dispatches.
 
@@ -37,9 +37,9 @@ Covers all the lookup sends: every search query, fetched URL and form input, and
 ## Record
 
 - Shape: `templates/research-record.md`. It replaces a farmed task's plan and journal records.
-- Post: `scripts/post-comment.sh <board> <card> --body F --name researcher --model <its own>`. No `--session`: `scripts/lint-leases.sh` then reads no work on the card.
+- Post: `scripts/post-comment.sh <board> <card> --body F --name researcher --model <its own> [--attach <raw report>]`. No `--session`: `scripts/lint-leases.sh` then reads no work on the card.
 - Question not put generically → the why under `Not confirmed`.
-- Long raw output is attached, never pasted: by hand under the posted comment's own `attachments/` (guide § Attachments, `lanework/references/writes.md`), stamped `researcher`, then validated.
+- Long raw output → `--attach`, never pasted and never copied in by hand (`references/writing.md` § The record).
 
 ## After
 

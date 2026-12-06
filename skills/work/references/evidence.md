@@ -22,5 +22,5 @@
 
 ## Measured, don't re-derive
 
-- **A blocked subagent can fabricate a deliverable** (2026-08-29: a Bash-denied subagent returned an invented table). Numbers that must be right: produced in the main session or cross-checked against one independent value. **Numbers without raw output alongside = a claim.**
+- **A blocked subagent can fabricate a deliverable**: a Bash-denied subagent has returned an invented table. Numbers that must be right: produced in the main session or cross-checked against one independent value. **Numbers without raw output alongside = a claim.**
 - Surprising commit or move → attribute before alleging (`companions.md`).

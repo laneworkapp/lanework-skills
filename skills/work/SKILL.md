@@ -5,11 +5,21 @@ description: "The work skill: working Lanework boards. Filing and moving cards, 
 
 # Work
 
-Working a board: cards are specs, threads are journals, and on a pipeline **a card's lane says who acts next**.
+Working a board: cards are specs, threads are journals; on a pipeline **a card's lane says who acts next**.
 
-**Base**: `lanework`, for the authority chain, reading and write rules. Read `lanework/references/authority.md` before touching any board. Pipeline lanes, gates, and which lanes agents act on unasked: `lanework/references/board-kinds.md`.
+**Base**: `lanework`. Before touching any board: `lanework/references/authority.md`. Pipeline lanes, gates, what agents act on unasked: `lanework/references/board-kinds.md`.
 
-On a pipeline, agents **shape** Shaping cards into proposals that meet the board's bar, with every open call left to the owner as an ask on the card, at filing as at shaping and never as a question in chat (`references/writing.md` § When to ask), then **move** each on as the board and lane bodies say, never leaving an agent's move to the owner, **build** Approved → Active → Done with evidence in the closing comment, **answer** questions on any card, and **report** what sits at a human gate: surface it, never push through it.
+## Flow
+
+On a pipeline:
+
+- **Shape** Shaping cards into proposals that meet the board's bar (`references/shaper.md`).
+- **Move** each on as the board and lane bodies say. An agent's move is never left to the owner.
+- **Build** Approved → Active → Done, evidence in the closing record. **Before starting a card: an open call in its body with no ruling comment (a recommended option is none) → ask it on the card, build nothing that depends on it** (`references/writing.md` § When to ask). Start: `references/lead.md` § Dispatch. Close: `templates/result-record.md`.
+- **Answer** questions on any card.
+- **Report** what sits at a human gate: surface it, never push through it.
+
+Any call only the owner can make, at filing, shaping or building, or while chatting with the owner → an ask on the card, never a question in chat (`references/writing.md` § When to ask).
 
 ## Topics
 
@@ -22,7 +32,7 @@ On a pipeline, agents **shape** Shaping cards into proposals that meet the board
 | who's on a build team, how they talk, review stance | `references/team.md` |
 | shaping one card into a proposal (shaper) | `references/shaper.md` |
 | a fact a card waits on (researcher) | `references/researcher.md` |
-| a multi-card build campaign (lead) | `references/lead.md` |
+| starting and closing a build; a multi-card build campaign (lead) | `references/lead.md` |
 | fixing one card in a worktree (fixer) | `references/fixer.md` |
 | reviewing a card's branch (reviewer) | `references/reviewer.md` |
 | trusting a number, a zero, or a green | `references/evidence.md` |
@@ -30,6 +40,16 @@ On a pipeline, agents **shape** Shaping cards into proposals that meet the board
 | a command about to do something subtle | `references/traps.md` |
 | ask, farmed prompt, counsel prompt and record, phase reports, verdict, result record, research record | `templates/` |
 
-Fill templates with the structure they give, not free-form prose. `scripts/lint-ask.sh [--writing] <file> [<board>]` checks a comment's `ask` key and a question's prose before it lands (`--writing` refuses an old-form body under a key); `--board <board>` reports malformed keys and look-alikes already there. `scripts/lint-stamps.sh <board>` checks no stamp is in the future. `scripts/lint-leases.sh <board>... [--since <ts>] [--first <n>]` finds lease collisions and cards worked without a lease (read-only). `scripts/lint-waiting-clears.sh <board>` lists cards whose latest ask an agent cleared or never marked. Findings print one per line: a tab, newline, carriage return, `\001` byte or backslash in a name prints as `\t`, `\n`, `\r`, `\001` or `\\`.
+Fill templates with the structure they give, not free-form prose.
+
+| script | does |
+|---|---|
+| `scripts/lint-ask.sh [--writing] <file> [<board>]` | checks a comment's `ask` key and a question's prose before it lands; `--writing` refuses an old-form body under a key |
+| `scripts/lint-ask.sh --board <board>` | reports malformed keys and look-alikes already on the board |
+| `scripts/lint-stamps.sh <board>` | checks no stamp is in the future |
+| `scripts/lint-leases.sh <board>... [--since <ts>] [--first <n>]` | finds lease collisions and cards worked without a lease (read-only) |
+| `scripts/lint-waiting-clears.sh <board>` | lists cards whose latest ask an agent cleared or never marked |
+
+Lint findings: one per line; a tab, newline, carriage return, `\001` byte or backslash in a name prints as `\t`, `\n`, `\r`, `\001` or `\\`.
 
 Board writes, usage in each header: `scripts/file-card.sh` files a card (`--label Text[:kind]` adds labels), `label-card.sh` labels an existing one, `move-card.sh` moves one, `start-card.sh` starts a work order (lease, working lane, START: one call), `post-comment.sh` posts a record, `post-ask.sh` an ask (its `ask` key and `waiting`), `commit-board.sh` commits named board paths.

@@ -1,6 +1,6 @@
 # Research record
 
-Rules: `references/researcher.md`. A record (`references/writing.md` § The record): never mentions the human, asks nothing.
+Rules: `references/researcher.md`. A record (`references/writing.md` § Record vs ask, § The record).
 
 Post everything below the line as the comment body. Drop a label that has nothing, except **Not confirmed**: write `none`. No answer → line 1 is `**RESEARCH: not answered: <why>**`.
 

@@ -1,6 +1,6 @@
 # Shaper
 
-One card in Shaping → a finished proposal in the body and a closing record at each hand-back. Stakes nothing, moves nothing, posts no ask, writes no code.
+One card in Shaping → a finished proposal in the body and a closing record at each hand-back. Writes those, nothing else: no stake, move, ask or code (`team.md` § Roster).
 The same procedure binds the session when it shapes a card itself (`sweep.md` § Farm decides when to farm); stake, stamp, having it checked, asks and move stay its own.
 
 ## 1. Read
@@ -43,6 +43,6 @@ Test each one first.
 
 ## 5. Hand back
 
-- One closing record per hand-back, on the thread (`writing.md` § The record): `scripts/post-comment.sh --name shaper`, with the session's `--session` label. Exit 3 = lease lost: stop, tell the session.
+- One closing record per hand-back, on the thread (`writing.md` § The record): `scripts/post-comment.sh --name shaper`, with the session's `--session` label. Exit 3: your prompt's Lease lines.
 - Report to the session: the recommendation, claims found wrong, open calls with their ask text, any second label the card needs.
 - The session then has the proposal checked (`counsel.md` § Check), posts the asks, and moves the card as the lane body says.
