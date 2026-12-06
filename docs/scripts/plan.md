@@ -35,7 +35,7 @@ claim-ticket.sh <board> <card-uuid> \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The ticket was claimed. | The card in Working with its lease and the Claimed comment. |
-| `1` | Not a board, a uuid that is not lowercase, a missing Frontier or Working lane, a ticket that starts with a byte order mark, a card that is not in Frontier (or not on the board), no session id or `CLAUDE_PID`, or no `lease.sh`. | Nothing. |
+| `1` | Not a board, a board whose guide is older than version 130 or missing (the guide floor), a uuid that is not lowercase, a missing Frontier or Working lane, a ticket that starts with a byte order mark, a card that is not in Frontier (or not on the board), no session id or `CLAUDE_PID`, or no `lease.sh`. | Nothing. |
 | `1` | The lease was refused or lost. | Nothing, except a takeover notice that `lease.sh` already posted. |
 | `1` | Any other failure before the card reached Working, such as the card leaving Frontier or the lease no longer being this session's. A lease this run just took is released. | Nothing. |
 | `1` | A failure after the card was moved into Working. | The card in Working with its lease, at worst without the Claimed comment. |
@@ -110,7 +110,7 @@ file-ticket.sh <board> "<title>" \
 
 | Behavior | Detail |
 |---|---|
-| Reads | The body file, the board and its guide version, the Frontier and Blocked lanes, each dependency card and the lane it is in, and `templates/ticket-card.md`. On a board that does not use citations it also reads every card title to find the highest T number. |
+| Reads | The body file, the board and its guide version, the Frontier and Blocked lanes, each dependency card and the lane it is in, and `templates/ticket-card.md`. |
 | Writes | One new card, built outside the board and moved in whole to the bottom of Frontier (no dependencies, or all Resolved) or Blocked. It holds the body, one `depends-on` relation file per `--depends`, and one founding comment. Its frontmatter is in the compact form, with a `Ticket` label carrying the type, and the destination lane's default labels are added. Nothing is written on a dependency card, and the new card has no `waiting` field. |
 | Git | Not touched. |
 | Output | The card's `lanework://` link, `short id <first 8 characters>`, and `<citation> -> <Frontier\|Blocked>`. |
@@ -118,15 +118,14 @@ file-ticket.sh <board> "<title>" \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The ticket was filed. | The new card in Frontier or Blocked, with its relations and its founding comment. |
-| `1` | Not a board, a missing Frontier or Blocked lane, a dependency that is not on the board, a dependency in Out of scope, a Frontier or Blocked `card-defaults` or a board `config` that a comment cuts short, or a brace in the stamp values or the frontmatter. | Nothing. |
-| `1` | `--depends` was given on a board whose guide is older than relations, or has no readable guide version. Open the board in the Lanework app so it upgrades, then file again. | Nothing. |
+| `1` | Not a board, a board whose guide is older than version 130 or missing (the guide floor), a missing Frontier or Blocked lane, a dependency that is not on the board, a dependency in Out of scope, a Frontier or Blocked `card-defaults` or a board `config` that a comment cuts short, or a brace in the stamp values or the frontmatter. | Nothing. |
 | `2` | A usage error: a missing positional argument or flag value, an unknown flag, no model, an empty `--name` or `--model`, a control character in a stamp value, a bad `--type`, an unreadable `--body`, or a `--depends` that is not a link to this board. For an unknown flag, the usage line follows the message on stderr. | Nothing. |
 
 - File dependencies first, since each must already exist.
 - Any dependency that is not in Resolved sends the ticket to Blocked.
 - Dependencies live only in relations. Do not list them in the body, because nothing reads a `## Depends on` list any more.
 - A ticket with no `--depends` files on any board.
-- On boards that use citations (guide version 117 or newer) the card gets `cite-as: T<n>` and a bare title. On any other board the title is `T<n>: <title>`.
+- The card gets `cite-as: T<n>` and a bare title.
 - The script does not check that a dependency is a ticket, only that it is a card on this board.
 
 ## `found-plan-board.sh`
@@ -185,7 +184,7 @@ frontier.sh <board>
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The listing was printed, whether or not warnings were issued. | Nothing. Read-only. |
-| `1` | The argument is not a board. | Nothing. |
+| `1` | The argument is not a board, or a board whose guide is older than version 130 or missing (the guide floor). | Nothing. |
 | `2` | No argument, more than one argument, or an argument starting with `-`, which is treated as an unknown flag. | Nothing. |
 
 - Tickets without a citation are shown and named by title.
@@ -226,7 +225,7 @@ resolve-ticket.sh <board> <card-uuid> \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The ticket was resolved or ruled out. | The card in the destination lane with its resolution, any unblocked tickets moved to Frontier, and this session's lease released if it held one. |
-| `1` | Not a board, a uuid that is not lowercase, a missing destination lane, a card that is not on the board, the card in the wrong lane, the card moved during the run, a triple brace after restamping, the ticket (or a Blocked ticket this would unblock) starting with a byte order mark or holding a carriage return (CRLF line endings), another session's lease on the card, or the lease check failing. | Nothing. |
+| `1` | Not a board, a board whose guide is older than version 130 or missing (the guide floor), a uuid that is not lowercase, a missing destination lane, a card that is not on the board, the card in the wrong lane, the card moved during the run, a triple brace after restamping, the ticket (or a Blocked ticket this would unblock) starting with a byte order mark or holding a carriage return (CRLF line endings), another session's lease on the card, or the lease check failing. | Nothing. |
 | `1` | This session's lease on the card was lost. | Nothing from this script, except the Lease lost record that `lease.sh` posted. |
 | `1` | The card was moved but releasing the lease failed. Release it by hand with `lease.sh release`. | The resolved card and any unblocked tickets; the lease is still held. |
 | `2` | A usage error: a missing positional argument or flag value, an unknown flag, no model, an empty `--name` or `--model`, a control character in a stamp value, a missing or unreadable resolution file, or an invalid `--to`. For an unknown flag, the usage line follows the message on stderr. | Nothing. |

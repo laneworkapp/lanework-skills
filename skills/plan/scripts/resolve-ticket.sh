@@ -15,7 +15,7 @@
 # as before; another session's lease, live or lapsed, is exit 1, nothing written: stake it first (a lapsed one is taken
 # over). Another check failure: exit 1, nothing written. No lanework/scripts/lease.sh beside plan: one note, no check.
 # Exit 2, nothing written: usage (a missing positional, flag or flag value, an unknown flag, no --resolution file, a bad --to, no model (--model, else CLAUDE_MODEL)).
-# Exit 1, nothing written: the ticket, or a Blocked ticket this resolve would unblock, starts with a UTF-8 byte-order mark (lib.sh bom_free)
+# Exit 1, nothing written: a guide below the floor (lib.sh guide_floor), the ticket, or a Blocked ticket this resolve would unblock, starts with a UTF-8 byte-order mark (lib.sh bom_free)
 # or holds a carriage return (lib.sh cr_free).
 # Exit 1 after the card landed: the release failed; lease.sh release by hand.
 set -euo pipefail
@@ -47,6 +47,7 @@ case "$TO" in
   *) echo "resolve-ticket.sh: --to is resolved or out-of-scope" >&2; exit 2 ;;
 esac
 [ -f "$BOARD/index.md" ] || { echo "resolve-ticket.sh: not a board: $BOARD" >&2; exit 1; }
+guide_floor "$BOARD" || exit 1
 [[ "$CID" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || { echo "resolve-ticket.sh: not a lowercase card uuid: $CID" >&2; exit 1; }
 DEST=$(lane_by_title "$BOARD" "$LANE_TITLE") || { echo "resolve-ticket.sh: no lane titled $LANE_TITLE" >&2; exit 1; }
 BOARD_ID=$(fm_value "$BOARD/index.md" id)

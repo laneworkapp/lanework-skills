@@ -5,11 +5,9 @@
 # staged outside the board, card found by its `<uuid>/index.md` (exactly one) just before the `mv`.
 # Prints the new comment uuid (an ask's `waiting.comment` needs it). An ask goes one second after
 # its record: post-ask.sh waits for the clock; by hand, --ahead 1. --ahead is capped at 30 s (under lint-stamps.sh's 60 s slack).
-# Refuses (exit 1, nothing written) with --ask on a board whose guide line is below lib.sh ASK_KEY_ONLY_GUIDE (one line naming the board's number
-# and the gate's, or that it has no readable version number: older builds draw no buttons for the key; no guide file passes), when a comment already on the card carries the same second (a
+# Refuses (exit 1, nothing written) on a board whose guide is below the floor (lib.sh guide_floor), when a comment already on the card carries the same second (a
 # check, not a lock: posters started together can still collide), the comment fails lint-ask.sh (a malformed key or a question's
-# prose; below lib.sh ASK_KEY_ONLY_GUIDE a key-less body opening with a handle is an old-form question, linted as one), or, with no
-# --ask, at the gate, the body is a look-alike (lint-ask.sh: a leading handle, or option lines that read as a question).
+# prose), or, with no --ask, the body is a look-alike (lint-ask.sh: a leading handle, or option lines that read as a question).
 # Exit 2, nothing written: no model (--model, else CLAUDE_MODEL), bad flag or --ahead, no card or several with that uuid.
 # The lease (lanework/references/writes.md § Lease), after every refusal above, just before the `mv`: with CLAUDE_CODE_SESSION_ID
 # set (never --session: that is a free stamp label), `lanework/scripts/lease.sh check`. Held (a lapsed own lease renewed) or
@@ -57,6 +55,7 @@ case "$AHEAD" in ''|*[!0-9]*) echo "post-comment.sh: --ahead needs whole seconds
 [ "$AHEAD" -le 30 ] || { echo "post-comment.sh: --ahead $AHEAD is over the 30 s cap: a stamp comes from the clock" >&2; exit 2; }
 UUID_RE='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 [ -f "$BOARD/index.md" ] || { echo "post-comment.sh: not a board: $BOARD" >&2; exit 1; }
+guide_floor "$BOARD" || exit 1
 [[ "$CID" =~ $UUID_RE ]] || { echo "post-comment.sh: not a lowercase card uuid: $CID" >&2; exit 1; }
 [ -z "$REPLY" ] || [[ "$REPLY" =~ $UUID_RE ]] || { echo "post-comment.sh: --in-reply-to is not a lowercase comment uuid: $REPLY" >&2; exit 1; }
 [ -r "$BODY" ] || { echo "post-comment.sh: cannot read --body $BODY" >&2; exit 1; }
@@ -64,7 +63,6 @@ STAGE=$(mktemp -d "${TMPDIR:-/tmp}/work-comment.XXXXXX"); trap 'rm -rf "$STAGE"'
 IN="$STAGE/body.in"   # the one read of --body: a pipe is drained by it
 cat "$BODY" > "$IN" 2>/dev/null || { echo "post-comment.sh: cannot read --body $BODY" >&2; exit 1; }
 [ -z "$ASKK" ] || { [ -r "$ASKK" ] && [ "$(head -1 "$ASKK")" = "ask:" ]; } || { echo "post-comment.sh: --ask is not an ask block: $ASKK" >&2; exit 1; }
-[ -z "$ASKK" ] || key_only_asks "$BOARD" || { echo "post-comment.sh: --ask needs a board whose guide line is $ASK_KEY_ONLY_GUIDE or later; this board's $(guide_words "$BOARD"): open the board once in the current Lanework app; nothing written" >&2; exit 1; }
 [ "$(head -1 "$IN")" != "---" ] || { echo "post-comment.sh: --body is a bare body: no frontmatter" >&2; exit 1; }
 # attachments: each FILE checked, given a uuid and a blob name; the body's attach: links rewritten into the stage (perl, bytes kept)
 att_refuse() { echo "post-comment.sh: $1; nothing written" >&2; exit 2; }

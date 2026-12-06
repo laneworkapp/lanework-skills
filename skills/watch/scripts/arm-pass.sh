@@ -23,8 +23,7 @@
 #            app's board, healer, shortcuts; nor the merge skill's comment, `session` exactly `merge`), whatever its first line: worked, never staked. Author `-`, paths = the latest such
 #            comment's path. Report-only; the card's `arm` line still prints before it, as a comment is no claim.
 #   unmarked a card in any lane but Done and the `none` lanes whose newest ask (a comment by an agent, `created.by.kind` agent, that is a question:
-#            its frontmatter carries `ask`, malformed or not, on every board; or, with no key and only on a board below lib.sh ASK_KEY_ONLY_GUIDE,
-#            its first non-blank line starts with `@`; newest by `created.at`, then uuid) has no owner comment after it (later `created.at`) or `in-reply-to` it,
+#            its frontmatter carries `ask`, malformed or not; newest by `created.at`, then uuid) has no owner comment after it (later `created.at`) or `in-reply-to` it,
 #            no agent comment `in-reply-to` it that quotes (the trial's ruling record: a `>` line with text and a `**Given**:` line,
 #            outside a code fence), and whose front matter has no `waiting:` key: an ask posted without its mark. Author `-`, paths = the ask's path. Printed
 #            after `comment`, before `held`/`stale`/`unstaked`, and in place of `arm`: the card waits on the owner, marked or not.
@@ -37,7 +36,7 @@
 # without leases could double-dispatch a card another session holds.
 # A comment signed `board` (the app's move receipt, a `moved:` key) counts for nothing: not a reply.
 # Exit 0 = swept. Exit 1 = `lease.sh list` failed or is missing (above). Exit 2 = usage or setup, nothing printed:
-# no argument, not a board, no board-kinds.md (when no lane titles are given).
+# no argument, not a board, a guide below the floor (lib.sh guide_floor), no board-kinds.md (when no lane titles are given).
 # Owner = no `by`, or `by.kind: human` (either quote; lib.sh by_kind: `kind` found, and a bare value ended, by one key rule: a key, a quoted one too, is followed by a colon, then a
 # blank or the end, so `kind:human` is no kind; case, surrounding spaces, tabs and Unicode spaces ignored, a ` #` comment cut, in any locale, as the app reads it).
 # `created.by.session` and `created.by.name`: lib.sh by_read, the one reader lint-leases.sh shares (entries of `by` only, as YAML reads
@@ -52,13 +51,13 @@ USAGE="usage: arm-pass.sh <board> [<agent lane title>...]"
 [ $# -ge 1 ] || { echo "$USAGE" >&2; exit 2; }
 BOARD="${1%/}"; shift
 [ -f "$BOARD/index.md" ] || { echo "arm-pass.sh: not a board: $BOARD" >&2; exit 2; }
+guide_floor "$BOARD" || exit 2
 BOARD="$(cd "$BOARD" && pwd)"; NAME="${BOARD##*/}"
 PRI=$(priorities_of "$BOARD"/*/*/index.md 2>/dev/null || true)   # one Python start per board: `<card path>\t<text>\t<rank>`
 LEASE="$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lease.sh"
 LEASES=; LEASE_OK=1
 if [ -f "$LEASE" ] && LEASES=$(bash "$LEASE" list "$BOARD"); then :
 else LEASES=; LEASE_OK=; echo "arm-pass.sh: lease.sh list failed or is missing: no arm, held or stale lines; comment lines only" >&2; fi
-KEYONLY=0; ! key_only_asks "$BOARD" || KEYONLY=1
 AGENT_LANES=$'\n'
 if [ $# -gt 0 ]; then for t in "$@"; do AGENT_LANES+="$t"$'\n'; done
 else
@@ -75,7 +74,7 @@ title_of() { local t; t=$(fm_title "$1"); printf '%s' "${t:--}"; }
 
 # row <comment index.md>: "<at>|<at if a UTC stamp, else empty>|<author>|<in-reply-to>|<created.by.session of an agent other than the app, else empty>|<1 if created.by.kind is agent>|<1 if the body has a > quote and a **Given**: line outside a code fence>|<1 if it is a question: an `ask` key, or (below the gate) a first body line starting `@`>|<first body line>"
 row() {
-  LW_KEYONLY="$KEYONLY" LC_ALL=C awk "$BY_KIND_AWK$BY_READ_AWK"'
+  LC_ALL=C awk "$BY_KIND_AWK$BY_READ_AWK"'
     # the created block: blk (lines joined by blanks) for the at reads; lib.sh by_read reads session, name and the block by_kind reads
     function flush() { if (key == "created") { blk = nblk; gsub(/\n/, " ", blk)
       at = ""; if (match(blk, /at: *["\x27]?[^,}"\x27 ]+/)) { at = substr(blk, RSTART, RLENGTH); sub(/at: *["\x27]?/, "", at); sub(/\.[0-9]+Z$/, "Z", at) }
@@ -83,10 +82,10 @@ row() {
       by_read(nblk); kd = by_kind(by_rest); isag = (kd == "agent")
       who = (blk !~ /by:/ || kd == "human") ? "owner" : ((!by_bad && by_nm == "board") ? "board" : "agent")
       ses = by_work() ? by_ses : ""; gsub(/%/, "%25", ses); gsub(/\|/, "%7C", ses); gsub(/\n/, "%0A", ses) } key = ""; nblk = "" }   # the field: no | or line end, one value one text
-    BEGIN { n = 0; keyonly = ENVIRON["LW_KEYONLY"] + 0 }
+    BEGIN { n = 0 }
     { sub(/\r$/, "") }
     /^---[ \t]*$/ { n++; if (n == 2) { flush(); infm = 0 } next }
-    n == 1 && /^["\x27]?ask["\x27]?[ \t]*:/ { haskey = 1 }   # the ask key (lib.sh ASK_KEY_ONLY_GUIDE): a question on every board
+    n == 1 && /^["\x27]?ask["\x27]?[ \t]*:/ { haskey = 1 }   # the ask key: a question
     n == 1 { if ($0 ~ /^[A-Za-z-]+:/) { flush(); key = $0; sub(/:.*/, "", key); nblk = $0
                if (key == "in-reply-to") { rep = $0; sub(/^in-reply-to: */, "", rep); gsub(/["\r]/, "", rep) } }
              else nblk = nblk "\n" $0
@@ -95,7 +94,7 @@ row() {
     n >= 2 && /^[ \t]*(```|~~~)/ { fence = !fence; next }
     n >= 2 && !fence && /^>[ \t]*[^ \t]/ { q = 1 }
     n >= 2 && !fence && /^\*\*Given\*\*:/ { g = 1 }
-    END { printf "%s|%s|%s|%s|%s|%d|%d|%d|%s\n", at, uat, who, rep, ses, isag, (q && g) + 0, (haskey || (!keyonly && first ~ /^@/)) + 0, first }
+    END { printf "%s|%s|%s|%s|%s|%d|%d|%d|%s\n", at, uat, who, rep, ses, isag, (q && g) + 0, haskey + 0, first }
   ' < <(nobom "$1")
 }
 

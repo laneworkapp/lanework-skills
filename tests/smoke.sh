@@ -179,7 +179,7 @@ BOM_LOCALES='C en_US.UTF-8'
 # bom_pipeline <board>: a fresh pipeline board (no .schema: the writers skip the validator) and its card "Marked" in Ideas, BC its folder
 bom_pipeline() {
   "$SK/lanework/scripts/found-board.sh" "$1" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" \
-    --var project=Acme --var verified=x --model smoke >/dev/null
+    --var project=Acme --var verified=x --model smoke >/dev/null; mkguide "$1" 130
   printf 'Body.\n' > "$T/bom-body.md"; BC=$("$SK/work/scripts/file-card.sh" "$1" Ideas Marked --body "$T/bom-body.md" --model smoke 2>/dev/null); }
 # bom_refused <what> <rc> <stderr file> <text> <tree> <sum before>: a non-zero exit, stderr naming the mark, the heal as the remedy and
 # <text> (the file's card id or name) with no traceback, and the tree byte-identical
@@ -224,13 +224,13 @@ needs() { "$@"; }
 fixture_pipeline() {
   P="$T/Acme Pipeline.lanework"; if [ -d "$P" ]; then return 0; fi
   "$SK/lanework/scripts/found-board.sh" "$P" --index "$SK/lanework/templates/pipeline-index.md" \
-    --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Acme --var verified='`make check`' --model smoke >/dev/null
+    --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Acme --var verified='`make check`' --model smoke >/dev/null; mkguide "$P" 130
 }
 # fixture_template_boards: the design-loop and datapoint boards founded from their templates (founding)
 fixture_template_boards() { local k b
   for k in design-loop datapoint; do b="$T/$k.lanework"; [ ! -d "$b" ] || continue
     sed 's/<SF Symbol>/square.grid.2x2/; s/^<.*>$/Test board./; s/^- <.*>$/- Test rule./' "$SK/lanework/templates/index.md" > "$T/fx-idx.md"
-    "$SK/lanework/scripts/found-board.sh" "$b" --index "$T/fx-idx.md" --lanes "$SK/lanework/templates/$k-lanes.md" --model smoke >/dev/null
+    "$SK/lanework/scripts/found-board.sh" "$b" --index "$T/fx-idx.md" --lanes "$SK/lanework/templates/$k-lanes.md" --model smoke >/dev/null; mkguide "$b" 130
   done
 }
 # fixture_heal_block: H3, a board with one lane (Ideas), which matches no known lane set. heal_board's H3 also holds a block-scalar card
@@ -242,11 +242,11 @@ fixture_heal_block() { local l
   printf -- '---\nschema: 1\nkind: lane\ntitle: "Ideas"\norder: 1024\ncreated:  %s\nmodified: %s\n---\nLane body.\n' "$STAMP" "$STAMP" > "$l/index.md"
 }
 # fixture_discovery: D, the Sync: v2 discovery board (discovery), with C1 asked, C2 out of Asked and C4 asked. On a board already there,
-# C1, C2 and C4 are its cards titled Q<n>: Pricing, Q<n>: Engine: placement and Q<n>: Open one (one each, as discovery files them)
+# C1, C2 and C4 are its cards titled Pricing, Engine: placement and Open one (one each, as discovery files them, cite-as Q<n>)
 fixture_discovery() {
   D="$T/Sync: v2 Discovery.lanework"
   if [ -d "$D" ]; then C1=$(fx_card "$D" Pricing); C2=$(fx_card "$D" 'Engine: placement'); C4=$(fx_card "$D" 'Open one'); return 0; fi
-  "$SK/discovery/scripts/found-discovery-board.sh" "$D" --model smoke >/dev/null
+  "$SK/discovery/scripts/found-discovery-board.sh" "$D" --model smoke >/dev/null; mkguide "$D" 130
   printf 'Is sync free?\n\n## Options\n\n- A: free\n- B: paid\n\n## Recommended\n\nA. Simple.\n' > "$T/fx-q.md"; printf '**2026-09-27**: A, as recommended.\n' > "$T/fx-r.md"
   C1=$(bfirst "$SK/discovery/scripts/file-question.sh" "$D" "Pricing" --round 1 --body "$T/fx-q.md" --model smoke)
   C2=$(bfirst "$SK/discovery/scripts/file-question.sh" "$D" "Engine: placement" --round 1 --body "$T/fx-q.md" --model smoke)
@@ -256,15 +256,15 @@ fixture_discovery() {
   printf 'Sync is free.\n' > "$T/fx-adr.md"   # one record, so a section reading the board's records (compact_form) has one to read
   "$SK/discovery/scripts/file-record.sh" "$D" "$C1" --record ADR --title "Free sync" --body "$T/fx-adr.md" --model smoke >/dev/null
 }
-# fx_card <board> <title>: the uuid of the one card titled Q<n>: <title>; none or several stop the run
-fx_card() { local f; f=$(grep -l -E "^title: \"Q[0-9]+: $2\"\$" "$1"/*/*/index.md /dev/null || true)
-  [ -n "$f" ] && [ "$(grep -c . <<<"$f")" = 1 ] || { echo "fixture: want one card titled Q<n>: $2 on $1, found: ${f:-none}" >&2; exit 1; }
+# fx_card <board> <title>: the uuid of the one card titled <title>; none or several stop the run
+fx_card() { local f; f=$(grep -l -F -x "title: \"$2\"" "$1"/*/*/index.md /dev/null || true)
+  [ -n "$f" ] && [ "$(grep -c . <<<"$f")" = 1 ] || { echo "fixture: want one card titled $2 on $1, found: ${f:-none}" >&2; exit 1; }
   basename "$(dirname "$f")"; }
 # fixture_plan: PL, the Sync: v2 plan board (plan), with the guide line plan stamps on it and two tickets, the second filed with
 # --depends on the first (one depends-on relation), so a section reading the board's tickets (compact_form) has them to read
 fixture_plan() { local t1
   PL="$T/Sync: v2 Plan.lanework"; if [ -d "$PL" ]; then return 0; fi
-  "$PS/found-plan-board.sh" "$PL" --model smoke >/dev/null; mkguide "$PL" 116
+  "$PS/found-plan-board.sh" "$PL" --model smoke >/dev/null; mkguide "$PL" 130; mkguide "$PL" 130
   printf 'Where does the engine run?\n' > "$T/fx-t.md"
   t1=$(bfirst "$PS/file-ticket.sh" "$PL" "Engine: placement" --type grilling --body "$T/fx-t.md" --model smoke)
   "$PS/file-ticket.sh" "$PL" "After the engine" --type task --body "$T/fx-t.md" --depends "lanework://$(sed -n 's/^id: //p' "$PL/index.md")/$t1" --model smoke >/dev/null
@@ -303,16 +303,16 @@ sent_check() { local want x="${5:-}"
 # fixture_defaults_plan: DP, the Defaults Plan board (filing-defaults)
 fixture_defaults_plan() {
   DP="$T/Defaults Plan.lanework"; if [ -d "$DP" ]; then return 0; fi
-  "$SK/plan/scripts/found-plan-board.sh" "$DP" --labels priority --model smoke >/dev/null; mkguide "$DP" 116
+  "$SK/plan/scripts/found-plan-board.sh" "$DP" --labels priority --model smoke >/dev/null; mkguide "$DP" 130; mkguide "$DP" 130
 }
 # fixture_compact_boards: the other boards the compact-form case reads: the layout seed (heal-board), PL2 (plan), and the
 # label-kinds discovery board and seven-kind board (label-kinds)
 fixture_compact_boards() {
   [ -e "$T/layout-seed" ] || layout_board "$T/layout-seed"
   [ -e "$T/PL2.lanework" ] || "$PS/found-plan-board.sh" "$T/PL2.lanework" --labels priority --labels priority,size --model smoke >/dev/null
-  [ -e "$T/label-kinds/D Discovery.lanework" ] || { mkdir -p "$T/label-kinds"; "$SK/discovery/scripts/found-discovery-board.sh" "$T/label-kinds/D Discovery.lanework" --model smoke >/dev/null; }
+  [ -e "$T/label-kinds/D Discovery.lanework" ] || { mkdir -p "$T/label-kinds"; "$SK/discovery/scripts/found-discovery-board.sh" "$T/label-kinds/D Discovery.lanework" --model smoke >/dev/null; mkguide "$T/label-kinds/D Discovery.lanework" 130; }
   [ -e "$T/label-kinds/All.lanework" ] || { mkdir -p "$T/label-kinds"; "$SK/lanework/scripts/found-board.sh" "$T/label-kinds/All.lanework" --index "$SK/lanework/templates/pipeline-index.md" \
-    --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Acme --var verified=x --labels priority,component,type,size,platform,round,release,epic --model smoke >/dev/null; }
+    --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Acme --var verified=x --labels priority,component,type,size,platform,round,release,epic --model smoke >/dev/null; mkguide "$T/label-kinds/All.lanework" 130; }
 }
 # fixture_bodies <file...>: the named body files under $T, each written as the section that first writes it does, unless there
 fixture_bodies() { local f
@@ -325,7 +325,7 @@ fixture_bodies() { local f
       res1.md) printf '**2026-10-10**: In the app, as recommended. "Yes."\n' ;;
       pc.md) printf 'Checked the clock rule.\n\n**Evidence**: none yet.\n' ;;
       fm.md) printf -- '---\nkind: comment\n---\nx\n' ;;
-      ask1.md) printf '@anyone Ship the thing today?\n\nOptions:\n- A: Ship it.\n- B: Hold it.\n- Recap: Explain this in plain terms first\n\nWhy now: it is ready.\nIf no answer: blocked.\nContext: the comment above.\n' ;;
+      ask1.md) printf 'Ship the thing today?\n\nWhy now: it is ready.\nIf no answer: blocked.\nContext: the comment above.\n' ;;
       *) echo "fixture_bodies: no body named $f" >&2; exit 1 ;;
     esac > "$T/$f"
   done
@@ -438,7 +438,7 @@ sec_founding() {
 # lanework: pipeline founding + reading
 P="$T/Acme Pipeline.lanework"
 "$SK/lanework/scripts/found-board.sh" "$P" --index "$SK/lanework/templates/pipeline-index.md" \
-  --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Acme --var verified='`make check`' --model smoke >/dev/null
+  --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Acme --var verified='`make check`' --model smoke >/dev/null; mkguide "$P" 130   # the app's first open installs the guide
 [ "$("$SK/lanework/scripts/read-board.sh" "$P" | grep -c '^== ')" -eq 8 ]; ok "pipeline founded, 8 lanes read"
 grep -q 'Verified means\*\* `make check`, run on the current head' "$P/index.md"; ok "pipeline vars rendered"
 IC=$'Ideas\t{glyph: lightbulb, color: smokey-tangerine}\nIssues\t{glyph: exclamationmark.triangle, color: carnation}\nTasks\t{glyph: checklist, color: rich-lime}\nShaping\t{glyph: pencil.and.ruler, color: rich-indigo}\nProposed\t{glyph: hand.raised, color: rich-grapefruit}\nApproved\t{glyph: checkmark.seal, color: fern}\nActive\t{glyph: hammer, color: carnation}\nDone\t{glyph: checkmark.circle, color: "#FFFFFFD8"}'
@@ -452,7 +452,7 @@ tail -1 "$L" | grep -q '^The inbox and triage queue'
 ok "empty collapsed cell keeps the lane body in place"
 for k in design-loop:6 datapoint:5; do
   B="$T/${k%:*}.lanework"; sed 's/<SF Symbol>/square.grid.2x2/; s/^<.*>$/Test board./; s/^- <.*>$/- Test rule./' "$SK/lanework/templates/index.md" > "$T/idx.md"
-  "$SK/lanework/scripts/found-board.sh" "$B" --index "$T/idx.md" --lanes "$SK/lanework/templates/${k%:*}-lanes.md" --model smoke >/dev/null
+  "$SK/lanework/scripts/found-board.sh" "$B" --index "$T/idx.md" --lanes "$SK/lanework/templates/${k%:*}-lanes.md" --model smoke >/dev/null; mkguide "$B" 130
   [ "$("$SK/lanework/scripts/read-board.sh" "$B" | grep -c '^== ')" -eq "${k#*:}" ]; validate "$B" >/dev/null
 done; ok "design-loop (6 lanes) and datapoint (5) founded from templates, validate"
 L=$(grep -l '^title: "Dead ends"$' "$T/design-loop.lanework"/*/index.md); grep -q '^collapsed: true$' "$L"; tail -1 "$L" | grep -q '^Directions th'
@@ -558,7 +558,7 @@ EOF
 ok "lib.sh scalar_text: double, single and plain forms, a trailing # comment, \\x \\u \\U escapes and a surrogate pair, an unknown escape left as written, a decoded break or tab one space"
 # a title holding one backslash prints it once, through frontier.sh and as card_ref link text (escaped once)
 FB="$T/Scalar Plan.lanework"; FL="$FB/e7100000-0000-4000-8000-000000000001"; FC="$FL/e7100000-0000-4000-8000-000000000002"; mkdir -p "$FC"
-printf -- '---\nschema: 1\nkind: board\ntitle: "Scalar Plan"\nid: e7100000-0000-4000-8000-000000000000\n---\n' > "$FB/index.md"
+printf -- '---\nschema: 1\nkind: board\ntitle: "Scalar Plan"\nid: e7100000-0000-4000-8000-000000000000\n---\n' > "$FB/index.md"; mkguide "$FB" 130
 printf -- '---\nschema: 1\nkind: lane\ntitle: "Frontier"\norder: 1024\n---\n' > "$FL/index.md"
 printf -- '---\nschema: 1\nkind: card\ntitle: "back \\\\ slash"\norder: 1024\n---\nBody.\n' > "$FC/index.md"
 FO=$("$PS/frontier.sh" "$FB" 2>/dev/null); GOT=$(bomlib card_ref "$FC/index.md")
@@ -1191,7 +1191,7 @@ ok "heal-board.py --apply with no --model exits 64, writes nothing and says the 
 sec_discovery() {
 # discovery: found, file, settle, park
 D="$T/Sync: v2 Discovery.lanework"
-"$SK/discovery/scripts/found-discovery-board.sh" "$D" --model smoke >/dev/null
+"$SK/discovery/scripts/found-discovery-board.sh" "$D" --model smoke >/dev/null; mkguide "$D" 130
 grep -q '^title: "Sync: v2 Discovery"$' "$D/index.md" && grep -q '^Discovery on Sync: v2:' <(sed -n '/^# /,$p' "$D/index.md" | sed -n 3p)
 [ "$(grep -l '^icon: ' "$D"/*/index.md | grep -c .)" -eq 6 ] && grep -qx 'icon: {glyph: questionmark.bubble, color: smokey-tangerine}' "$(grep -l '^title: "Asked"$' "$D"/*/index.md)"
 ok "discovery founded; colon title quoted; topic rendered; lanes carry icons"
@@ -1201,7 +1201,7 @@ O1=$("$SK/discovery/scripts/file-question.sh" "$D" "Pricing" --round 1 --body "$
 O2=$("$SK/discovery/scripts/file-question.sh" "$D" "Engine: placement" --round 1 --body "$T/q2.md" --depends "[Q1](lanework://x/y)" --model smoke 2>&1)
 grep -q 'lint-ask warning\|warning: no lint-ask.sh' <<<"$O1$O2" && { echo "$O1$O2"; exit 1; }
 C1=$(head -1 <<<"$O1" | sed 's#.*/##'); A1=$(sed -n 's/^ask comment //p' <<<"$O1"); C2=$(head -1 <<<"$O2" | sed 's#.*/##'); A2=$(sed -n 's/^ask comment //p' <<<"$O2")
-grep -q '^title: "Q2: Engine: placement"$' "$D"/*/"$C2"/index.md; ok "Q1, Q2 filed, numbered, asks lint clean"
+grep -q '^title: "Engine: placement"$' "$D"/*/"$C2"/index.md && grep -qx 'cite-as: Q2' "$D"/*/"$C2"/index.md && grep -qx 'cite Q2' <<<"$O2"; ok "Q1, Q2 filed, cited, asks lint clean"
 printf '**2026-09-27**: A, as recommended.\n' > "$T/r1.md"; printf '**Owner ruled off the board.**\n\n> A.\n\n**Given**: chat, 2026-09-27\n' > "$T/rec.md"
 # refusal: a record with no quote or no Given line writes nothing, exit 2
 printf '**Owner answered in chat.** "A."\n' > "$T/rec-old.md"; CF1b="$(ls "$D"/*/"$C1"/index.md)"; SUMB=$(cksum < "$CF1b"); NCB=$(ls "$(dirname "$CF1b")/comments" | wc -l)
@@ -1242,9 +1242,9 @@ RC=0; "$SK/discovery/scripts/settle-question.sh" "$D" "$C2" --ruling "$T/r1.md" 
 RC=0; "$SK/discovery/scripts/settle-question.sh" "$D" "$C2" --ruling "$T/r1.md" --to parked --record "$T/rec.md" --reply "$A1" --model smoke >/dev/null 2>"$T/err.txt" || RC=$?
 [ "$RC" = 1 ] && grep -q "$A2" "$T/err.txt" && ! grep -q "$A1" "$T/err.txt" || { echo "stale --reply: the message must name the newest ask $A2, not $A1"; cat "$T/err.txt"; exit 1; }
 ok "settle-question refusal names the newest ask's id and the fence cause, not the passed --reply"
-# the ask key: with `waiting` gone, the newest ask is a comment with the key on every board; a key-less `@` one only below the gate (130)
+# the ask key: with `waiting` gone, the newest ask is a comment with the key; a key-less `@` one is none
 hf_settle() { local g="$1" B="$T/HF$1$2 Discovery.lanework" cid ask f o rc=0   # a question whose waiting was cleared, settled with a record
-  "$SK/discovery/scripts/found-discovery-board.sh" "$B" --model smoke >/dev/null; mkguide "$B" "$g"
+  "$SK/discovery/scripts/found-discovery-board.sh" "$B" --model smoke >/dev/null; mkguide "$B" 130; mkguide "$B" "$g"
   o=$("$SK/discovery/scripts/file-question.sh" "$B" "Pricing" --round 1 --body "$T/q1.md" --model smoke 2>&1); cid=$(head -1 <<<"$o" | sed 's#.*/##'); ask=$(sed -n 's/^ask comment //p' <<<"$o")
   f=$(ls "$B"/*/"$cid"/comments/"$ask"/index.md)
   case "$2" in
@@ -1255,12 +1255,11 @@ hf_settle() { local g="$1" B="$T/HF$1$2 Discovery.lanework" cid ask f o rc=0   #
   "$SK/discovery/scripts/settle-question.sh" "$B" "$cid" --ruling "$T/r1.md" --record "$T/rec.md" --model smoke >/dev/null 2>"$T/err.txt" || rc=$?
   HFRC=$rc; HFASK=$ask; HFREC=$(cat "$B"/*/"$cid"/comments/*/index.md 2>/dev/null | grep -c "^in-reply-to: $ask\$" || true); }
 hf_settle 130 key; [ "$HFRC" = 0 ] && [ "$HFREC" = 1 ] || { echo "settle-question on v130: want the record in reply to the keyed ask (rc $HFRC, replies $HFREC)"; cat "$T/err.txt"; exit 1; }
-hf_settle 129 old; [ "$HFRC" = 0 ] && [ "$HFREC" = 1 ] || { echo "settle-question on v129: want the record in reply to the old-form @ ask (rc $HFRC, replies $HFREC)"; cat "$T/err.txt"; exit 1; }
 hf_settle 130 keyless; [ "$HFRC" = 0 ] && [ "$HFREC" = 0 ] || { echo "settle-question on v130: a key-less @ comment is no ask (rc $HFRC, replies $HFREC)"; cat "$T/err.txt"; exit 1; }
-ok "settle-question finds the newest ask by its key on a v130 board and by its leading handle on v129; at v130 a key-less @ comment is no ask"
-# a newer key-less `@` comment after a keyed ask, waiting cleared: newest_ask and the staged lint read the gate from the same guide file (CLAUDE.md with no stamp, AGENTS.md at 130)
+ok "settle-question finds the newest ask by its key on a v130 board; a key-less @ comment is no ask"
+# a newer key-less `@` comment after a keyed ask, waiting cleared: the floor and the staged lint read the same guide file (CLAUDE.md with no stamp, AGENTS.md at 130)
 hf_settle2() { local mode="$1" B="$T/HF2$1 Discovery.lanework" cid ask f o rc=0 nd at
-  "$SK/discovery/scripts/found-discovery-board.sh" "$B" --model smoke >/dev/null; mkguide "$B" 130
+  "$SK/discovery/scripts/found-discovery-board.sh" "$B" --model smoke >/dev/null; mkguide "$B" 130; mkguide "$B" 130
   if [ "$mode" = split ]; then mv "$B/CLAUDE.md" "$B/AGENTS.md"; printf 'No stamp here.\n' > "$B/CLAUDE.md"; fi
   o=$("$SK/discovery/scripts/file-question.sh" "$B" "Pricing" --round 1 --body "$T/q1.md" --model smoke 2>&1); cid=$(head -1 <<<"$o" | sed 's#.*/##'); ask=$(sed -n 's/^ask comment //p' <<<"$o")
   perl -0pi -e 's/^waiting: [^\n]*\n//m' "$B"/*/"$cid"/index.md
@@ -1271,25 +1270,20 @@ hf_settle2() { local mode="$1" B="$T/HF2$1 Discovery.lanework" cid ask f o rc=0 
   HFRC=$rc; HFREC=$(cat "$B"/*/"$cid"/comments/*/index.md 2>/dev/null | grep -c "^in-reply-to: $ask\$" || true); }
 hf_settle2 plain; [ "$HFRC" = 0 ] && [ "$HFREC" = 1 ] || { echo "settle-question, CLAUDE.md at 130: want the record in reply to the keyed ask (rc $HFRC, replies $HFREC)"; cat "$T/err.txt"; exit 1; }
 hf_settle2 split; [ "$HFRC" = 0 ] && [ "$HFREC" = 1 ] || { echo "settle-question, CLAUDE.md without a stamp and AGENTS.md at 130: want the record in reply to the keyed ask (rc $HFRC, replies $HFREC)"; cat "$T/err.txt"; exit 1; }
-ok "settle-question reads the gate for newest_ask and the staged lint from the same guide file: at 130 (CLAUDE.md, or AGENTS.md behind an unstamped CLAUDE.md) a newer key-less @ comment is no ask, and the record answers the keyed one"
-# both guide files unreadable (stamp 130) read as older (lib.sh guide_gate); settle-question stages each as an empty file, so the staged lint
-# and newest_ask agree: the newer key-less `@` comment is the newest ask and the record answers it
+ok "settle-question reads the floor and the staged lint from the same guide file: at 130 (CLAUDE.md, or AGENTS.md behind an unstamped CLAUDE.md) a newer key-less @ comment is no ask, and the record answers the keyed one"
+# both guide files unreadable (stamp 130): no readable version number, refused at the floor (lib.sh guide_floor), nothing written
 if [ "$(id -u)" = 0 ]; then echo "# skip: guide files at mode 000 (running as root reads them)"
-else B="$T/HFU Discovery.lanework"; rc=0; "$SK/discovery/scripts/found-discovery-board.sh" "$B" --model smoke >/dev/null; mkguide "$B" 130; cp "$B/CLAUDE.md" "$B/AGENTS.md"
-  o=$("$SK/discovery/scripts/file-question.sh" "$B" "Pricing" --round 1 --body "$T/q1.md" --model smoke 2>&1); cid=$(head -1 <<<"$o" | sed 's#.*/##'); ask=$(sed -n 's/^ask comment //p' <<<"$o")
-  perl -0pi -e 's/^waiting: [^\n]*\n//m' "$B"/*/"$cid"/index.md
-  nd="$(dirname "$(ls "$B"/*/"$cid"/index.md)")/comments/$(uuidgen | tr A-Z a-z)"; mkdir -p "$nd"
-  printf -- '---\nschema: 1\nkind: comment\ncreated: {at: %s, by: {name: claude, kind: agent, model: x}}\n---\n@anyone Which price?\n\n- A: free\n- B: paid\n- Recap: Explain this in plain terms first\n' "$(date -u -v+1M +%FT%TZ)" > "$nd/index.md"
-  rd="$(dirname "$nd")/$(uuidgen | tr A-Z a-z)"; mkdir -p "$rd"; printf -- '---\nschema: 1\nkind: comment\ncreated: {at: %s}\n---\nRecap: Explain this in plain terms first\n' "$(date -u -v+2M +%FT%TZ)" > "$rd/index.md"
-  chmod 000 "$B/CLAUDE.md" "$B/AGENTS.md"
+else B="$T/HFU Discovery.lanework"; rc=0; "$SK/discovery/scripts/found-discovery-board.sh" "$B" --model smoke >/dev/null; mkguide "$B" 130; mkguide "$B" 130; cp "$B/CLAUDE.md" "$B/AGENTS.md"
+  o=$("$SK/discovery/scripts/file-question.sh" "$B" "Pricing" --round 1 --body "$T/q1.md" --model smoke 2>&1); cid=$(head -1 <<<"$o" | sed 's#.*/##')
+  chmod 000 "$B/CLAUDE.md" "$B/AGENTS.md"; S0=$(find "$B" -type f -not -name CLAUDE.md -not -name AGENTS.md -print0 | sort -z | xargs -0 shasum | shasum)
   "$SK/discovery/scripts/settle-question.sh" "$B" "$cid" --ruling "$T/r1.md" --record "$T/rec.md" --model smoke >/dev/null 2>"$T/err.txt" || rc=$?
   chmod 644 "$B/CLAUDE.md" "$B/AGENTS.md"
-  n=$(cat "$B"/*/"$cid"/comments/*/index.md 2>/dev/null | grep -c "^in-reply-to: $(basename "$nd")\$" || true)
-  [ "$rc" = 0 ] && [ "$n" = 1 ] || { echo "settle-question, both guide files unreadable: want the record in reply to the newer key-less @ ask (rc $rc, replies $n)"; cat "$T/err.txt"; exit 1; }
-  ok "settle-question with both guide files unreadable: newest_ask and the staged lint both read the board as older, and the record answers the newer key-less @ ask"
+  [ "$rc" = 1 ] && grep -q 'no readable version number' "$T/err.txt" && [ "$S0" = "$(find "$B" -type f -not -name CLAUDE.md -not -name AGENTS.md -print0 | sort -z | xargs -0 shasum | shasum)" ] \
+    || { echo "settle-question, both guide files unreadable: want exit 1 at the floor, nothing written (rc $rc)"; cat "$T/err.txt"; exit 1; }
+  ok "settle-question with both guide files unreadable: refused at the floor (no readable version number), nothing written"
 fi
 # keyed candidates with no UTC stamp beside a live ask: the settle succeeds with nothing on stderr
-B="$T/HF3 Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$B" --model smoke >/dev/null; mkguide "$B" 130
+B="$T/HF3 Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$B" --model smoke >/dev/null; mkguide "$B" 130; mkguide "$B" 130
 o=$("$SK/discovery/scripts/file-question.sh" "$B" "Pricing" --round 1 --body "$T/q1.md" --model smoke 2>&1); cid=$(head -1 <<<"$o" | sed 's#.*/##'); ask=$(sed -n 's/^ask comment //p' <<<"$o")
 for st in '{by: {name: claude, kind: agent, model: x}}' '{at: 2026-12-01T10:00:00+01:00, by: {name: claude, kind: agent, model: x}}'; do
   nd="$(dirname "$(ls "$B"/*/"$cid"/index.md)")/comments/$(uuidgen | tr A-Z a-z)"; mkdir -p "$nd"
@@ -1318,7 +1312,7 @@ ok "settle-question says 'not executable' for a present lint without the x bit a
 grep 'owner answer' "$SK/discovery/references/rounds.md" | grep -q 'Recap' || { echo "rounds.md lost the Recap rule beside 'owner answer'"; exit 1; }
 ok "rounds.md says a Recap: click is not an owner answer"
 # a Recap: click is not an owner answer: refused with no --record, an answer before or after it still counts (own board, own questions)
-R="$T/Recap Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$R" --model smoke >/dev/null
+R="$T/Recap Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$R" --model smoke >/dev/null; mkguide "$R" 130
 rq() { local o; o=$("$SK/discovery/scripts/file-question.sh" "$R" "$1" --round 1 --body "$T/q1.md" --model smoke 2>&1) || return; o=${o%%$'\n'*}; printf '%s\n' "${o##*/}"; }
 rcard() { ls -d "$R"/*/"$1"; }
 RA=$(rq "Click only"); RB=$(rq "Click then answer"); RC_=$(rq "Click then record"); RD=$(rq "Recapitulate")
@@ -1430,15 +1424,15 @@ K1=$(head -1 <<<"$R1" | sed 's#.*/##'); K2=$(head -1 <<<"$R2" | sed 's#.*/##')
 DEC=$(dirname "$(ls -d "$D"/*/"$K1")")
 n1="$DEC/$K1/index.md"; n2="$DEC/$K2/index.md"
 { [ "$(grep -m1 '^title:' "$DEC/index.md")" = 'title: "Decisions"' ] &&
-  [ "$(grep -m1 '^title:' "$n1")" = 'title: "ADR: Sync engine: C:\\sync \"v2\" second line"' ] &&
-  [ "$(grep -m1 '^title:' "$n2")" = 'title: "PDR: Sync is free"' ]; } || { echo "cards not filed into Decisions with prefixed, escaped, one-line titles"; exit 1; }
+  [ "$(grep -m1 '^title:' "$n1")" = 'title: "Sync engine: C:\\sync \"v2\" second line"' ] && grep -qx 'cite-as: ADR1' "$n1" &&
+  [ "$(grep -m1 '^title:' "$n2")" = 'title: "Sync is free"' ] && grep -qx 'cite-as: PDR1' "$n2"; } || { echo "cards not filed into Decisions with citations and escaped, one-line titles"; exit 1; }
 { grep -qx 'labels: \[{text: ADR, rank: 1, kind: {type: record, text: Record}}, {text: accepted, rank: 1, kind: {type: status, text: Status}}\]' <(flowed "$n1") &&
   grep -qx 'labels: \[{text: PDR, rank: 2, kind: {type: record, text: Record}}, {text: accepted, rank: 1, kind: {type: status, text: Status}}\]' <(flowed "$n2"); } || { echo "record/status labels not flattened"; exit 1; }
-[ "$(awk '/^---$/ { n++; next } n == 2 && NF { print; exit }' "$n1")" = "Question: [Q3: Metering](lanework://$BID/$C3)" ] || { echo "line 1 does not link the question"; exit 1; }
+[ "$(awk '/^---$/ { n++; next } n == 2 && NF { print; exit }' "$n1")" = "Question: [Q3](lanework://$BID/$C3)" ] || { echo "line 1 does not link the question"; exit 1; }
 grep -qx 'Sync is free for every user, because a paid tier would split the support load.' "$n1" && grep -qx -- '- Paid tier: rejected.' "$n1" || { echo "--body did not land in the card"; exit 1; }
 [ "$(sed -n 's/^order: //p' "$n2")" -gt "$(sed -n 's/^order: //p' "$n1")" ] || { echo "second card not at the bottom"; exit 1; }
 ! grep -q '^waiting:' "$n1" || { echo "record card carries waiting"; exit 1; }
-ok "file-record.sh filed one ADR and one PDR card in Decisions: title escaped, labels flattened, line 1 links the question, body lands, bottom order"
+ok "file-record.sh filed one ADR and one PDR card in Decisions: cited, title escaped, labels flattened, line 1 links the question, body lands, bottom order"
 printf '**2026-09-27**: A.\nADR: [ADR: Sync engine](%s)\nPDR: [PDR: Sync is free](%s)\n' "$(head -1 <<<"$R1")" "$(head -1 <<<"$R2")" > "$T/r3.md"
 owner_comment "$(dirname "$(ls "$D"/*/"$C3"/index.md)")" 'A.'
 "$SK/discovery/scripts/settle-question.sh" "$D" "$C3" --ruling "$T/r3.md" --model smoke >/dev/null || { echo "settle-question refused a clear the owner answered on the board"; exit 1; }
@@ -1459,13 +1453,13 @@ ok "file-record.sh refuses a settled question, a path, a record card, a short id
 printf 'Is it escaped?\n\n## Options\n\n- A: yes\n- B: no\n\n## Recommended\n\nA. Simple.\n' > "$T/q5.md"
 O5=$("$SK/discovery/scripts/file-question.sh" "$D" 'C:\path "x"
 tail' --round 2 --body "$T/q5.md" --model smoke 2>&1); C5=$(head -1 <<<"$O5" | sed 's#.*/##')
-grep -qxF 'title: "Q5: C:\\path \"x\" tail"' "$D"/*/"$C5"/index.md || { echo "question title not escaped:"; grep -m1 '^title:' "$D"/*/"$C5"/index.md; exit 1; }
+grep -qxF 'title: "C:\\path \"x\" tail"' "$D"/*/"$C5"/index.md || { echo "question title not escaped:"; grep -m1 '^title:' "$D"/*/"$C5"/index.md; exit 1; }
 validate "$D" >/dev/null; ok "file-question.sh: a title with a backslash, a quote and a newline round-trips and the board validates"
 # --body from a pipe or /dev/stdin, under and over 64 KB: file-record.sh (reads it once: a pin) and file-question.sh land it byte for byte
 printf 'Is sync free?\n\n## Options\n\n- A: free\n- B: paid\n\n## Recommended\n\nA. Simple.\n' > "$T/pipe-small.md"
 { cat "$T/pipe-small.md"; printf '\n## Notes\n\n'; awk 'BEGIN { for (i = 1; i <= 1000; i++) printf "row %04d %090d\n", i, i }'; } > "$T/pipe-big.md"
 [ "$(wc -c < "$T/pipe-big.md")" -gt 65536 ] || { echo "the big body is not over 64 KB"; exit 1; }
-PQB="$T/PipeQ Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$PQB" --model smoke >/dev/null
+PQB="$T/PipeQ Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$PQB" --model smoke >/dev/null; mkguide "$PQB" 130
 PQT="$T/pipe-q-tmp"; mkdir -p "$PQT" "$T/pipe-dir"
 # pq <body path>: file one question, PQC its card folder, PQA its ask file
 pq() { local o rc=0; o=$(TMPDIR="$PQT" "$SK/discovery/scripts/file-question.sh" "$PQB" "Pipe" --round 1 --body "$1" --model smoke 2>"$T/pipe-err") || rc=$?
@@ -1514,8 +1508,8 @@ for bad in "$SQ4" "${OLD1%%-*}" "00000000-0000-4000-8000-000000000000" "$DEC/$OL
   [ "$(ls -d "$DEC"/*/ | wc -l)" -eq "$n_before" ] || { echo "refused --supersedes $bad wrote a card"; exit 1; }
 done
 SR1=$("$FR" "$D" "$SQ1" --record ADR --title "Sync is paid again" --body "$T/adr.md" --supersedes "$OLD1" --model smoke)
-[ "$(wc -l <<<"$SR1" | tr -d ' ')" = 1 ] || { echo "stdout is not one line: $SR1"; exit 1; }
-SK1=$(sed 's#.*/##' <<<"$SR1")
+[ "$(wc -l <<<"$SR1" | tr -d ' ')" = 2 ] && grep -qE '^cite ADR[0-9]+$' <<<"$(sed -n 2p <<<"$SR1")" || { echo "stdout is not the link then the citation: $SR1"; exit 1; }
+SK1=$(head -1 <<<"$SR1" | sed 's#.*/##')
 rels=("$DEC/$SK1"/relations/*/index.md)
 [ "${#rels[@]}" -eq 1 ] && [ -f "${rels[0]}" ] || { echo "expected exactly one relation"; exit 1; }
 { grep -qx 'schema: 1' "${rels[0]}" && grep -qx 'kind: relation' "${rels[0]}" && grep -qx 'rel: supersedes' "${rels[0]}" &&
@@ -1524,7 +1518,7 @@ rels=("$DEC/$SK1"/relations/*/index.md)
 [ "$(cksum < "$DEC/$OLD1/index.md")" = "$sum_old" ] && [ ! -e "$DEC/$OLD1/relations" ] || { echo "old card was touched"; exit 1; }
 validate "$D" >/dev/null
 SR2=$("$FR" "$D" "$SQ2" --record ADR --title "Sync is paid, twice" --body "$T/adr.md" --supersedes "$OLD1" --supersedes "$OLD2" --model smoke)
-SK2=$(sed 's#.*/##' <<<"$SR2")
+SK2=$(head -1 <<<"$SR2" | sed 's#.*/##')
 [ "$(ls -d "$DEC/$SK2"/relations/*/ | wc -l)" -eq 2 ] && [ "$(cat "$DEC/$SK2"/relations/*/index.md | grep -c '^rel: supersedes$')" -eq 2 ] || { echo "two --supersedes did not give two relations"; exit 1; }
 validate "$D" >/dev/null
 ok "file-record.sh --supersedes writes one supersedes relation per target on the new card, refuses question/short/unknown/malformed targets with nothing written, leaves the old card untouched"
@@ -1559,7 +1553,7 @@ validate "$T/Hostile.lanework" >/dev/null; ok "found-board.sh: a board and lane 
 for brk in $'\n' $'\r' $'\r\n'; do
   rm -rf "$T/Brk.lanework" "$T/Brk Discovery.lanework"
   "$FB" "$T/Brk.lanework" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=x --var verified=x --model smoke --title "one${brk}two" >/dev/null
-  "$SK/discovery/scripts/found-discovery-board.sh" "$T/Brk Discovery.lanework" "uno${brk}dos" --model smoke >/dev/null
+  "$SK/discovery/scripts/found-discovery-board.sh" "$T/Brk Discovery.lanework" "uno${brk}dos" --model smoke >/dev/null; mkguide "$T/Brk Discovery.lanework" 130
   for pair in "Brk.lanework:one two" "Brk Discovery.lanework:uno dos"; do
     f="$T/${pair%%:*}/index.md"
     [ "$(grep -c '^# ' "$f")" -eq 1 ] && grep -qxF "# ${pair#*:}" "$f" && grep -qxF "title: \"${pair#*:}\"" "$f" \
@@ -1570,7 +1564,7 @@ for brk in $'\n' $'\r' $'\r\n'; do
 done
 ok "found-board.sh and found-discovery-board.sh: a board title with LF, CR or CRLF founds a single '# title' heading and a matching frontmatter title, words joined by one space, and validates"
 # a hostile title cannot start a body section; a title blank once flattened is refused
-rm -rf "$T/Evil Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$T/Evil Discovery.lanework" $'Evil\n## X Discovery' --model smoke >/dev/null
+rm -rf "$T/Evil Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$T/Evil Discovery.lanework" $'Evil\n## X Discovery' --model smoke >/dev/null; mkguide "$T/Evil Discovery.lanework" 130
 ! grep -q '^## X' "$T/Evil Discovery.lanework/index.md" && grep -q '^Discovery on Evil ## X: its problem' "$T/Evil Discovery.lanework/index.md" \
   && grep -qxF '# Evil ## X Discovery' "$T/Evil Discovery.lanework/index.md" && validate "$T/Evil Discovery.lanework" >/dev/null \
   || { echo "hostile title leaked a body heading:"; sed -n '/^---$/,$p' "$T/Evil Discovery.lanework/index.md" | head -14; exit 1; }
@@ -1584,7 +1578,7 @@ done
 ok "a title with a line break and a '## ' cannot open a body section (heading and the discovery topic line stay on one line); a title blank once flattened exits 2 and writes nothing"
 # settle-question.sh and a UTF-8 byte-order mark, in both locales. A marked question card: refused by name, nothing written (the owner-answer
 # gate is never skipped). A marked ask comment on an unmarked card, no owner answer: the gate reads it through the mark, NO-QUOTE, nothing written
-BD="$T/bom-settle Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$BD" --model smoke >/dev/null
+BD="$T/bom-settle Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$BD" --model smoke >/dev/null; mkguide "$BD" 130
 printf 'Is sync free?\n\n## Options\n\n- A: free\n- B: paid\n\n## Recommended\n\nA. Simple.\n' > "$T/bom-q.md"; printf '**2026-09-27**: A, as recommended.\n' > "$T/bom-r.md"
 BQ1=$(bfirst "$SK/discovery/scripts/file-question.sh" "$BD" "Marked card" --round 1 --body "$T/bom-q.md" --model smoke)
 BQ2=$(bfirst "$SK/discovery/scripts/file-question.sh" "$BD" "Marked ask" --round 1 --body "$T/bom-q.md" --model smoke)
@@ -1606,7 +1600,7 @@ done
 ok "settle-question.sh refuses a card that starts with a byte-order mark by name, and reads a marked ask through the mark (no owner answer: nothing written), C and UTF-8"
 # settle-question.sh on a board at the gate: the keyed ask comment file-question.sh wrote, given a UTF-8 byte-order mark, is read through
 # it by the owner-answer gate, in both locales: no owner answer, NO-QUOTE, nothing written
-BDK="$T/bom-settle-key Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$BDK" --model smoke >/dev/null; mkguide "$BDK" 130
+BDK="$T/bom-settle-key Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$BDK" --model smoke >/dev/null; mkguide "$BDK" 130; mkguide "$BDK" 130
 printf 'Is sync free?\n\n## Options\n\n- A: free\n- B: paid\n\n## Recommended\n\nA. Simple.\n' > "$T/bom-qk.md"; printf '**2026-09-27**: A, as recommended.\n' > "$T/bom-rk.md"
 BQK=$(bfirst "$SK/discovery/scripts/file-question.sh" "$BDK" "Keyed" --round 1 --body "$T/bom-qk.md" --model smoke)
 BQKD=$(dirname "$(ls "$BDK"/*/"$BQK"/index.md)"); BQKA=$(sed -n 's/^.*comment: *"\{0,1\}\([0-9a-f-]\{36\}\).*$/\1/p' "$BQKD/index.md" | head -1)
@@ -1619,7 +1613,7 @@ for L in $BOM_LOCALES; do
 done
 ok "settle-question.sh reads a keyed ask comment through a byte-order mark at the gate: no owner answer, nothing written (C and UTF-8)"
 # settle-question.sh refuses a CR in the card it would rewrite, at both of its card checks
-CRD="$T/crlf-discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$CRD" --model smoke >/dev/null; mkguide "$CRD" 130
+CRD="$T/crlf-discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$CRD" --model smoke >/dev/null; mkguide "$CRD" 130; mkguide "$CRD" 130
 CRQ=$(bfirst "$SK/discovery/scripts/file-question.sh" "$CRD" "Pricing" --round 1 --body "$T/q1.md" --model smoke 2>/dev/null)
 CRA=$(basename "$(dirname "$(ls -d "$CRD"/*/"$CRQ")")")
 crlf() { perl -pi -e 's/\n/\r\n/' "$@"; }
@@ -1645,7 +1639,7 @@ CRF=$(ls "$V"/*/"$CRQ"/index.md)
   || { echo "settle-question.sh, an LF card on CRLF lanes: want it settled with no CR, lanes untouched (rc $rc)"; cat "$T/cr-err"; exit 1; }
 ok "settle-question.sh with an LF card on a CRLF board index and CRLF lanes settles it, writes no CR and leaves the CRLF files byte-identical"
 # settle-question.sh on spelled order and modified keys
-RKD="$T/Restamp Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$RKD" --model smoke >/dev/null
+RKD="$T/Restamp Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$RKD" --model smoke >/dev/null; mkguide "$RKD" 130
 printf 'Restamp me?\n\n## Options\n\n- A: yes\n- B: no\n\n## Recommended\n\nA. Simple.\n' > "$T/rk-q.md"; printf 'A.\n' > "$T/rk-ruling.md"
 RKF=""
 for form in $RK_FORMS; do
@@ -1666,18 +1660,18 @@ needs fixture_discovery
 needs fixture_bodies q5.md adr.md r1.md
 PL="$T/Sync: v2 Plan.lanework"
 needs fixture_plan_session
-"$PS/found-plan-board.sh" "$PL" --model smoke >/dev/null
+"$PS/found-plan-board.sh" "$PL" --model smoke >/dev/null; mkguide "$PL" 130
 grep -q '^title: "Sync: v2 Plan"$' "$PL/index.md" && grep -q '^A plan for Sync: v2:' "$PL/index.md" && ! grep -q '{{' "$PL/index.md" || { echo "plan board title or topic not rendered"; exit 1; }
 [ "$(grep -l '^icon: ' "$PL"/*/index.md | grep -c .)" -eq 7 ] && grep -qx 'collapsed: true' "$(grep -l '^title: "Out of scope"$' "$PL"/*/index.md)" || { echo "plan lanes missing icons or Out of scope not collapsed"; exit 1; }
 [ "$(python3 -c 'import sys,yaml; print(",".join(e["type"] for e in yaml.safe_load(open(sys.argv[1]).read().split("---\n")[1])["config"]["labels"]))' "$PL/index.md")" = ticket,record,status ] || { echo "plan board config.labels is not ticket,record,status"; exit 1; }
 validate "$PL" >/dev/null; ok "plan board founded: colon title quoted, topic rendered, 7 lanes with icons, ticket/record/status kinds, validates"
-rm -rf "$T/PL2.lanework"; "$PS/found-plan-board.sh" "$T/PL2.lanework" --labels priority --labels priority,size --model smoke >/dev/null
+rm -rf "$T/PL2.lanework"; "$PS/found-plan-board.sh" "$T/PL2.lanework" --labels priority --labels priority,size --model smoke >/dev/null; mkguide "$T/PL2.lanework" 130
 [ "$(python3 -c 'import sys,yaml; print(",".join(e["type"] for e in yaml.safe_load(open(sys.argv[1]).read().split("---\n")[1])["config"]["labels"]))' "$T/PL2.lanework/index.md")" = ticket,priority,size,record,status ] || { echo "plan --labels not spliced after ticket"; exit 1; }
 validate "$T/PL2.lanework" >/dev/null
 for bad in ticket '""' nonsense; do rm -rf "$T/PL3.lanework"; rc=0; eval "\"\$PS/found-plan-board.sh\" \"\$T/PL3.lanework\" --labels $bad --model smoke" >/dev/null 2>&1 || rc=$?
   [ "$rc" -eq 2 ] && [ ! -e "$T/PL3.lanework" ] || { echo "plan --labels $bad: rc=$rc"; exit 1; }; done
 ok "found-plan-board.sh --labels adds catalog kinds after ticket; a kind outside the catalog or an empty list exits 2 and writes nothing"
-mkguide "$PL" 116   # a guide line with relations (file-ticket.sh --depends writes them) and before cite-as: titles keep their T<n>: prefix
+mkguide "$PL" 130
 PBID=$(sed -n 's/^id: //p' "$PL/index.md"); plane() { sed -n 's/^title: "\(.*\)"$/\1/p' "$(dirname "$(ls -d "$PL"/*/"$1")")/index.md"; }
 printf 'Where does the engine run?\n' > "$T/t.md"
 TO1=$("$PS/file-ticket.sh" "$PL" "Engine: placement" --type grilling --body "$T/t.md" --model smoke); TL1=$(head -1 <<<"$TO1"); T1=${TL1##*/}
@@ -1687,7 +1681,7 @@ TO4=$("$PS/file-ticket.sh" "$PL" "After one" --type prototype --body "$T/t.md" -
 { [ "$(plane "$T1")" = Frontier ] && [ "$(plane "$T2")" = Frontier ] && [ "$(plane "$T3")" = Blocked ] && [ "$(plane "$T4")" = Blocked ] &&
   grep -q '^T3 -> Blocked$' <<<"$TO3" && grep -q '^short id ' <<<"$TO1" && [ "$TL1" = "lanework://$PBID/$T1" ]; } || { echo "tickets not landed Frontier/Blocked by dependency: $TO1 $TO3"; exit 1; }
 TF3="$(ls "$PL"/*/"$T3"/index.md)"
-{ grep -qxF 'title: "T3: Both [x] \"q\""' "$TF3" && grep -qx 'labels: \[{text: Task, rank: 4, icon: {glyph: checklist}, kind: {type: ticket, text: Ticket}}\]' "$TF3" &&
+{ grep -qxF 'title: "Both [x] \"q\""' "$TF3" && grep -qx 'cite-as: T3' "$TF3" && grep -qx 'labels: \[{text: Task, rank: 4, icon: {glyph: checklist}, kind: {type: ticket, text: Ticket}}\]' "$TF3" &&
   [ "$(cat "$(dirname "$TF3")"/relations/*/index.md | grep -c '^rel: depends-on$')" -eq 2 ] && grep -qxF "to: $TL1" "$(dirname "$TF3")"/relations/*/index.md &&
   grep -qxF "to: $TL2" "$(dirname "$TF3")"/relations/*/index.md && ! grep -q 'Depends on' "$TF3" && [ ! -e "$(dirname "$(ls "$PL"/*/"$T1"/index.md)")/relations" ] &&
   grep -qx '\*\*Charted.\*\*' "$(ls "$PL"/*/"$T1"/comments/*/index.md)" && grep -qx '\*\*Waits on the engine.\*\*' "$(ls "$PL"/*/"$T4"/comments/*/index.md)"; } || { echo "ticket card shape wrong:"; cat "$TF3"; exit 1; }
@@ -1704,7 +1698,7 @@ ok "file-ticket.sh refuses another board's link, a non-link, a missing card and 
 printf 'one\ntwo\n' > "$T/pipe-small.md"
 { printf 'one\ntwo\n'; awk 'BEGIN { for (i = 1; i <= 1000; i++) printf "row %04d %090d\n", i, i }'; } > "$T/pipe-big.md"
 [ "$(wc -c < "$T/pipe-big.md")" -gt 65536 ] || { echo "the big body is not over 64 KB"; exit 1; }
-PTB="$T/PipeT Plan.lanework"; "$PS/found-plan-board.sh" "$PTB" --model smoke >/dev/null
+PTB="$T/PipeT Plan.lanework"; "$PS/found-plan-board.sh" "$PTB" --model smoke >/dev/null; mkguide "$PTB" 130
 for n in small big; do for how in pipe stdin; do
   src="$T/pipe-$n.md"; rc=0
   if [ $how = pipe ]; then got=$("$PS/file-ticket.sh" "$PTB" "Pipe" --type task --body <(cat "$src") --model smoke) || rc=$?
@@ -1752,21 +1746,21 @@ ok "resolve-ticket.sh --to out-of-scope moves a Frontier ticket; file-ticket.sh 
 # frontier.sh: lists in order, blocked deps shown; drift warned on stderr, exit 0
 TO5=$("$PS/file-ticket.sh" "$PL" "Five" --type grilling --body "$T/t.md" --depends "lanework://$PBID/$T3" --model smoke); T5=$(head -1 <<<"$TO5" | sed 's#.*/##')
 FO=$("$PS/frontier.sh" "$PL" 2>"$T/drift.txt")
-{ [ "$(grep -c '^== ' <<<"$FO")" -eq 3 ] && grep -q "^T3: Both \[x\] \"q\"  \[${T3:0:8}\](lanework://$PBID/$T3)\$" <<<"$FO" && grep -qx '    waits on T3: Both \[x\] "q" (Frontier)' <<<"$FO" && [ ! -s "$T/drift.txt" ]; } || { echo "frontier.sh output wrong:"; echo "$FO"; cat "$T/drift.txt"; exit 1; }
+{ [ "$(grep -c '^== ' <<<"$FO")" -eq 3 ] && grep -q "^T3: Both \[x\] \"q\"  \[${T3:0:8}\](lanework://$PBID/$T3)\$" <<<"$FO" && grep -qx '    waits on T3 (Frontier)' <<<"$FO" && [ ! -s "$T/drift.txt" ]; } || { echo "frontier.sh output wrong:"; echo "$FO"; cat "$T/drift.txt"; exit 1; }
 TF5="$(ls "$PL"/*/"$T5"/index.md)"; mkdir -p "$(dirname "$TF5")/relations/a4a4a4a4-0000-4000-8000-000000000004"   # a relation added by hand, as the owner would in the app
 printf -- '---\nschema: 1\nkind: relation\ncreated: {at: 2026-01-01T00:00:00Z, by: {name: kim, kind: human}}\nrel: depends-on\nto: lanework://%s/%s\n---\n' "$PBID" "$T4" > "$(dirname "$TF5")/relations/a4a4a4a4-0000-4000-8000-000000000004/index.md"
 BL=$(dirname "$(dirname "$TF5")"); FR=$(dirname "$(dirname "$(ls "$PL"/*/"$T3"/index.md)")")
 mv "$FR/$T3" "$BL/$T3"   # hand-made drift: T3 Blocked with every dep Resolved; T5 depends on an out-of-scope card
 "$PS/frontier.sh" "$PL" >/dev/null 2>"$T/drift.txt" || { echo "frontier.sh exited non-zero"; exit 1; }
-grep -q 'drift: T3: Both \[x\] "q" is Blocked but every dependency is Resolved' "$T/drift.txt" && grep -q 'drift: T5: Five depends on T4: After one, which is Out of scope' "$T/drift.txt" || { echo "drift not warned:"; cat "$T/drift.txt"; exit 1; }
+grep -q 'drift: T3 is Blocked but every dependency is Resolved' "$T/drift.txt" && grep -q 'drift: T5 depends on T4, which is Out of scope' "$T/drift.txt" || { echo "drift not warned:"; cat "$T/drift.txt"; exit 1; }
 mv "$BL/$T3" "$FR/$T3"
 ok "frontier.sh prints Frontier, Blocked with open deps, Working; warns on a Blocked ticket with every dep Resolved and a dep on an Out of scope card; exits 0"
 # records from Working: file-record.sh --from Working; default (Asked) refuses on a plan board
 PE "$PS/claim-ticket.sh" "$PL" "$T3" --model smoke >/dev/null
 printf 'Engine in the app.\n' > "$T/adrp.md"
 PR=$(PE "$SK/discovery/scripts/file-record.sh" "$PL" "$T3" --record ADR --title "Engine in the app" --body "$T/adrp.md" --from Working --model smoke)
-PK=${PR##*/}; PKF="$(ls "$PL"/*/"$PK"/index.md)"
-[ "$(plane "$PK")" = Decisions ] && [ "$(awk '/^---$/ { n++; next } n == 2 && NF { print; exit }' "$PKF")" = "Question: [T3: Both \[x\] \"q\"](lanework://$PBID/$T3)" ] || { echo "plan record not filed from Working:"; cat "$PKF"; exit 1; }
+PK=$(head -1 <<<"$PR"); PK=${PK##*/}; PKF="$(ls "$PL"/*/"$PK"/index.md)"
+[ "$(plane "$PK")" = Decisions ] && [ "$(awk '/^---$/ { n++; next } n == 2 && NF { print; exit }' "$PKF")" = "Question: [T3](lanework://$PBID/$T3)" ] || { echo "plan record not filed from Working:"; cat "$PKF"; exit 1; }
 if PE "$SK/discovery/scripts/file-record.sh" "$PL" "$T3" --record ADR --title x --body "$T/adrp.md" --model smoke 2>"$T/err.txt"; then echo "default --from accepted a plan board"; exit 1; fi
 grep -q 'no Asked lane' "$T/err.txt" || { cat "$T/err.txt"; exit 1; }
 if PE "$SK/discovery/scripts/file-record.sh" "$PL" "$T5" --record ADR --title x --body "$T/adrp.md" --from Working --model smoke 2>"$T/err.txt"; then echo "--from Working accepted a Blocked ticket"; exit 1; fi
@@ -1788,7 +1782,7 @@ refused found-plan-board "$PS/found-plan-board.sh" "$T/NoModel Plan.lanework"
 [ "$S4" = "$(sum "$PL")" ] && [ ! -e "$T/NoModel Plan.lanework" ] || { echo "a refused plan call wrote something"; exit 1; }
 ok "file-ticket, claim-ticket, resolve-ticket and found-plan-board exit 2 with usage and write nothing when no model is given"
 # plan dependencies are depends-on relations (guide § Relations): written by file-ticket.sh, read by frontier.sh and resolve-ticket.sh (plan/scripts/deps.sh)
-DXB="$T/Rel Plan.lanework"; "$PS/found-plan-board.sh" "$DXB" --model smoke >/dev/null; mkguide "$DXB" 120; DXID=$(sed -n 's/^id: //p' "$DXB/index.md")
+DXB="$T/Rel Plan.lanework"; "$PS/found-plan-board.sh" "$DXB" --model smoke >/dev/null; mkguide "$DXB" 130; mkguide "$DXB" 130; DXID=$(sed -n 's/^id: //p' "$DXB/index.md")
 dxf() { local o; o=$("$PS/file-ticket.sh" "$DXB" "$@" --body "$T/t.md" --model smoke) || return; o=${o%%$'\n'*}; printf '%s\n' "${o##*/}"; }
 dxd() { ls -d "$DXB"/*/"$1"; }
 dxlane() { sed -n 's/^title: "\(.*\)"$/\1/p' "$(dirname "$(dxd "$1")")/index.md"; }
@@ -1818,20 +1812,6 @@ for dep in "lanework://other/$DX1" "[T1](lanework://$DXID/$DX1)" "lanework://$DX
 done
 [ "$DXS" = "$(sum "$DXB")" ] || { echo "a refused --depends wrote something"; exit 1; }
 ok "file-ticket.sh refuses another board's link, a non-link, a missing card and a short link after a good --depends, and writes nothing, relations included"
-# the gate: below the guide line that brought relations, or with no stamp, --depends is refused whole; without it the ticket files
-for g in 110 none 111; do
-  DXG="$T/RelGate$g Plan.lanework"; "$PS/found-plan-board.sh" "$DXG" --model smoke >/dev/null; [ "$g" = none ] || mkguide "$DXG" "$g"
-  DXG1=$("$PS/file-ticket.sh" "$DXG" "Free" --type grilling --body "$T/t.md" --model smoke) || { echo "guide $g: a ticket with no dependency was refused"; exit 1; }
-  DXGS=$(sum "$DXG"); rc=0
-  "$PS/file-ticket.sh" "$DXG" "Needs free" --type task --body "$T/t.md" --depends "$(head -1 <<<"$DXG1")" --model smoke >/dev/null 2>"$T/dx-err.txt" || rc=$?
-  if [ "$g" = 111 ]; then
-    [ "$rc" -eq 0 ] && [ "$(ls "$DXG"/*/*/relations/*/index.md | wc -l | tr -d ' ')" = 1 ] || { echo "guide 111: --depends refused or no relation: rc=$rc"; cat "$T/dx-err.txt"; exit 1; }
-  else
-    [ "$rc" -eq 1 ] && [ "$DXGS" = "$(sum "$DXG")" ] && grep -q 'predates' "$T/dx-err.txt" || { echo "guide $g: --depends not refused whole: rc=$rc"; cat "$T/dx-err.txt"; exit 1; }
-  fi
-  validate "$DXG" >/dev/null
-done
-ok "file-ticket.sh --depends on a board whose guide predates relations, or with no stamp, exits 1 and writes nothing; the same ticket without it files, and the first guide line with relations accepts it"
 # owner-written shapes, trash and other rels, drift, and an old body list; then resolving unblocks from relations only
 DX4=$(dxf "Rel after one" --type task --depends "lanework://$DXID/$DX1")
 DXBL=$(dirname "$(dxd "$DX3")"); DXFR=$(dirname "$(dxd "$DX1")")
@@ -1917,7 +1897,7 @@ ok "file-question, file-record, settle-question, file-ticket, claim-ticket, reso
 # the plan writers and a UTF-8 byte-order mark, in both locales, nothing written on any refusal. claim-ticket.sh refuses a marked Frontier
 # ticket. resolve-ticket.sh refuses a marked claimed ticket (this session's live lease), and a marked Blocked ticket it would unblock, before
 # anything moves; unmarked, the same resolve lands and unblocks
-BP="$T/bom-plan.lanework"; "$PS/found-plan-board.sh" "$BP" --model smoke >/dev/null; mkguide "$BP" 116; printf 'Do it.\n' > "$T/bom-t.md"; printf '**2026-10-10**: Done.\n' > "$T/bom-res.md"
+BP="$T/bom-plan.lanework"; "$PS/found-plan-board.sh" "$BP" --model smoke >/dev/null; mkguide "$BP" 130; mkguide "$BP" 130; printf 'Do it.\n' > "$T/bom-t.md"; printf '**2026-10-10**: Done.\n' > "$T/bom-res.md"
 BT1=$(bfirst "$PS/file-ticket.sh" "$BP" "First" --type task --body "$T/bom-t.md" --model smoke)
 BT2=$(bfirst "$PS/file-ticket.sh" "$BP" "Second" --type task --body "$T/bom-t.md" --depends "lanework://$(sed -n 's/^id: //p' "$BP/index.md")/$BT1" --model smoke)
 BPT=$(mktemp -d "$T/bom-plan-tmp.XXXXXX"); BT1F=$(ls "$BP"/*/"$BT1"/index.md); BT2F=$(ls "$BP"/*/"$BT2"/index.md)
@@ -1945,7 +1925,7 @@ out=$(BRS C "$BPP" 2>/dev/null) && grep -q '^unblocked ' <<<"$out" && ! grep -q 
   || { echo "resolve-ticket.sh unmarked: want it resolved and the second ticket unblocked: $out"; exit 1; }
 ok "claim-ticket.sh and resolve-ticket.sh refuse a ticket that starts with a byte-order mark (the one resolved, or one it would unblock) by name, nothing written (C and UTF-8); unmarked, the resolve lands"
 # resolve-ticket.sh refuses a CR in any index.md it would rewrite (the ticket, a Blocked ticket it would unblock), before the first write
-CRP="$T/crlf-plan.lanework"; "$PS/found-plan-board.sh" "$CRP" --model smoke >/dev/null; mkguide "$CRP" 116; printf 'Do it.\n' > "$T/cr-t.md"; printf '**2026-10-10**: Done.\n' > "$T/cr-res.md"
+CRP="$T/crlf-plan.lanework"; "$PS/found-plan-board.sh" "$CRP" --model smoke >/dev/null; mkguide "$CRP" 130; mkguide "$CRP" 130; printf 'Do it.\n' > "$T/cr-t.md"; printf '**2026-10-10**: Done.\n' > "$T/cr-res.md"
 CP1=$(bfirst "$PS/file-ticket.sh" "$CRP" "First" --type task --body "$T/cr-t.md" --model smoke)
 CP2=$(bfirst "$PS/file-ticket.sh" "$CRP" "Second" --type task --body "$T/cr-t.md" --depends "lanework://$(sed -n 's/^id: //p' "$CRP/index.md")/$CP1" --model smoke)
 mv "$(ls -d "$CRP"/*/"$CP1")" "$(dirname "$(lane_of "$CRP" Working)")/"
@@ -1965,7 +1945,7 @@ rc=0; out=$("$PS/resolve-ticket.sh" "$V" "$CP1" --resolution "$T/cr-res.md" --mo
   || { echo "resolve-ticket.sh, LF tickets on CRLF lanes: want it resolved and unblocked, no CR in a ticket, lanes untouched (rc $rc): $out"; cat "$T/cr-err"; exit 1; }
 ok "resolve-ticket.sh with LF tickets on a CRLF board index and CRLF lanes resolves and unblocks, writes no CR into a ticket and leaves the CRLF files byte-identical"
 # claim-ticket.sh and resolve-ticket.sh on spelled order and modified keys, and a --resolution file with CRs
-RKB="$T/Restamp Plan.lanework"; "$PS/found-plan-board.sh" "$RKB" --model smoke >/dev/null; mkguide "$RKB" 116
+RKB="$T/Restamp Plan.lanework"; "$PS/found-plan-board.sh" "$RKB" --model smoke >/dev/null; mkguide "$RKB" 130; mkguide "$RKB" 130
 printf 'Restamp me.\n' > "$T/rk-t.md"; printf 'Done.\n' > "$T/rk-res.md"
 rkt() { local n="$1"; shift; bfirst "$PS/file-ticket.sh" "$RKB" "$n" --type task --body "$T/rk-t.md" --model smoke "$@"; }
 rkf() { ls "$RKB"/*/"$1"/index.md; }
@@ -2008,8 +1988,8 @@ sec_braces() {
 # labels line (an iconed kind) or body (a JSON example) holds `}}}` is still written, and a `}}}` in a stamp the script writes is still refused
 needs fixture_plan_session
 FB="$SK/lanework/scripts/found-board.sh"; FA=(--index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=x --var verified=x)   # as the discovery section sets them
-BQ="$T/Brace Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$BQ" --model smoke >/dev/null
-cp -R "$VAL" "$BQ/.schema"; printf '<!-- lanework-agent-guide v118 -->\n\nThis machine'"'"'s human answers to `@owner`.\n' > "$BQ/CLAUDE.md"
+BQ="$T/Brace Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$BQ" --model smoke >/dev/null; mkguide "$BQ" 130
+cp -R "$VAL" "$BQ/.schema"; printf '<!-- lanework-agent-guide v130 -->\n\nThis machine'"'"'s human answers to `@owner`.\n' > "$BQ/CLAUDE.md"
 BLAB='{text: Low, rank: 3, icon: {glyph: arrow.down}, kind: {type: priority, text: Priority, icon: {glyph: flag}}}'
 # bracecard <card index.md>: the iconed label kind in the labels (added to the list, or a new line), a JSON block at the end of the body
 bracecard() { python3 - "$1" "$BLAB" <<'PY'
@@ -2049,7 +2029,7 @@ printf 'The brace is fine.\n' > "$T/badr.md"
 BR=$(bfirst "$SK/discovery/scripts/file-record.sh" "$BQ" "$BQR" --record ADR --title 'Braces }}} are fine' --body "$T/badr.md" --model smoke)
 grep -q '^title: "Braces }}} are fine"$' "$(bcard "$BR")" && validate "$BQ" >/dev/null || { echo "file-record.sh refused a title with }}}"; exit 1; }
 ok "file-record.sh files a record whose title holds a triple brace; the board validates"
-BPL="$T/Brace Plan.lanework"; "$PS/found-plan-board.sh" "$BPL" --model smoke >/dev/null; cp -R "$VAL" "$BPL/.schema"
+BPL="$T/Brace Plan.lanework"; "$PS/found-plan-board.sh" "$BPL" --model smoke >/dev/null; mkguide "$BPL" 130; cp -R "$VAL" "$BPL/.schema"
 printf 'A brace ticket.\n' > "$T/bt.md"
 BTK=$(bfirst "$PS/file-ticket.sh" "$BPL" "Brace }}} ticket" --type grilling --body "$T/bt.md" --model smoke)
 grep -q '^title: ".*Brace }}} ticket"$' "$BPL"/*/"$BTK"/index.md && validate "$BPL" >/dev/null || { echo "file-ticket.sh refused a title with }}}"; exit 1; }
@@ -2136,7 +2116,7 @@ NLV=$'a\nb'; TBV=$'a\tb'
 SVQ=$(bq "SV refuse"); owner_comment "$(dirname "$(bcard "$SVQ")")" 'A.'
 # the plan scripts run on a board of their own with no claim and no lease timer: nothing writes to it while the snapshots compare
 # (stamp_args_ok runs before any state check, so an unclaimed ticket is refused with exit 2 by resolve-ticket.sh too)
-SBPL2="$BPL"; BPL="$T/sv-bpl2.lanework"; "$PS/found-plan-board.sh" "$BPL" --model smoke >/dev/null; cp -R "$VAL" "$BPL/.schema"
+SBPL2="$BPL"; BPL="$T/sv-bpl2.lanework"; "$PS/found-plan-board.sh" "$BPL" --model smoke >/dev/null; mkguide "$BPL" 130; cp -R "$VAL" "$BPL/.schema"
 SVT=$(bfirst "$PS/file-ticket.sh" "$BPL" "SV refuse t" --type grilling --body "$T/bt.md" --model smoke); SVT2=$(bfirst "$PS/file-ticket.sh" "$BPL" "SV refuse t2" --type grilling --body "$T/bt.md" --model smoke)
 C1V=$'a\xc2\x85b'   # a C1 control (U+0085), UTF-8 C2 85
 FLS=(--name "$NLV" --model "$NLV" --session "$TBV" --name "" --name "$C1V" --model "$C1V" --session "$C1V")
@@ -2353,16 +2333,13 @@ cp "$VX/reject/one-option.md" "$LC/dddd0000-0000-4000-8000-000000000002/index.md
 cp "$T/n-handle.md" "$LC/dddd0000-0000-4000-8000-000000000003/index.md"
 cp "$T/n-record.md" "$LC/dddd0000-0000-4000-8000-000000000004/index.md"
 mkdir -p "$LB/.trash/x/comments/y"; cp "$VX/reject/one-option.md" "$LB/.trash/x/comments/y/index.md"
-mkguide "$LB" 128   # below the gate (a board with no guide stamp reads as current)
-o=$("$LA" --board "$LB") && { echo "lint-ask --board: want exit 1"; exit 1; }
-! grep -q '^look-alike' <<<"$o" || { echo "lint-ask --board below the gate took an old-form question for a look-alike: $o"; exit 1; }
 mkguide "$LB" 130
 o=$("$LA" --board "$LB") && { echo "lint-ask --board: want exit 1"; exit 1; }
 [ "$(grep -c . <<<"$o")" = 2 ] && grep -qx "malformed aaaa0000-0000-4000-8000-0000000000b1/aaaa0000-0000-4000-8000-0000000000c1/comments/dddd0000-0000-4000-8000-000000000002/index.md: ask-options-one at #/ask/options: one option is not a choice: write none, or two or more" <<<"$o" \
   && grep -q '^look-alike .*/dddd0000-0000-4000-8000-000000000003/index.md: the body opens with a handle' <<<"$o" || { echo "lint-ask --board: $o"; exit 1; }
 rm -r "$LC/dddd0000-0000-4000-8000-000000000002" "$LC/dddd0000-0000-4000-8000-000000000003"
 o=$("$LA" --board "$LB") && [ -z "$o" ] || { echo "lint-ask --board on a clean board: $o"; exit 1; }
-ok "lint-ask --board reports a malformed key and (at the gate; below it an old-form question) a look-alike, one line each with the path and the reason code, skips .trash, and is silent on a clean board"
+ok "lint-ask --board reports a malformed key and a look-alike, one line each with the path and the reason code, skips .trash, and is silent on a clean board"
 
 # --writing: a writer is about to post the key; a body that opens with a handle or carries an options block is refused, a prose list is not
 o=$("$LA" --writing "$T/q-oldbody.md") && { echo "lint-ask --writing passed an old-form body under a key"; exit 1; }
@@ -2377,129 +2354,80 @@ printf -- '--- \nschema: 1\nkind: comment\nask: anyone\n---\t\nWhich?\n' > "$T/q
 o=$("$LA" "$T/q-spaced.md") && { echo "lint-ask passed a malformed key under a --- line with trailing whitespace"; exit 1; }; grep -q '^ask-not-a-mapping' <<<"$o" || { echo "want ask-not-a-mapping: $o"; exit 1; }
 { printf '\xef\xbb\xbf'; cat "$T/q-good.md"; } > "$T/q-bom.md"
 o=$("$LA" "$T/q-bom.md") && { echo "lint-ask passed a file with a byte-order mark"; exit 1; }; grep -q '^byte-order mark' <<<"$o" || { echo "want the byte-order mark line: $o"; exit 1; }
-LD="$T/LintDialect.lanework"; rm -rf "$LD"; mkdir -p "$LD/l/c/comments/x" "$LD/l/c/comments/y"; printf -- '---\nschema: 1\nkind: board\n---\n' > "$LD/index.md"
+LD="$T/LintDialect.lanework"; rm -rf "$LD"; mkdir -p "$LD/l/c/comments/x" "$LD/l/c/comments/y"; printf -- '---\nschema: 1\nkind: board\n---\n' > "$LD/index.md"; mkguide "$LD" 130
 printf -- '---\nschema: 1\nkind: comment\nnotes: |\n  a block scalar\n---\nA record.\n' > "$LD/l/c/comments/x/index.md"; cp "$T/q-spaced.md" "$LD/l/c/comments/y/index.md"
 o=$("$LA" --board "$LD") && { echo "lint-ask --board: want exit 1"; exit 1; }
 [ "$o" = "malformed l/c/comments/y/index.md: ask-not-a-mapping at #/ask: \`ask\` is string, not a mapping" ] || { echo "lint-ask --board: want the spaced-delimiter key only, never the key-less block scalar: $o"; exit 1; }
-printf '\xef\xbb\xbf@anyone Which lane?\n' > "$T/bom-bare.md"; BB="$T/BomBelow.lanework"; rm -rf "$BB"; mkguide "$BB" 128
-o=$("$LA" "$T/bom-bare.md" "$BB"); rc=$?; [ "$rc" = 0 ] && ! grep -q 'byte-order mark' <<<"$o" || { echo "lint-ask below the gate: a bare body with a mark must get v0.12.0's result, exit 0 (rc $rc): $o"; exit 1; }
+printf '\xef\xbb\xbf@anyone Which lane?\n' > "$T/bom-bare.md"; BB="$T/BomBelow.lanework"; rm -rf "$BB"; mkguide "$BB" 130
 "$LA" "$T/bom-bare.md" >/dev/null && { echo "lint-ask with no board passed a file with a mark"; exit 1; }
-mkguide "$BB" 130; "$LA" "$T/bom-bare.md" "$BB" >/dev/null && { echo "lint-ask at the gate passed a file with a mark"; exit 1; }
-ok "lint-ask reads --- with trailing whitespace as the app does (a malformed key there is reported, by --board too), reports a byte-order mark (with no board or at the gate; below it a key-less file gets v0.12.0's result), and --board is silent on a key-less comment outside the reader's dialect"
-# below the gate a key-less comment is linted by the v0.12.0 rules, unchanged (each case exits 1 there too)
-R1='- Recap: Explain this in plain terms first'
-printf '@anyone Which lane do we build?\n\nOptions:\n- 1A: Keep\n- B: Move\n%s\n' "$R1" > "$T/old-a.md"
-printf '@anyone Which lane do we build?\n\nOptions:\n- A: Keep\n- B: Move\n' > "$T/old-b.md"
-printf '@anyone Which lane do we build?\n\nOptions:\n* A: Keep\n* B: Move\n%s\n' "$R1" > "$T/old-c.md"
-printf '@anyone Which lane do we build?\r\n\r\nOptions:\r\n- A: Keep\r\n- B: Move\r\n%s\r\n' "$R1" > "$T/old-d.md"
-printf '@anyone Which lane do we build?\n\nOptions:\n- A: ask @lee first\n- B: Move\n%s\n' "$R1" > "$T/old-e.md"
-printf '@anyone Which lane do we build?\n\nOptions:\n- A: Keep\n- B: Move\n%s\n\nWhy now: it blocks.\n' "$R1" > "$T/old-ok.md"
-for g in 120 128; do OB="$T/Old$g.lanework"; rm -rf "$OB"; mkdir -p "$OB"; mkguide "$OB" "$g"
-  for c in "a:not an option line (\`- Label: text\`, label 24 characters or fewer, a letter first, no colon): - 1A: Keep" "b:options must end with the standing line: $R1" \
-           "c:options use \`- \`, not this marker: * A: Keep" "d:CRLF line ends; write the comment with LF line ends" "e:handle @lee is not on the first line"; do
-    o=$("$LA" "$T/old-${c%%:*}.md" "$OB") && { echo "lint-ask on a v$g board passed old-${c%%:*}"; exit 1; }
-    grep -qxF -- "${c#*:}" <<<"$o" || { echo "lint-ask on a v$g board, old-${c%%:*}: want [${c#*:}], got: $o"; exit 1; }
-  done
-  o=$("$LA" "$T/old-ok.md" "$OB") && [ -z "$o" ] || { echo "lint-ask on a v$g board failed a good old-form ask: $o"; exit 1; }
-done
-ok "lint-ask below the gate (v120, v128) lints a key-less ask by the v0.12.0 rules: a label with a digit first, no Recap line, * bullets, CRLF, a handle not on line 1 each fail with v0.12.0's message; a good old-form ask passes"
-# the gate: ASK_KEY_ONLY_GUIDE is the guide that teaches the key (130); below it a key-less `@` ask still counts and writers write the old form
-AKG=$(sed -n 's/^ASK_KEY_ONLY_GUIDE=\([0-9][0-9]*\)$/\1/p' "$SK/lanework/scripts/lib.sh")
-[ "$AKG" = 130 ] && [ "$(grep -c '^ASK_KEY_ONLY_GUIDE=' "$SK/lanework/scripts/lib.sh")" = 1 ] || { echo "ASK_KEY_ONLY_GUIDE must be one bare 130 (the guide that teaches the key), got '$AKG'"; exit 1; }
+"$LA" "$T/bom-bare.md" "$BB" >/dev/null && { echo "lint-ask with a board passed a file with a mark"; exit 1; }
+ok "lint-ask reads --- with trailing whitespace as the app does (a malformed key there is reported, by --board too), reports a byte-order mark (with a board or none), and --board is silent on a key-less comment outside the reader's dialect"
+# the floor: GUIDE_FLOOR is one bare 130 (the guide that teaches the key); lint-ask with a board below it, or with no guide, exits 2
+AKG=$(sed -n 's/^GUIDE_FLOOR=\([0-9][0-9]*\)$/\1/p' "$SK/lanework/scripts/lib.sh")
+[ "$AKG" = 130 ] && [ "$(grep -c '^GUIDE_FLOOR=' "$SK/lanework/scripts/lib.sh")" = 1 ] || { echo "GUIDE_FLOOR must be one bare 130 (the guide that teaches the key), got '$AKG'"; exit 1; }
 KO="$T/KeyOnly.lanework"; KB="$T/KeyBelow.lanework"; mkguide "$KO" "$AKG"; mkguide "$KB" $((AKG - 1))
-ko() { ( . "$SK/lanework/scripts/lib.sh"; key_only_asks "$1" ); }
-ko "$KO" && ! ko "$KB" && ko "$T/no-such-board" || { echo "key_only_asks: at $AKG true, below it false, with no guide (read as current) true"; exit 1; }
-# below the gate, with the board: a key-less body opening with a handle is an old-form question, linted as prose, not a look-alike
-o=$("$LA" "$T/n-handle.md" "$KB") && [ -z "$o" ] || { echo "lint-ask below the gate: an old-form question: $o"; exit 1; }
-o=$("$LA" "$T/n-handle.md" "$KO") && grep -q '^warning: look-alike' <<<"$o" || { echo "lint-ask at the gate: want the look-alike: $o"; exit 1; }
-printf '@kim maybe ship it; worth a try?\n' | kc n-oldbad -
-o=$("$LA" "$T/n-oldbad.md" "$KB") && { echo "lint-ask below the gate passed a hedged old-form question"; exit 1; }; grep -q hedged <<<"$o" || { echo "want hedged: $o"; exit 1; }
-ok "ASK_KEY_ONLY_GUIDE is one bare 130; key_only_asks is true at it and with no guide stamp (read as current), false below it; below it a key-less handle-led comment lints as an old-form question, at it as a look-alike"
+ko() { ( . "$SK/lanework/scripts/lib.sh"; guide_floor "$1" ) 2>/dev/null; }
+ko "$KO" && ! ko "$KB" && ! ko "$T/no-such-board" || { echo "guide_floor: at $AKG true, below it false, with no guide false"; exit 1; }
+o=$("$LA" "$T/n-handle.md" "$KO") && grep -q '^warning: look-alike' <<<"$o" || { echo "lint-ask at the floor: want the look-alike: $o"; exit 1; }
+for b in "$KB" "$T/no-such-board-dir"; do mkdir -p "$b"; rc=0; "$LA" "$T/n-handle.md" "$b" >/dev/null 2>"$T/err.txt" || rc=$?
+  [ "$rc" = 2 ] && grep -q 'run the heal skill, then migrate' "$T/err.txt" || { echo "lint-ask on a board below the floor ($b): want exit 2 and the floor line (rc $rc)"; cat "$T/err.txt"; exit 1; }
+  rc=0; "$LA" --board "$b" >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || { echo "lint-ask --board on a board below the floor ($b): want exit 2, got $rc"; exit 1; }; done
+ok "GUIDE_FLOOR is one bare 130; guide_floor is true at it, false below it and with no guide; lint-ask with such a board (one file or --board) exits 2 with the floor line; at it a key-less handle-led comment is a look-alike"
 
-# guide v117+: asks address anyone; the board's own stamp gates it (ask_handle), older boards keep the handle
-G118="$T/G118.lanework"; G117="$T/G117.lanework"; G116="$T/G116.lanework"; G114="$T/G114.lanework"; GNONE="$T/GNone.lanework"
-mkguide "$G118" 118; mkguide "$G117" 117; mkguide "$G116" 116; mkguide "$G114" 114; mkdir -p "$GNONE"
-ah() { ( . "$SK/lanework/scripts/lib.sh"; ask_handle "$1" ) || true; }
-{ [ "$(gv "$G118")" = 118 ] && [ "$(gv "$G114")" = 114 ] && [ -z "$(gv "$GNONE")" ] \
-  && [ "$(ah "$G118")" = anyone ] && [ "$(ah "$G117")" = anyone ] && [ "$(ah "$G116")" = kim ] && [ "$(ah "$G114")" = kim ] && [ "$(ah "$GNONE")" = anyone ]; } \
-  || { echo "guide_version/ask_handle: 118=$(gv "$G118") 114=$(gv "$G114") none=$(gv "$GNONE") ah118=$(ah "$G118") ah117=$(ah "$G117") ah116=$(ah "$G116") ah114=$(ah "$G114") ahnone=$(ah "$GNONE")"; exit 1; }
+# guide_version reads the stamp, from AGENTS.md when CLAUDE.md is absent; owner_handle too
+G118="$T/G118.lanework"; G114="$T/G114.lanework"; GNONE="$T/GNone.lanework"
+mkguide "$G118" 118; mkguide "$G114" 114; mkdir -p "$GNONE"
+{ [ "$(gv "$G118")" = 118 ] && [ "$(gv "$G114")" = 114 ] && [ -z "$(gv "$GNONE")" ]; } \
+  || { echo "guide_version: 118=$(gv "$G118") 114=$(gv "$G114") none=$(gv "$GNONE")"; exit 1; }
 GAG="$T/GAgents.lanework"; mkguide "$GAG" 118; mv "$GAG/CLAUDE.md" "$GAG/AGENTS.md"
-{ [ "$(gv "$GAG")" = 118 ] && [ "$(ah "$GAG")" = anyone ]; } || { echo "guide_version/ask_handle ignore AGENTS.md when CLAUDE.md is absent"; exit 1; }
-rc=0; ( . "$SK/lanework/scripts/lib.sh"; ask_handle "$GNONE" ) >/dev/null || rc=$?; [ "$rc" -eq 0 ] || { echo "ask_handle on a board with no guide stamp exited $rc"; exit 1; }
+[ "$(gv "$GAG")" = 118 ] || { echo "guide_version ignores AGENTS.md when CLAUDE.md is absent"; exit 1; }
 [ "$( . "$SK/lanework/scripts/lib.sh"; owner_handle "$GAG" )" = kim ] || { echo "owner_handle ignores AGENTS.md when CLAUDE.md is absent"; exit 1; }
-ok "guide_version reads the stamp; ask_handle is anyone from v117 on and with no guide stamp (exit 0), the guide's handle below it; both read AGENTS.md"
+ok "guide_version reads the stamp, and owner_handle the handle, from AGENTS.md when CLAUDE.md is absent"
 printf 'Is sync free?\n\n## Options\n\n- A: free\n- B: paid\n\n## Recommended\n\nA. Simple.\n' > "$T/fq-any.md"
-for g in 130 118 114; do
-  FQ="$T/FQ$g Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$FQ" --model smoke >/dev/null; mkguide "$FQ" "$g"
+for g in 130; do
+  FQ="$T/FQ$g Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$FQ" --model smoke >/dev/null; mkguide "$FQ" 130; mkguide "$FQ" "$g"
   O=$("$SK/discovery/scripts/file-question.sh" "$FQ" "Pricing" --round 1 --body "$T/fq-any.md" --model smoke 2>&1)
   ! grep -q 'lint-ask warning' <<<"$O" || { echo "$O"; exit 1; }
   FC="$(ls "$FQ"/*/"$(head -1 <<<"$O" | sed 's#.*/##')"/index.md)"; FA="$(dirname "$FC")/comments/$(sed -n 's/^ask comment //p' <<<"$O")/index.md"
-  if [ "$g" = 114 ]; then want=kim; else want=anyone; fi
-  if [ "$g" != 130 ]; then   # below the gate: the old form, no key
-    grep -q "^waiting: {for: $want, " "$FC" && grep -q "^@$want Is sync free" "$FA" && grep -qx -- '- A: free' "$FA" && grep -qxF -- "$RECAP" "$FA" && ! grep -q '^ask:' "$FA" \
-      || { echo "file-question on v$g: want the old form for $want"; head -12 "$FC"; cat "$FA"; exit 1; }
-    continue
-  fi
+  want=anyone
   grep -q "^waiting: {for: $want, " "$FC" && grep -qx "  for: $want" "$FA" && grep -qx '    - {label: A, text: "free"}' "$FA" && grep -qx '    - {label: Recap, text: "Explain this in plain terms first"}' "$FA" \
     && grep -qx 'Is sync free?' "$FA" && ! grep -q '^@\|^- \|^Options:' "$FA" && "$LA" "$FA" "$FQ" >/dev/null || { echo "file-question on v$g: want $want"; head -12 "$FC"; cat "$FA"; exit 1; }
 done
 printf 'Is sync free?\n\n## Options\n\n- A: free\n\n## Recommended\n\nA. Simple.\n' > "$T/fq-one.md"
-FQ="$T/FQone Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$FQ" --model smoke >/dev/null; mkguide "$FQ" 130; S0=$(sum "$FQ")
+FQ="$T/FQone Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$FQ" --model smoke >/dev/null; mkguide "$FQ" 130; mkguide "$FQ" 130; S0=$(sum "$FQ")
 rc=0; O=$("$SK/discovery/scripts/file-question.sh" "$FQ" "One" --round 1 --body "$T/fq-one.md" --model smoke 2>&1) || rc=$?
 [ "$rc" = 1 ] && grep -q '^ask-options-one' <<<"$O" && [ "$S0" = "$(sum "$FQ")" ] || { echo "file-question with one option: rc $rc, $O"; exit 1; }
-for g in 120; do FQB="$T/FQbelow$g Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$FQB" --model smoke >/dev/null; mkguide "$FQB" "$g"
-  O=$("$SK/discovery/scripts/file-question.sh" "$FQB" "One" --round 1 --body "$T/fq-one.md" --model smoke 2>&1) || { echo "file-question below the gate (v$g) refused one option: $O"; exit 1; }
-  FA="$(dirname "$(ls "$FQB"/*/"$(head -1 <<<"$O" | sed 's#.*/##')"/index.md)")/comments/$(sed -n 's/^ask comment //p' <<<"$O")/index.md"
-  grep -qx -- '- A: free' "$FA" && ! grep -q '^ask:' "$FA" || { echo "file-question below the gate (v$g): want the old form with its one option"; cat "$FA"; exit 1; }
-done
-ok "file-question.sh below the gate (v120) files a question whose body has one option, as v0.12.0 did: the old form, warnings only"
-# a board no app has opened (no guide stamp) reads as current: the key is written, for anyone, no handle or option lines in the body
+# a board no app has opened (no guide), a guide with no readable number, both guide files unreadable, a dangling link or a directory
+# for a guide: refused at the floor by the writers, one line naming it, nothing written; AGENTS.md's number behind an unstamped CLAUDE.md passes
 NG="$T/NoGuide Pipeline.lanework"; "$SK/lanework/scripts/found-board.sh" "$NG" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=x --var verified=x --model smoke >/dev/null
-[ ! -e "$NG/CLAUDE.md" ] && [ ! -e "$NG/AGENTS.md" ] || { echo "found-board.sh wrote a guide; the no-stamp case needs none"; exit 1; }
-printf 'Should we keep the lane?\n' > "$T/ng-q.md"; printf 'Idea body\n' > "$T/ng-card.md"
-NGC=$("$SK/work/scripts/file-card.sh" "$NG" Ideas "Lane question" --body "$T/ng-card.md" --model smoke 2>/dev/null); NGU=$(basename "$NGC")
-NGA=$("$SK/work/scripts/post-ask.sh" "$NG" "$NGU" --body "$T/ng-q.md" --model smoke --for anyone --option "A: Keep" --option "B: Move") || { echo "post-ask.sh on a board with no guide stamp refused"; exit 1; }
-NGF="$NGC/comments/$NGA/index.md"
-grep -qx 'ask:' "$NGF" && grep -qx '  for: anyone' "$NGF" && grep -qx '    - {label: A, text: "Keep"}' "$NGF" && grep -qx '    - {label: Recap, text: "Explain this in plain terms first"}' "$NGF" \
-  && grep -qx 'Should we keep the lane?' "$NGF" && ! grep -q '^@anyone\|^Options:\|^- ' "$NGF" && python3 -I -B "$SK/work/scripts/ask-key.py" check "$NGF" >/dev/null \
-  || { echo "post-ask.sh on a board with no guide stamp: want the ask key and a prose body"; cat "$NGF"; exit 1; }
-ok "post-ask.sh on a found-board.sh board with no guide stamp writes the ask key (for anyone, both options, Recap last), a prose body with no @anyone and no Options line, and ask-key.py check passes"
-NGD="$T/NoGuide Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$NGD" --model smoke >/dev/null
-[ ! -e "$NGD/CLAUDE.md" ] || { echo "found-discovery-board.sh wrote a guide; the no-stamp case needs none"; exit 1; }
-O=$("$SK/discovery/scripts/file-question.sh" "$NGD" "Pricing" --round 1 --body "$T/fq-any.md" --model smoke 2>&1) || { echo "file-question.sh on a board with no guide stamp refused: $O"; exit 1; }
-NGDC="$(ls "$NGD"/*/"$(head -1 <<<"$O" | sed 's#.*/##')"/index.md)"; NGDA="$(dirname "$NGDC")/comments/$(sed -n 's/^ask comment //p' <<<"$O")/index.md"
-grep -q "^waiting: {for: anyone, " "$NGDC" && grep -qx '  for: anyone' "$NGDA" && grep -qx 'Is sync free?' "$NGDA" && ! grep -q '^@\|^- \|^Options:' "$NGDA" || { echo "file-question.sh on a board with no guide stamp: want for anyone in waiting and the key"; head -12 "$NGDC"; cat "$NGDA"; exit 1; }
-ok "file-question.sh on a found-discovery-board.sh board with no guide stamp writes the ask key: waiting.for and ask.for are anyone, the body is prose"
-# only a board with no guide file reads as current; a guide file with no readable number, or one that cannot be read, reads as older (lib.sh guide_gate)
-wl() { ( . "$SK/lanework/scripts/lib.sh"; waiting_lists_ok "$1" ); }
-gg3() { local k=false w=false; ! ko "$1" || k=true; ! wl "$1" || w=true; printf '%s %s %s' "$k" "$w" "$(ah "$1")"; }
+[ ! -e "$NG/CLAUDE.md" ] && [ ! -e "$NG/AGENTS.md" ] || { echo "found-board.sh wrote a guide; the no-guide case needs none"; exit 1; }
+printf 'Should we keep the lane?\n' > "$T/ng-q.md"
 nonum() { printf 'no version here\n\n**This board'"'"'s human answers to `@kim` right now**\n' > "$1/CLAUDE.md"; }
-GNN="$T/GNoNumber.lanework"; mkdir -p "$GNN"; nonum "$GNN"
-GSP="$T/GSplit.lanework"; mkguide "$GSP" 130; mv "$GSP/CLAUDE.md" "$GSP/AGENTS.md"; printf 'no version here\n' > "$GSP/CLAUDE.md"
-[ "$(gg3 "$GNONE")" = "true true anyone" ] && [ "$(gg3 "$GNN")" = "false false kim" ] && [ "$(gg3 "$GSP")" = "true true anyone" ] \
-  || { echo "guide gates (key_only_asks waiting_lists_ok ask_handle): no guide file '$(gg3 "$GNONE")', numberless '$(gg3 "$GNN")', AGENTS.md at 130 behind an unstamped CLAUDE.md '$(gg3 "$GSP")'"; exit 1; }
+NGN="$T/NoNumber Pipeline.lanework"; cp -R "$NG" "$NGN"; nonum "$NGN"
+NGL="$T/Dangling Pipeline.lanework"; cp -R "$NG" "$NGL"; ln -s "$T/no-such-guide.md" "$NGL/CLAUDE.md"
+NGR="$T/GuideDir Pipeline.lanework"; cp -R "$NG" "$NGR"; mkdir -p "$NGR/CLAUDE.md"
+for c in "$NG|guide is missing" "$NGN|no readable version number" "$NGL|no readable version number" "$NGR|no readable version number"; do b=${c%%|*}; NS0=$(sum "$b"); rc=0
+  "$SK/work/scripts/post-ask.sh" "$b" aaaa0000-0000-4000-8000-0000000000c1 --body "$T/ng-q.md" --model smoke --for anyone >/dev/null 2>"$T/err.txt" || rc=$?
+  [ "$rc" = 1 ] && [ "$(grep -c . "$T/err.txt")" = 1 ] && grep -q "${c#*|}" "$T/err.txt" && [ "$NS0" = "$(sum "$b")" ] || { echo "post-ask.sh on $b: want exit 1 and one line naming '${c#*|}', nothing written (rc $rc)"; cat "$T/err.txt"; exit 1; }
+done
+NGD="$T/NoGuide Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$NGD" --model smoke >/dev/null
+FQN="$T/FQNoNumber Discovery.lanework"; cp -R "$NGD" "$FQN"; nonum "$FQN"
+for c in "$NGD|guide is missing" "$FQN|no readable version number"; do b=${c%%|*}; NS0=$(sum "$b"); rc=0
+  O=$("$SK/discovery/scripts/file-question.sh" "$b" "Pricing" --round 1 --body "$T/fq-any.md" --model smoke 2>&1) || rc=$?
+  [ "$rc" = 1 ] && grep -q "${c#*|}" <<<"$O" && [ "$NS0" = "$(sum "$b")" ] || { echo "file-question.sh on $b: want exit 1 naming '${c#*|}', nothing written (rc $rc): $O"; exit 1; }
+done
 if [ "$(id -u)" = 0 ]; then echo "# skip: guide files at mode 000 (running as root reads them)"
 else GUR="$T/GUnreadable.lanework"; mkguide "$GUR" 130; cp "$GUR/CLAUDE.md" "$GUR/AGENTS.md"; chmod 000 "$GUR/CLAUDE.md" "$GUR/AGENTS.md"
-  r=$(gg3 "$GUR"); chmod 644 "$GUR/CLAUDE.md" "$GUR/AGENTS.md"
-  [ "$r" = "false false " ] || { echo "guide gates on both guide files at mode 000 (stamp 130): want 'false false ' (no handle), got '$r'"; exit 1; }
+  rc=0; ( . "$SK/lanework/scripts/lib.sh"; guide_floor "$GUR" ) 2>"$T/err.txt" || rc=$?; chmod 644 "$GUR/CLAUDE.md" "$GUR/AGENTS.md"
+  [ "$rc" = 1 ] && grep -q 'no readable version number' "$T/err.txt" || { echo "guide_floor on both guide files at mode 000 (stamp 130): want 1 and no readable number (rc $rc)"; cat "$T/err.txt"; exit 1; }
 fi
-FQN="$T/FQNoNumber Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$FQN" --model smoke >/dev/null; nonum "$FQN"
-O=$("$SK/discovery/scripts/file-question.sh" "$FQN" "Pricing" --round 1 --body "$T/fq-any.md" --model smoke 2>&1) || { echo "file-question.sh on a numberless guide refused: $O"; exit 1; }
-FC="$(ls "$FQN"/*/"$(head -1 <<<"$O" | sed 's#.*/##')"/index.md)"; FA="$(dirname "$FC")/comments/$(sed -n 's/^ask comment //p' <<<"$O")/index.md"
-grep -q "^waiting: {for: kim, " "$FC" && grep -q "^@kim Is sync free" "$FA" && grep -qx -- '- A: free' "$FA" && ! grep -q '^ask:' "$FA" \
-  || { echo "file-question.sh on a numberless guide: want the old form for kim, no key"; head -12 "$FC"; cat "$FA"; exit 1; }
-ok "guide gates: no guide file reads as current (true, true, anyone); a guide with no readable number, or both guide files unreadable, reads as older (false, false, the guide's handle or none); AGENTS.md's number behind an unstamped CLAUDE.md still wins; file-question.sh on a numberless guide writes the old form for the guide's handle"
-# a guide file that is a dangling symlink, or a directory, exists (lib.sh guide_absent): older, no handle. The directory's read error on stderr is silenced
-GDL="$T/GDangling.lanework"; mkdir -p "$GDL"; ln -s "$T/no-such-guide.md" "$GDL/CLAUDE.md"
-GDD="$T/GDirectory.lanework"; mkdir -p "$GDD/CLAUDE.md"
-rl=$(gg3 "$GDL" 2>/dev/null); rd=$(gg3 "$GDD" 2>/dev/null)
-[ "$rl" = "false false " ] && [ "$rd" = "false false " ] \
-  || { echo "guide gates on a guide file that is a dangling symlink or a directory: want 'false false ' (no handle) for each, got symlink '$rl', directory '$rd'"; exit 1; }
-ok "guide gates: a guide file that is a dangling symlink, or a directory, reads as older (false, false, no handle)"
+GSP="$T/GSplit.lanework"; mkguide "$GSP" 130; mv "$GSP/CLAUDE.md" "$GSP/AGENTS.md"; printf 'no version here\n' > "$GSP/CLAUDE.md"
+( . "$SK/lanework/scripts/lib.sh"; guide_floor "$GSP" ) || { echo "guide_floor: AGENTS.md at 130 behind an unstamped CLAUDE.md must pass"; exit 1; }
+ok "the floor: post-ask.sh and file-question.sh refuse a board with no guide (missing), a guide with no readable number, a dangling link or a directory for a guide (exit 1, one line naming it, nothing written); both guide files unreadable is no readable number; AGENTS.md at 130 behind an unstamped CLAUDE.md passes"
 printf '@anyone Is sync free?\n\nOptions:\n- A: free\n- B: paid\n- Recap: Explain this in plain terms first\n' > "$T/fq-oldask.md"
 rc=0; O=$("$SK/discovery/scripts/file-question.sh" "$FQ" "Old" --round 1 --body "$T/fq-any.md" --ask "$T/fq-oldask.md" --model smoke 2>&1) || rc=$?
-[ "$rc" = 1 ] && grep -q '^body-shape: ' <<<"$O" && [ "$S0" = "$(sum "$FQ")" ] || { echo "file-question --ask with an old-form body at the gate: rc $rc, $O"; exit 1; }
-ok "file-question.sh writes the ask key on a v130 board (for anyone, the body's options, Recap last) and a prose body; the old form, no key, on v118 (@anyone) and v114 (the handle); refuses one option, and at the gate an --ask body in the old form, writing nothing"
+[ "$rc" = 1 ] && grep -q '^body-shape: ' <<<"$O" && [ "$S0" = "$(sum "$FQ")" ] || { echo "file-question --ask with an old-form body: rc $rc, $O"; exit 1; }
+ok "file-question.sh writes the ask key on a v130 board (for anyone, the body's options, Recap last) and a prose body; refuses one option, and an --ask body in the old form, writing nothing"
 for s in "$SK/lanework/scripts/heal-board.py" "$SK/heal/scripts/heal-descriptors.py"; do
   AB="$T/AnyHeal.lanework"; rm -rf "$AB"; cp -R "$D" "$AB"
   S0=$(sum "$AB"); rc=0; "$s" "$AB" --apply --name anyone --model test >/dev/null 2>"$T/anyone.err" || rc=$?
@@ -2846,17 +2774,19 @@ ok "lint-leases reads a card and a comment through a byte-order mark: the unmark
 sec_lint_waiting() {
 # work: lint-waiting-clears (the discovery board with its cards removed, so only the cards built here count; read-only, so the tree is byte-identical after)
 needs fixture_discovery
-WL="$SK/work/scripts/lint-waiting-clears.sh"; WB="$T/Clears.lanework"; cp -R "$D" "$WB"; mkguide "$WB" 128   # below the gate: key-less handle-led asks count (a board with no guide stamp reads as current)
+WL="$SK/work/scripts/lint-waiting-clears.sh"; WB="$T/Clears.lanework"; cp -R "$D" "$WB"; mkguide "$WB" 130
 WLANE=$(dirname "$(ls "$WB"/*/index.md | sed -n 2p)"); rm -rf "$WB"/*/*/
 WC=c0000000-0000-4000-8000-00000000000; WA=a0000000-0000-4000-8000-00000000000; WH=b0000000-0000-4000-8000-00000000000   # card, agent comment, human comment ids, last digit appended
 # wl_card <n> [<waiting lines, \n-separated>] [<folder>]: card n, in the lane or the given folder
 wl_card() { local d="${3:-$WLANE}/$WC$1"; mkdir -p "$d/comments"
   { printf -- '---\nschema: 1\nkind: card\ntitle: "Card %s"\norder: 1024\ncreated: {at: 2026-11-01T00:00:00Z, by: {name: kim, kind: human}}\nmodified: {at: 2026-11-01T00:00:00Z, by: {name: kim, kind: human}}\n' "$1"
     [ -z "${2:-}" ] || printf "$2"; printf -- '---\nBody.\n'; } > "$d/index.md"; }
-# wl_com <n> <id> <time hh:mm:ss> <agent|human> <in-reply-to or -> <body, printf format> [<folder>]: a comment on card n
-wl_com() { local d="${7:-$WLANE}/$WC$1/comments/$2"; mkdir -p "$d"; local by='{name: kim, kind: human}' irt=''
+# wl_com <n> <id> <time hh:mm:ss> <agent|human> <in-reply-to or -> <body, printf format> [<folder>]: a comment on card n; an agent's
+# body that opens with a handle (WASK) is an ask, so it carries the key (`ask: {for: anyone}`)
+wl_com() { local d="${7:-$WLANE}/$WC$1/comments/$2"; mkdir -p "$d"; local by='{name: kim, kind: human}' irt='' ak=''
   case "$4" in agent) by='{name: claude, kind: agent, model: claude-sonnet-5-5}' ;; human) ;; *) by="{name: shortcuts, kind: $4}" ;; esac; [ "$5" = - ] || irt="in-reply-to: $5"$'\n'
-  { printf -- '---\nschema: 1\nkind: comment\ncreated: {at: 2026-11-17T%sZ, by: %s}\n%s---\n' "$3" "$by" "$irt"; printf "$6"; } > "$d/index.md"; }
+  case "$4:$6" in agent:@*) ak='ask: {for: anyone}'$'\n' ;; esac
+  { printf -- '---\nschema: 1\nkind: comment\ncreated: {at: 2026-11-17T%sZ, by: %s}\n%s%s---\n' "$3" "$by" "$irt" "$ak"; printf "$6"; } > "$d/index.md"; }
 WASK='@anyone Which route?\n\nOptions:\n- A: x\n- Recap: Explain this in plain terms first\n'
 WREC='**Owner ruled off the board.**\n\n> Yes, A.\n\n**Given**: chat, 2026-11-17\n'
 # wl_expect <rc> <output, printf format>: run the lint on the board; its exit code and stdout must match
@@ -2974,7 +2904,7 @@ ok "lint-waiting-clears: one quoted line carrying **Given**: is not both a quote
 wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WASK"; printf 'waiting: {for: anyone, since: 2026-11-17T10:00:00Z, comment: x}\n' >> "$WLANE/${WC}1/index.md"
 wl_expect 1 "NO-QUOTE ${WC}1 ${WA}1\nQUOTED 0, NO-QUOTE 1"
 ok "lint-waiting-clears: a waiting: line in the card body is not the frontmatter key, the card is still listed"
-# the ask key: a comment whose frontmatter carries `ask` is a question on every board, malformed or not; a key-less handle-led one only below the gate (lib.sh ASK_KEY_ONLY_GUIDE)
+# the ask key: a comment whose frontmatter carries `ask` is a question, malformed or not; a key-less handle-led one is none
 # wl_comk <n> <id> <time> <agent|human> <ask lines, printf format> <body>: a comment with the key
 wl_comk() { local d="$WLANE/$WC$1/comments/$2" by='{name: kim, kind: human}'; mkdir -p "$d"; [ "$4" != agent ] || by='{name: claude, kind: agent, model: claude-sonnet-5-5}'
   { printf -- '---\nschema: 1\nkind: comment\ncreated: {at: 2026-11-17T%sZ, by: %s}\n' "$3" "$by"; printf "$5"; printf -- '---\n'; printf "$6"; } > "$d/index.md"; }
@@ -2982,8 +2912,11 @@ WK='ask:\n  for: anyone\n  options:\n    - {label: A, text: "x"}\n    - {label: 
 WKQ='"ask": {for: kim}\n'
 wl_silentk() { wl_card 9; wl_comk 9 ${WA}9 12:00:00 agent "$WK" 'Which route?\n'; wl_expect 1 "NO-QUOTE ${WC}9 ${WA}9\nQUOTED 0, NO-QUOTE 1"; rm -rf "$WLANE/${WC}9"; }   # wl_silent with a keyed sentinel: an ask on every board
 WHF='Which route?\n\n- A: x\n- B: y\n- Recap: Explain this in plain terms first\n'
-for g in none 128 129 130; do
+for g in none 129; do   # below the floor (lib.sh guide_floor): exit 2, nothing listed
   if [ "$g" = none ]; then rm -f "$WB/CLAUDE.md" "$WB/AGENTS.md"; else mkguide "$WB" "$g"; fi
+  rc=0; out=$("$WL" "$WB" 2>"$T/err.txt") || rc=$?; [ "$rc" = 2 ] && [ -z "$out" ] && grep -q 'heal skill, then migrate' "$T/err.txt" || { echo "lint-waiting-clears below the floor ($g): want exit 2 and the floor line (rc $rc): $out"; cat "$T/err.txt"; exit 1; }
+done
+for g in 130 131; do mkguide "$WB" "$g"
   wl_reset; wl_card 1; wl_comk 1 ${WA}1 10:00:00 agent "$WK" 'Which route?\n'; wl_card 2; wl_comk 2 ${WA}1 10:00:00 agent "$WKBAD" 'Which route?\n'
   wl_card 3; wl_comk 3 ${WA}1 10:00:00 agent "$WKQ" 'Done yet?\n'
   wl_expect 1 "NO-QUOTE ${WC}1 ${WA}1\nNO-QUOTE ${WC}2 ${WA}1\nNO-QUOTE ${WC}3 ${WA}1\nQUOTED 0, NO-QUOTE 3"
@@ -2992,17 +2925,18 @@ for g in none 128 129 130; do
   wl_reset; wl_card 1; wl_comk 1 ${WA}1 10:00:00 human "$WK" 'Which route?\n'; wl_card 2; wl_com 2 ${WA}1 10:00:00 agent - "$WHF"
   wl_card 3 'waiting: {for: anyone, since: 2026-11-17T10:00:00Z, comment: '${WA}1'}\n'; wl_comk 3 ${WA}1 10:00:00 agent "$WK" 'Which route?\n'
   wl_silentk
-  wl_card 4; wl_com 4 ${WA}1 10:00:00 agent - "$WASK"
-  if [ "$g" = 130 ] || [ "$g" = none ]; then wl_silentk; else wl_expect 1 "NO-QUOTE ${WC}4 ${WA}1\nQUOTED 0, NO-QUOTE 1"; fi
+  wl_card 4; wl_comk 4 ${WA}1 10:00:00 agent '' "$WASK"
+  wl_silentk
 done
-ok "lint-waiting-clears: an agent comment with the ask key (block, malformed, or a quoted key in flow form) is an ask on every board (none, 128, 129, 130) and closes as any other; a human's keyed comment, a handle-free body and a marked ask are silent; a key-less handle-led ask is listed below 130 and not at it or with no guide stamp"
+mkguide "$WB" 130
+ok "lint-waiting-clears: below the floor (no guide, 129) exit 2 with the floor line; at 130 and 131 an agent comment with the ask key (block, malformed, or a quoted key in flow form) is an ask and closes as any other; a human's keyed comment, a handle-free body, a marked ask and a key-less handle-led comment are silent"
 wl_reset
 # lint-waiting-clears.sh through a UTF-8 byte-order mark, in both locales: an ask in a marked comment (no `waiting`) is still listed, and a
 # marked card that holds `waiting` is still not; the same output as unmarked
-BW2="$T/bom-waiting.lanework"; bom_pipeline "$BW2"; mkguide "$BW2" 128; BWA="$BC"   # below the gate: the key-less handle-led ask counts
+BW2="$T/bom-waiting.lanework"; bom_pipeline "$BW2"; mkguide "$BW2" 130; BWA="$BC"
 BWB=$("$SK/work/scripts/file-card.sh" "$BW2" Ideas "Waiting" --body "$T/bom-body.md" --model smoke 2>/dev/null)
 for c in "$BWA" "$BWB"; do mkdir -p "$c/comments/f9000000-0000-4000-8000-00000000000a"
-  printf -- '---\nschema: 1\nkind: comment\ncreated: {at: 2026-11-17T10:00:00Z, by: {name: claude, kind: agent, model: smoke}}\n---\n@anyone Which route?\n' > "$c/comments/f9000000-0000-4000-8000-00000000000a/index.md"; done
+  printf -- '---\nschema: 1\nkind: comment\ncreated: {at: 2026-11-17T10:00:00Z, by: {name: claude, kind: agent, model: smoke}}\nask: {for: anyone}\n---\nWhich route?\n' > "$c/comments/f9000000-0000-4000-8000-00000000000a/index.md"; done
 awk '{ print } /^modified:/ && !d { print "waiting: {for: anyone, since: 2026-11-17T10:00:00Z, comment: f9000000-0000-4000-8000-00000000000a}"; d = 1 }' "$BWB/index.md" > "$BWB/index.md.new" && mv "$BWB/index.md.new" "$BWB/index.md"
 rc=0; plain=$("$SK/work/scripts/lint-waiting-clears.sh" "$BW2") || rc=$?
 [ "$rc" = 1 ] && [ "$plain" = "NO-QUOTE $(basename "$BWA") f9000000-0000-4000-8000-00000000000a"$'\n'"QUOTED 0, NO-QUOTE 1" ] || { echo "lint-waiting-clears unmarked: want one NO-QUOTE (rc $rc): $plain"; exit 1; }
@@ -3012,7 +2946,7 @@ for L in $BOM_LOCALES; do
   [ "$rc" = 1 ] && [ "$out" = "$plain" ] || { echo "lint-waiting-clears through marks ($L): want the unmarked output (rc $rc): $out"; exit 1; }
 done
 ok "lint-waiting-clears reads a marked ask comment and a marked card's waiting through the mark: the unmarked output (C and UTF-8)"
-# lint-waiting-clears.sh on a board at the gate: a keyed ask comment that starts with a UTF-8 byte-order mark is still the card's ask, as
+# lint-waiting-clears.sh: a keyed ask comment that starts with a UTF-8 byte-order mark is still the card's ask, as
 # unmarked, in both locales
 BWK="$T/bom-waiting-key.lanework"; bom_pipeline "$BWK"; mkguide "$BWK" 130; BWKC="$BC/comments/f9000000-0000-4000-8000-0000000000b1"; mkdir -p "$BWKC"
 printf -- '---\nschema: 1\nkind: comment\ncreated: {at: 2026-11-17T10:00:00Z, by: {name: claude, kind: agent, model: smoke}}\nask:\n  for: anyone\n---\nShip it today?\n' > "$BWKC/index.md"
@@ -3025,7 +2959,6 @@ for L in $BOM_LOCALES; do
 done
 # an Add Context click (the fixed body, human, in reply to an agent comment with no ask key) is no later human comment: the ask stays listed
 CTXB='Context: Add the context this record leaves out'
-mkguide "$WB" 128   # below the gate: the key-less handle-led asks of these cases count (the cases above left the guide at 130)
 wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WASK"; wl_com 1 ${WA}2 10:10:00 agent ${WA}1 'What the ask left out.\n'; wl_com 1 ${WH}1 10:30:00 human ${WA}2 "$CTXB\n"
 wl_expect 1 "NO-QUOTE ${WC}1 ${WA}1\nQUOTED 0, NO-QUOTE 1"
 ok "lint-waiting-clears: an ask, a record, then an Add Context click on the record with waiting absent is NO-QUOTE, not silent"
@@ -3311,67 +3244,45 @@ printf '@ann. Which store?\n' > "$T/hb.md"; python3 -I -B "$SK/work/scripts/ask-
 printf '@2x assets: ship both.\n\nWhich store do we use?\n' > "$T/atprose2.md"
 "$SK/work/scripts/post-ask.sh" "$PK" "$PCARD" --body "$T/atprose2.md" --model smoke --for anyone >/dev/null 2>"$T/err.txt" || { echo "post-ask at the gate refused @2x prose"; cat "$T/err.txt"; exit 1; }
 ok "post-ask.sh at the gate refuses a body opening with @anyone, a --for handle or the board's handle, with a colon word after it, a period or ** emphasis, or Options: on line 1, the board unchanged (post-comment.sh --ask alike); @Observable and @2x prose post"
-# below the gate post-ask called the v0.12.0 way checks as v0.12.0 did; --option puts only a missing handle at line 1
-PO="$T/PostOld.lanework"; rm -rf "$PO"; cp -R "$PB" "$PO"; mkguide "$PO" 129
-printf 'Done. Tests pass.\n' > "$T/po1.md"; printf 'Which store, @ann?\n' > "$T/po2.md"; printf 'Context first.\n\n@ann Which store?\n' > "$T/po3.md"
-printf '@ann Which store?\r\n\r\nOptions:\r\n- A: Keep\r\n- B: Move\r\n- Recap: Explain this in plain terms first\r\n' > "$T/po4.md"
-SO=$(sum "$PO")
-for f in po1:ann po2:anyone po3:anyone po4:ann po1:anyone; do rc=0; "$SK/work/scripts/post-ask.sh" "$PO" "$PCARD" --body "$T/${f%%:*}.md" --for "${f#*:}" --model smoke >/dev/null 2>&1 || rc=$?
-  [ "$rc" = 1 ] || { echo "post-ask below the gate, ${f%%:*} --for ${f#*:}: want exit 1 as v0.12.0, got $rc"; exit 1; }; done
-[ "$SO" = "$(sum "$PO")" ] || { echo "a refused post-ask below the gate wrote something"; exit 1; }
-printf 'We need a store, @ann which one?\n' > "$T/po5.md"
-P5=$("$SK/work/scripts/post-ask.sh" "$PO" "$PCARD" --body "$T/po5.md" --for ann --model smoke) && P6=$("$SK/work/scripts/post-ask.sh" "$PO" "$PCARD" --body "$T/po5.md" --for ann --model smoke --option "A: Keep" --option "B: Move") \
-  && grep -qx 'We need a store, @ann which one?' "$(ls "$PO"/*/"$PCARD"/comments/"$P6"/index.md)" && [ "$(sed '1,/^---$/d' "$(ls "$PO"/*/"$PCARD"/comments/"$P5"/index.md)")" = 'We need a store, @ann which one?' ] \
-  || { echo "post-ask below the gate: a line 1 that already addresses the handle gets no second one"; exit 1; }
-ok "post-ask.sh below the gate refuses what v0.12.0 refused (line 1 not addressing the handle, the handle on line 2, a CRLF body) writing nothing; a line 1 that already addresses it is written as is, with or without --option"
-
-# the guide's version gates are refusals: --ask below the ask-key gate (lib.sh ASK_KEY_ONLY_GUIDE), and two or more --for below the list gate (WAITING_LIST_GUIDE)
-gbd() { rm -rf "$1"; "$SK/lanework/scripts/found-board.sh" "$1" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=x --var verified=x --model smoke >/dev/null
-  printf 'Idea body\n' > "$T/gb-card.md"; "$SK/work/scripts/file-card.sh" "$1" Ideas "Gate card" --body "$T/gb-card.md" --model smoke 2>/dev/null | xargs -n1 basename; }
+# the floor is a refusal (lib.sh guide_floor): post-comment.sh --ask on a board below it, or with no guide, writes nothing
+gbd() { rm -rf "$1"; "$SK/lanework/scripts/found-board.sh" "$1" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=x --var verified=x --model smoke >/dev/null; mkguide "$1" 130
+  mkguide "$1" 130; printf 'Idea body\n' > "$T/gb-card.md"; "$SK/work/scripts/file-card.sh" "$1" Ideas "Gate card" --body "$T/gb-card.md" --model smoke 2>/dev/null | xargs -n1 basename; }
 printf 'Which store do we use?\n' > "$T/gate-q.md"; python3 -I -B "$SK/work/scripts/ask-key.py" emit --for anyone --option "A: Keep" --option "B: Move" --recap > "$T/gate-k.yml"
-for g in 129 130 none; do GB="$T/GateAsk$g.lanework"; GU=$(gbd "$GB"); [ "$g" = none ] || mkguide "$GB" "$g"; G0=$(sum "$GB"); rc=0
+for g in 129 130 none; do GB="$T/GateAsk$g.lanework"; GU=$(gbd "$GB"); if [ "$g" = none ]; then rm "$GB/CLAUDE.md"; else mkguide "$GB" "$g"; fi; G0=$(sum "$GB"); rc=0
   "$PC" "$GB" "$GU" --body "$T/gate-q.md" --ask "$T/gate-k.yml" --model smoke >"$T/gate-out.txt" 2>"$T/gate-err.txt" || rc=$?
-  if [ "$g" = 129 ]; then
-    [ "$rc" = 1 ] && [ -z "$(cat "$T/gate-out.txt")" ] && [ "$G0" = "$(sum "$GB")" ] && [ "$(grep -c . "$T/gate-err.txt")" = 1 ] && grep -q '129' "$T/gate-err.txt" && grep -q "$(sed -n 's/^ASK_KEY_ONLY_GUIDE=\([0-9][0-9]*\)$/\1/p' "$SK/lanework/scripts/lib.sh")" "$T/gate-err.txt" \
-      || { echo "post-comment --ask on a v129 board: want exit 1, one line naming 129 and the gate, nothing written (rc $rc)"; cat "$T/gate-out.txt" "$T/gate-err.txt"; exit 1; }
+  if [ "$g" != 130 ]; then
+    if [ "$g" = none ]; then want='guide is missing'; else want='guide line is 129'; fi
+    [ "$rc" = 1 ] && [ -z "$(cat "$T/gate-out.txt")" ] && [ "$G0" = "$(sum "$GB")" ] && [ "$(grep -c . "$T/gate-err.txt")" = 1 ] && grep -q "$want" "$T/gate-err.txt" && grep -q "$(sed -n 's/^GUIDE_FLOOR=\([0-9][0-9]*\)$/\1/p' "$SK/lanework/scripts/lib.sh")" "$T/gate-err.txt" \
+      || { echo "post-comment --ask on a $g board: want exit 1, one line naming '$want' and the floor, nothing written (rc $rc)"; cat "$T/gate-out.txt" "$T/gate-err.txt"; exit 1; }
   else
     [ "$rc" = 0 ] && grep -qx 'ask:' "$GB"/*/"$GU"/comments/"$(cat "$T/gate-out.txt")"/index.md || { echo "post-comment --ask on a $g board: want the key written (rc $rc)"; cat "$T/gate-out.txt" "$T/gate-err.txt"; exit 1; }
   fi
 done
-ok "post-comment.sh --ask refuses below ASK_KEY_ONLY_GUIDE (v129: exit 1, nothing written, one line naming 129 and the gate) and writes the key at the gate and with no guide stamp"
+ok "post-comment.sh --ask refuses below GUIDE_FLOOR (v129, and no guide: exit 1, nothing written, one line naming it and the floor) and writes the key at the floor"
 gl() { local rc=0; "$SK/work/scripts/post-ask.sh" "$@" --body "$T/gate-q.md" --model smoke --option "A: x" --option "B: y" >"$T/gate-out.txt" 2>"$T/gate-err.txt" || rc=$?; echo "$rc"; }
-for g in 100 104 105 110 129 130 none; do GB="$T/GateList$g.lanework"; GU=$(gbd "$GB"); [ "$g" = none ] || mkguide "$GB" "$g"; G0=$(sum "$GB")
+for g in 130 131; do GB="$T/GateList$g.lanework"; GU=$(gbd "$GB"); mkguide "$GB" "$g"
   rc=$(gl "$GB" "$GU" --for kim --for bob)
-  if [ "$g" != none ] && [ "$g" -lt 105 ]; then
-    [ "$rc" = 1 ] && [ "$G0" = "$(sum "$GB")" ] && grep -q 'one handle, or anyone' "$T/gate-err.txt" || { echo "post-ask --for kim --for bob on a v$g board: want exit 1 and nothing written (rc $rc)"; cat "$T/gate-out.txt" "$T/gate-err.txt"; exit 1; }
-    rc=$(gl "$GB" "$GU" --for kim); [ "$rc" = 0 ] && grep -q '^waiting: {for: kim, ' "$GB"/*/"$GU"/index.md || { echo "post-ask --for kim on a v$g board: want it posted (rc $rc)"; cat "$T/gate-err.txt"; exit 1; }
-  else
-    [ "$rc" = 0 ] && grep -q '^waiting: {for: \[kim, bob\], ' "$GB"/*/"$GU"/index.md || { echo "post-ask --for kim --for bob on a v$g board: want the list written (rc $rc)"; cat "$T/gate-out.txt" "$T/gate-err.txt"; exit 1; }
-  fi
+  [ "$rc" = 0 ] && grep -q '^waiting: {for: \[kim, bob\], ' "$GB"/*/"$GU"/index.md || { echo "post-ask --for kim --for bob on a v$g board: want the list written (rc $rc)"; cat "$T/gate-out.txt" "$T/gate-err.txt"; exit 1; }
 done
-ok "post-ask.sh with two --for handles refuses below WAITING_LIST_GUIDE (v100 and v104: exit 1, nothing written, 'one handle, or anyone'; one --for still posts) and writes the list at v105, v110, v129, v130 and with no guide stamp"
-# a guide file with no readable number reads as older (lib.sh guide_gate): each refusal words the guide (lib.sh guide_words), never an empty number;
-# the list refusal names the older build as the one that misreads a list
+ok "post-ask.sh with two --for handles writes the list at v130 and v131"
+# a guide file with no readable number, or one below the floor, is refused by the floor in one line naming it, never an empty number
 noempty() { ! grep -qE "(line|board's) is ([^0-9]|\$)" "$1"; }
 GN="$T/GateNoNumber.lanework"; GU=$(gbd "$GN"); printf 'no version here\n\n**This board'"'"'s human answers to `@kim` right now**\n' > "$GN/CLAUDE.md"; G0=$(sum "$GN"); rc=0
 "$PC" "$GN" "$GU" --body "$T/gate-q.md" --ask "$T/gate-k.yml" --model smoke >"$T/gate-out.txt" 2>"$T/gate-err.txt" || rc=$?
 [ "$rc" = 1 ] && [ ! -s "$T/gate-out.txt" ] && [ "$G0" = "$(sum "$GN")" ] && [ "$(grep -c . "$T/gate-err.txt")" = 1 ] && grep -q 'guide has no readable version number' "$T/gate-err.txt" && noempty "$T/gate-err.txt" \
   || { echo "post-comment --ask on a numberless guide: want exit 1, nothing written, one line saying the guide has no readable version number (rc $rc)"; cat "$T/gate-out.txt" "$T/gate-err.txt"; exit 1; }
-rc=$(gl "$GN" "$GU" --for kim --for lee)
-[ "$rc" = 1 ] && [ "$G0" = "$(sum "$GN")" ] && grep -q 'older build' "$T/gate-err.txt" && grep -q 'guide has no readable version number' "$T/gate-err.txt" && grep -q 'one handle, or anyone' "$T/gate-err.txt" && noempty "$T/gate-err.txt" \
-  || { echo "post-ask --for kim --for lee on a numberless guide: want exit 1, nothing written, the older build and no readable version number named (rc $rc)"; cat "$T/gate-out.txt" "$T/gate-err.txt"; exit 1; }
-rc=$(gl "$GN" "$GU" --for kim); GA=$(ls "$GN"/*/"$GU"/comments/"$(cat "$T/gate-out.txt")"/index.md 2>/dev/null || true)
-[ "$rc" = 0 ] && grep -q '^waiting: {for: kim, ' "$GN"/*/"$GU"/index.md && [ -n "$GA" ] && ! grep -q '^ask:' "$GA" && grep -q '^@kim Which store' "$GA" \
-  || { echo "post-ask --for kim on a numberless guide: want the old form, no key (rc $rc)"; cat "$T/gate-err.txt" ${GA:+"$GA"}; exit 1; }
+for f in "kim --for lee" kim; do rc=$(gl "$GN" "$GU" --for $f)
+  [ "$rc" = 1 ] && [ "$G0" = "$(sum "$GN")" ] && [ "$(grep -c . "$T/gate-err.txt")" = 1 ] && grep -q 'guide has no readable version number' "$T/gate-err.txt" && noempty "$T/gate-err.txt" \
+    || { echo "post-ask --for $f on a numberless guide: want exit 1, nothing written, no readable version number named (rc $rc)"; cat "$T/gate-out.txt" "$T/gate-err.txt"; exit 1; }; done
 GO="$T/GateOlder100.lanework"; GU=$(gbd "$GO"); mkguide "$GO" 100; G0=$(sum "$GO"); rc=$(gl "$GO" "$GU" --for kim --for lee)
-[ "$rc" = 1 ] && [ "$G0" = "$(sum "$GO")" ] && grep -q 'older build' "$T/gate-err.txt" && grep -q 'guide line is 100' "$T/gate-err.txt" && grep -q 'one handle, or anyone' "$T/gate-err.txt" \
-  || { echo "post-ask --for kim --for lee on a v100 board: want exit 1, nothing written, the older build and guide line 100 named (rc $rc)"; cat "$T/gate-out.txt" "$T/gate-err.txt"; exit 1; }
-ok "a numberless guide reads as older: post-comment.sh --ask refuses in one line naming no readable version number, post-ask.sh with two --for refuses naming the older build and the unreadable number, one --for writes the old form; at v100 the list refusal names the older build and guide line 100; no refusal prints an empty number"
+[ "$rc" = 1 ] && [ "$G0" = "$(sum "$GO")" ] && grep -q 'guide line is 100' "$T/gate-err.txt" \
+  || { echo "post-ask --for kim --for lee on a v100 board: want exit 1, nothing written, guide line 100 named (rc $rc)"; cat "$T/gate-out.txt" "$T/gate-err.txt"; exit 1; }
+ok "a numberless guide is refused at the floor: post-comment.sh --ask and post-ask.sh (one --for or two) in one line naming no readable version number; at v100 the line names guide line 100; no refusal prints an empty number"
 # a repeated --for handle (compared ignoring case, first spelling kept) counts once: for the list gate, the `anyone` rule and the written list
-for g in 100 130; do for pair in "kim kim" "kim Kim"; do set -- $pair
+for g in 130 131; do for pair in "kim kim" "kim Kim"; do set -- $pair
   GR="$T/GateRepeat$g.lanework"; GU=$(gbd "$GR"); mkguide "$GR" "$g"; rc=$(gl "$GR" "$GU" --for "$1" --for "$2"); GA=$(ls "$GR"/*/"$GU"/comments/"$(cat "$T/gate-out.txt")"/index.md 2>/dev/null || true)
   [ "$rc" = 0 ] && [ -n "$GA" ] && grep -q '^waiting: {for: kim, ' "$GR"/*/"$GU"/index.md && ! grep -q 'for: \[' "$GR"/*/"$GU"/index.md \
-    && { [ "$g" = 100 ] || { grep -qx '  for: kim' "$GA" && ! grep -q 'kim, ' "$GA"; }; } \
+    && grep -qx '  for: kim' "$GA" && ! grep -q 'kim, ' "$GA" \
     || { echo "post-ask --for $1 --for $2 on a v$g board: want one handle written, not a list (rc $rc)"; cat "$T/gate-out.txt" "$T/gate-err.txt"; [ -z "$GA" ] || cat "$GA"; exit 1; }
 done; done
 GR="$T/GateRepeatAny.lanework"; GU=$(gbd "$GR"); mkguide "$GR" 130; rc=$(gl "$GR" "$GU" --for anyone --for anyone)
@@ -3380,7 +3291,7 @@ GR="$T/GateRepeatAny.lanework"; GU=$(gbd "$GR"); mkguide "$GR" 130; rc=$(gl "$GR
 GR="$T/GateRepeatTwo.lanework"; GU=$(gbd "$GR"); mkguide "$GR" 130; rc=$(gl "$GR" "$GU" --for kim --for lee --for Kim)
 [ "$rc" = 0 ] && grep -q '^waiting: {for: \[kim, lee\], ' "$GR"/*/"$GU"/index.md \
   || { echo "post-ask --for kim --for lee --for Kim on a v130 board: want [kim, lee] (rc $rc)"; cat "$T/gate-out.txt" "$T/gate-err.txt"; exit 1; }
-ok "post-ask.sh counts a repeated --for handle once: kim kim and kim Kim post at v100 and v130 as one handle (waiting and ask key not a list), anyone anyone posts one anyone, kim lee Kim writes [kim, lee]"
+ok "post-ask.sh counts a repeated --for handle once: kim kim and kim Kim post at v130 and v131 as one handle (waiting and ask key not a list), anyone anyone posts one anyone, kim lee Kim writes [kim, lee]"
 # post-ask.sh refuses a card it cannot restamp before anything lands: a CR anywhere in it (lib.sh cr_free), a first line that is not ---,
 # a closing fence (the first later line starting ---) missing or not exactly ---. Each: exit 1, no comment folder, the board byte-identical, the message on stderr.
 FB=""   # every failing shape is named before the exit
@@ -3394,8 +3305,7 @@ fence_case() { # fence_case <label> <guide> <message on stderr> <perl program ov
 }
 CRM='holds a carriage return'; NFM='has no frontmatter; nothing written'; CFM='closing frontmatter fence is missing or not exactly ---; nothing written'
 CLOSE='s/\A(---\n.*?\n)---\n/$1--- \n/s'; NOMOD='s/^modified:.*\n//m; '
-fence_case "a CRLF card at the key gate" 130 "$CRM" 's/\n/\r\n/g'
-fence_case "a CRLF card below the gate" 129 "$CRM" 's/\n/\r\n/g'
+fence_case "a CRLF card" 130 "$CRM" 's/\n/\r\n/g'
 fence_case "LF frontmatter, a CR in the body" 130 "$CRM" '$_ .= "A line.\r\n"'
 fence_case "a blank first line" 130 "$NFM" 's/\A/\n/'
 fence_case "no frontmatter" 130 "$NFM" '$_ = "Just a body.\n"'
@@ -3404,7 +3314,7 @@ fence_case "a closing --- with a trailing blank, no modified key" 130 "$CFM" "$N
 fence_case "a closing --- with a trailing blank, with modified" 130 "$CFM" "$CLOSE"
 fence_case "a closing --- with a trailing blank, body lines waiting: and modified:" 130 "$CFM" "$NOMOD$CLOSE"'; $_ .= "waiting: on the vendor\n  an indented line\nmodified: last week\n\n---\n"'
 fence_case "no closing fence, with modified" 130 "$CFM" 's/\A(---\n.*?\n)---\n/$1/s'
-fence_case "no closing fence, no modified key" 129 "$CFM" "$NOMOD"'s/\A(---\n.*?\n)---\n/$1/s'
+fence_case "no closing fence, no modified key" 130 "$CFM" "$NOMOD"'s/\A(---\n.*?\n)---\n/$1/s'
 # bytes after the closing --- that are no space or tab, a later --- line in the body: the check must stop at the fence, not read on to that one
 FF='s/\A(---\n.*?\n)---\n/$1---\f\n/s; $_ .= "\n---\ntail\n"'; NBSP='s/\A(---\n.*?\n)---\n/$1---\xc2\xa0\n/s; $_ .= "\n---\ntail\n"'
 fence_case "a form feed after the closing ---, a later --- line, with modified" 130 "$CFM" "$FF"
@@ -3412,7 +3322,7 @@ fence_case "a form feed after the closing ---, a later --- line, no modified key
 fence_case "a no-break space after the closing ---, a later --- line, with modified" 130 "$CFM" "$NBSP"
 fence_case "a no-break space after the closing ---, a later --- line, no modified key" 130 "$CFM" "$NOMOD$NBSP"
 [ -z "$FB" ] || exit 1
-ok "post-ask.sh refuses a card with a carriage return anywhere (at and below the gate), a first line that is not ---, and a closing fence that is missing or has anything after the --- (space, form feed, no-break space): exit 1, no comment, the board byte-identical, each cause named"
+ok "post-ask.sh refuses a card with a carriage return anywhere, a first line that is not ---, and a closing fence that is missing or has anything after the --- (space, form feed, no-break space): exit 1, no comment, the board byte-identical, each cause named"
 FL="$T/FenceLF.lanework"; FU=$(gbd "$FL"); mkguide "$FL" 130; FC=$(ls "$FL"/*/"$FU"/index.md); printf '\nwaiting: a body line\n\n---\nmodified: another\n' >> "$FC"; cp "$FC" "$T/fence-card.md"
 rc=$(gl "$FL" "$FU" --for anyone); FQ=$(cat "$T/gate-out.txt")
 [ "$rc" = 0 ] && grep -q "^waiting: {for: anyone, since: [^,]*, comment: $FQ}\$" "$FC" && [ -f "$(dirname "$FC")/comments/$FQ/index.md" ] \
@@ -3652,7 +3562,7 @@ sec_arm_pass() {
 # arm-pass.sh: the arming pass classes each card from its files and the card leases (read through lease.sh list); Done is never swept,
 # a held or lapsed lease is reported and never worked, a START comment is no claim
 AB="$T/Arm Pipeline.lanework"; AN="${AB##*/}"
-"$SK/lanework/scripts/found-board.sh" "$AB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Arm --var verified=make --model smoke >/dev/null
+"$SK/lanework/scripts/found-board.sh" "$AB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Arm --var verified=make --model smoke >/dev/null; mkguide "$AB" 130
 alane() { dirname "$(lane_of "$AB" "$1")"; }
 AP="$SK/watch/scripts/arm-pass.sh"; NOWS=$(date -u +%FT%TZ); OLD='2026-10-01T00:00:00Z'; AGENT='{name: claude, kind: agent, model: x}'
 OLD2H=$(date -u -v-2H +%FT%TZ); OLD3H=$(date -u -v-3H +%FT%TZ); HUMAN='{name: "Rouslan Z", kind: "human"}'
@@ -3660,9 +3570,13 @@ OLD2H=$(date -u -v-2H +%FT%TZ); OLD3H=$(date -u -v-3H +%FT%TZ); HUMAN='{name: "R
 acard() { local cl=""; [ -z "${5:-}" ] || cl=$(printf 'claimed:\n  by: {name: claude, kind: agent, model: x, session: "s-%s"}\n  until: %s\n' "$2" "$5")
   mkdir -p "$(alane "$1")/$2"; printf -- '---\nschema: 1\nkind: card\ntitle: "%s"\norder: %s\ncreated:  {at: %s}\nmodified: {at: %s}\n%s---\nBody.\n' "$3" "$4" "$OLD" "$OLD" "${cl:+$cl
 }" > "$(alane "$1")/$2/index.md"; }
-# acom <lane> <card> <uuid> <at> <by or ""> <in-reply-to or ""> <body>
-acom() { local d; d="$(alane "$1")/$2/comments/$3"; mkdir -p "$d"; printf -- '---\nschema: 1\nkind: comment\n%screated:  {at: %s%s}\nmodified: {at: %s%s}\n---\n%s\n' "${6:+in-reply-to: $6
-}" "$4" "${5:+, by: $5}" "$4" "${5:+, by: $5}" "$7" > "$d/index.md"; }
+# acom <lane> <card> <uuid> <at> <by or ""> <in-reply-to or ""> <body>: an agent's body that opens with a handle is an ask, so it carries
+# the key (`ask: {for: anyone}`), unless ACOM_NOKEY is set
+acom() { local d ak=""; d="$(alane "$1")/$2/comments/$3"; mkdir -p "$d"
+  case "$5|$7" in *kind:\ agent*\|@*) [ -n "${ACOM_NOKEY:-}" ] || ak='ask: {for: anyone}
+' ;; esac
+  printf -- '---\nschema: 1\nkind: comment\n%screated:  {at: %s%s}\nmodified: {at: %s%s}\n%s---\n%s\n' "${6:+in-reply-to: $6
+}" "$4" "${5:+, by: $5}" "$4" "${5:+, by: $5}" "$ak" "$7" > "$d/index.md"; }
 UP20=$(date -u -v+20M +%FT%TZ); DN10=$(date -u -v-10M +%FT%TZ); UP50=$(date -u -v+50M +%FT%TZ)
 A1=e1000000-0000-4000-8000-000000000001; acard Ideas $A1 "Ideas: owner question" 1024;   acom Ideas $A1 f1000000-0000-4000-8000-000000000001 "$OLD2H" "" "" "Why?"
 A2=e1000000-0000-4000-8000-000000000002; acard Ideas $A2 "Ideas: answered" 2048;         acom Ideas $A2 f1000000-0000-4000-8000-000000000002 "$OLD3H" "$HUMAN" "" "Why?"; acom Ideas $A2 f1000000-0000-4000-8000-000000000003 "$OLD2H" "$AGENT" f1000000-0000-4000-8000-000000000002 "Because."
@@ -3759,7 +3673,7 @@ validate "$AB" >/dev/null; ok "the arm-pass fixture board validates"
 # pick order: read-board.sh prints a card's priority after its id; arm-pass.sh arms the first Approved card by (rank, order)
 RBS="$SK/lanework/scripts/read-board.sh"; FC="$SK/work/scripts/file-card.sh"
 PB="$T/Prio Pipeline.lanework"
-"$SK/lanework/scripts/found-board.sh" "$PB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Prio --var verified=make --labels priority --model smoke >/dev/null
+"$SK/lanework/scripts/found-board.sh" "$PB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Prio --var verified=make --labels priority --model smoke >/dev/null; mkguide "$PB" 130
 # pfile <lane> <title> [file-card flags]: files on $PB (or $PFB), prints the card's index.md
 pfile() { local c; c=$("$FC" "${PFB:-$PB}" "$1" "$2" --body "$T/arm.body" --model smoke "${@:3}" 2>/dev/null) || return 1; echo "${c%/}/index.md"; }
 printf 'Body.\n' > "$T/arm.body"
@@ -3808,13 +3722,13 @@ RM=$("$RBS" "$PB"); grep -qE "^   [0-9.]+ +Card Multi  \[$(pid "$PM" | cut -c1-8
 ok "read-board.sh: a card with several priority entries prints the lowest rank"
 # a board with no priority kind prints exactly the old format
 NB="$T/NoPrio Pipeline.lanework"
-"$SK/lanework/scripts/found-board.sh" "$NB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=NoPrio --var verified=make --model smoke >/dev/null
+"$SK/lanework/scripts/found-board.sh" "$NB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=NoPrio --var verified=make --model smoke >/dev/null; mkguide "$NB" 130
 PFB="$NB" pfile Ideas "Plain one" >/dev/null; PFB="$NB" pfile Ideas "Plain two" >/dev/null
 RN=$("$RBS" "$NB" | sed -n '/^== Ideas/,/^== /p'); [ "$(grep -cE '^   [0-9.]+ +Plain (one|two)  \[[0-9a-f]{8}\]$' <<<"$RN")" -eq 2 ] || { echo "$RN"; exit 1; }
 ok "read-board.sh: a board with no priority kind prints every card line as before (nothing after the id)"
 # read-board.sh ties and titles: equal `order` goes by folder name (as arm-pass.sh and the app), a folded title prints whole, a tab can't shift the id
 RTB="$T/Ties Pipeline.lanework"
-"$SK/lanework/scripts/found-board.sh" "$RTB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Ties --var verified=make --model smoke >/dev/null
+"$SK/lanework/scripts/found-board.sh" "$RTB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Ties --var verified=make --model smoke >/dev/null; mkguide "$RTB" 130
 RTS=$(dirname "$(lane_of "$RTB" Shaping)"); RTI=$(dirname "$(lane_of "$RTB" Ideas)")
 # rtcard <dir> <title line(s)> <order> [<prefix>]: a card or lane index.md written by hand, kind from the folder depth
 rtcard() { local k=card; [ "$(dirname "$1")" = "$RTB" ] && k=lane; mkdir -p "$1"
@@ -3841,7 +3755,7 @@ RTL=$("$RBS" "$RTB" | sed -n '/^== Ideas/,/^== /p')
 grep -qE '^   3072 +Marked card  \[eeeeeeee\]$' <<<"$RTL" && grep -qE '^   4096 +Broken card  \[ffffffff\]$' <<<"$RTL" || { echo "marked and broken cards:"; echo "$RTL"; exit 1; }
 ok "read-board.sh: a card with a byte-order mark and a card whose frontmatter never closes both still print"
 # lib.sh fm_title: a tabbed or folded title prints whole on one line, no tab: arm-pass.sh keeps 7 fields (a card's title, a lane's), read-board.sh agrees, card_ref links it whole
-FTB="$T/Title Pipeline.lanework"; FTS=$(dirname "$("$SK/lanework/scripts/found-board.sh" "$FTB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Titles --var verified=make --model smoke >/dev/null; lane_of "$FTB" Shaping)")
+FTB="$T/Title Pipeline.lanework"; FTS=$(dirname "$("$SK/lanework/scripts/found-board.sh" "$FTB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Titles --var verified=make --model smoke >/dev/null; mkguide "$FTB" 130; lane_of "$FTB" Shaping)")
 ftcard() { mkdir -p "$1"; printf -- '---\nschema: 1\nkind: %s\n%s\norder: %s\ncreated:  {at: 2026-10-01T00:00:00Z}\nmodified: {at: 2026-10-01T00:00:00Z}\n---\nBody.\n' "$2" "$3" "$4" > "$1/index.md"; }
 FT1=f7a00001-0000-4000-8000-000000000001; FT2=f7a00002-0000-4000-8000-000000000002; FT3=f7a00003-0000-4000-8000-000000000003; FT4=f7a00004-0000-4000-8000-000000000004
 FTL="$FTB/f7a0000a-0000-4000-8000-00000000000a"; ftcard "$FTL" lane $'title: "Tab\tlane"' 99328
@@ -3880,7 +3794,7 @@ for lc in C en_US.UTF-8; do
 done
 ok "fm_title: a title holding Unicode and control whitespace reads the same under LC_ALL=C and UTF-8, as read-board.sh reads it; a 9000-character title reads in under 10 s in both"
 # a duplicated title, cite-as or order reads from its last occurrence (the app's reading): read-board.sh, fm_title, card_ref, fm_last, and arm-pass.sh's card order agree
-RLB="$T/Last Pipeline.lanework"; RLS=$(dirname "$("$SK/lanework/scripts/found-board.sh" "$RLB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Last --var verified=make --model smoke >/dev/null; lane_of "$RLB" Shaping)")
+RLB="$T/Last Pipeline.lanework"; RLS=$(dirname "$("$SK/lanework/scripts/found-board.sh" "$RLB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Last --var verified=make --model smoke >/dev/null; mkguide "$RLB" 130; lane_of "$RLB" Shaping)")
 rlcard() { mkdir -p "$1"; printf -- '---\nschema: 1\nkind: card\n%s\ncreated:  {at: 2026-10-01T00:00:00Z}\nmodified: {at: 2026-10-01T00:00:00Z}\n---\nBody.\n' "$2" > "$1/index.md"; }
 RL1=a1a00001-0000-4000-8000-000000000001; RL2=a1a00002-0000-4000-8000-000000000002; RL3=a1a00003-0000-4000-8000-000000000003; RL4=a1a00004-0000-4000-8000-000000000004
 rlcard "$RLS/$RL1" $'title: first\ntitle: second\norder: 20\norder: 5'; rlcard "$RLS/$RL2" $'title: Ten\norder: 10'
@@ -3914,7 +3828,7 @@ RLL=$("$RBS" "$RLB" | grep '^== ' | sed -E 's/ \(order.*//; s/^== //' | tr '\n' 
 ok "a lane written with two order lines sorts by the last in read-board.sh and arm-pass.sh, and a duplicated order flips arm-pass.sh's Approved pick to the card the last lines rank first (coverage: green before the fix too)"
 # read-board.sh without its parser: python3 off the path, heal-board.py missing: one stderr line naming it, nothing on stdout, exit 2 (not 127 or a traceback)
 RBN="$T/rb-nopy"; mkdir -p "$RBN/bin"
-for t in dirname sed awk tr cat perl grep basename; do ln -s "$(command -v $t)" "$RBN/bin/$t"; done
+for t in dirname sed awk tr cat perl grep basename head; do ln -s "$(command -v $t)" "$RBN/bin/$t"; done
 RC=0; RBE=$(PATH="$RBN/bin" /bin/bash "$RBS" "$RTB" 2>&1 >"$RBN/out") || RC=$?
 [ $RC = 2 ] && [ ! -s "$RBN/out" ] && [ "$RBE" = "read-board.sh: python3 not found" ] || { echo "read-board.sh without python3: rc $RC, stdout $(wc -c <"$RBN/out") bytes, stderr: $RBE"; exit 1; }
 ok "read-board.sh: with python3 off the path it prints one 'python3 not found' line on stderr, nothing on stdout, and exits 2"
@@ -3924,7 +3838,7 @@ RC=0; RBE=$("$RBN/lib/read-board.sh" "$RTB" 2>&1 >"$RBN/out") || RC=$?
 ok "read-board.sh: with no heal-board.py beside it it prints one stderr line naming heal-board.py, nothing on stdout, and exits 2"
 # timing: 1200 generated cards (most in Done, one in seven with a priority) read in under 5 seconds
 RBB="$T/Big Pipeline.lanework"
-"$SK/lanework/scripts/found-board.sh" "$RBB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Big --var verified=make --labels priority --model smoke >/dev/null
+"$SK/lanework/scripts/found-board.sh" "$RBB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Big --var verified=make --labels priority --model smoke >/dev/null; mkguide "$RBB" 130
 python3 - "$(dirname "$(lane_of "$RBB" Done)")" "$(dirname "$(lane_of "$RBB" Ideas)")" <<'PY'
 import os, sys, uuid
 for n in range(1200):
@@ -3955,13 +3869,13 @@ AH=$("$AP2" "$PB"); [ -z "$(arm_ids)" ] && grep -q "^held	.*	$(pid "$PA2")	" <<<
 ok "arm-pass.sh: a leased first-in-pick-order Approved card is held and the next card does not arm"
 # all unranked: the first by order, as before
 UB="$T/Unranked Pipeline.lanework"
-"$SK/lanework/scripts/found-board.sh" "$UB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=U --var verified=make --labels priority --model smoke >/dev/null
+"$SK/lanework/scripts/found-board.sh" "$UB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=U --var verified=make --labels priority --model smoke >/dev/null; mkguide "$UB" 130
 U1=$(PFB="$UB" pfile Approved "First"); PFB="$UB" pfile Approved "Second" >/dev/null
 [ "$("$AP2" "$UB" | awk -F'\t' '$1 == "arm" { print $3 }')" = "$(pid "$U1")" ] || { echo "unranked Approved:"; "$AP2" "$UB"; exit 1; }
 ok "arm-pass.sh: Approved cards with no priority arm the first by order, as before"
 # a rank that overflows ("1e400") is no readable rank and stops nothing; a huge finite rank still sorts before an unranked card
 XB="$T/Overflow Pipeline.lanework"
-"$SK/lanework/scripts/found-board.sh" "$XB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=X --var verified=make --labels priority --model smoke >/dev/null
+"$SK/lanework/scripts/found-board.sh" "$XB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=X --var verified=make --labels priority --model smoke >/dev/null; mkguide "$XB" 130
 xlabel() { python3 - "$1" "$2" <<'PY'
 import sys
 p, lab = sys.argv[1:]; head, fm, body = open(p).read().split("---\n", 2)
@@ -3989,7 +3903,7 @@ validate "$PB" >/dev/null; validate "$XB" >/dev/null; validate "$NB" >/dev/null;
 # session; none for a staked card, a card at a gate (Proposed), one with an ask out, or one whose comments are a human's, a
 # sessionless agent's or the app's only
 AB="$T/Unstaked Pipeline.lanework"; AN="${AB##*/}"
-"$SK/lanework/scripts/found-board.sh" "$AB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Unstaked --var verified=make --model smoke >/dev/null
+"$SK/lanework/scripts/found-board.sh" "$AB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Unstaked --var verified=make --model smoke >/dev/null; mkguide "$AB" 130
 AWS='{name: claude, kind: agent, model: x, session: "Lanework Pitwall"}'
 AU1=e2000000-0000-4000-8000-000000000001; AU2=e2000000-0000-4000-8000-000000000002; AU3=e2000000-0000-4000-8000-000000000003
 AUS=e2000000-0000-4000-8000-000000000004; AUG=e2000000-0000-4000-8000-000000000005; AUW=e2000000-0000-4000-8000-000000000006; AUN=e2000000-0000-4000-8000-000000000007
@@ -4057,10 +3971,10 @@ amwork $AMT "Active: real work then a merge comment" f2000000-0000-4000-8000-000
 amwork $AK5 "Active: block S1, bare" f2000000-0000-4000-8000-0000000000ab; amwork $AK6 "Active: block S1, quoted" f2000000-0000-4000-8000-0000000000ac
 amwork $AK7 "Active: block S1, name before kind" f2000000-0000-4000-8000-0000000000ad
 ok "arm-pass.sh: a merge comment (session exactly merge, signed claude or merge, flow or block form, bare or quoted) and a block-form healer comment are no work: arm and no unstaked; a session merged or Merge, a real session before or after a merge comment, and a block-form real session each print unstaked naming that comment"
-# unmarked: an ask (agent comment, first line starts with @) with no owner comment after it or in reply to it and no waiting on its card
+# unmarked: an ask (agent comment with the ask key) with no owner comment after it or in reply to it and no waiting on its card
 AB="$T/Unmarked Pipeline.lanework"; AN="${AB##*/}"
-"$SK/lanework/scripts/found-board.sh" "$AB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Unmarked --var verified=make --model smoke >/dev/null
-mkguide "$AB" 128   # below the gate: key-less handle-led asks count (a board with no guide stamp reads as current)
+"$SK/lanework/scripts/found-board.sh" "$AB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Unmarked --var verified=make --model smoke >/dev/null; mkguide "$AB" 130
+mkguide "$AB" 130
 AK1=e3000000-0000-4000-8000-000000000001; AK2=e3000000-0000-4000-8000-000000000002; AK3=e3000000-0000-4000-8000-000000000003
 AK4=e3000000-0000-4000-8000-000000000004; AK5=e3000000-0000-4000-8000-000000000005; AK6=e3000000-0000-4000-8000-000000000006
 AK7=e3000000-0000-4000-8000-000000000007; AK8=e3000000-0000-4000-8000-000000000008; AK9=e3000000-0000-4000-8000-000000000009
@@ -4152,7 +4066,7 @@ LWC=$(awk '$1 == "NO-QUOTE" { print $2 }' <<<"$LWO" | sort); AKC2=$(awk -F'\t' '
 for u in $AKE $AKF $AKI $AKJ $AKT; do ! grep -q "^unmarked	$AN	$u	" <<<"$AKO" || { echo "arm-pass.sh prints unmarked for $u:"; echo "$AKO"; exit 1; }; done
 ok "lint-waiting-clears.sh and arm-pass.sh name the same cards on one fixture (the lint also lists Done and Rejected; the trial record is QUOTED there and no unmarked line here)"
 validate "$AB" >/dev/null; ok "the unmarked fixture board validates"
-# the ask key: an agent comment with `ask` in its frontmatter is an ask on every board, `unmarked` when no mark and no answer; a key-less `@` one only below 130
+# the ask key: an agent comment with `ask` in its frontmatter is an ask, `unmarked` when no mark and no answer; a key-less `@` one is none
 # akom <lane> <card> <id> <at> <by> <ask lines> <body>: a comment carrying the key
 akom() { local d; d="$(alane "$1")/$2/comments/$3"; mkdir -p "$d"; printf -- '---\nschema: 1\nkind: comment\ncreated:  {at: %s, by: %s}\nmodified: {at: %s, by: %s}\n%s\n---\n%s\n' "$4" "$5" "$4" "$5" "$6" "$7" > "$d/index.md"; }
 HK=$'ask:\n  for: anyone\n  options:\n    - {label: A, text: "x"}\n    - {label: B, text: "y"}'; HKB=$'ask:\n  for: anyone\n  options:\n    - {label: A, text: "x"}'
@@ -4162,20 +4076,22 @@ H6=e4000000-0000-4000-8000-000000000006
 acard Ideas $H1 "Ideas: keyed ask, no mark" 31744; akom Ideas $H1 f4000000-0000-4000-8000-000000000001 "$OLD2H" "$AGENT" "$HK" "Which route?"
 acard Shaping $H2 "Shaping: malformed keyed ask, no mark" 32768; akom Shaping $H2 f4000000-0000-4000-8000-000000000002 "$OLD2H" "$AGENT" "$HKB" "Which route?"
 acard Shaping $H3 "Shaping: handle-free body, no key" 33792; acom Shaping $H3 f4000000-0000-4000-8000-000000000003 "$OLD2H" "$AGENT" "" "$HFA"
-acard Ideas $H4 "Ideas: handle-led ask, no key, no mark" 34816; acom Ideas $H4 f4000000-0000-4000-8000-000000000004 "$OLD2H" "$AGENT" "" "@anyone Which one?"
+acard Ideas $H4 "Ideas: handle-led ask, no key, no mark" 34816; ACOM_NOKEY=1 acom Ideas $H4 f4000000-0000-4000-8000-000000000004 "$OLD2H" "$AGENT" "" "@anyone Which one?"
 acard Ideas $H5 "Ideas: keyed ask, answered" 35840; akom Ideas $H5 f4000000-0000-4000-8000-000000000005 "$OLD3H" "$AGENT" "$HK" "Which route?"; acom Ideas $H5 f4000000-0000-4000-8000-000000000015 "$OLD2H" "$HUMAN" "" "A."
 acard Ideas $H6 "Ideas: keyed ask, offset stamp" 36864; akom Ideas $H6 f4000000-0000-4000-8000-000000000006 "2026-11-28T10:00:00+01:00" "$AGENT" "$HK" "Which route?"
 hf_unm() { "$AP" "$AB" | awk -F'\t' '$1 == "unmarked" && $3 ~ /^e4000000/ { print $3 }' | sort | paste -sd, -; }
-for g in none 128 129 130; do
+for g in none 129; do   # below the floor (lib.sh guide_floor): exit 2, nothing printed
   if [ "$g" = none ]; then rm -f "$AB/CLAUDE.md" "$AB/AGENTS.md"; else mkguide "$AB" "$g"; fi
-  if [ "$g" = 130 ] || [ "$g" = none ]; then want="$H1,$H2"; else want="$H1,$H2,$H4"; fi
+  rc=0; out=$("$AP" "$AB" 2>"$T/err.txt") || rc=$?; [ "$rc" = 2 ] && [ -z "$out" ] && grep -q 'heal skill, then migrate' "$T/err.txt" || { echo "arm-pass.sh below the floor ($g): want exit 2 and the floor line (rc $rc): $out"; cat "$T/err.txt"; exit 1; }
+done
+for g in 130 131; do mkguide "$AB" "$g"; want="$H1,$H2"
   AHE=$("$AP" "$AB" 2>&1 >/dev/null || true)
   [ "$(hf_unm)" = "$want" ] && [ -z "$AHE" ] || { echo "arm-pass.sh with guide $g: want unmarked for $want, got $(hf_unm), stderr [$AHE]"; exit 1; }
   AHO=$("$AP" "$AB"); ! grep -q "^arm	$AN	$H2	" <<<"$AHO" && grep -q "^arm	$AN	$H3	" <<<"$AHO" || { echo "arm-pass.sh with guide $g: want no arm for the unmarked $H2, an arm for $H3"; exit 1; }
   LWO=$("$SK/work/scripts/lint-waiting-clears.sh" "$AB" 2>&1 || true); [ "$(awk '$1 == "NO-QUOTE" && $2 ~ /^e4000000/ { print $2 }' <<<"$LWO" | sort | paste -sd, -)" = "$want" ] || { echo "with guide $g the clear lint names other cards than arm-pass.sh:"; echo "$LWO"; exit 1; }
 done
-mkguide "$AB" 128   # the cases below read a board below the gate, as before
-ok "arm-pass.sh: an agent comment with the ask key, malformed or not, with no waiting and no answer is unmarked on every board (none, 128, 129, 130), as the clear lint lists it; a key-less handle-led ask is unmarked below 130 only (none reads as current); a handle-free body, an answered ask and an offset stamp are not; nothing on stderr"
+mkguide "$AB" 130
+ok "arm-pass.sh: below the floor (no guide, 129) exit 2 with the floor line; at 130 and 131 an agent comment with the ask key, malformed or not, with no waiting and no answer is unmarked, as the clear lint lists it; a key-less handle-led ask is not; a handle-free body, an answered ask and an offset stamp are not; nothing on stderr"
 # a leading UTF-8 byte-order mark is dropped from a comment and from a card's index.md: the file reads as it does without the mark (as the waiting-clear lint reads it)
 BM1=e5000000-0000-4000-8000-000000000001; BM2=e5000000-0000-4000-8000-000000000002; BM3=e5000000-0000-4000-8000-000000000003; BM4=e5000000-0000-4000-8000-000000000004
 for u in "$BM1" "$BM2" "$BM3" "$BM4"; do acard Ideas "$u" "Ideas: byte-order mark $u" 30000; done
@@ -4200,7 +4116,7 @@ AMOC=$(LC_ALL=C "$AP" "$AB") || { echo "arm-pass.sh under LC_ALL=C on the byte-o
 ok "arm-pass.sh: a leading byte-order mark on a comment or on a card's index.md reads as the file without it (a marked ask is unmarked as an unmarked-file ask is; a marked card with waiting is marked; a marked owner comment is a comment line)"
 # kind read as the app reads it (IntegrityRules.isHuman): trimmed of spaces and tabs, lowercased. An ask with waiting removed and an answer in reply to it
 KB="$T/Kind Case Pipeline.lanework"; KN="${KB##*/}"
-"$SK/lanework/scripts/found-board.sh" "$KB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=ArmKind --var verified=make --model smoke >/dev/null
+"$SK/lanework/scripts/found-board.sh" "$KB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=ArmKind --var verified=make --model smoke >/dev/null; mkguide "$KB" 130
 KLANE=$(dirname "$(lane_of "$KB" Issues)"); KC=e2000000-0000-4000-8000-000000000001; KQ=f2000000-0000-4000-8000-000000000001; KR=f2000000-0000-4000-8000-000000000002
 mkdir -p "$KLANE/$KC/comments/$KQ" "$KLANE/$KC/comments/$KR"
 printf -- '---\nschema: 1\nkind: card\ntitle: "Kind case"\norder: 1024\ncreated:  {at: %s}\nmodified: {at: %s}\n---\nBody.\n' "$OLD" "$OLD" > "$KLANE/$KC/index.md"
@@ -4250,7 +4166,7 @@ done
 rm -rf "${AKL:?}/$AKB"
 ok "arm-pass.sh (lib.sh by_kind), under LC_ALL=C and en_US.UTF-8, a non-UTF-8 byte in an earlier lane's comment body or session stops nothing (exit 0, the later unmarked row): block-form kind: human # me and human<tab># me, a v2: key after kind (name before or after), a no-break space in the quotes, a leading ideographic and a trailing narrow no-break space are the owner's (comment, no unmarked), as are a quoted or dotted next key, a quoted kind key and subkind before kind; human#me, half a no-break space, kind:human with no blank (flow and block) and kind: human x:y are not (unmarked)"
 # one line-end and key rule in lib.sh fm_value, fm_last, fm_title and read-board.sh: a CR before a LF dropped, blanks before the colon, a key in quotes
-CRB="$T/Readers Pipeline.lanework"; "$SK/lanework/scripts/found-board.sh" "$CRB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Readers --var verified=make --model smoke >/dev/null
+CRB="$T/Readers Pipeline.lanework"; "$SK/lanework/scripts/found-board.sh" "$CRB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Readers --var verified=make --model smoke >/dev/null; mkguide "$CRB" 130
 CRS=$(dirname "$(lane_of "$CRB" Shaping)")
 crcard() { mkdir -p "$CRS/$1"; printf -- '---\nschema: 1\nkind: card\n%s\ncreated:  {at: 2026-10-01T00:00:00Z}\nmodified: {at: 2026-10-01T00:00:00Z}\n---\nBody.\n' "$2" > "$CRS/$1/index.md"; }
 CR1=c2000001-0000-4000-8000-000000000001; CR2=c2000002-0000-4000-8000-000000000002; CR3=c2000003-0000-4000-8000-000000000003; CR4=c2000004-0000-4000-8000-000000000004; CR5=c2000005-0000-4000-8000-000000000005
@@ -4285,7 +4201,7 @@ PY
 crsame $CR6 70 Mirror
 # an Add Context click (human or no by, the fixed body, in reply to an agent comment with no ask key) still prints comment, but covers no ask: unmarked
 AB="$T/Context Pipeline.lanework"; AN="${AB##*/}"
-"$SK/lanework/scripts/found-board.sh" "$AB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Context --var verified=make --model smoke >/dev/null
+"$SK/lanework/scripts/found-board.sh" "$AB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Context --var verified=make --model smoke >/dev/null; mkguide "$AB" 130
 mkguide "$AB" 130
 CK='Context: Add the context this record leaves out'; CBOM=$(printf '\xef\xbb\xbf'); CT1=$(date -u -v-1H +%FT%TZ)
 # ctxcard <n> <title>: an Ideas card with a keyed ask (f5..1), an agent record in reply to it (f5..2) and a human comment (f5..3), all in reply order
@@ -4326,7 +4242,7 @@ sec_by_read() {
 # directly (session|name|garbled, shown through show_name; empty = no value), arm-pass.sh's unstaked line and lint-leases.sh's worked
 # without a lease line (W: both print one, N: neither); the scripts under LC_ALL=C and en_US.UTF-8. Every card sits in Active, no lease.
 RB="$T/ByRead Pipeline.lanework"
-"$SK/lanework/scripts/found-board.sh" "$RB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=ByRead --var verified=make --model smoke >/dev/null
+"$SK/lanework/scripts/found-board.sh" "$RB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=ByRead --var verified=make --model smoke >/dev/null; mkguide "$RB" 130
 RBL=$(dirname "$(lane_of "$RB" Active)"); RBN=0; RBA=2026-10-01T00:00:00Z; : > "$T/br.rows"; mkdir -p "$T/br.blk"
 # brow <want, direct> <W|N> <the created lines>: a card in Active with one comment, created written as given
 brow() { local id; RBN=$((RBN + 1)); id=$(printf 'b0000000-0000-4000-8000-%012d' "$RBN"); mkdir -p "$RBL/$id/comments/c${id#b}"
@@ -4545,7 +4461,7 @@ scref 1 "a body that is no START" AS S-st "$SCS" "$SB" "$C5" --comment "$T/sc-no
 scref 1 "a shaping START" AS S-st "$SCS" "$SB" "$C5" --comment "$T/sc-shape.md" --model smoke
 scref 1 "no such card" AS S-st "$SCS" "$SB" ffffffff-0000-4000-8000-000000000000 --comment "$T/sc-start.md" --model smoke
 scref 2 "no --comment" AS S-st "$SCS" "$SB" "$C5" --model smoke
-SPB="$T/Start Plan.lanework"; "$PS/found-plan-board.sh" "$SPB" --model smoke >/dev/null
+SPB="$T/Start Plan.lanework"; "$PS/found-plan-board.sh" "$SPB" --model smoke >/dev/null; mkguide "$SPB" 130
 SPT=$(bfirst "$PS/file-ticket.sh" "$SPB" "A ticket" --type task --body "$T/sc-b.md" --model smoke); HP=$(sum "$SPB")
 rc=0; AS S-st "$SCS" "$SPB" "$SPT" --comment "$T/sc-start.md" --model smoke >/dev/null 2>"$T/sc.err" || rc=$?
 [ "$rc" = 1 ] && [ "$HP" = "$(sum "$SPB")" ] && grep -q 'claim-ticket.sh' "$T/sc.err" || scfail "7: a plan board: want exit 1, the board byte for byte, claim-ticket.sh named (rc $rc)"
@@ -4673,7 +4589,7 @@ ok "start-card.sh: a second TERM while the undo's move back runs: the undo finis
 # 15. the undo keeps the pick order: two Approved cards on a board of their own, the top one's start fails at the record (its comments
 # folder read-only): its order unchanged, and arm-pass.sh still arms it first
 SB3="$T/Start Order Pipeline.lanework"; "$SK/lanework/scripts/found-board.sh" "$SB3" --index "$SK/lanework/templates/pipeline-index.md" \
-  --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Acme --var verified='`make check`' --model smoke >/dev/null
+  --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Acme --var verified='`make check`' --model smoke >/dev/null; mkguide "$SB3" 130
 rm -rf "${SB3:?}/.schema"; cp -R "$VAL" "$SB3/.schema"
 O1=$(bfirst "$SK/work/scripts/file-card.sh" "$SB3" Approved "First in line" --body "$T/sc-b.md" --model smoke)
 O2=$(bfirst "$SK/work/scripts/file-card.sh" "$SB3" Approved "Second in line" --body "$T/sc-b.md" --model smoke)
@@ -5137,7 +5053,7 @@ rc=0; "$MA" a b >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || { echo "migrate two b
 ok "migrate-asks.py: a folder with no index.md and a missing folder exit 1 (not a board); a bad flag or a second board exits 2"
 # symlinks: a link to a folder or an index.md is never followed, whether it points outside the board or inside it; the outside files stay as they were
 LB="$T/mg/Links.lanework"; OUT="$T/mg/outside"; mkdir -p "$OUT/c1" "$OUT/card/comments/x" "$OUT/lane/cardz/comments/c" "$OUT/cmts/y"
-"$SK/lanework/scripts/found-board.sh" "$LB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Acme --var verified='`make check`' --model smoke >/dev/null
+"$SK/lanework/scripts/found-board.sh" "$LB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Acme --var verified='`make check`' --model smoke >/dev/null; mkguide "$LB" 130
 LL=$(dirname "$(lane_of "$LB" Ideas)"); CA="$LL/aaaaaaaa-0000-4000-8000-00000000000a"; CC="$LL/aaaaaaaa-0000-4000-8000-00000000000c"
 cardmd() { printf -- '---\nschema: 1\nkind: card\ntitle: "%s"\norder: 1024\ncreated:  %s\nmodified: %s\n---\nBody.\n' "$1" "$STAMP" "$STAMP"; }
 mkdir -p "$CA/comments/cccccccc-0000-4000-8000-000000000001" "$CA/comments/cccccccc-0000-4000-8000-000000000004" "$CA/comments/cccccccc-0000-4000-8000-000000000005" "$CC"
@@ -5191,7 +5107,7 @@ printf 'changed\there\n' >> "$(mg_path "$MCB" named_opts)"; rc=0; mco=$(mg_check
 { [ "$rc" = 1 ] && grep -q '^migrate case named_opts: not its after.md' <<<"$mco" && grep -qF 'changed^Ihere$' <<<"$mco" && ! grep -q 'illegal option' <<<"$mco"; } \
   || { echo "mg_check on a changed case: want rc 1, the case line, a diff with ^I and \$ line ends, no cat usage text (rc $rc)"; printf '%s\n' "$mco"; exit 1; }
 ok "mg_check: a case that is not its after.md prints the case line and a diff with \$ line ends and ^I tabs (cat -vet, BSD and GNU), no cat usage text"
-# the guide's ask-key gate (lib.sh ASK_KEY_ONLY_GUIDE) is a refusal: below it exit 1 and nothing written, the dry run still prints its plan and notes it; at it, and with no stamp (the cases above), it converts
+# the guide's ask-key gate (lib.sh GUIDE_FLOOR) is a refusal: below it exit 1 and nothing written, the dry run still prints its plan and notes it; at it, and with no stamp (the cases above), it converts
 for g in 129 130; do GM="$T/mg/Gate$g.lanework"; mg_build "$GM" "$T/mg/Gate${g}odd.lanework"; mkguide "$GM" "$g"; G0=$(mg_digest "$GM")
   rc=0; "$MA" "$GM" >"$T/mg/g.out" 2>"$T/mg/g.err" || rc=$?
   if [ "$g" = 129 ]; then
@@ -5202,7 +5118,7 @@ for g in 129 130; do GM="$T/mg/Gate$g.lanework"; mg_build "$GM" "$T/mg/Gate${g}o
     [ "$rc" = 0 ] && grep -q '^converted [1-9]' "$T/mg/g.out" && [ "$G0" != "$(mg_digest "$GM")" ] || { echo "migrate on a v130 board: want it converted (rc $rc)"; cat "$T/mg/g.out" "$T/mg/g.err"; exit 1; }
   fi
 done
-ok "migrate-asks.py refuses a board whose guide is below ASK_KEY_ONLY_GUIDE (v129: exit 1, nothing written, one stderr line naming 129; --dry-run exits 0 with its plan and a note) and converts at the gate (v130)"
+ok "migrate-asks.py refuses a board whose guide is below GUIDE_FLOOR (v129: exit 1, nothing written, one stderr line naming 129; --dry-run exits 0 with its plan and a note) and converts at the gate (v130)"
 # the three gate faults each have their own refusal: a lib.sh that cannot be read (a broken install: no word of the app), a guide with no readable number (no `?`), a board below the gate (above)
 LONE="$T/mg/lone"; mkdir -p "$LONE/migrate/scripts" "$LONE/work/scripts"; cp "$MA" "$LONE/migrate/scripts/"; cp "$SK/work/scripts/ask-key.py" "$LONE/work/scripts/"
 GL="$T/mg/GateLib.lanework"; mg_build "$GL" "$T/mg/GateLibodd.lanework"; mkguide "$GL" 130; G0=$(mg_digest "$GL")
@@ -5219,7 +5135,7 @@ rc=0; "$MA" "$GN" >"$T/mg/g.out" 2>"$T/mg/g.err" || rc=$?
 rc=0; "$MA" "$GN" --dry-run >"$T/mg/g.out" 2>"$T/mg/g.err" || rc=$?
 [ "$rc" = 0 ] && [ "$G0" = "$(mg_digest "$GN")" ] && grep -q '^would convert [1-9]' "$T/mg/g.out" && grep -q 'no readable version number' "$T/mg/g.err" && grep -q 'applying would refuse' "$T/mg/g.err" && ! grep -q '?' "$T/mg/g.err" \
   || { echo "migrate --dry-run on a guide with no number: want exit 0, the plan, a note (rc $rc)"; cat "$T/mg/g.out" "$T/mg/g.err"; exit 1; }
-# a guide stamped twice on its first line is no broken install (the app remedy), and a lib.sh that sources but lacks key_only_asks is no board below the gate (the install remedy)
+# a guide stamped twice on its first line is no broken install (the app remedy), and a lib.sh that sources but lacks guide_absent is no board below the gate (the install remedy)
 GD="$T/mg/GateTwice.lanework"; mg_build "$GD" "$T/mg/GateTwiceodd.lanework"; mkguide "$GD" 130; printf '<!-- lanework-agent-guide v129 lanework-agent-guide v129 -->\n\nBody.\n' > "$GD/CLAUDE.md"; G0=$(mg_digest "$GD")
 rc=0; "$MA" "$GD" >"$T/mg/g.out" 2>"$T/mg/g.err" || rc=$?
 [ "$rc" = 1 ] && [ "$G0" = "$(mg_digest "$GD")" ] && grep -q 'no readable version number' "$T/mg/g.err" && ! grep -q 'cannot read\|?' "$T/mg/g.err" \
@@ -5228,11 +5144,11 @@ rc=0; "$MA" "$GD" --dry-run >"$T/mg/g.out" 2>"$T/mg/g.err" || rc=$?
 [ "$rc" = 0 ] && grep -q '^would convert [1-9]' "$T/mg/g.out" && grep -q 'no readable version number' "$T/mg/g.err" && ! grep -q 'cannot read' "$T/mg/g.err" \
   || { echo "migrate --dry-run on a guide stamped twice: want exit 0, the plan, the no-number note (rc $rc)"; cat "$T/mg/g.out" "$T/mg/g.err"; exit 1; }
 OLD="$T/mg/oldlib"; mkdir -p "$OLD/migrate/scripts" "$OLD/work/scripts" "$OLD/lanework/scripts"; cp "$MA" "$OLD/migrate/scripts/"; cp "$SK/work/scripts/ask-key.py" "$OLD/work/scripts/"
-printf 'ASK_KEY_ONLY_GUIDE=130\nguide_version() { return 1; }\n' > "$OLD/lanework/scripts/lib.sh"
+printf 'GUIDE_FLOOR=130\nguide_version() { return 1; }\n' > "$OLD/lanework/scripts/lib.sh"
 GO="$T/mg/GateOldLib.lanework"; mg_build "$GO" "$T/mg/GateOldLibodd.lanework"; mkguide "$GO" 130; G0=$(mg_digest "$GO")
 rc=0; python3 -B "$OLD/migrate/scripts/migrate-asks.py" "$GO" >"$T/mg/g.out" 2>"$T/mg/g.err" || rc=$?
 [ "$rc" = 1 ] && [ "$G0" = "$(mg_digest "$GO")" ] && grep -q 'lib\.sh' "$T/mg/g.err" && ! grep -qi 'guide line\|Lanework app' "$T/mg/g.err" \
-  || { echo "migrate with a lib.sh lacking key_only_asks: want exit 1, nothing written, lib.sh named, no gate line or app remedy (rc $rc)"; cat "$T/mg/g.out" "$T/mg/g.err"; exit 1; }
+  || { echo "migrate with a lib.sh lacking guide_absent: want exit 1, nothing written, lib.sh named, no gate line or app remedy (rc $rc)"; cat "$T/mg/g.out" "$T/mg/g.err"; exit 1; }
 # a hand-broken lib.sh, cut from the live one at run time: one that prints when sourced gives the clean one's verdict (below the gate: the same
 # line; at it: converts); one lacking a function the gate calls is a broken install. Every failing shape is printed before the exit
 MGL="$SK/lanework/scripts/lib.sh"; MGF=""
@@ -5242,7 +5158,7 @@ mg_try() { rc=0; python3 -B "$1/migrate/scripts/migrate-asks.py" "${@:2}" >"$T/m
 mg_bad() { MGF=1; echo "$1 (rc $rc)"; cat "$T/mg/g.out" "$T/mg/g.err"; }
 { printf 'echo "a line from lib.sh"\n'; cat "$MGL"; } | mg_lib "$T/mg/noisylib"
 [ "$(bash -c '. "$1"' _ "$T/mg/noisylib/lanework/scripts/lib.sh")" = "a line from lib.sh" ] || { echo "migrate: the noisy lib.sh copy prints no line when sourced"; exit 1; }
-for f in guide_gate guide_version; do
+for f in guide_absent guide_version; do
   { cat "$MGL"; printf '\nunset -f %s\n' "$f"; } | mg_lib "$T/mg/no_$f"
   mg_has "$MGL" "$f" && ! mg_has "$T/mg/no_$f/lanework/scripts/lib.sh" "$f" || { echo "migrate: the lib.sh copy without $f was not cut (is $f still in lib.sh?)"; exit 1; }
 done
@@ -5270,8 +5186,8 @@ mg_refused() { local d w
     elif [ "$4" = lib ] && { ! grep -q 'cannot read lanework/scripts/lib\.sh' "$T/mg/g.err" || grep -qi 'guide line\|Lanework app' "$T/mg/g.err"; }; then mg_bad "migrate $d, ${1##*/} on ${2##*/}: want the lib.sh refusal, no gate line or app remedy"
     fi
   done; }
-mg_refused "$T/mg/no_guide_gate" "$L0" "$G0" lib
-mg_refused "$T/mg/no_guide_gate" "$L9" "$G9" any
+mg_refused "$T/mg/no_guide_absent" "$L0" "$G0" lib
+mg_refused "$T/mg/no_guide_absent" "$L9" "$G9" lib
 mg_refused "$T/mg/no_guide_version" "$L0" "$G0" lib
 mg_refused "$T/mg/no_guide_version" "$L9" "$G9" lib
 [ -z "$MGF" ] || exit 1
@@ -5327,7 +5243,7 @@ ok "watch prose: arming defines no claim by a START and names held; responding s
 
 HD="$SK/heal/scripts/heal-descriptors.py"
 X="$T/Heal Me.lanework"
-"$SK/lanework/scripts/found-board.sh" "$X" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Heal --var verified='`make`' --model smoke >/dev/null
+"$SK/lanework/scripts/found-board.sh" "$X" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Heal --var verified='`make`' --model smoke >/dev/null; mkguide "$X" 130
 cp -R "$X" "$T/Heal Sheet.lanework"
 setbody() { local f; f=$(lane_file "$X" "$1"); sed -i '' '$d' "$f"; [ -z "$2" ] || printf '%s\n' "$2" >> "$f"; }
 setbody Approved 'The ready-to-build queue, ranked in build order, top is next. The spec is frozen, so a scope change bounces the card back to Shaping.'
@@ -5340,7 +5256,7 @@ Z0=$(sum "$X"); O=$("$HD" "$X")
 [ "$Z0" = "$(sum "$X")" ]; ok "heal-descriptors dry run lists the old-template, customised and empty lane bodies and writes nothing"
 # an owner-edited Approved body that carries the previous actor sentence ("takes the top card into Active unasked") is no repair: no second actor sentence beside it
 OA="$T/Heal Old Actor.lanework"
-"$SK/lanework/scripts/found-board.sh" "$OA" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=OA --var verified='`make`' --model smoke >/dev/null
+"$SK/lanework/scripts/found-board.sh" "$OA" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=OA --var verified='`make`' --model smoke >/dev/null; mkguide "$OA" 130
 OAF=$(lane_file "$OA" Approved); sed -i '' '$d' "$OAF"; printf '%s\n' 'Mine: the queue. Approval is the go-ahead: an agent takes the top card into Active unasked. Extra owner text.' >> "$OAF"
 O=$("$HD" "$OA"); { grep -q '^0 changes in 0 files' <<<"$O" && ! grep -q 'insert-actor' <<<"$O"; } || { echo "heal-descriptors on a body with the previous actor sentence:"; echo "$O"; exit 1; }
 "$HD" "$OA" --apply --model smoke >/dev/null; [ "$(grep -c 'takes the' "$OAF")" -eq 1 ] || { echo "the Approved body gained a second actor sentence:"; tail -1 "$OAF"; exit 1; }
@@ -5369,7 +5285,7 @@ ok "a board matching no lane set gets no descriptor changes"
 # heal-descriptors, round 2: non-prose first paragraphs, wrapped anchor bullets, boards without Tasks, kind-less lanes, --skip, --expect, --name
 lane_text() { awk 'n>=2{print} /^---$/{n++}' "$(lane_file "$1" "$2")"; }
 AS2() { TPL "$1" | sed -E 's/^[^.]*\. //; s/\. .*$/./'; }
-N="$T/Heal Markup.lanework"; "$SK/lanework/scripts/found-board.sh" "$N" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Heal --var verified=make --model smoke >/dev/null
+N="$T/Heal Markup.lanework"; "$SK/lanework/scripts/found-board.sh" "$N" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Heal --var verified=make --model smoke >/dev/null; mkguide "$N" 130
 for l in Ideas Issues Tasks; do f=$(lane_file "$N" $l); sed -i '' '$d' "$f"; done
 printf '## Policy\n\nOnly the owner triages. Agents file here.\n' >> "$(lane_file "$N" Ideas)"
 printf -- '- one rule\n- another rule\n' >> "$(lane_file "$N" Issues)"
@@ -5381,19 +5297,19 @@ lane_text "$N" Ideas | grep -qxF '## Policy' && lane_text "$N" Ideas | grep -qxF
 [ "$(sum "$N")" = "$(sum "$N")" ] && grep -q '^0 changes' <<<"$("$HD" "$N")" || exit 1
 ok "heal-descriptors puts the sentence above a heading, list or quote that opens a body, and leaves the markup as written"
 # the dry run says where the sentence goes: above a body that opens with markup, after the first sentence of a prose one
-DM="$T/Heal DryMarkup.lanework"; "$SK/lanework/scripts/found-board.sh" "$DM" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Heal --var verified=make --model smoke >/dev/null
+DM="$T/Heal DryMarkup.lanework"; "$SK/lanework/scripts/found-board.sh" "$DM" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Heal --var verified=make --model smoke >/dev/null; mkguide "$DM" 130
 for l in Ideas Issues Tasks; do f=$(lane_file "$DM" $l); sed -i '' '$d' "$f"; done
 printf '## Policy\n\nOnly the owner triages.\n' >> "$(lane_file "$DM" Ideas)"
 printf -- '- builds happen here\n- one at a time\n' >> "$(lane_file "$DM" Issues)"
 printf '> quoted note\n' >> "$(lane_file "$DM" Tasks)"
 O=$("$HD" "$DM"); for l in Ideas Issues Tasks; do grep -Eq "^lane $l: insert-actor .* above the body" <<<"$O" || { echo "lane $l: want 'above the body':"; echo "$O"; exit 1; }; done
 ! grep -q 'after its first sentence' <<<"$O" || { echo "a markup-led body still says 'after its first sentence':"; echo "$O"; exit 1; }
-DP="$T/Heal DryProse.lanework"; "$SK/lanework/scripts/found-board.sh" "$DP" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Heal --var verified=make --model smoke >/dev/null
+DP="$T/Heal DryProse.lanework"; "$SK/lanework/scripts/found-board.sh" "$DP" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Heal --var verified=make --model smoke >/dev/null; mkguide "$DP" 130
 f=$(lane_file "$DP" Tasks); sed -i '' '$d' "$f"; printf 'Owner chores, built through Active. Nothing here needs shaping.\n' >> "$f"
 O=$("$HD" "$DP"); grep -Eq '^lane Tasks: insert-actor .* after its first sentence$' <<<"$O" && ! grep -q 'above the body' <<<"$O" || { echo "prose Tasks line:"; echo "$O"; exit 1; }
 ok "heal-descriptors dry run says 'above the body' for a lane body that opens with markup and 'after its first sentence' for a prose one"
 # a trailing YAML comment on a lane's title or order line is no part of the value; lanes outside the set are named on one info line
-mkcm() { local d="$T/Heal Comment $1.lanework"; "$SK/lanework/scripts/found-board.sh" "$d" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Heal --var verified=make --model smoke >/dev/null; CF=$(lane_file "$d" Proposed); sed -i '' '$d' "$CF"; sed -i '' -E "$2" "$CF"; grep -qE '^(title|order): .* # ' "$CF" || { echo "fixture lacks the comment: $1"; exit 1; }; validate "$d" >/dev/null; }
+mkcm() { local d="$T/Heal Comment $1.lanework"; "$SK/lanework/scripts/found-board.sh" "$d" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Heal --var verified=make --model smoke >/dev/null; mkguide "$d" 130; CF=$(lane_file "$d" Proposed); sed -i '' '$d' "$CF"; sed -i '' -E "$2" "$CF"; grep -qE '^(title|order): .* # ' "$CF" || { echo "fixture lacks the comment: $1"; exit 1; }; validate "$d" >/dev/null; }
 for c in 'quoted|s/^title: "Proposed"$/title: "Proposed"   # gate/' 'plain|s/^title: "Proposed"$/title: Proposed # gate/' 'order|s/^order: ([0-9]+)$/order: \1 # x/'; do
   mkcm "${c%%|*}" "${c#*|}"; d="$T/Heal Comment ${c%%|*}.lanework"; L0=$(grep -E '^(title|order):' "$CF")
   if [ "${c%%|*}" = order ]; then sed -i '' '$d' "$(lane_file "$d" Done)"; fi      # an unread order only moves Proposed after Done, so Done is emptied too and the order is asserted
@@ -5405,7 +5321,7 @@ for c in 'quoted|s/^title: "Proposed"$/title: "Proposed"   # gate/' 'plain|s/^ti
   "$HD" "$d" --apply --name fixer --model test >/dev/null; validate "$d" >/dev/null
   [ "$L0" = "$(grep -E '^(title|order):' "$CF")" ] || { echo "${c%%|*}: the title or order line changed"; exit 1; }
 done
-RX="$T/Heal Rejected.lanework"; "$SK/lanework/scripts/found-board.sh" "$RX" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Heal --var verified=make --model smoke >/dev/null
+RX="$T/Heal Rejected.lanework"; "$SK/lanework/scripts/found-board.sh" "$RX" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Heal --var verified=make --model smoke >/dev/null; mkguide "$RX" 130
 mkdir "$RX/aaaaaaaa-0000-4000-8000-000000000001"; printf -- '---\nschema: 1\nkind: lane\ntitle: Rejected\norder: 9000\n---\nNot taken.\n' > "$RX/aaaaaaaa-0000-4000-8000-000000000001/index.md"
 RXS=$(shasum "$RX/aaaaaaaa-0000-4000-8000-000000000001/index.md"); O=$("$HD" "$RX")
 grep -qx 'lanes outside the set, left as written: Rejected' <<<"$O" || { echo "want the outside-the-set line:"; echo "$O"; exit 1; }
@@ -5423,7 +5339,7 @@ mkdir "$d/aaaaaaaa-0000-4000-8000-000000000002"; printf -- '---\nschema: 1\nkind
 O=$("$HD" "$d"); ! grep -q '# only' <<<"$O" && grep -q '^lane Proposed: fill-body ' <<<"$O" || { echo "a title that is only a comment must read as null, not as a lane outside the set:"; echo "$O"; exit 1; }
 ok "heal-descriptors says once what it read from a plain title with a # comment (title line kept), and reads a title that is only a comment as null"
 # a plain title spelled ~, null, Null or NULL is null, a trailing # comment or not; quoted "null", Nullable and nULL stay text. The board does not validate, so no validate call
-NL="$T/Heal NullWords.lanework"; "$SK/lanework/scripts/found-board.sh" "$NL" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Heal --var verified=make --model smoke >/dev/null; sed -i '' '$d' "$(lane_file "$NL" Proposed)"
+NL="$T/Heal NullWords.lanework"; "$SK/lanework/scripts/found-board.sh" "$NL" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Heal --var verified=make --model smoke >/dev/null; mkguide "$NL" 130; sed -i '' '$d' "$(lane_file "$NL" Proposed)"
 n=0; for t in '~' null Null NULL 'null # x' '"null"' Nullable nULL; do n=$((n+1)); L="$NL/aaaaaaaa-0000-4000-8000-00000000001$n"; mkdir "$L"; printf -- '---\nschema: 1\nkind: lane\ntitle: %s\norder: 900%s\n---\nNot taken.\n' "$t" "$n" > "$L/index.md"; done
 O=$("$HD" "$NL"); grep -qxF 'lanes outside the set, left as written: null, Nullable, nULL' <<<"$O" && grep -q '^lane Proposed: fill-body ' <<<"$O" || { echo "a plain ~, null, Null or NULL title must read as null; quoted null, Nullable and nULL stay named:"; echo "$O"; exit 1; }
 ok "heal-descriptors reads a plain ~, null, Null or NULL title as null (comment or not), and keeps a quoted null, Nullable and nULL as text"
@@ -5433,11 +5349,11 @@ perl -0pi -e 's/(\*\*Two human gates\*\*: triage out of Ideas,) and/$1\n  and/' 
 [ "$(grep -A2 '^- \*\*Two human gates' "$W/index.md" | sed -n 2p | cut -c1-9)" = "  and rev" ] && grep -A2 '^- \*\*Two human gates' "$W/index.md" | sed -n 3p | grep -q '^- \*\*Agent lanes\*\*' || { echo "the Agent lanes bullet split a wrapped gates bullet"; exit 1; }
 ok "heal-descriptors inserts the Agent lanes bullet after a wrapped Two human gates bullet's continuation lines"
 grep -v '^| 1792 |' "$SK/lanework/templates/pipeline-lanes.md" > "$T/nt-lanes.md"
-NT="$T/Heal NoTasks.lanework"; "$SK/lanework/scripts/found-board.sh" "$NT" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$T/nt-lanes.md" --var project=Heal --var verified=make --model smoke >/dev/null
+NT="$T/Heal NoTasks.lanework"; "$SK/lanework/scripts/found-board.sh" "$NT" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$T/nt-lanes.md" --var project=Heal --var verified=make --model smoke >/dev/null; mkguide "$NT" 130
 sed -i '' '/^- \*\*Agent lanes\*\*/d' "$NT/index.md"; "$HD" "$NT" --apply --name fixer --model test >/dev/null; validate "$NT" >/dev/null
 grep -q "^- \*\*Agent lanes\*\*: Shaping, Approved and Active: " "$NT/index.md" || { echo "no-Tasks sheet"; exit 1; }
 sed -i '' '/^- \*\*Agent lanes\*\*/d' "$NT/index.md"; sed -i '' '/^| 2048 |/d' "$T/nt-lanes.md"
-NT2="$T/Heal NoTasks2.lanework"; "$SK/lanework/scripts/found-board.sh" "$NT2" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$T/nt-lanes.md" --var project=Heal --var verified=make --model smoke >/dev/null
+NT2="$T/Heal NoTasks2.lanework"; "$SK/lanework/scripts/found-board.sh" "$NT2" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$T/nt-lanes.md" --var project=Heal --var verified=make --model smoke >/dev/null; mkguide "$NT2" 130
 sed -i '' '/^- \*\*Agent lanes\*\*/d' "$NT2/index.md"; "$HD" "$NT2" --apply --name fixer --model test >/dev/null
 grep -q "^- \*\*Agent lanes\*\*: Approved and Active: " "$NT2/index.md" || { grep Agent "$NT2/index.md"; exit 1; }
 ok "the Agent lanes line names only the agent lanes the board has (no Tasks, or no Shaping either: the lane is left out)"
@@ -5445,7 +5361,7 @@ K="$T/Heal Kindless.lanework"; cp -R "$T/Heal Current.lanework" "$K" 2>/dev/null
 f=$(lane_file "$K" Shaping); sed -i '' '$d' "$f"; sed -i '' '/^kind: lane$/d' "$f"
 grep -q '^lane Shaping: fill-body ' <<<"$("$HD" "$K")" || { echo "a lane without kind: lane was ignored"; exit 1; }
 ok "a depth-1 folder with no kind: lane is still a lane"
-Q="$T/Heal Opts.lanework"; "$SK/lanework/scripts/found-board.sh" "$Q" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Heal --var verified=make --model smoke >/dev/null
+Q="$T/Heal Opts.lanework"; "$SK/lanework/scripts/found-board.sh" "$Q" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Heal --var verified=make --model smoke >/dev/null; mkguide "$Q" 130
 for l in Approved Tasks; do f=$(lane_file "$Q" $l); sed -i '' '$d' "$f"; done
 printf 'The ready-to-build queue, ranked in build order, top is next. The spec is frozen, so a scope change bounces the card back to Shaping.\n' >> "$(lane_file "$Q" Approved)"
 printf 'Owner chores, built through Active. Agents never file here.\n' >> "$(lane_file "$Q" Tasks)"
@@ -5588,7 +5504,7 @@ Body.
 CARD
 validate "$LD/All.lanework" >/dev/null; ok "a card carrying one flattened entry of each of the eight kinds validates with no DEPRECATED line"
 # discovery: the round kind comes from the catalog; the founded config is today's except round gains single: true
-"$SK/discovery/scripts/found-discovery-board.sh" "$LD/D Discovery.lanework" --model smoke >/dev/null
+"$SK/discovery/scripts/found-discovery-board.sh" "$LD/D Discovery.lanework" --model smoke >/dev/null; mkguide "$LD/D Discovery.lanework" 130
 sed 's/{type: round, text: Round}/{type: round, text: Round, single: true}/' "$ROOT/tests/fixtures/founded-discovery-index.md" > "$LD/want-discovery.md"
 same_doc "$LD/D Discovery.lanework/index.md" "$LD/want-discovery.md" || { cat "$LD/D Discovery.lanework/index.md"; exit 1; }
 validate "$LD/D Discovery.lanework" >/dev/null
@@ -5784,6 +5700,41 @@ got=$(names_guide_version "$T/gv-lib")
 ok "the guide-version check does not flag the code of lib.sh, comments aside"
 }
 
+sec_guide_floor() {
+# the guide floor (lib.sh GUIDE_FLOOR): a board whose guide line is below it, or that has no guide, is refused by the board scripts
+# (a writer: exit 1, one stderr line naming the guide's version or `missing` and heal then migrate as the way up, nothing written);
+# heal and migrate still read it, since they are the way up
+GF="$T/gfloor"; mkdir -p "$GF"; printf 'Body.\n' > "$T/gf-body.md"
+for g in 129 none 130 131; do
+  "$SK/lanework/scripts/found-board.sh" "$GF/G$g.lanework" --index "$SK/lanework/templates/pipeline-index.md" \
+    --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Acme --var verified=x --model smoke >/dev/null
+  [ "$g" = none ] || mkguide "$GF/G$g.lanework" "$g"
+done
+for g in 129 none; do
+  b="$GF/G$g.lanework"; s0=$(sum "$b"); rc=0
+  "$SK/work/scripts/file-card.sh" "$b" Ideas "Floor" --body "$T/gf-body.md" --model smoke >"$T/gf-out.txt" 2>"$T/gf-err.txt" || rc=$?
+  if [ "$g" = none ]; then want='guide is missing'; else want='guide line is 129'; fi
+  [ "$rc" = 1 ] && [ ! -s "$T/gf-out.txt" ] && [ "$(grep -c . "$T/gf-err.txt")" = 1 ] && grep -qF "$want" "$T/gf-err.txt" && grep -q 130 "$T/gf-err.txt" \
+    && grep -q heal "$T/gf-err.txt" && grep -q migrate "$T/gf-err.txt" && [ "$s0" = "$(sum "$b")" ] \
+    || { echo "file-card.sh on a guide-$g board: want exit 1, one line naming '$want', 130, heal and migrate, nothing written (rc $rc):"; cat "$T/gf-out.txt" "$T/gf-err.txt"; exit 1; }
+  rc=0; "$SK/lanework/scripts/read-board.sh" "$b" >"$T/gf-out.txt" 2>"$T/gf-err.txt" || rc=$?
+  [ "$rc" = 1 ] && [ ! -s "$T/gf-out.txt" ] && grep -qF "$want" "$T/gf-err.txt" || { echo "read-board.sh on a guide-$g board: want exit 1 naming '$want' (rc $rc):"; cat "$T/gf-out.txt" "$T/gf-err.txt"; exit 1; }
+done
+ok "the guide floor: file-card.sh and read-board.sh refuse a board whose guide line is 129, or that has no guide (exit 1, one line naming it, 130, heal and migrate; nothing written)"
+for g in 130 131; do
+  b="$GF/G$g.lanework"
+  o=$("$SK/work/scripts/file-card.sh" "$b" Ideas "Floor" --body "$T/gf-body.md" --model smoke 2>/dev/null) && [ -f "$o/index.md" ] && grep -qx 'title: "Floor"' "$o/index.md" \
+    || { echo "file-card.sh on a guide-$g board: want the card filed, got: $o"; exit 1; }
+  grep -q 'Floor' <<<"$("$SK/lanework/scripts/read-board.sh" "$b")" || { echo "read-board.sh on a guide-$g board: want the card listed"; exit 1; }
+done
+ok "the guide floor: file-card.sh files and read-board.sh reads on a board whose guide line is 130 or 131"
+b="$GF/G129.lanework"
+python3 -B "$SK/lanework/scripts/heal-board.py" "$b" >/dev/null && python3 -B "$SK/lanework/scripts/heal-board.py" "$b" --apply --model smoke >/dev/null \
+  && python3 -B "$SK/heal/scripts/heal-descriptors.py" "$b" >/dev/null && python3 -B "$SK/migrate/scripts/migrate-asks.py" "$b" --dry-run >/dev/null 2>&1 \
+  || { echo "heal or migrate refused the guide-129 board"; exit 1; }
+ok "the guide floor: heal-board.py, heal-descriptors.py and migrate-asks.py --dry-run still run on a board whose guide line is 129"
+}
+
 sec_compact_form() {
 # compact form: what the skill scripts write is no repair for the board's own heal (H17), on boards founded
 # with catalog kinds and filed by the plan and discovery scripts; the layout seed is the positive control
@@ -5805,7 +5756,7 @@ sec_filing_defaults() {
 # filing scripts: the destination lane's card-defaults.labels are unioned into a card at birth (lib.sh union_lane_defaults)
 needs fixture_bodies t.md
 printf 'Sync is free.\n' > "$T/dadr.md"; printf 'Is it free?\n\n## Options\n\n- A: yes\n- B: no\n\n## Recommended\n\nA. Simple.\n' > "$T/dq.md"
-DD="$T/Defaults Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$DD" --model smoke >/dev/null
+DD="$T/Defaults Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$DD" --model smoke >/dev/null; mkguide "$DD" 130
 
 # 1. file-record: a free label and a kinded entry; the card's own single-kind value wins
 setdef "$DD" Decisions '{labels: [needs-review, {text: Proposed, kind: {type: status, text: Status}}]}'
@@ -5826,7 +5777,7 @@ nothing_to_heal "$DD" || { echo "file-question: board not clean"; exit 1; }
 ok "file-question.sh: 'urgent' is added, 'ROUND 1' of the same kind is not repeated; the ask lints clean and waiting stays; validates, heal finds nothing"
 
 # 3. file-ticket: kinded entries stamped from config.labels; Blocked has no defaults
-DP="$T/Defaults Plan.lanework"; "$SK/plan/scripts/found-plan-board.sh" "$DP" --labels priority --model smoke >/dev/null; mkguide "$DP" 116   # --depends needs a guide with relations
+DP="$T/Defaults Plan.lanework"; "$SK/plan/scripts/found-plan-board.sh" "$DP" --labels priority --model smoke >/dev/null; mkguide "$DP" 130; mkguide "$DP" 130   # --depends needs a guide with relations
 setdef "$DP" Frontier '{labels: [{text: Grilling, kind: {type: ticket}}, {text: urgent, kind: {type: priority}}, extra]}'
 DT1=$(bfirst "$SK/plan/scripts/file-ticket.sh" "$DP" "Rates" --type research --body "$T/t.md" --model smoke)
 DT2=$(bfirst "$SK/plan/scripts/file-ticket.sh" "$DP" "After rates" --type task --body "$T/t.md" --depends "lanework://$(sed -n 's/^id: //p' "$DP/index.md")/$DT1" --model smoke)
@@ -5930,7 +5881,7 @@ cd_refused "a block item cut by a comment" $'\n  labels:\n    - a # why\n       
 setdef "$DP" Frontier -
 # the board's config: filing reads the kinds through the same rule
 CFB="$T/Cfg.lanework"; "$SK/lanework/scripts/found-board.sh" "$CFB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" \
-  --var project=Acme --var verified=x --labels priority --model smoke >/dev/null
+  --var project=Acme --var verified=x --labels priority --model smoke >/dev/null; mkguide "$CFB" 130
 cfg_set() { python3 -B - "$CFB/index.md" "$1" <<'PY'
 import sys
 p = sys.argv[1]; s = open(p).read(); a = s.index("config:\n"); b = s.index("created:")
@@ -5964,7 +5915,7 @@ needs fixture_defaults_plan
 needs fixture_bodies pc.md
 FC="$SK/work/scripts/file-card.sh"; MC="$SK/work/scripts/move-card.sh"; PA="$SK/work/scripts/post-ask.sh"; LST="$SK/work/scripts/lint-stamps.sh"
 WB="$T/Helpers.lanework"; cp -R "$P" "$WB"; cp -R "$VAL" "$WB/.schema"
-printf '<!-- lanework-agent-guide v118 -->\n\nThis machine'"'"'s human answers to `@owner`.\n' > "$WB/CLAUDE.md"
+printf '<!-- lanework-agent-guide v130 -->\n\nThis machine'"'"'s human answers to `@owner`.\n' > "$WB/CLAUDE.md"
 lanedir() { dirname "$(lane_of "$1" "$2")"; }
 cardf() { ls "$WB"/*/"$1"/index.md; }
 # others <board> <rel path>...: one hash over every file of the board outside the named paths
@@ -6090,7 +6041,7 @@ ok "file-card.sh --label: the labels, then the lane's default, on one compact li
 
 # a labels write re-stamps and folds the card's list (card ba9b6ce7): a board with the catalog `type` kind and the borrowed validator
 ULB="$T/union-labels.lanework"; "$SK/lanework/scripts/found-board.sh" "$ULB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" \
-  --var project=Acme --var verified=x --labels type --model smoke >/dev/null; cp -R "$VAL" "$ULB/.schema"; ULI=$(lanedir "$ULB" Ideas)
+  --var project=Acme --var verified=x --labels type --model smoke >/dev/null; mkguide "$ULB" 130; cp -R "$VAL" "$ULB/.schema"; ULI=$(lanedir "$ULB" Ideas)
 # ul_card <id> <labels flow>: a card in Ideas with the labels and a block-form waiting
 ul_card() { mkdir -p "$ULI/$1"; printf -- '---\nschema: 1\nkind: card\ntitle: "Repro"\norder: 1024\nlabels: %s\nwaiting:\n  for: anyone\n  since: 2026-10-01T00:00:00Z\n  comment: abcd0000-0000-4000-8000-0000000000ff\ncreated: {at: 2026-10-01T00:00:00Z}\nmodified: {at: 2026-10-01T00:00:00Z}\n---\nBody.\n' "$2" > "$ULI/$1/index.md"; }
 ul_wait() { sed -n '/^waiting:$/,/^  comment:/p' "$1"; }
@@ -6202,8 +6153,8 @@ gw init -q -b main && gw config user.name smoke && gw config user.email smoke@ex
 ok "move-card.sh in a git repo: the move is on disk only, nothing staged, nothing committed"
 
 # post-ask: a record then the ask straight after; the ask waits for the next second, sets waiting to itself and restamps the card
-printf '@anyone Ship the thing today?\n\nOptions:\n- A: Ship it.\n- B: Hold it.\n- Recap: Explain this in plain terms first\n\nWhy now: it is ready.\nIf no answer: blocked.\nContext: the comment above.\n' > "$T/ask1.md"
-sed 's/^@anyone /@kim /' "$T/ask1.md" > "$T/ask2.md"
+printf 'Ship the thing today?\n\nWhy now: it is ready.\nIf no answer: blocked.\nContext: the comment above.\n' > "$T/ask1.md"
+cp "$T/ask1.md" "$T/ask2.md"; printf '@kim Ship the thing today?\n' > "$T/ask1old.md"
 # the record goes --ahead 1: an ask posted without the wait would land a second before it, every time
 cp "$MF" "$T/pa1.md"; R1=$("$SK/work/scripts/post-comment.sh" "$WB" "$C1F" --body "$T/pc.md" --model smoke --ahead 1)
 A1=$("$PA" "$WB" "$C1F" --body "$T/ask1.md" --for anyone --model smoke --name fixer --session smoke --in-reply-to "$R1") || { echo "post-ask failed"; exit 1; }
@@ -6216,17 +6167,17 @@ A2=$("$PA" "$WB" "$ISS" --body "$T/ask2.md" --for kim --model smoke) && grep -qx
   && "$SK/work/scripts/lint-ask.sh" "$ACT/$ISS/comments/$A2/index.md" "$WB" || { echo "post-ask --for kim:"; cat "$ACT/$ISS/index.md"; exit 1; }
 ok "post-ask.sh: the ask lands after a record stamped a second ahead, waiting.comment is its uuid and since its created.at, modified restamped by the caller; --for anyone and --for kim both lint clean"
 S12=$(sum "$WB")
-printf '@kim maybe ship it; worth a try? and also this?\n' > "$T/ask3.md"
+printf 'Maybe ship it; worth a try? and also this?\n' > "$T/ask3.md"
 rc=0; "$PA" "$WB" "$C2F" --body "$T/ask3.md" --for kim --model smoke >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 1 ] || { echo "post-ask, a failing ask for a person: want exit 1, got $rc"; exit 1; }
-sed 's/^@kim /@anyone /' "$T/ask3.md" > "$T/ask4.md"; rc=0; "$PA" "$WB" "$C2F" --body "$T/ask4.md" --for anyone --model smoke >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 1 ] || { echo "post-ask, a failing ask: want exit 1, got $rc"; exit 1; }
-rc=0; "$PA" "$WB" "$C2F" --body "$T/ask1.md" --for kim --model smoke >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 1 ] || { echo "post-ask, --for not on line 1: want exit 1, got $rc"; exit 1; }
+cp "$T/ask3.md" "$T/ask4.md"; rc=0; "$PA" "$WB" "$C2F" --body "$T/ask4.md" --for anyone --model smoke >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 1 ] || { echo "post-ask, a failing ask: want exit 1, got $rc"; exit 1; }
+rc=0; "$PA" "$WB" "$C2F" --body "$T/ask1old.md" --for kim --model smoke >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 1 ] || { echo "post-ask, a body opening with a handle: want exit 1, got $rc"; exit 1; }
 rc=0; "$PA" "$WB" "$C2F" --body "$T/ask1.md" --model smoke >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 2 ] || { echo "post-ask, no --for: want exit 2, got $rc"; exit 1; }
 rc=0; "$PA" "$WB" "${C2F:0:8}" --body "$T/ask1.md" --for anyone --model smoke >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 1 ] || { echo "post-ask, a prefix: want exit 1, got $rc"; exit 1; }
 refused post-ask "$PA" "$WB" "$C2F" --body "$T/ask1.md" --for anyone
 [ "$S12" = "$(sum "$WB")" ] && ! grep -q '^waiting:' "$ACT/$C2F/index.md" || { echo "a refused post-ask wrote something"; exit 1; }
-ok "post-ask.sh: a body failing lint-ask (for a person, and for anyone), --for not on line 1, a prefix uuid exit 1; no --for and no model exit 2; nothing written, waiting unset"
+ok "post-ask.sh: a body failing lint-ask (for a person, and for anyone), a body opening with a handle, a prefix uuid exit 1; no --for and no model exit 2; nothing written, waiting unset"
 
-# post-ask writes the ask key on a board at the gate (lib.sh ASK_KEY_ONLY_GUIDE, 130); below it the old form from the same flags
+# post-ask writes the ask key
 WG="$T/HelpersKey.lanework"; cp -R "$WB" "$WG"; mkguide "$WG" 130; GCF=$(ls "$WG"/*/"$C2F"/index.md)
 printf 'Ship the thing today?\n\nWhy now: it is ready.\nIf no answer: blocked.\nContext: the comment above.\n' > "$T/kq.md"
 SG=$(sum "$WG")
@@ -6263,14 +6214,6 @@ fi
 HM=$("$PA" "$WG" "$C1F" --body "$T/kq.md" --for kim --for bob --model smoke) && grep -q "^waiting: {for: \[kim, bob\], .*comment: $HM}" "$(ls "$WG"/*/"$C1F"/index.md)" \
   && grep -qxF '  for: [kim, bob]' "$(dirname "$(ls "$WG"/*/"$C1F"/index.md)")/comments/$HM/index.md" || { echo "post-ask --for kim --for bob"; exit 1; }
 ok "post-ask.sh at the gate writes the ask key (awkward text double-quoted, a Yes label quoted, Recap last), a prose body, and waiting for anyone; several --for give a list in both; the comment lints clean and the board validates"
-# below the gate: the same flags write the old form, no key
-WF="$T/HelpersOld.lanework"; cp -R "$WB" "$WF"; mkguide "$WF" 129; FCF=$(ls "$WF"/*/"$C2F"/index.md)
-HO=$("$PA" "$WF" "$C2F" --body "$T/kq.md" --for anyone --model smoke --option "A: Ship it" --option "B: Hold it") || { echo "post-ask below the gate refused"; exit 1; }
-HOF="$(dirname "$FCF")/comments/$HO/index.md"
-[ "$(sed -n '/^---$/,$p' "$HOF" | sed '1,/^---$/d')" = "$(printf '@anyone Ship the thing today?\n\nOptions:\n- A: Ship it\n- B: Hold it\n%s\n\nWhy now: it is ready.\nIf no answer: blocked.\nContext: the comment above.' "$RECAP")" ] && ! grep -q '^ask:' "$HOF" \
-  && grep -q "^waiting: {for: anyone, .*comment: $HO}" "$FCF" || { echo "post-ask below the gate: want the old form"; cat "$HOF"; exit 1; }
-rc=0; "$PA" "$WF" "$C2F" --body "$T/kq.md" --for anyone --model smoke --option "A: Ship it" >/dev/null 2>&1 || rc=$?; [ "$rc" = 1 ] || { echo "post-ask below the gate, one option: want exit 1, got $rc"; exit 1; }
-ok "post-ask.sh below the gate writes the old form from the same flags: @anyone leading line 1, an Options: line, the options and Recap after it, no key; one option is still refused"
 # a card that starts with a UTF-8 byte-order mark (lanework/scripts/lib.sh bom_free): move-card.sh and label-card.sh refuse it by name in
 # both locales, nothing written; the same card without the mark moves and takes the label
 BW="$T/bom-writes.lanework"; bom_pipeline "$BW"; BID=$(basename "$BC"); bomify "$BC/index.md"
@@ -6440,7 +6383,7 @@ for m in $SXM; do
 done
 # resolve-ticket.sh (no lease.sh; a stand-in lease.sh whose check passes and release fails): a copy of one plan board per run, so the
 # stdout is the open run's byte for byte; the ticket in Working, a second one Blocked on it
-SXP="$SX/plan.lanework"; "$PS/found-plan-board.sh" "$SXP" --model smoke >/dev/null; mkguide "$SXP" 116
+SXP="$SX/plan.lanework"; "$PS/found-plan-board.sh" "$SXP" --model smoke >/dev/null; mkguide "$SXP" 130; mkguide "$SXP" 130
 printf 'Where?\n' > "$SX/t.md"; printf 'Here.\n' > "$SX/res.md"
 t1=$(bfirst "$PS/file-ticket.sh" "$SXP" "First" --type grilling --body "$SX/t.md" --model smoke)
 t2=$(bfirst "$PS/file-ticket.sh" "$SXP" "Second" --type task --body "$SX/t.md" --depends "lanework://$(sed -n 's/^id: //p' "$SXP/index.md")/$t1" --model smoke)
@@ -6459,7 +6402,7 @@ for w in nolease relfail; do for m in $SXM; do
     || sx_fail "resolve-ticket $w, $m (blocked ticket moved: $([ -f "$(lanedir "$b" Frontier)/$t2/index.md" ] && echo yes || echo no))"
 done; done
 # file-question.sh (a stand-in lint-ask.sh that warns; no lint-ask.sh): stdout the open run's, uuids masked
-SXD="$SX/disc.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$SXD" --model smoke >/dev/null
+SXD="$SX/disc.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$SXD" --model smoke >/dev/null; mkguide "$SXD" 130
 printf 'Is it?\n\n## Options\n\n- A: yes\n- B: no\n\n## Recommended\n\nA. Simple.\n' > "$SX/fq.md"
 SXW1="$SX/skills-lintwarn"; cp -R "$SK" "$SXW1"; printf '#!/bin/bash\necho "warning: stand-in"\n' > "$SXW1/work/scripts/lint-ask.sh"; chmod +x "$SXW1/work/scripts/lint-ask.sh"
 SXW2="$SX/skills-nolint"; cp -R "$SK" "$SXW2"; rm "${SXW2:?}/work/scripts/lint-ask.sh"
@@ -6533,7 +6476,7 @@ ok "post-comment.sh, file-card.sh, resolve-ticket.sh and file-question.sh: each 
 ok "commit-board.sh on throwaway repos: each carry-on line (the EXIT trap's too) with stderr closed or a reader-less pipe keeps the exit, stdout and the commit and leaves no lock or save file; with stderr open the text is unchanged"
 # labels comments and the hidden match (lib.sh union_labels). LB: no .schema, so heal-board.py itself runs on it (nothing_to_heal)
 LB="$T/label-comments.lanework"; "$SK/lanework/scripts/found-board.sh" "$LB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" \
-  --var project=Acme --var verified=x --labels type --model smoke >/dev/null; LBI=$(lanedir "$LB" Ideas)
+  --var project=Acme --var verified=x --labels type --model smoke >/dev/null; mkguide "$LB" 130; LBI=$(lanedir "$LB" Ideas)
 # lb_card <lane dir> <card uuid> <labels lines>: a card holding the lines as written
 lb_card() { mkdir -p "$1/$2"; printf -- '---\nschema: 1\nkind: card\ntitle: "Repro"\norder: 1024\n%s\ncreated: {at: 2026-10-01T00:00:00Z}\nmodified: {at: 2026-10-01T00:00:00Z}\n---\nBody # not a label comment.\n' "$3" > "$1/$2/index.md"; }
 lbid() { echo "abcd0000-0000-4000-8000-0000000000$1"; }
@@ -6626,7 +6569,7 @@ rc=0; env -u CLAUDE_CODE_SESSION_ID "$LC" "$UR" "$URI/$(lbid b7)" newone --model
 [ "$rc" = 0 ] && [ "$(labels_of "$UR" "$(lbid b7)")" = "labels: [{text: kept, $TXT}, {text: newone, $TXT}]" ] || { echo "label-card.sh on a readable card beside them: rc $rc:"; cat "$T/ur-err" "$URI/$(lbid b7)/index.md"; exit 1; }
 ok "label-card.sh still labels a readable card on the same board"
 # a CRLF lane is a lane: move-card.sh moves an LF card into it and rewrites the card only
-CRM="$T/CrlfLane.lanework"; cp -R "$P" "$CRM"; rm -rf "${CRM:?}/.schema"; cp -R "$VAL" "$CRM/.schema"; mkguide "$CRM" 118
+CRM="$T/CrlfLane.lanework"; cp -R "$P" "$CRM"; rm -rf "${CRM:?}/.schema"; cp -R "$VAL" "$CRM/.schema"; mkguide "$CRM" 130
 CRMC=$(basename "$("$FC" "$CRM" Ideas "Into CRLF" --body "$T/fc.md" --model smoke)"); CRML=$(lane_of "$CRM" Approved); CRMD=$(dirname "$CRML")
 perl -pi -e 's/\n/\r\n/' "$CRML"; cp "$CRML" "$T/cr-lane.before"
 rc=0; "$MC" "$CRM" "$CRMC" Approved --model smoke >/dev/null 2>"$T/cr-err" || rc=$?
@@ -7074,13 +7017,14 @@ rc=0; O=$("$SK/work/scripts/lint-ask.sh" "$T/no-such-ask.md" 2>/dev/null) || rc=
 [ "$rc" -eq 2 ] && [ -z "$O" ] || { echo "lint-ask, an unreadable file: want exit 2 and nothing on stdout (rc $rc): $O"; exit 1; }
 rc=0; O=$("$SK/work/scripts/lint-ask.sh" "$T/no-such-ask.md" 2>&1 >/dev/null) || rc=$?
 [ "$rc" -eq 2 ] && [ "$O" = "lint-ask.sh: no such file: $T/no-such-ask.md" ] || { echo "lint-ask, an unreadable file: want the message on stderr (rc $rc): $O"; exit 1; }
-{ printf '@owner Which engine?'; for _ in $(seq 1 77); do printf ' word'; done; printf '\n'; } > "$T/ask-80.md"
-{ printf '@owner Which engine?'; for _ in $(seq 1 76); do printf ' word'; done; printf '\n'; } > "$T/ask-79.md"
-[ "$(wc -w < "$T/ask-80.md" | tr -d ' ')" -eq 80 ] || { echo "ask-80 fixture is not 80 words"; exit 1; }
-HG129="$T/Hdr129.lanework"; mkguide "$HG129" 129   # below the ask-key gate: a key-less @ body is an old-form question
-rc=0; O=$("$SK/work/scripts/lint-ask.sh" "$T/ask-80.md" "$HG129") || rc=$?
-[ "$rc" -eq 1 ] && grep -q '^80 words; an ask stays under 80' <<<"$O" || { echo "lint-ask, an 80-word ask: want exit 1 (rc $rc): $O"; exit 1; }
-O=$("$SK/work/scripts/lint-ask.sh" "$T/ask-79.md" "$HG129") && [ -z "$O" ] || { echo "lint-ask, a 79-word ask failed: $O"; exit 1; }
+{ printf 'Which engine?'; for _ in $(seq 1 78); do printf ' word'; done; printf '\n'; } > "$T/ask-80.body"
+{ printf 'Which engine?'; for _ in $(seq 1 77); do printf ' word'; done; printf '\n'; } > "$T/ask-79.body"
+[ "$(wc -w < "$T/ask-80.body" | tr -d ' ')" -eq 80 ] || { echo "ask-80 fixture is not 80 words"; exit 1; }
+for n in 80 79; do { printf -- '---\nschema: 1\nkind: comment\nask: {for: anyone}\n---\n'; cat "$T/ask-$n.body"; } > "$T/ask-$n.md"; done
+HG130="$T/Hdr130.lanework"; mkguide "$HG130" 130
+rc=0; O=$("$SK/work/scripts/lint-ask.sh" "$T/ask-80.md" "$HG130") || rc=$?
+[ "$rc" -eq 1 ] && grep -q '^80 words; a question.s body stays under 80' <<<"$O" || { echo "lint-ask, an 80-word ask: want exit 1 (rc $rc): $O"; exit 1; }
+O=$("$SK/work/scripts/lint-ask.sh" "$T/ask-79.md" "$HG130") && [ -z "$O" ] || { echo "lint-ask, a 79-word ask failed: $O"; exit 1; }
 ok "lint-ask.sh: an unreadable file prints 'lint-ask.sh: no such file: <f>' on stderr only, exit 2; an ask of exactly 80 words fails, 79 passes (before the fix: stdout message, 80 passed)"
 }
 
@@ -7128,13 +7072,12 @@ ok "release.sh warns (working tree and HEAD) when the board is ahead of the stam
 }
 
 sec_cite_as() {
-# cite-as: scripts mint a citation and write a bare title only on a board whose guide line reads v117 or later (cite_enabled); the throwaway boards state their stamp
-# cite-as: on a board whose guide line reads v117 or later the filing scripts mint a citation and write a bare title
+# cite-as: the filing scripts mint a citation and write a bare title; the throwaway boards state their stamp
 needs fixture_plan_session
 printf 'Is sync free?\n\n## Options\n\n- A: free\n- B: paid\n\n## Recommended\n\nA. Simple.\n' > "$T/cq.md"; printf 'Sync is free.\n' > "$T/cr.md"; printf 'Where does the engine run?\n' > "$T/ct.md"
 cq() { "$SK/discovery/scripts/file-question.sh" "$1" "$2" --round 1 --body "$T/cq.md" --model smoke 2>&1; }
 cc() { head -1 <<<"$1" | sed 's#.*/##'; }
-CA="$T/CiteA Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$CA" --model smoke >/dev/null; mkguide "$CA" 117
+CA="$T/CiteA Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$CA" --model smoke >/dev/null; mkguide "$CA" 130; mkguide "$CA" 130
 CO1=$(cq "$CA" "Pricing"); CO2=$(cq "$CA" "Engine: placement"); CQ1=$(cc "$CO1"); CQ2=$(cc "$CO2")
 CF1=$(ls "$CA"/*/"$CQ1"/index.md); CF2=$(ls "$CA"/*/"$CQ2"/index.md)
 { grep -qx 'cite-as: Q1' "$CF1" && grep -qx 'title: "Pricing"' "$CF1" && grep -qx 'cite-as: Q2' "$CF2" && grep -qxF 'title: "Engine: placement"' "$CF2" \
@@ -7146,17 +7089,17 @@ RF1=$(ls "$CA"/*/"$(cc "$CR1")"/index.md); RF2=$(ls "$CA"/*/"$(cc "$CR2")"/index
 { grep -qx 'cite-as: ADR1' "$RF1" && grep -qx 'title: "Sync engine"' "$RF1" && grep -qx 'cite-as: ADR2' "$RF2" && grep -qx 'cite-as: PDR1' "$RF3" && grep -qx 'title: "Sync is free"' "$RF3" \
   && grep -qx 'cite ADR1' <<<"$CR1" && grep -qx 'cite PDR1' <<<"$CR3" && [ "$(ls "$(dirname "$RF2")"/relations/*/index.md | wc -l | tr -d ' ')" -eq 1 ]; } || { echo "records not minted ADR1, ADR2, PDR1:"; head -9 "$RF1" "$RF2" "$RF3"; exit 1; }
 [ "$(grep -h '^cite-as:' "$CA"/*/*/index.md | wc -l | tr -d ' ')" -eq 5 ] && [ -z "$(grep -h '^cite-as:' "$CA"/*/*/index.md | sort | uniq -d)" ] || { echo "citations not five and distinct"; exit 1; }
-CP="$T/CiteA Plan.lanework"; "$PS/found-plan-board.sh" "$CP" --model smoke >/dev/null; mkguide "$CP" 117
+CP="$T/CiteA Plan.lanework"; "$PS/found-plan-board.sh" "$CP" --model smoke >/dev/null; mkguide "$CP" 130; mkguide "$CP" 130
 CT1=$("$PS/file-ticket.sh" "$CP" "Engine: placement" --type grilling --body "$T/ct.md" --model smoke); CT2=$("$PS/file-ticket.sh" "$CP" "Rate limits" --type research --body "$T/ct.md" --model smoke)
 TF1=$(ls "$CP"/*/"$(cc "$CT1")"/index.md); TF2=$(ls "$CP"/*/"$(cc "$CT2")"/index.md)
 { grep -qx 'cite-as: T1' "$TF1" && grep -qxF 'title: "Engine: placement"' "$TF1" && grep -qx 'cite-as: T2' "$TF2" && grep -qx 'title: "Rate limits"' "$TF2" && grep -qx 'T1 -> Frontier' <<<"$CT1"; } || { echo "tickets not minted T1, T2 with bare titles:"; echo "$CT1"; head -8 "$TF1"; exit 1; }
-validate "$CA" >/dev/null; validate "$CP" >/dev/null; ok "cite v117 mint: file-question, file-record and file-ticket write cite-as (Q1 Q2, ADR1 ADR2 PDR1, T1 T2) with a bare title and print it; --supersedes still works; both boards validate with five distinct citations"
+validate "$CA" >/dev/null; validate "$CP" >/dev/null; ok "cite mint: file-question, file-record and file-ticket write cite-as (Q1 Q2, ADR1 ADR2 PDR1, T1 T2) with a bare title and print it; --supersedes still works; both boards validate with five distinct citations"
 # cite-as: a number is never reissued: a trashed card's, a trashed lane's, or a legacy title prefix's
 printf 'Is sync free?\n\n## Options\n\n- A: free\n- B: paid\n\n## Recommended\n\nA. Simple.\n' > "$T/cq.md"
 cq() { "$SK/discovery/scripts/file-question.sh" "$1" "$2" --round 1 --body "$T/cq.md" --model smoke 2>&1; }
 cc() { head -1 <<<"$1" | sed 's#.*/##'; }
 cite_of_card() { sed -n 's/^cite-as: //p' "$(ls "$1"/*/"$2"/index.md "$1"/.trash/"$2"/index.md "$1"/.trash/*/"$2"/index.md 2>/dev/null | head -1)"; }
-CB="$T/CiteB Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$CB" --model smoke >/dev/null; mkguide "$CB" 117
+CB="$T/CiteB Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$CB" --model smoke >/dev/null; mkguide "$CB" 130; mkguide "$CB" 130
 BQ1=$(cc "$(cq "$CB" one)"); BQ2=$(cc "$(cq "$CB" two)")
 mkdir -p "$CB/.trash"; mv "$(ls -d "$CB"/*/"$BQ2")" "$CB/.trash/"
 BO3=$(cq "$CB" three); BQ3=$(cc "$BO3")
@@ -7176,31 +7119,15 @@ BO8=$(cq "$CB" eight); [ "$(cite_of_card "$CB" "$(cc "$BO8")")" = Q8 ] || { echo
     || { echo "cite_of/card_ref wrong"; exit 1; }
   printf -- '---\nschema: 1\nkind: card\ntitle: "A [x] \\\\ b"\n---\n' > "$T/ref.md"; [ "$(card_ref "$T/ref.md")" = 'A \[x\] \\ b' ] || { echo "card_ref did not escape: $(card_ref "$T/ref.md")"; exit 1; } )
 validate "$CB" >/dev/null; ok "cite trash and legacy scan: a flat-trashed Q2 and a Q3 in a trashed lane are not reissued, a legacy Q7: title makes the next Q8 while a See Q40: title is not counted; next_cite counts per prefix, cite_of and card_ref read the key, else the escaped title"
-# cite-as: a board on an older guide, or with no readable stamp, is filed as before
-printf 'Is sync free?\n\n## Options\n\n- A: free\n- B: paid\n\n## Recommended\n\nA. Simple.\n' > "$T/cq.md"; printf 'Sync is free.\n' > "$T/cr.md"; printf 'Where does the engine run?\n' > "$T/ct.md"
-cc() { head -1 <<<"$1" | sed 's#.*/##'; }
-for g in 114 116 none; do
-  CD="$T/CiteC$g Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$CD" --model smoke >/dev/null; [ "$g" = none ] || mkguide "$CD" "$g"
-  O=$("$SK/discovery/scripts/file-question.sh" "$CD" "Pricing" --round 1 --body "$T/cq.md" --model smoke 2>&1); Q=$(cc "$O")
-  R=$("$SK/discovery/scripts/file-record.sh" "$CD" "$Q" --record ADR --title "Sync engine" --body "$T/cr.md" --model smoke)
-  CPL="$T/CiteC$g Plan.lanework"; "$PS/found-plan-board.sh" "$CPL" --model smoke >/dev/null; [ "$g" = none ] || mkguide "$CPL" "$g"
-  TO=$("$PS/file-ticket.sh" "$CPL" "Engine" --type grilling --body "$T/ct.md" --model smoke)
-  { grep -qx 'title: "Q1: Pricing"' "$CD"/*/"$Q"/index.md && grep -qx 'title: "ADR: Sync engine"' "$CD"/*/"$(cc "$R")"/index.md && grep -qx 'title: "T1: Engine"' "$CPL"/*/"$(cc "$TO")"/index.md \
-    && ! grep -q '^cite' <<<"$O$R" && [ -z "$(grep -l '^cite-as:' "$CD"/*/*/index.md "$CPL"/*/*/index.md || true)" ] \
-    && grep -qxF "Question: [Q1: Pricing](lanework://$(sed -n 's/^id: //p' "$CD/index.md")/$Q)" "$CD"/*/"$(cc "$R")"/index.md; } \
-    || { echo "board with guide $g was not filed as before:"; echo "$O$R$TO"; exit 1; }
-  validate "$CD" >/dev/null; validate "$CPL" >/dev/null
-done
-ok "cite v114 and unreadable stamp: on a v114 board, a v116 board and one with no stamp, the same filings keep Q1:, ADR: and T1: titles, write no cite-as and print no citation"
 # cite-as: links and listings use the citation
 printf 'Is sync free?\n\n## Options\n\n- A: free\n- B: paid\n\n## Recommended\n\nA. Simple.\n' > "$T/cq.md"; printf 'Sync is free.\n' > "$T/cr.md"; printf 'Where does the engine run?\n' > "$T/ct.md"
 cc() { head -1 <<<"$1" | sed 's#.*/##'; }
-CL="$T/CiteD Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$CL" --model smoke >/dev/null; mkguide "$CL" 117; LBID=$(sed -n 's/^id: //p' "$CL/index.md")
+CL="$T/CiteD Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$CL" --model smoke >/dev/null; mkguide "$CL" 130; mkguide "$CL" 130; LBID=$(sed -n 's/^id: //p' "$CL/index.md")
 LQ=$(cc "$("$SK/discovery/scripts/file-question.sh" "$CL" "Pricing" --round 1 --body "$T/cq.md" --model smoke 2>&1)")
 LR=$(cc "$("$SK/discovery/scripts/file-record.sh" "$CL" "$LQ" --record ADR --title "Sync engine" --body "$T/cr.md" --model smoke)")
 [ "$(awk '/^---$/ { n++; next } n == 2 && NF { print; exit }' "$CL"/*/"$LR"/index.md)" = "Question: [Q1](lanework://$LBID/$LQ)" ] || { echo "record line 1 does not link [Q1]"; exit 1; }
 RB=$("$SK/lanework/scripts/read-board.sh" "$CL"); grep -qE "^   [0-9.]+ +Q1: Pricing  \[${LQ:0:8}\]$" <<<"$RB" || { echo "read-board.sh does not print Q1 before the title:"; echo "$RB"; exit 1; }
-CP="$T/CiteD Plan.lanework"; "$PS/found-plan-board.sh" "$CP" --model smoke >/dev/null; mkguide "$CP" 117; PBID=$(sed -n 's/^id: //p' "$CP/index.md")
+CP="$T/CiteD Plan.lanework"; "$PS/found-plan-board.sh" "$CP" --model smoke >/dev/null; mkguide "$CP" 130; mkguide "$CP" 130; PBID=$(sed -n 's/^id: //p' "$CP/index.md")
 LT1=$(cc "$("$PS/file-ticket.sh" "$CP" "Engine: placement" --type grilling --body "$T/ct.md" --model smoke)"); LT2=$(cc "$("$PS/file-ticket.sh" "$CP" "Rate limits" --type research --body "$T/ct.md" --model smoke)")
 LT3=$(cc "$("$PS/file-ticket.sh" "$CP" "Both" --type task --body "$T/ct.md" --depends "lanework://$PBID/$LT1" --depends "lanework://$PBID/$LT2" --model smoke)")
 { grep -qxF "to: lanework://$PBID/$LT1" "$CP"/*/"$LT3"/relations/*/index.md && grep -qxF "to: lanework://$PBID/$LT2" "$CP"/*/"$LT3"/relations/*/index.md; } || { echo "dependencies are not two depends-on relations:"; cat "$CP"/*/"$LT3"/relations/*/index.md; exit 1; }
@@ -7222,7 +7149,7 @@ ok "cite links: dependencies are depends-on relations to the full links, a recor
 # cite-as: resolving a ticket with a bare title names the citation, not the title
 printf 'Where does the engine run?\n' > "$T/ct.md"; printf '**2026-11-17**: Done.\n' > "$T/cres.md"
 cc() { head -1 <<<"$1" | sed 's#.*/##'; }
-CP="$T/CiteE Plan.lanework"; "$PS/found-plan-board.sh" "$CP" --model smoke >/dev/null; mkguide "$CP" 117; PBID=$(sed -n 's/^id: //p' "$CP/index.md")
+CP="$T/CiteE Plan.lanework"; "$PS/found-plan-board.sh" "$CP" --model smoke >/dev/null; mkguide "$CP" 130; mkguide "$CP" 130; PBID=$(sed -n 's/^id: //p' "$CP/index.md")
 ET1=$(cc "$("$PS/file-ticket.sh" "$CP" "Engine: placement" --type grilling --body "$T/ct.md" --model smoke)")
 ET2=$(cc "$("$PS/file-ticket.sh" "$CP" "Wire: both" --type task --body "$T/ct.md" --depends "lanework://$PBID/$ET1" --model smoke)")
 ET3=$(cc "$("$PS/file-ticket.sh" "$CP" "Third, no colon" --type task --body "$T/ct.md" --depends "lanework://$PBID/$ET1" --model smoke)")
@@ -7241,7 +7168,7 @@ cc() { head -1 <<<"$1" | sed 's#.*/##'; }
 cardwith() {  # cardwith <board> <lane card path> <title> [cite-as]: a hand-written card
   mkdir -p "$2"; { printf -- '---\nschema: 1\nkind: card\ntitle: "%s"\n' "$3"; [ -z "${4:-}" ] || printf 'cite-as: %s\n' "$4"
     printf 'order: 9000\ncreated: {at: 2026-01-01T00:00:00Z, by: {name: smoke, kind: agent, model: smoke}}\nmodified: {at: 2026-01-01T00:00:00Z, by: {name: smoke, kind: agent, model: smoke}}\n---\nx\n'; } > "$2/index.md"; }
-CZ="$T/CiteZ Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$CZ" --model smoke >/dev/null; mkguide "$CZ" 117
+CZ="$T/CiteZ Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$CZ" --model smoke >/dev/null; mkguide "$CZ" 130; mkguide "$CZ" 130
 ZL=$(dirname "$(ls -d "$CZ"/*/ | sed -n 3p | sed 's#/$##')")/$(basename "$(ls -d "$CZ"/*/ | sed -n 3p | sed 's#/$##')")
 cardwith "$CZ" "$ZL/$(uuidgen | tr A-Z a-z)" "nine" ADR9; cardwith "$CZ" "$ZL/$(uuidgen | tr A-Z a-z)" "padded" ADR010
 cardwith "$CZ" "$ZL/$(uuidgen | tr A-Z a-z)" "Topic tail" Topic; cardwith "$CZ" "$ZL/$(uuidgen | tr A-Z a-z)" "frodo" FR12; cardwith "$CZ" "$ZL/$(uuidgen | tr A-Z a-z)" "pdr" PDR4
@@ -7253,7 +7180,7 @@ cardwith "$CZ" "$ZL/$(uuidgen | tr A-Z a-z)" "Q08" Q08; cardwith "$CZ" "$ZL/$(uu
 ZO=$("$SK/discovery/scripts/file-question.sh" "$CZ" "after padding" --round 1 --body "$T/cq.md" --model smoke 2>&1); grep -qx 'cite Q10' <<<"$ZO" || { echo "file-question.sh on a padded board:"; echo "$ZO"; exit 1; }
 validate "$CZ" >/dev/null; ok "cite padded and prefix: ADR9 beside ADR010 mints ADR11, Q08 and a Q09: title mint Q10, and a prefix ignores the numbers of Topic, FR12, DQ50, XADR40 and the other prefixes; file-question.sh files Q10 on that board"
 
-# cite-as leftovers: stamp_cite checks it stamped; the older-board path reads a padded number as decimal; next_cite ignores case and a trailing comment
+# cite-as leftovers: stamp_cite checks it stamped; a padded legacy title number reads as decimal; next_cite ignores case and a trailing comment
 ( . "$SK/lanework/scripts/lib.sh"
   printf -- 'cite-as: CITEPENDING\ntitle: "x"\n' > "$T/sc-ok.md"; printf -- 'title: "x"\n' > "$T/sc-none.md"
   rc=0; out=$(stamp_cite "$T/sc-ok.md" "$CZ" Q 2>/dev/null) || rc=$?
@@ -7271,35 +7198,36 @@ firstlane() { ls -d "$1"/*/ | sed -n 1p | sed 's#/$##'; }
 printf 'Is sync free?\n\n## Options\n\n- A: free\n- B: paid\n\n## Recommended\n\nA. Simple.\n' > "$T/cq.md"; printf 'Where does the engine run?\n' > "$T/ct.md"
 for pair in "9|Q9: nine|Q010: padded|Q11" "8|Q08: padded||Q9"; do
   IFS='|' read -r tag t1 t2 want <<<"$pair"
-  PQ="$T/Pad$tag Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$PQ" --model smoke >/dev/null; mkguide "$PQ" 114
-  PT="$T/Pad$tag Plan.lanework"; "$PS/found-plan-board.sh" "$PT" --model smoke >/dev/null; mkguide "$PT" 114
+  PQ="$T/Pad$tag Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$PQ" --model smoke >/dev/null; mkguide "$PQ" 130; mkguide "$PQ" 130
+  PT="$T/Pad$tag Plan.lanework"; "$PS/found-plan-board.sh" "$PT" --model smoke >/dev/null; mkguide "$PT" 130; mkguide "$PT" 130
   for b in "$PQ" "$PT"; do cardw "$(firstlane "$b")/$(uuidgen | tr A-Z a-z)" "$t1"; [ -z "$t2" ] || cardw "$(firstlane "$b")/$(uuidgen | tr A-Z a-z)" "$t2"; done
   # tickets are T-numbered
   for f in "$PT"/*/*/index.md; do sed -i '' 's/^title: "Q/title: "T/' "$f"; done
-  QO=$("$SK/discovery/scripts/file-question.sh" "$PQ" "next" --round 1 --body "$T/cq.md" --model smoke 2>&1) || { echo "file-question.sh failed on an older board holding $t1 $t2: $QO"; exit 1; }
-  TO=$("$PS/file-ticket.sh" "$PT" "next" --type grilling --body "$T/ct.md" --model smoke 2>&1) || { echo "file-ticket.sh failed on an older board holding $t1 $t2: $TO"; exit 1; }
-  grep -qx "title: \"Q${want#Q}: next\"" "$PQ"/*/"$(cc "$QO")"/index.md && grep -qx "title: \"T${want#Q}: next\"" "$PT"/*/"$(cc "$TO")"/index.md \
-    || { echo "older board holding $t1 $t2 did not file number ${want#Q}:"; echo "$QO"; echo "$TO"; exit 1; }
+  QO=$("$SK/discovery/scripts/file-question.sh" "$PQ" "next" --round 1 --body "$T/cq.md" --model smoke 2>&1) || { echo "file-question.sh failed on a board holding $t1 $t2: $QO"; exit 1; }
+  TO=$("$PS/file-ticket.sh" "$PT" "next" --type grilling --body "$T/ct.md" --model smoke 2>&1) || { echo "file-ticket.sh failed on a board holding $t1 $t2: $TO"; exit 1; }
+  grep -qx "cite-as: Q${want#Q}" "$PQ"/*/"$(cc "$QO")"/index.md && grep -qx "cite-as: T${want#Q}" "$PT"/*/"$(cc "$TO")"/index.md \
+    && grep -qx 'title: "next"' "$PQ"/*/"$(cc "$QO")"/index.md && grep -qx 'title: "next"' "$PT"/*/"$(cc "$TO")"/index.md \
+    || { echo "a board holding legacy titles $t1 $t2 did not cite number ${want#Q}:"; echo "$QO"; echo "$TO"; exit 1; }
 done
-ok "cite older-board padding: Q9 and Q010 on a v114 board file Q11 (not a second Q9), a Q08 files Q9, and tickets the same with T"
-NQ="$T/Case Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$NQ" --model smoke >/dev/null; mkguide "$NQ" 117
-NC="$T/Comment Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$NC" --model smoke >/dev/null; mkguide "$NC" 117
+ok "cite padding on legacy titles: Q9: and Q010: titles mint Q11 (not a second Q9), a Q08: title mints Q9, and tickets the same with T"
+NQ="$T/Case Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$NQ" --model smoke >/dev/null; mkguide "$NQ" 130; mkguide "$NQ" 130
+NC="$T/Comment Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$NC" --model smoke >/dev/null; mkguide "$NC" 130; mkguide "$NC" 130
 cardw "$(firstlane "$NQ")/$(uuidgen | tr A-Z a-z)" "lower" q7; cardw "$(firstlane "$NC")/$(uuidgen | tr A-Z a-z)" "commented" "Q15 # x"
-NK="$T/Quoted Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$NK" --model smoke >/dev/null; mkguide "$NK" 117
+NK="$T/Quoted Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$NK" --model smoke >/dev/null; mkguide "$NK" 130; mkguide "$NK" 130
 cardw "$(firstlane "$NK")/$(uuidgen | tr A-Z a-z)" "quoted" '"q9" # c'
 ( . "$SK/lanework/scripts/lib.sh"
   [ "$(next_cite "$NQ" Q)" = Q8 ] && [ "$(next_cite "$NC" Q)" = Q16 ] && [ "$(next_cite "$NK" Q)" = Q10 ] || { echo "next_cite: lower-case q7 gives $(next_cite "$NQ" Q), 'Q15 # x' gives $(next_cite "$NC" Q), quoted "q9" # c gives $(next_cite "$NK" Q)"; exit 1; } )
 ok "next_cite counts a hand-typed cite-as: q7, a cite-as: Q15 # x and a quoted \"q9\" # c with the trailing comment"
 # a title holding the word CITEPENDING files fine on a gated board
 printf 'Is sync free?\n\n## Options\n\n- A: free\n- B: paid\n\n## Recommended\n\nA. Simple.\n' > "$T/cq.md"; printf 'Where does the engine run?\n' > "$T/ct.md"
-NP="$T/Pending Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$NP" --model smoke >/dev/null; mkguide "$NP" 117
-NPP="$T/Pending Plan.lanework"; "$PS/found-plan-board.sh" "$NPP" --model smoke >/dev/null; mkguide "$NPP" 117
+NP="$T/Pending Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$NP" --model smoke >/dev/null; mkguide "$NP" 130; mkguide "$NP" 130
+NPP="$T/Pending Plan.lanework"; "$PS/found-plan-board.sh" "$NPP" --model smoke >/dev/null; mkguide "$NPP" 130; mkguide "$NPP" 130
 PQO=$("$SK/discovery/scripts/file-question.sh" "$NP" "Why is CITEPENDING left in a title" --round 1 --body "$T/cq.md" --model smoke 2>&1) || { echo "file-question.sh refused a CITEPENDING title: $PQO"; exit 1; }
 PTO=$("$PS/file-ticket.sh" "$NPP" "CITEPENDING in a title" --type grilling --body "$T/ct.md" --model smoke 2>&1) || { echo "file-ticket.sh refused a CITEPENDING title: $PTO"; exit 1; }
 grep -qx 'cite-as: Q1' "$NP"/*/"$(cc "$PQO")"/index.md && grep -qx 'cite-as: T1' "$NPP"/*/"$(cc "$PTO")"/index.md || { echo "CITEPENDING-titled cards not stamped Q1 and T1"; exit 1; }
 ok "a question and a ticket whose title holds CITEPENDING are filed and stamped Q1 and T1 on a gated board"
 # cite-as read as read-board.sh reads it: a CRLF card, two cite-as lines (the last), a spaced and quoted key
-CR="$T/CiteR Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$CR" --model smoke >/dev/null; mkguide "$CR" 117
+CR="$T/CiteR Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$CR" --model smoke >/dev/null; mkguide "$CR" 130; mkguide "$CR" 130
 crl() { bash -c 'source "$1"; "$2" "$3" ${4:+"$4"}' _ "$SK/lanework/scripts/lib.sh" "$@"; }
 # crc <uuid> <cite lines>: a card in the first lane; crcheck <uuid> <citation> <next>: cite_of, card_ref, read-board.sh and next_cite
 CRL=$(dirname "$(lane_of "$CR" Asked)")
@@ -7324,7 +7252,7 @@ sec_heal_descriptors() {
 HB='The two standing references: the Topic card (scope) and the Discovery map card (every decision, by corner of the space). The agent rewrites the map at the close of each round, and a resuming session reads it first.'
 HDN="One card per ADR or PDR, titled \`ADR:\` or \`PDR:\`, with \`Record\` and \`Status\` labels and line 1 linking its question. The agent files it from a question's ruling, before the question settles. Cards never leave; an overturned decision gets the \`superseded\` status and a dated comment linking its replacement."
 setb() { local f; f=$(lane_file "$1" "$2"); sed -i '' '$d' "$f"; printf '%s\n' "$3" >> "$f"; }
-HO="$T/HealOld Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$HO" --model smoke >/dev/null; HE="$T/HealEdited Discovery.lanework"; cp -R "$HO" "$HE"
+HO="$T/HealOld Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$HO" --model smoke >/dev/null; mkguide "$HO" 130; HE="$T/HealEdited Discovery.lanework"; cp -R "$HO" "$HE"
 CURB=$(lane_body "$HO" Brief); CURD=$(lane_body "$HO" Decisions)
 setb "$HO" Brief "$HB"; setb "$HO" Decisions "$HDN"; setb "$HE" Brief "${HB/rewrites/rewrites quietly}"; setb "$HE" Decisions "${HDN/Cards never leave/Cards stay}"
 O=$("$SK/heal/scripts/heal-descriptors.py" "$HO"); { grep -q '^lane Brief: replace-body ' <<<"$O" && grep -q '^lane Decisions: replace-body ' <<<"$O"; } || { echo "old Brief and Decisions not replace-body:"; echo "$O"; exit 1; }
@@ -7370,7 +7298,7 @@ L() { case "${RE:-1000}" in *[!0-9]*) echo "L: RE=$RE is no poll count" >&2; ret
   local s="$1"; shift; CLAUDE_CODE_SESSION_ID="$s" CLAUDE_PID="$LPID" TMPDIR="$LT" LEASE_TEST_STAKE_WAIT=0.3 LEASE_TEST_NOTICE_WAIT="${NW:-1.5}" \
   LEASE_TEST_POLL=0.2 LEASE_TEST_RENEW_EVERY="${RE:-1000}" "$LS" "$@"; }
 LB="$T/Lease.lanework"; cp -R "$P" "$LB"; rm -rf "$LB/.schema"; cp -R "$VAL" "$LB/.schema"
-printf '<!-- lanework-agent-guide v118 -->\n\nThis machine'"'"'s human answers to `@owner`.\n' > "$LB/CLAUDE.md"
+printf '<!-- lanework-agent-guide v130 -->\n\nThis machine'"'"'s human answers to `@owner`.\n' > "$LB/CLAUDE.md"
 LL=$(dirname "$(lane_of "$LB" Active)")
 lcard() { local id; id=$(uuidgen | tr A-Z a-z); mkdir -p "$LL/$id"
   printf -- '---\nschema: 1\nkind: card\ntitle: "%s"\norder: 1024\ncreated:  {at: 2026-01-01T00:00:00Z, by: {name: smoke, kind: agent, model: smoke}}\nmodified: {at: 2026-01-01T00:00:00Z, by: {name: smoke, kind: agent, model: smoke}}\n---\nBody line one.\n\nBody: two, with "quotes" and a trailing space. \n' "$1" > "$LL/$id/index.md"; echo "$id"; }
@@ -8054,7 +7982,7 @@ ok "work prose: no START read as a claim; START defined once, in writing.md, and
 
 # plan: claim-ticket.sh stakes and resolve-ticket.sh checks and releases, through lease.sh, on a plan board of their own. PLS <session>
 # <cmd...>: the command as that session, under CLAUDE_PID=PCP (a stand-in of its own, else L's), L's TMPDIR and the test knobs
-PB="$T/Lease Plan.lanework"; "$PS/found-plan-board.sh" "$PB" --model smoke >/dev/null; PBR=$(cd "$PB" && pwd -P)
+PB="$T/Lease Plan.lanework"; "$PS/found-plan-board.sh" "$PB" --model smoke >/dev/null; mkguide "$PB" 130; PBR=$(cd "$PB" && pwd -P)
 PLS() { local s="$1"; shift; CLAUDE_CODE_SESSION_ID="$s" CLAUDE_PID="${PCP:-$LPID}" TMPDIR="$LT" LEASE_TEST_STAKE_WAIT=0.3 LEASE_TEST_NOTICE_WAIT="${NW:-1.5}" \
   LEASE_TEST_POLL=0.2 LEASE_TEST_RENEW_EVERY=1000 "$@"; }
 ptk() { bfirst "$PS/file-ticket.sh" "$PB" "$1" --type research --body "$T/t.md" --model smoke; }
@@ -8386,7 +8314,7 @@ export LANEWORK_PLUGINS_FILE="$SG/no-record.json"; unset CLAUDECODE LANEWORK_SIG
 VER=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' "$ROOT/.claude-plugin/plugin.json")
 seed() { printf '# lanework-gitignore v5\n.*.lanework-*\n' > "$1/.gitignore"; }   # the two lines of the app's seed that matter here
 pboard() { "$SK/lanework/scripts/found-board.sh" "$1" --index "$SK/lanework/templates/pipeline-index.md" \
-  --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Sig --var verified=x --model smoke >/dev/null; }
+  --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Sig --var verified=x --model smoke >/dev/null && mkguide "$1" 130; }
 keys() { awk 'NR == 1 { next } $0 == "---" { exit } { sub(/:.*/, ""); printf "%s ", $0 }' "$1"; }
 val() { sed -n "s/^$2: //p" "$1"; }
 fstat() { stat -f '%i %Fm' "$1"; }   # inode (os.replace makes a new one) and mtime to the nanosecond
@@ -8521,9 +8449,9 @@ ok "signature: a failed founding leaves its folder empty; a founding refuses a f
 SSP=""; sleep "$STANDIN_SECS" </dev/null >/dev/null 2>&1 & SSP=$!; disown "$SSP"; echo "$SSP" >> "$STANDINS"
 SLT=$(mktemp -d "$SG/lease-tmp.XXXXXX")
 SE() { CLAUDE_CODE_SESSION_ID=S-sig CLAUDE_PID="$SSP" TMPDIR="$SLT" LEASE_TEST_STAKE_WAIT=0.3 LEASE_TEST_NOTICE_WAIT=1.5 LEASE_TEST_POLL=0.2 LEASE_TEST_RENEW_EVERY=1 "$@"; }
-W="$SG/W.lanework"; pboard "$W"; mkguide "$W" 118; seed "$W"
-DB="$SG/W Discovery.lanework"; "$DS/found-discovery-board.sh" "$DB" --model smoke >/dev/null; seed "$DB"
-PB="$SG/W Plan.lanework"; "$PS/found-plan-board.sh" "$PB" --model smoke >/dev/null; mkguide "$PB" 116; seed "$PB"
+W="$SG/W.lanework"; pboard "$W"; mkguide "$W" 130; seed "$W"
+DB="$SG/W Discovery.lanework"; "$DS/found-discovery-board.sh" "$DB" --model smoke >/dev/null; mkguide "$DB" 130; seed "$DB"
+PB="$SG/W Plan.lanework"; "$PS/found-plan-board.sh" "$PB" --model smoke >/dev/null; mkguide "$PB" 130; mkguide "$PB" 130; seed "$PB"
 MR="$SG/repo"; git init -q "$MR"; MB="$MR/M.lanework"; pboard "$MB"; seed "$MB"; ML=$(lane_file "$MB" Ideas); MQ="$MR/Q.lanework"; pboard "$MQ"; seed "$MQ"
 G() { git -C "$MR" -c user.name=smoke -c user.email=smoke@example.invalid "$@"; }
 G add -A; G commit -qm base; MAIN=$(G symbolic-ref --short HEAD); G checkout -qb theirs
@@ -8554,7 +8482,7 @@ SE "$SK/lanework/scripts/lease.sh" release "$W" "$WC2" --model smoke >/dev/null 
 signs heal-board.py python3 -I "$HEAL" "$W" --apply --model smoke
 signs heal-descriptors.py python3 -I "$SK/heal/scripts/heal-descriptors.py" "$W" --apply --model smoke
 SB="$DB"
-signs file-question.sh "$DS/file-question.sh" "$DB" "Loop" --round 1 --body "$T/q5.md" --model smoke; QC=$(pid "$(grep -l '^title: "Q1: Loop"$' "$DB"/*/*/index.md)")
+signs file-question.sh "$DS/file-question.sh" "$DB" "Loop" --round 1 --body "$T/q5.md" --model smoke; QC=$(pid "$(grep -l '^title: "Loop"$' "$DB"/*/*/index.md)")
 signs file-record.sh "$DS/file-record.sh" "$DB" "$QC" --record ADR --title "Loop" --body "$T/adr.md" --model smoke
 owner_answer; signs settle-question.sh "$DS/settle-question.sh" "$DB" "$QC" --ruling "$T/r1.md" --model smoke
 SB="$PB"
@@ -8728,6 +8656,7 @@ migrate
 lane_actors
 label_kinds
 versions
+guide_floor
 compact_form
 filing_defaults
 board_writes

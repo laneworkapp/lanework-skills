@@ -123,16 +123,6 @@ The owner's standing exception to the in-board guide, on trial (card "Let an age
 - Cleared before the reply you needed → set it again.
 - `scripts/lint-waiting-clears.sh <board>` lists every agent clear.
 
-### Older boards
-
-A board whose guide predates the `ask` key draws no buttons for it. `post-ask.sh` detects this and takes the same flags:
-
-- It writes the old form, no key: the handles lead line 1, then `Options:` and `- <Label>: <text>` lines, Recap last.
-- There a key-less comment whose line 1 opens with a handle is an ask.
-- Two or more `--for` handles are refused on a guide that predates lists in `waiting.for`: ask one handle, or `anyone`.
-- `migrate/` converts the old form once the board's guide is current.
-- A board with no guide file (no app has opened it) counts as current.
-
 ## The record
 
 - Line 1: the conclusion, bold, one sentence.

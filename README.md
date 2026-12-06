@@ -34,11 +34,11 @@ Every script that writes to a board also leaves a small signature file in it, so
 
 | skill | files | `SKILL.md` words | words an agent reads |
 |---|---|---|---|
-| `lanework` | 10 | 382 | 6,252 |
-| `work` | 23 | 591 | 12,467 |
+| `lanework` | 10 | 382 | 6,297 |
+| `work` | 23 | 581 | 12,317 |
 | `watch` | 4 | 182 | 2,603 |
 | `discovery` | 14 | 526 | 3,075 |
-| `plan` | 9 | 467 | 2,942 |
+| `plan` | 9 | 467 | 2,926 |
 | `merge` | 2 | 379 | 2,698 |
 | `migrate` | 2 | 526 | 1,897 |
 | `heal` | 2 | 311 | 905 |
@@ -57,16 +57,16 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 | `references/format.md` | 143 |
 | `references/founding.md` | 467 |
 | `references/reading.md` | 314 |
-| `references/writes.md` | 2,747 |
+| `references/writes.md` | 2,792 |
 | `templates/index.md` | 76 |
 | `templates/label-kinds.md` | 254 |
-| **total** | **6,252** |
+| **total** | **6,297** |
 
 #### `work`
 
 | file | words |
 |---|---|
-| `SKILL.md` | 591 |
+| `SKILL.md` | 581 |
 | `references/companions.md` | 267 |
 | `references/counsel.md` | 944 |
 | `references/evidence.md` | 419 |
@@ -75,11 +75,11 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 | `references/researcher.md` | 596 |
 | `references/reviewer.md` | 463 |
 | `references/shaper.md` | 413 |
-| `references/sweep.md` | 1,430 |
+| `references/sweep.md` | 1,399 |
 | `references/team.md` | 685 |
 | `references/tiers.md` | 145 |
 | `references/traps.md` | 445 |
-| `references/writing.md` | 2,227 |
+| `references/writing.md` | 2,118 |
 | `templates/ask.md` | 338 |
 | `templates/counsel-prompt.md` | 255 |
 | `templates/counsel-record.md` | 203 |
@@ -89,7 +89,7 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 | `templates/research-record.md` | 88 |
 | `templates/result-record.md` | 219 |
 | `templates/review-verdict.md` | 492 |
-| **total** | **12,467** |
+| **total** | **12,317** |
 
 #### `watch`
 
@@ -129,12 +129,12 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 | `references/board.md` | 344 |
 | `references/map.md` | 316 |
 | `references/sessions.md` | 427 |
-| `references/tickets.md` | 665 |
+| `references/tickets.md` | 649 |
 | `templates/lanes.md` | 421 |
 | `templates/map-card.md` | 101 |
 | `templates/resolution.md` | 144 |
 | `templates/ticket-card.md` | 57 |
-| **total** | **2,942** |
+| **total** | **2,926** |
 
 #### `merge`
 

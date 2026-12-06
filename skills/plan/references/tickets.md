@@ -20,7 +20,7 @@ Ticket = one question whose resolution is a decision, sized to one session. Card
 ## Depends on
 
 - Dependency = a ticket that must resolve first = one `depends-on` relation on the dependent ticket (shape: guide § Relations), never on the target. Body text is not read.
-- `file-ticket.sh --depends <link>` writes them and files into Blocked until all are Resolved. Board whose guide predates relations → refused: the owner opens it in the app to upgrade.
+- `file-ticket.sh --depends <link>` writes them and files into Blocked until all are Resolved.
 - Add one later by hand, same shape. Drop one: move its folder into `relations/.trash/`. Then `scripts/frontier.sh`, fix the drift it names.
 - File dependencies first: a `--depends` target must exist. Topological order: no cycles, no second pass.
 - Dependency in Out of scope → refused: rule the dependent out too, or drop the dependency.

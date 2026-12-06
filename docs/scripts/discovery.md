@@ -27,7 +27,7 @@ file-question.sh <board> "<title>" \
 | `--round N` | Yes | | Round number, shown as a `Round N` label on the card. |
 | `--body F` | Yes | | Path to a readable file holding the card body. The bullets of its `## Options` section (`- Label: text`) become the ask's options. A pipe or `/dev/stdin` works: it is read once and whole. |
 | `--model m` | Yes | `CLAUDE_MODEL` | Model name for the stamps. |
-| `--ask F` | No | Built from the body: its first paragraph (everything above the first `##`), the first sentence of Recommended, an "If no answer" line, and a `Context: body.` line. | Path to a file holding the text of the ask comment, written as given. On a board that uses the `ask` key it must be plain prose, with no leading `@handle` and no options list, because the options always come from the body. |
+| `--ask F` | No | Built from the body: its first paragraph (everything above the first `##`), the first sentence of Recommended, an "If no answer" line, and a `Context: body.` line. | Path to a file holding the text of the ask comment, written as given. It must be plain prose, with no leading `@handle` and no options list, because the options always come from the body. |
 | `--depends <link>` | No | | A link added to a `## Depends on` list at the end of the body. It is written as given and not checked. Repeatable. |
 | `--why T` | No | `**On the frontier now.**` | Text of the founding comment. |
 | `--name n` | No | `claude` | Author name in stamps. It must not be empty. |
@@ -35,23 +35,22 @@ file-question.sh <board> "<title>" \
 
 | Behavior | Detail |
 |---|---|
-| Reads | The body and ask files, the board's `index.md`, its guide file (for the guide version and the owner handle), the Asked lane, the card template `templates/question-card.md`, and the `ask-key.py` and `lint-ask.sh` helpers of the work skill. On a board that does not use citations it also reads every card title to find the highest Q number. |
+| Reads | The body and ask files, the board's `index.md`, its guide file (for the guide version and the owner handle), the Asked lane, the card template `templates/question-card.md`, and the `ask-key.py` and `lint-ask.sh` helpers of the work skill. |
 | Writes | One new card folder in Asked, built outside the board and moved in whole, holding `index.md` and two comments: the founding comment, then the ask comment one second later. The card's `waiting` field names who the ask is for and points at the ask comment. The card's labels are `Round N` plus the Asked lane's default labels, and its frontmatter is written in the compact form. |
 | Git | Not touched. |
-| Output | Three lines: the card's `lanework://` link, `short id <first 8 characters>`, and `ask comment <uuid>`. On a board that uses citations it adds `cite Q<n>`. |
+| Output | Three lines: the card's `lanework://` link, `short id <first 8 characters>`, and `ask comment <uuid>`, then `cite Q<n>`. |
 
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The card was filed. | The new card in Asked, with its two comments. |
-| `1` | Not a board, no Asked lane, an Asked `card-defaults` or a board `config` that a comment cuts short, or a brace in the stamp values. | Nothing. |
-| `1` | On a board that uses the `ask` key: the body's options make a malformed ask (a single option, a bad or repeated label, or an empty option text; the reason codes are printed to stdout), the `--ask` text opens with a handle or carries an options list, or the work skill's `ask-key.py` is missing. | Nothing. |
+| `1` | Not a board, a board whose guide is older than version 130 or missing (the guide floor), no Asked lane, an Asked `card-defaults` or a board `config` that a comment cuts short, or a brace in the stamp values. | Nothing. |
+| `1` | The body's options make a malformed ask (a single option, a bad or repeated label, or an empty option text; the reason codes are printed to stdout), the `--ask` text opens with a handle or carries an options list, or the work skill's `ask-key.py` is missing. | Nothing. |
 | `2` | A usage error: a missing positional argument or flag value, an unknown flag, no `--round`, an unreadable `--body` or `--ask`, no model, an empty `--name` or `--model`, or a control character in a stamp value. For an unknown flag, the usage line follows the message on stderr. | Nothing. |
 
-- On a board that uses citations (guide version 117 or newer), the card gets `cite-as: Q<n>` and a bare title. On any other board, including one the app has never opened, the title becomes `Q<n>: <title>`, numbered one above the highest Q in any lane.
-- The ask is for `@anyone` on boards whose guide supports it (version 117 or newer, or no guide file yet). Otherwise it is for the owner handle from the board guide, falling back to `human`. The same name goes into the ask and into the card's `waiting` field.
-- On a board whose guide is version 130 or newer, or that lacks a guide file yet, the question is the `ask` key on the comment. The options come from the body's `## Options` bullets, followed by the standing last option `Recap: Explain this in plain terms first`. A body with no Options section gives an ask with no buttons.
-- On a board with an older guide, no `ask` key is written. The ask comment opens with `@<handle>`, then an `Options:` line and the bullets with the Recap option, and `--ask F` is used exactly as written.
-- The ask is checked with the work skill's `lint-ask.sh`. Problems are printed as warnings and never stop the script, except the old-form check above. If `lint-ask.sh` is missing or not executable, a warning is printed and the card is still filed.
+- The card gets `cite-as: Q<n>` and a bare title.
+- The ask is for `@anyone`. The same name goes into the ask and into the card's `waiting` field.
+- The question is the `ask` key on the comment. The options come from the body's `## Options` bullets, followed by the standing last option `Recap: Explain this in plain terms first`. A body with no Options section gives an ask with no buttons.
+- The ask is checked with the work skill's `lint-ask.sh`. Problems are printed as warnings and never stop the script, except the body-shape check above. If `lint-ask.sh` is missing or not executable, a warning is printed and the card is still filed.
 
 ## `file-record.sh`
 
@@ -87,16 +86,16 @@ file-record.sh <board> <question-card-uuid> \
 | Reads | The body file, the board and its guide version, the Decisions lane, the question card (for its citation or title), each `--supersedes` target, and `templates/record.md`. |
 | Writes | One new card at the bottom of Decisions, built outside the board and moved in whole, with its frontmatter in the compact form. It carries a `Record` label (ADR or PDR), an `accepted` status label and the Decisions lane's default labels. Its first body line is `Question: [<citation or title>](link)`, followed by the body text. Each `--supersedes` adds a `supersedes` relation file inside the new card; the older card is not touched. No comments are written and the card has no `waiting` field. |
 | Git | Not touched. |
-| Output | The new card's `lanework://` link. On a board that uses citations, a second line `cite ADR<n>` (or `PDR<n>`). |
+| Output | The new card's `lanework://` link, then a second line `cite ADR<n>` (or `PDR<n>`). |
 
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The record was filed. | The new card in Decisions, with one relation file per `--supersedes`. |
-| `1` | Not a board, no Decisions or source lane, a question uuid that is not lowercase, a question not in the source lane, a `--supersedes` target that is not a full uuid of a card in Decisions, a Decisions `card-defaults` or a board `config` that a comment cuts short, or a brace in the frontmatter. | Nothing. |
+| `1` | Not a board, a board whose guide is older than version 130 or missing (the guide floor), no Decisions or source lane, a question uuid that is not lowercase, a question not in the source lane, a `--supersedes` target that is not a full uuid of a card in Decisions, a Decisions `card-defaults` or a board `config` that a comment cuts short, or a brace in the frontmatter. | Nothing. |
 | `2` | A usage error: a missing positional argument or flag value, an unknown flag, a `--record` that is not `ADR` or `PDR`, no `--title`, an unreadable `--body`, no model, an empty `--name` or `--model`, or a control character in a stamp value. For an unknown flag, the usage line follows the message on stderr. | Nothing. |
 
 - The question must still be in the source lane, because a settled card is never edited.
-- On a board that uses citations (guide version 117 or newer) the card gets `cite-as: ADR<n>` or `PDR<n>` and a bare title. On any other board the title is `ADR: <title>` or `PDR: <title>`.
+- The card gets `cite-as: ADR<n>` or `PDR<n>` and a bare title.
 
 ## `found-discovery-board.sh`
 
@@ -169,7 +168,7 @@ settle-question.sh <board> <card-uuid> \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The card was settled. | The card, rewritten and moved to the destination lane, and the record comment if one was given. |
-| `1` | No such lane or card, the card moved during the run, the card starts with a byte order mark or holds a carriage return (CRLF line endings), the waiting check could not run, the waiting check script is missing or not executable, the card is waiting (or had `waiting` cleared after a `Recap:` click) and no owner answer is on it, or a triple brace after restamping. | Nothing. |
+| `1` | A board whose guide is older than version 130 or missing (the guide floor), no such lane or card, the card moved during the run, the card starts with a byte order mark or holds a carriage return (CRLF line endings), the waiting check could not run, the waiting check script is missing or not executable, the card is waiting (or had `waiting` cleared after a `Recap:` click) and no owner answer is on it, or a triple brace after restamping. | Nothing. |
 | `2` | A usage error: a missing positional argument or flag value, an unknown flag, no model, an empty `--name` or `--model`, a control character in a stamp value, a missing or unreadable ruling or record file, a record missing its `>` or `**Given**` line, or an invalid `--to`. For an unknown flag, the usage line follows the message on stderr. | Nothing. |
 
 - When the card has `waiting` set, the script runs the work skill's `lint-waiting-clears.sh` first and refuses unless an owner comment, or the record you pass, answers the ask. That script must be present and executable, so install the work skill beside discovery.
@@ -177,7 +176,7 @@ settle-question.sh <board> <card-uuid> \
 - A comment whose first body line starts with `Recap:`, written by a person (the click on the Recap option), is not counted as an owner answer. A byte order mark at a line start is ignored, and the comment may be of any size.
 - An Add Context click (a person's comment whose body is exactly `Context: Add the context this record leaves out`, in reply to an agent comment with no `ask` key) is not counted as an owner answer either, and it starts the waiting-clear lint as a Recap click does.
 - When a `--record` does not answer the card's newest ask, the message names that ask and says the quote may be a bare `>`, may sit inside a code fence, or `--reply` may name a different ask.
-- A card's newest ask is its newest agent comment that has an `ask` key. On a board with a guide older than version 130, a comment whose first line starts with `@` also counts.
+- A card's newest ask is its newest agent comment that has an `ask` key.
 - This is the one script that clears a card's `waiting` mark for you. The others leave it alone.
 - Line endings in the ruling and record are converted to LF.
 - The script does not check which lane the card starts in.

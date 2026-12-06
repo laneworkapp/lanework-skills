@@ -14,7 +14,7 @@
 # whatever its length. A call that adds nothing writes nothing.
 # A card with CRLF line endings, or an index.md under an attachments/ or dot folder, is refused (exit 1). A label the card already has (text and kind, case aside) is a no-op: exit 0, nothing written.
 # Lease (lanework/references/writes.md § Lease): with CLAUDE_CODE_SESSION_ID set, `lease.sh check` first.
-# Exit 1, nothing written: not a board or card, a card that cannot be read (no or unclosed frontmatter, bytes that are not UTF-8, YAML the heal's reader
+# Exit 1, nothing written: not a board or card, a guide below the floor (lib.sh guide_floor), a card that cannot be read (no or unclosed frontmatter, bytes that are not UTF-8, YAML the heal's reader
 # cannot parse, a value a comment cuts short, `labels` not a list) or written (a lone surrogate escape): one line naming the card and the reason; a card that starts with a UTF-8 byte-order mark (lib.sh bom_free), CRLF line endings, an undefined kind, a value a closed kind does not list, a different
 # value of a `single` kind the card holds, a label the card holds only in a spelling that reads after normalizing (no `kind`, a bare string, a string `kind`:
 # the line names it and lanework/scripts/heal-board.py; one such label refuses the whole call), the card changed meanwhile, the validator failed on the card as read or on the staged card, a test hold expired.
@@ -38,6 +38,7 @@ require_model label-card.sh "$USAGE"
 stamp_args_ok "$NAME" "$MODEL" "$SESSION"
 [ ${#LABELS[@]} -gt 0 ] || { echo "label-card.sh: no label" >&2; echo "usage: $USAGE" >&2; exit 2; }
 [ -f "$BOARD/index.md" ] || { echo "label-card.sh: not a board: $BOARD" >&2; exit 1; }
+guide_floor "$BOARD" || exit 1
 F="${CARDARG%/}"; [ -d "$F" ] && F="$F/index.md"
 BOARD_ABS=$(cd "$BOARD" && pwd -P)
 # a card is the depth: <board>/<lane>/<card>/index.md (guide § Layout); `kind` is optional on a short-form card

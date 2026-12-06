@@ -13,7 +13,7 @@
 # card's folder, then the board's .schema validator on the card (skipped with a note when the board
 # has none), which also runs on the card as read, before anything is written. Prints the card's new path. No git, no commit.
 # Exit 2, nothing written: no model (--model, else CLAUDE_MODEL), a bad flag, fewer than 3 arguments, an id that is not a lowercase uuid or a prefix of 8+ characters, no match or several. Exit 1, nothing written: not a
-# board, an unreadable --comment, the card's index.md starting with a UTF-8 byte-order mark (lib.sh bom_free, ahead of the lease check), no such lane, the card already in that lane (a reorder rewrites `order` only), a card folder of that id already in the destination, no frontmatter,
+# board, a guide below the floor (lib.sh guide_floor), an unreadable --comment, the card's index.md starting with a UTF-8 byte-order mark (lib.sh bom_free, ahead of the lease check), no such lane, the card already in that lane (a reorder rewrites `order` only), a card folder of that id already in the destination, no frontmatter,
 # a triple brace after the restamp, the comment refused, the validator failing on the card as read. Exit 1 after the `mv`: the validator failed on
 # the card, or printed a DEPRECATED line the move introduced (lib.sh deprecated_new). A DEPRECATED line the card already carried before the move is
 # left as written: one note on stderr naming lanework/scripts/heal-board.py, exit 0.
@@ -46,6 +46,7 @@ require_model move-card.sh "$USAGE"
 stamp_args_ok "$NAME" "$MODEL" "$SESSION"
 [[ "$PREFIX" =~ ^[0-9a-f-]{8,36}$ ]] || { echo "move-card.sh: want a lowercase card uuid or a prefix of 8+ characters, got: '$PREFIX'" >&2; exit 2; }
 [ -f "$BOARD/index.md" ] || { echo "move-card.sh: not a board: $BOARD" >&2; exit 1; }
+guide_floor "$BOARD" || exit 1
 [ -z "$COMMENT" ] || [ -r "$COMMENT" ] || { echo "move-card.sh: cannot read --comment $COMMENT" >&2; exit 1; }
 
 # find_card: the one card folder whose name starts with the prefix, in any lane; exit 2 unless exactly one

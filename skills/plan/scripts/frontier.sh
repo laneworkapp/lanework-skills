@@ -6,7 +6,7 @@
 # dependencies not yet Resolved, then Working tickets (`waiting` marked). A dependency = a `depends-on` relation (deps.sh). Warns on stderr when
 # a lane disagrees with its tickets' dependencies: a Blocked ticket with every dependency Resolved or none (with a hint when its body still
 # carries an old dependency list, which is not read), a Frontier ticket with one open, a dependency pointing at a missing card, another board's
-# card, a short link matching several cards, or an Out of scope card. Exit 0 on a board, warnings or not. Exit 2: no argument or an unknown argument (a first argument starting with `-` is one). Exit 1: not a board.
+# card, a short link matching several cards, or an Out of scope card. Exit 0 on a board, warnings or not. Exit 2: no argument or an unknown argument (a first argument starting with `-` is one). Exit 1: not a board, or a guide below the floor (lib.sh guide_floor).
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lib.sh"
 . "$(dirname "${BASH_SOURCE[0]}")/deps.sh"
@@ -15,6 +15,7 @@ set -euo pipefail
 case "$1" in -*) echo "frontier.sh: unknown argument: $1" >&2; echo "usage: frontier.sh <board>" >&2; exit 2 ;; esac
 BOARD="$1"
 [ -f "$BOARD/index.md" ] || { echo "frontier.sh: not a board: $BOARD" >&2; exit 1; }
+guide_floor "$BOARD" || exit 1
 BOARD_ID=$(fm_value "$BOARD/index.md" id)
 
 # waiting_set <index.md>: a `waiting` with a value, inline or opened out into block lines by the compact form

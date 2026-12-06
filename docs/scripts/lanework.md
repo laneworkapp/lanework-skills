@@ -169,7 +169,7 @@ lease.sh list <board>
 |---|---|---|
 | `0` | Succeeded. For `check`, the card is held. | What the subcommand writes, as listed under Writes. |
 | `1` | Refused: held by another session (including `release` without `--force`), someone else staked first, the holder answered the takeover notice, no lease to renew, a card that starts with a byte-order mark (read, never written, for `stake`, `renew`, `release` and a `check` that has to renew), or a write that failed or kept changing under it. | Nothing, except that a `stake` that backs off after the takeover wait leaves its "Takeover notice" comment. |
-| `2` | Bad usage: an unknown subcommand or flag, a flag with no value, `--force` on anything but `release`, a missing model, session id or (for `stake`) `CLAUDE_PID`, an empty, control-character, padded or reserved name, an empty or control-character model, a session id containing a slash, backslash, quote, space, comma or closing brace, a card id that is not a lowercase uuid or does not match exactly one card, a folder that is not a board, or a wrong number of arguments. | Nothing. |
+| `2` | Bad usage: a board whose guide is older than version 130 or missing (the guide floor), an unknown subcommand or flag, a flag with no value, `--force` on anything but `release`, a missing model, session id or (for `stake`) `CLAUDE_PID`, an empty, control-character, padded or reserved name, an empty or control-character model, a session id containing a slash, backslash, quote, space, comma or closing brace, a card id that is not a lowercase uuid or does not match exactly one card, a folder that is not a board, or a wrong number of arguments. | Nothing. |
 | `3` | The lease is lost: another session holds the card, or this session already lost it (including `stake` and `release` on a card it lost). `renew` also exits `3` on another session's lease that this session never staked. | A "Lease lost" record, posted once. If posting it failed, the script says so on standard error, still exits `3`, and the next call tries again. |
 | `4` | `check` only: this session never held the card. | Nothing. |
 
@@ -225,13 +225,7 @@ A library of shell helpers that the other scripts load with `. lib.sh`. It is so
 | `owner_handle` | `<board>` | The handle the board's guide says the human answers to; returns 1 and prints nothing if none. |
 | `guide_version` | `<board>` | The number from the `lanework-agent-guide vN` stamp on line 1 of the board's guide (`CLAUDE.md`, else `AGENTS.md`); returns 1 if none. |
 | `guide_absent` | `<board>` | Succeeds when the board has neither guide file. |
-| `guide_gate` | `<board> <min>` | Succeeds when the guide's version is at least `<min>`, or when the board lacks a guide file yet. A guide with no readable number counts as older. |
-| `guide_words` | `<board>` | The guide's state in words for a refusal message: `guide line is N` or `guide has no readable version number`. |
-| `ask_handle` | `<board>` | `anyone` on boards with guide version 117 or later (or no guide file), else the owner handle. |
-| `key_only_asks` | `<board>` | Succeeds when the guide is version 130 or later, or absent. From there a comment is a question exactly when its frontmatter has the `ask` key. |
-| `waiting_lists_ok` | `<board>` | Succeeds when the guide is version 105 or later, or absent, meaning a card's `waiting.for` may name several people. |
-| `cite_enabled` | `<board>` | Succeeds when the guide is version 117 or later, meaning cards get a `cite-as` citation. A board with no guide file does not count. |
-| `relations_enabled` | `<board>` | Succeeds when the guide is version 111 or later, meaning cards may have relations. |
+| `guide_floor` | `<board>` | Succeeds when the guide's version is `GUIDE_FLOOR` or later. Otherwise prints one line on stderr, naming the guide's version, or that it is missing or has no readable number, and the way up (open the board in the current app, then heal, then migrate), and returns 1. Every board script calls it after its not-a-board check. |
 | `relation_file` | `<card-dir> <rel> <to> <at> <by>` | Writes a relation under the card's `relations/` folder and prints its new id. |
 | `relation_canon` | `<rel>` | A relation name in the form the app compares: lower case, with each `_` or space turned into `-`. |
 | `relation_targets` | `<card-dir> <rel>` | The `to` of each live relation of that kind on the card, one per line. |
@@ -258,7 +252,7 @@ A library of shell helpers that the other scripts load with `. lib.sh`. It is so
 - `BY_READ_AWK` holds `by_read`, the one reader of a comment's `created.by.session` and `created.by.name`, used by `arm-pass.sh` and `lint-leases.sh`. It reads them as YAML does, from the entries of the `by` map only, in flow or block form, with quotes and their escapes, comments and values over two lines handled. A map that YAML could not read (a value holding `: `, a quote never closed, a key written twice, or text after a closing quote) is marked garbled, judged on every entry of `created` and `by`, as is a bare value followed by a deeper line that starts with a key. A garbled stamp is judged from its text as written: its values are kept as written, and such a comment is never taken for the app's or the merge skill's. It also gives the stamp with `session` and `name` removed, for `by_kind`; `by_app` says whether the comment is the app's or the merge skill's, and `by_work` is the one verdict both scripts use for "a session's work": an agent comment with a session that is neither the app's nor the merge skill's, or a garbled stamp that writes a `session` key and is not a human's. An anchor or tag before a map, and a block scalar (`|`, `>`), are not read as YAML reads them.
 - `KEY_TOK` and `KEY_END` hold the one key rule both readers use: a key is a quoted string or a run of non-blank characters, followed by a colon and then a blank or the end of the line.
 - `WORKING_LANES`, `START_ERE`, `SHAPE_ERE` and `RESERVED_NAMES` hold the working lane titles, the patterns that recognise a START record, and the reserved stamp names.
-- `ASK_KEY_ONLY_GUIDE` (130) and `WAITING_LIST_GUIDE` (105) are the guide versions the gates above check.
+- `GUIDE_FLOOR` (130) is the oldest guide version the scripts work, the first with the `ask` key.
 - `CLAUDE_MODEL` is used by `require_model`.
 - A file that starts with a byte-order mark is read through but never written to by any script, except by `heal-board.py`, which removes the mark.
 - `compact_fm`, `union_labels`, `union_lane_defaults`, `priorities_of` and `sign_board` need `python3`, and all but `sign_board` load `heal-board.py` from the same folder.
@@ -286,7 +280,7 @@ read-board.sh <board>
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The outline was printed. | Nothing. Read-only. |
-| `1` | The folder has no `index.md`, so it is not a board. Nothing is printed to standard output. | Nothing. |
+| `1` | The folder has no `index.md`, so it is not a board, or it is a board whose guide is older than version 130 or missing (the guide floor). Nothing is printed to standard output. | Nothing. |
 | `2` | A usage or setup error: no argument, more than one argument, an argument that starts with `-`, `python3` not found, or `heal-board.py` missing from the folder beside the script. One line goes to standard error. | Nothing. |
 
 - A lane or card with no `order`, or a non-numeric one, sorts last and is shown as written, or as `999999999` when missing. Ties go by folder name.

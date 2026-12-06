@@ -5,7 +5,7 @@
 # Frontier, then moves it to the bottom of Working (fresh order, `modified` rewritten whole, `claimed` carried as the stake
 # left it) and posts "**Claimed** by <name>[, session <s>]" (the `, session` part only with --session). The holder is CLAUDE_CODE_SESSION_ID, never --session (a stamp label).
 # Exit 2, nothing written: usage (a missing positional, flag or flag value, an unknown flag, an empty --name, no model (--model, else CLAUDE_MODEL)).
-# Exit 1, nothing written: not a board, not a lowercase card uuid, no Frontier or Working lane; a ticket that starts with a UTF-8 byte-order mark (lib.sh bom_free); the card not in Frontier (claimed by another session, blocked, resolved); no
+# Exit 1, nothing written: not a board, a guide below the floor (lib.sh guide_floor), not a lowercase card uuid, no Frontier or Working lane; a ticket that starts with a UTF-8 byte-order mark (lib.sh bom_free); the card not in Frontier (claimed by another session, blocked, resolved); no
 # CLAUDE_CODE_SESSION_ID or no CLAUDE_PID (no session, no lease); no lanework/scripts/lease.sh beside plan; the stake
 # refused or lost (lease.sh names the holder on stderr; a takeover notice it posted stays). After the stake, the card
 # leaving Frontier, the lease no longer this session's, or any other abort, a TERM during the stake included: exit 1
@@ -34,6 +34,7 @@ done
 require_model claim-ticket.sh "claim-ticket.sh <board> <card-uuid> --model m [--name n] [--session s]"
 stamp_args_ok "$NAME" "$MODEL" "$SESSION"
 [ -f "$BOARD/index.md" ] || { echo "claim-ticket.sh: not a board: $BOARD" >&2; exit 1; }
+guide_floor "$BOARD" || exit 1
 [[ "$CID" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || { echo "claim-ticket.sh: not a lowercase card uuid: $CID" >&2; exit 1; }
 FRONTIER=$(lane_by_title "$BOARD" Frontier) || { echo "claim-ticket.sh: no Frontier lane on $BOARD" >&2; exit 1; }
 DEST=$(lane_by_title "$BOARD" Working) || { echo "claim-ticket.sh: no Working lane on $BOARD" >&2; exit 1; }

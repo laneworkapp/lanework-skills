@@ -16,10 +16,11 @@
 # One python3 pass for the whole board; priorities_of (lib.sh) runs once, joined by card folder name.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
-# Exit: exit 0 read; exit 1 not a board; exit 2 usage or setup (no argument, an unknown argument, python3 or heal-board.py missing: one stderr line).
+# Exit: exit 0 read; exit 1 not a board, or a guide below the floor (lib.sh guide_floor); exit 2 usage or setup (no argument, an unknown argument, python3 or heal-board.py missing: one stderr line).
 [ $# -eq 1 ] && [ "${1#-}" = "$1" ] || { echo "usage: read-board.sh <board>" >&2; exit 2; }
 BOARD="$1"
 [ -f "$BOARD/index.md" ] || { echo "read-board.sh: not a board: $BOARD" >&2; exit 1; }
+guide_floor "$BOARD" || exit 1
 command -v python3 >/dev/null || { echo "read-board.sh: python3 not found" >&2; exit 2; }
 [ -r "$LIB_DIR/heal-board.py" ] || { echo "read-board.sh: cannot read $LIB_DIR/heal-board.py: install the skills side by side" >&2; exit 2; }
 

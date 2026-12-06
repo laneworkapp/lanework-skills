@@ -14,6 +14,7 @@ Every script the `lanework` plugin's skills ship, with what each one reads, writ
   - The two Python heal scripts use `64` for a usage error, and `2` and `3` for other things.
   - Scripts that check a card's lease add `3` for a lost lease, and `lease.sh check` adds `4` for a card this session never held.
   - `ask-key.py check` adds `3` for a comment that carries no question and `4` for frontmatter it cannot read.
+- **Guide floor**: every script that reads or writes a board refuses one whose guide is older than version 130, missing, or has no readable version, with one line on stderr and nothing written, using the exit code it gives a folder that is not a board. Open the board once in the current Lanework app, which installs the guide, then run the heal skill, then migrate. The heal and migrate scripts, the merge scripts, the founding scripts, `lint-stamps.sh` and `commit-board.sh` work on any board.
 - **Scratch files**: scripts stage their work under `TMPDIR`, or `/tmp` when it is not set.
 - **How each script is laid out**: a usage line, then three tables. Inputs lists every argument and flag, and any environment variable the script reads, with whether it is required and its default. Behavior says what the script reads, writes, does to git and prints. Exit codes gives each outcome and what it leaves on disk. Anything else a caller should know follows as a short list.
 

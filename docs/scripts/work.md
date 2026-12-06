@@ -130,7 +130,7 @@ file-card.sh <board> <lane-title> <title> \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The card was written and is valid. | The new card. |
-| `1` | Refused: not a board, no such lane, the body starts with frontmatter, a malformed `card-defaults` (one a comment cuts short, as in `[a # why` then `b]`, included), a `config` a comment cuts short, a `--label` that is empty or names a kind the board does not define, a value a closed kind does not list, two values of one `single` kind, or a brace in `--model`, `--name` or `--session`, or the lane going away while the card was being built. | Nothing. |
+| `1` | Refused: not a board, a board whose guide is older than version 130 or missing (the guide floor), no such lane, the body starts with frontmatter, a malformed `card-defaults` (one a comment cuts short, as in `[a # why` then `b]`, included), a `config` a comment cuts short, a `--label` that is empty or names a kind the board does not define, a value a closed kind does not list, two values of one `single` kind, or a brace in `--model`, `--name` or `--session`, or the lane going away while the card was being built. | Nothing. |
 | `1` | The board's validator rejected the card after it was moved in. | The new card. |
 | `2` | Usage error: fewer than three arguments, no model, no `--body` or an unreadable one, an empty title, a bad flag, a flag with no value, or an empty or control-character value in `--model`, `--name` or `--session`. | Nothing. |
 
@@ -172,7 +172,7 @@ label-card.sh <board> <card-index-or-dir> <label>... \
 |---|---|---|
 | `0` | The labels were added. | The updated card. |
 | `0` | Every label was already on the card, so nothing needed doing. | Nothing. |
-| `1` | Refused: not a board, not a card of that board, a card inside an `attachments` or dot folder, a card that starts with a byte-order mark, a card with Windows line endings, a card that cannot be read (no frontmatter or an unclosed one, a byte that is not UTF-8, a line the script cannot parse, a value a comment cuts short, `labels` that is not a list) or cannot be written back (such as a lone surrogate escape like `\ud800`), where one line names the card and the reason, a label that is empty or names an undefined kind, a value a closed kind does not list, a different value of a `single` kind the card already holds, two values of one `single` kind in the same call, a label the card holds only in a spelling the app cannot read (the message names it and `lanework/scripts/heal-board.py`), a brace in `--model`, `--name` or `--session`, or the lease check failed. | Nothing. |
+| `1` | Refused: not a board, a board whose guide is older than version 130 or missing (the guide floor), not a card of that board, a card inside an `attachments` or dot folder, a card that starts with a byte-order mark, a card with Windows line endings, a card that cannot be read (no frontmatter or an unclosed one, a byte that is not UTF-8, a line the script cannot parse, a value a comment cuts short, `labels` that is not a list) or cannot be written back (such as a lone surrogate escape like `\ud800`), where one line names the card and the reason, a label that is empty or names an undefined kind, a value a closed kind does not list, a different value of a `single` kind the card already holds, two values of one `single` kind in the same call, a label the card holds only in a spelling the app cannot read (the message names it and `lanework/scripts/heal-board.py`), a brace in `--model`, `--name` or `--session`, or the lease check failed. | Nothing. |
 | `1` | The card changed while the script was working, so it stopped before writing. Run it again. | Nothing. |
 | `1` | The test hold was not released within about 20 seconds (`hold expired`). Only possible with `LABEL_CARD_TEST_HOLD`. | Nothing. |
 | `1` | The board's validator rejected the card as it was before the change, or rejected the updated card. A deprecated key the card already had is only a note; one the change introduced is a failure. | Nothing. |
@@ -195,16 +195,14 @@ Checks a comment that asks a person something against the board's rules for asks
 
 ```sh
 lint-ask.sh [--writing] <file> [<board dir>]
-lint-ask.sh --old-form <file> [<board dir>]
 lint-ask.sh --board <board dir>
 ```
 
 | Input | Required | Default | Meaning |
 |---|---|---|---|
 | `<file>` | Yes, except with `--board` | | A comment `index.md` (with frontmatter) or a bare body file, which has no `ask` key. |
-| `<board dir>` | No | | The `.lanework` folder the comment will land on. Its guide version decides whether the `ask` key is how questions are asked (version 130 or later). Its `CLAUDE.md` or `AGENTS.md` names the owner's handle and the ask handle. |
+| `<board dir>` | No | | The `.lanework` folder the comment will land on. Its `CLAUDE.md` or `AGENTS.md` names the owner's handle. |
 | `--writing` | No | Off | Use when a writer is about to post the question. The two body shapes described in the notes are then refused instead of only warned about. |
-| `--old-form` | No | Off | Run only the old check, whatever the key or the guide version. `post-ask.sh` uses it on boards whose guide is too old for the key. |
 | `--board <board dir>` | No | | Sweep every live comment on the board instead of checking one file. Dot folders are skipped. |
 
 | Behavior | Detail |
@@ -217,14 +215,13 @@ lint-ask.sh --board <board dir>
 |---|---|---|
 | `0` | The comment is clean, or it is not a question. Warnings may have been printed. With `--board`, nothing was found. | Nothing. Read-only. |
 | `1` | One or more problems were printed. This includes a file that opens with a byte-order mark or whose frontmatter cannot be read. | Nothing. |
-| `2` | No argument, a file that is unreadable, a board that is not a folder, or the key checker could not run. The message goes to standard error. | Nothing. |
+| `2` | No argument, a file that is unreadable, a board that is not a folder, a board whose guide is older than version 130 or missing (the guide floor), or the key checker could not run. The message goes to standard error. | Nothing. |
 
 - A comment with a top-level `ask` key is a question. Its key is checked against every rule of the app's ask format (the fault lines read `ask-<code> at <place>: <message>`, such as `ask-for-missing`). Then the body's prose is checked: under 80 words, at most one question mark, no em dash or semicolon, no hedging phrases such as "perhaps" or "if you get a chance", a blank line after any list, and a `lanework://<board-id>/<card-id>` link for every bare eight-character card id. The word limit is strict: exactly 80 words fails.
 - Two body shapes are warnings, and with `--writing` they are refused (a `body-shape:` line): a body that opens with a handle, because who is asked belongs in `--for`, and a body that carries an options block (an `Options:` line followed by a list, or the Recap line), because options belong in `--option`. An ordinary bullet list in the prose is neither. A body that starts with a byte-order mark is the same kind of problem.
 - A warning, not a failure: options that do not end with the standing Recap option.
-- A comment with no `ask` key on a board at guide version 130 or later is an ordinary comment and nothing is checked. If it looks like a question, because it opens with a handle or has two or more `- Label: text` lines under a line with a question mark or an `Options:` line, one `warning: look-alike` line is printed, and `post-comment.sh` refuses it.
-- On a board below guide version 130, or one whose guide has no readable version, a comment with no key is checked the old way. It is a question when the first line starts with a handle, or when it names the owner's handle anywhere. The handle must be on the first line, every other `@name` must be on the first line too, and options (`- Label: text`) need two or more lines, must end with the line `- Recap: Explain this in plain terms first` (not counted as words), and need a `?` or a handle on the first line or an `Options:` line above them. The same prose rules apply. A body that mentions nobody, or only someone other than the owner, is a record and passes.
-- With `--board`, a comment whose key is broken, or whose frontmatter cannot be read, is `malformed`. A comment with no key whose body reads like a question is a `look-alike`: on a current board any such body, on an older board only one with option lines and no leading handle. The prose rules are not applied in the sweep.
+- A comment with no `ask` key is an ordinary comment and nothing is checked. If it looks like a question, because it opens with a handle or has two or more `- Label: text` lines under a line with a question mark or an `Options:` line, one `warning: look-alike` line is printed, and `post-comment.sh` refuses it.
+- With `--board`, a comment whose key is broken, or whose frontmatter cannot be read, is `malformed`. A comment with no key whose body reads like a question is a `look-alike`. The prose rules are not applied in the sweep.
 
 ## `lint-leases.sh`
 
@@ -256,7 +253,7 @@ lint-leases.sh <board dir>... \
 |---|---|---|
 | `0` | No findings. | Nothing. Read-only. |
 | `1` | Findings were printed. | Nothing. |
-| `2` | A bad argument or flag value, a missing path, a folder that is not a board, no board given, or a file it could not read. Findings it did read still print, and `2` wins over `1`. | Nothing. |
+| `2` | A bad argument or flag value, a missing path, a folder that is not a board, a board whose guide is older than version 130 or missing (the guide floor), no board given, or a file it could not read. Findings it did read still print, and `2` wins over `1`. | Nothing. |
 
 - Paths in the output are spelled the way you gave the board, and a board given twice by different spellings is counted once.
 - Names are printed escaped, so each finding stays on one line: a backslash is shown as `\\`, a tab as `\t`, a line break as `\n` and a carriage return as `\r`.
@@ -320,11 +317,11 @@ lint-waiting-clears.sh <board dir> \
 |---|---|---|
 | `0` | Nothing was listed, or only QUOTED cards. | Nothing. Read-only. |
 | `1` | At least one NO-QUOTE. | Nothing. |
-| `2` | A missing path, a path that is not a folder, a bad flag, a bad or repeated `--since`, no argument, or a file it could not read. Listed cards still print, and `2` wins over `1`. | Nothing. |
+| `2` | A missing path, a path that is not a folder, a board whose guide is older than version 130 or missing (the guide floor), a bad flag, a bad or repeated `--since`, no argument, or a file it could not read. Listed cards still print, and `2` wins over `1`. | Nothing. |
 
 - An ask that never received any reply also shows as NO-QUOTE.
 - A comment file it cannot read is reported on standard error and skipped, and the exit code becomes `2`.
-- It is looser than `lint-ask.sh`: it looks only for the `ask` key line (or, on an older board, a leading `@`), and nothing else about the ask is checked.
+- It is looser than `lint-ask.sh`: it looks only for the `ask` key line, and nothing else about the ask is checked.
 - A comment with no readable UTC stamp, or one with an offset, is not an ask and orders nothing. Dot folders and `attachments` are skipped.
 - Stamps with fractional seconds are read to the whole second; stamps with an offset are treated as unreadable and the comment is ignored.
 
@@ -363,7 +360,7 @@ move-card.sh <board> <card-uuid-or-prefix> <lane-title> \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The card was moved. | The moved card, and the comment if one was given. |
-| `1` | Refused: not a board, no such lane, the card is already in that lane (reordering within a lane is not a move), the destination already holds a folder with the card's id, an unreadable `--comment`, a card that starts with a byte-order mark, a card with no frontmatter, a card the board's validator already rejects before the move, a brace in the restamped lines, the lease check failed for another reason, or the comment was refused. | Nothing. |
+| `1` | Refused: not a board, a board whose guide is older than version 130 or missing (the guide floor), no such lane, the card is already in that lane (reordering within a lane is not a move), the destination already holds a folder with the card's id, an unreadable `--comment`, a card that starts with a byte-order mark, a card with no frontmatter, a card the board's validator already rejects before the move, a brace in the restamped lines, the lease check failed for another reason, or the comment was refused. | Nothing. |
 | `1` | The board's validator rejected the card after the move, or printed a deprecated-key warning that the move introduced. | The moved card, and the comment if one was given. |
 | `2` | Usage error: fewer than three arguments, no model, a bad flag, a flag with no value, more than one of `--top`, `--bottom` and `--order`, an `--order` that is not a number, a bad prefix, no card or several matching, or an empty or control-character value in `--model`, `--name` or `--session`. | Nothing. |
 | `3` | This session's lease on the card was lost, whether found by the check before the move or by `post-comment.sh` for `--comment`. | Only the Lease lost record. The card is not moved. |
@@ -414,13 +411,11 @@ post-ask.sh <board> <card-uuid> \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The ask was posted and the card updated. | The new comment, and the card with `waiting` set. |
-| `1` | Refused: not a board, a bad UUID, an unreadable body, a card that starts with a byte-order mark, a card with a carriage return anywhere in it (the body included), a card that is not valid UTF-8 (anywhere in it, the body included), a card with no frontmatter (its first line is not exactly `---`), a card whose closing line (the first later line that starts with `---`) is missing or not exactly `---`, the key refused (the reason codes are printed, such as one option or a label that is too long), a body that opens with a handle or holds an options block, a body or comment that fails `lint-ask.sh`, more than one `--for` on a board whose guide is older than version 105, a newest comment more than 30 seconds ahead of the clock, or `post-comment.sh` refused. | Nothing. |
+| `1` | Refused: not a board, a board whose guide is older than version 130 or missing (the guide floor), a bad UUID, an unreadable body, a card that starts with a byte-order mark, a card with a carriage return anywhere in it (the body included), a card that is not valid UTF-8 (anywhere in it, the body included), a card with no frontmatter (its first line is not exactly `---`), a card whose closing line (the first later line that starts with `---`) is missing or not exactly `---`, the key refused (the reason codes are printed, such as one option or a label that is too long), a body that opens with a handle or holds an options block, a body or comment that fails `lint-ask.sh`, a newest comment more than 30 seconds ahead of the clock, or `post-comment.sh` refused. | Nothing. |
 | `1` | The ask landed but the card could not be restamped. Set `waiting` by hand. | The new comment. The card is unchanged. |
 | `2` | Usage error: fewer than two arguments, no model, no body, no `--for`, a bad flag, a flag with no value, a bad handle, `anyone` beside a handle, an empty or control-character value in `--model`, `--name` or `--session`, or no card or several with that UUID. | Nothing. |
 | `3` | This session's lease was lost. | Only the Lease lost record. `waiting` is untouched. |
 
-- The `ask` key is written only on a board whose guide is version 130 or later. On an older board, or one whose guide has no readable version, the script writes the old form instead: no key, each `--for` handle put at the start of the body's first line (added there if it is missing), and any `--option` lines written under the first line as `Options:` and `- Label: text` lines with Recap last. The body is then checked the old way, against the board and alone. With no `--option`, the body is written exactly as given. A body that starts with a byte-order mark is refused in this mode when there are options.
-- A waiting list (several `--for`) is read by the app only from guide version 105, so on an older board ask one handle, or `anyone`.
 - `--option` never takes more than the key allows: one option is refused, and so is a label longer than 24 characters or one that does not start with a letter.
 
 ## `post-comment.sh`
@@ -465,14 +460,14 @@ post-comment.sh <board> <card-uuid> \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The comment was posted. | The new comment. |
-| `1` | Refused: not a board, a bad card or `--in-reply-to` UUID, an unreadable body or a body with frontmatter, another comment already has the same second, `--ask` that is not an ask block or on a board whose guide is older than version 130, a body that fails `lint-ask.sh` (with `--ask`, the key and the prose), a body that reads like a question but has no `--ask`, a brace in the stamp values, or the lease check failed for another reason. | Nothing. |
+| `1` | Refused: not a board, a bad card or `--in-reply-to` UUID, an unreadable body or a body with frontmatter, another comment already has the same second, `--ask` that is not an ask block, a board whose guide is older than version 130 or missing (the guide floor), a body that fails `lint-ask.sh` (with `--ask`, the key and the prose), a body that reads like a question but has no `--ask`, a brace in the stamp values, or the lease check failed for another reason. | Nothing. |
 | `1` | `--release` on a card that starts with a byte-order mark, refused before anything is written. | Nothing. |
 | `1` | The comment landed but the release failed. Release the lease by hand. | The new comment. The lease is still held. |
 | `2` | Usage error: fewer than two arguments, no model, no body, a bad flag, a flag with no value, a bad `--ahead` (not whole seconds, or over 30), an empty or control-character value in `--model`, `--name` or `--session`, or no card or several with that UUID. | Nothing. |
 | `2` | An `--attach` refusal: `--attach` with `--ask`, a file that is missing, unreadable, empty or a directory, two files with the same name, or a body link `attach:<name>` that no `--attach` file matches. One line says what to do. | Nothing. |
 | `3` | This session's lease was lost. | Nothing, except the Lease lost record. |
 
-- On a board whose guide is version 130 or later, a body with no `--ask` that opens with a handle, or that has option lines under a question, is refused as a look-alike: post it with `post-ask.sh`. Other comments that `lint-ask.sh` only warns about are posted, with the warnings printed.
+- A body with no `--ask` that opens with a handle, or that has option lines under a question, is refused as a look-alike: post it with `post-ask.sh`. Other comments that `lint-ask.sh` only warns about are posted, with the warnings printed.
 - A record (no `--ask`, and not posted by `post-ask.sh`) gets up to three warnings, one line each on stderr starting `post-comment.sh: warning: `, printed only after the body has passed every refusal. They never change the exit code or stop the write. Code fences are not read; the third check also skips `>` quote lines and inline code spans. They are: the first non-blank line runs over 40 words (it is the conclusion, one sentence); the body is over 340 words and has no `--attach` (attach bulky output, link what the thread already holds); a line ends with `?`, trailing space, `*`, `_`, `)` and `"` ignored (a record asks nothing; post it with `post-ask.sh`), reporting the first such line number in the body file.
 - The same-second check is a check, not a lock, so two posters started together can still collide; pass `--ahead 1` to step past a comment.
 - If `lease.sh` is missing, a note is printed and the check is skipped.
@@ -511,7 +506,7 @@ start-card.sh <board> <card-uuid> \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The card was started. | The lease, the card in the working lane, and the START comment. |
-| `1` | Refused before anything was written: not a board, not a lowercase card UUID, no such card or several, a card that starts with a byte-order mark, an unreadable `--comment` or one that is not a START record, no working lane, a plan board (one with a `Frontier` lane, whose tickets are claimed with the plan skill), a card that is not in `Approved` (on a board with an `Approved` lane) or already in the working lane, no `CLAUDE_CODE_SESSION_ID` or `CLAUDE_PID`, no `lease.sh`, or the lease refused because another session holds the card. | Nothing, except a takeover notice that `lease.sh` may already have posted. |
+| `1` | Refused before anything was written: not a board, a board whose guide is older than version 130 or missing (the guide floor), not a lowercase card UUID, no such card or several, a card that starts with a byte-order mark, an unreadable `--comment` or one that is not a START record, no working lane, a plan board (one with a `Frontier` lane, whose tickets are claimed with the plan skill), a card that is not in `Approved` (on a board with an `Approved` lane) or already in the working lane, no `CLAUDE_CODE_SESSION_ID` or `CLAUDE_PID`, no `lease.sh`, or the lease refused because another session holds the card. | Nothing, except a takeover notice that `lease.sh` may already have posted. |
 | `1` | The lease was taken but the move or the record failed. The script's message names the step. | Undone as far as possible: see the notes. |
 | `2` | Usage error: a missing argument, flag or flag value, no `--comment`, no model, an unknown flag, or an empty or control-character value in `--model`, `--name` or `--session`. | Nothing. |
 | `3` | This session's lease on the card is lost. | Only the Lease lost record. |

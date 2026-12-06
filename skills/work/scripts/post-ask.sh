@@ -1,27 +1,20 @@
 #!/bin/bash
 # post-ask.sh: post one question and set the card's `waiting` to it, in one step.
 # usage: post-ask.sh <board> <card-uuid> --body F --model m --for <handle|anyone> [--for <handle>]... [--option "<Label>: <text>"]... [--name n] [--session s] [--in-reply-to u]
-# F = the question's body, prose (work/templates/ask.md): no handle, no option lines. On a board at lib.sh ASK_KEY_ONLY_GUIDE or later the
-# script writes the `ask` key itself
+# F = the question's body, prose (work/templates/ask.md): no handle, no option lines. The script writes the `ask` key itself
 # (ask-key.py emit, the writer form of the app's ASK.md): `for` from --for (required, no default: `anyone`, or one or more people's handles,
 # never both), `options` from --option in order, split at the first colon, the label as given and the text with its leading spaces dropped.
 # With options, the standing `Recap: Explain this in plain terms first` is added last unless the last --option is already it. One
 # --option is refused (one option is not a choice), and so is any option the key's rules refuse (ask-key.py prints the reason codes).
-# Below the gate, or on a guide file with no readable number (lib.sh guide_gate; older app builds draw no buttons for the key), it writes the old form instead, no key, and checks it as release 0.12.0
-# did: every --for handle on the body's first non-blank line, then lint-ask.sh --old-form on the body, against the board and alone. With no
-# --option (v0.12.0's call) the body is written byte for byte. With --option the options are refused by the key rules first, then follow
-# line 1 as `Options:` and `- <Label>: <text>` lines, Recap last, in the body's own line ends; each --for handle line 1 does not already
-# address is put at its start; a body opening with a byte-order mark is refused.
-# At the gate a body that opens with a handle or carries an options block is refused (lint-ask.sh --writing names --for and --option).
+# A body that opens with a handle or carries an options block is refused (lint-ask.sh --writing names --for and --option).
 # Every refusal comes before anything is written. Then the whole comment is linted (lint-ask.sh: the key, and the body's prose; its
 # warnings are printed and post anyway), the clock waits until it is at least one second past the card's newest comment (a record
 # posted just before), the comment is posted through post-comment.sh --ask (clock stamp, same-second refusal), and the card's
 # frontmatter is rewritten: `waiting: {for: <handle or [list]>, since: <the ask's created.at>, comment: <the ask's uuid>}` (replacing
 # any earlier `waiting`) and `modified` whole with the caller's `by`. Staged outside the board, then `mv`. Prints the ask's uuid.
-# A repeated --for handle counts once (case ignored, the first spelling kept): `--for kim --for Kim` is one handle for the list gate, the `anyone` rule and the written list.
+# A repeated --for handle counts once (case ignored, the first spelling kept): `--for kim --for Kim` is one handle for the `anyone` rule and the written list.
 # Exit 2, nothing written: no model (--model, else CLAUDE_MODEL), no --body, no --for, a bad flag or handle, `anyone` beside a handle, no card or several.
-# Exit 1, nothing written: two or more --for on a board whose guide line is below lib.sh WAITING_LIST_GUIDE or has no readable number (older builds
-# read a list as no one and never clear it: ask one handle, or anyone; lib.sh guide_gate), not a board, not a lowercase uuid, a card that starts with a UTF-8 byte-order mark (lib.sh bom_free; a marked comment is read through), a card with a carriage return anywhere,
+# Exit 1, nothing written: not a board, a guide below the floor (lib.sh guide_floor), not a lowercase uuid, a card that starts with a UTF-8 byte-order mark (lib.sh bom_free; a marked comment is read through), a card with a carriage return anywhere,
 # body included (lib.sh cr_free), a card that is not valid UTF-8 anywhere, body included (lib.sh utf8_free), a card whose first line is not exactly `---` (no frontmatter), a card whose closing fence (the first later
 # line that starts with `---`) is missing or not exactly `---`, the key refused (reason codes on stdout) or the comment failing lint-ask.sh,
 # the newest comment over 30 s ahead of the clock, post-comment.sh refused. Exit 3, nothing
@@ -55,14 +48,14 @@ ANY=""; for h in "${FORS[@]}"; do
   [[ "$h" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "post-ask.sh: --for is one handle, no @: $h" >&2; exit 2; }
   [ "$(printf '%s' "$h" | tr 'A-Z' 'a-z')" != anyone ] || ANY=1
 done
-# a repeated handle counts once (case ignored, first spelling kept): one for the list gate, the anyone rule and the written list
+# a repeated handle counts once (case ignored, first spelling kept): one for the anyone rule and the written list
 U=(); for h in "${FORS[@]}"; do d=""; for u in ${U[@]+"${U[@]}"}; do [ "$(printf '%s' "$u" | tr 'A-Z' 'a-z')" != "$(printf '%s' "$h" | tr 'A-Z' 'a-z')" ] || d=1; done; [ -n "$d" ] || U+=("$h"); done; FORS=("${U[@]}")
 [ -z "$ANY" ] || [ "${#FORS[@]}" -eq 1 ] || { echo "post-ask.sh: --for anyone asks every human: give it alone" >&2; exit 2; }
 UUID_RE='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 [ -f "$BOARD/index.md" ] || { echo "post-ask.sh: not a board: $BOARD" >&2; exit 1; }
+guide_floor "$BOARD" || exit 1
 [[ "$CID" =~ $UUID_RE ]] || { echo "post-ask.sh: not a lowercase card uuid: $CID" >&2; exit 1; }
 [ -r "$BODY" ] || { echo "post-ask.sh: cannot read --body $BODY" >&2; exit 1; }
-[ "${#FORS[@]}" -lt 2 ] || waiting_lists_ok "$BOARD" || { echo "post-ask.sh: an older build reads a waiting list as no one (this board's $(guide_words "$BOARD"), lists from $WAITING_LIST_GUIDE): ask one handle, or anyone; nothing written" >&2; exit 1; }
 card() {
   local m n; m=$(ls "$BOARD"/*/"$CID"/index.md 2>/dev/null || true); n=$(printf '%s' "$m" | grep -c . || true)
   [ "$n" -eq 1 ] || { echo "post-ask.sh: $n cards $CID on the board; need exactly one" >&2; exit 2; }
@@ -81,47 +74,10 @@ KA=(); for h in "${FORS[@]}"; do KA+=(--for "$h"); done
 for o in ${OPTS[@]+"${OPTS[@]}"}; do KA+=(--option "$o"); done
 STAGE=$(mktemp -d "${TMPDIR:-/tmp}/work-ask.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
 python3 -I -B "$HERE/ask-key.py" emit "${KA[@]}" --recap > "$STAGE/ask.yml" || { cat "$STAGE/ask.yml"; echo "post-ask.sh: the ask key is refused (reason codes above); nothing written" >&2; exit 1; }
-if key_only_asks "$BOARD"; then
-  KEYF="$STAGE/ask.yml"; cp "$BODY" "$STAGE/body.md"
-  # the whole comment as it will land, linted before the clock wait: a refusal writes nothing
-  comment_file "$STAGE/lint.md" "$(now_utc)" "$(by_of "$NAME" "$MODEL" "$SESSION")" "$REPLY" "$KEYF" < "$STAGE/body.md"
-  LO=$("$HERE/lint-ask.sh" --writing "$STAGE/lint.md" "$BOARD") || { printf '%s\n' "$LO"; echo "post-ask.sh: the question fails lint-ask.sh; nothing written" >&2; exit 1; }
-else   # below the gate: the old form, no key (older builds draw no buttons for it), checked as v0.12.0 checked it
-  KEYF=""
-  if [ "${#OPTS[@]}" -eq 0 ]; then cp "$BODY" "$STAGE/body.md"   # v0.12.0's call: the body is written byte for byte
-  else   # --option given: the options follow line 1 as `- Label: text` lines, Recap last; each --for handle that line 1 does not
-         # already address (v0.12.0's test below) is put at its start. A body opening with a byte-order mark is refused.
-    python3 -I -B - "$BODY" "$STAGE/body.md" "${FORS[@]}" -- "${OPTS[@]}" <<'PY' || { echo "post-ask.sh: the body opens with a byte-order mark (U+FEFF) or has no text; nothing written" >&2; exit 1; }
-import re, sys
-src, dst = sys.argv[1], sys.argv[2]; rest = sys.argv[3:]; cut = rest.index("--"); fors, opts = rest[:cut], rest[cut + 1:]
-raw = open(src, "rb").read()
-if raw.startswith(b"\xef\xbb\xbf"): sys.exit(1)
-lines = raw.decode("utf-8", "surrogateescape").split("\n")   # bytes kept: a CR stays where it was
-i = next((n for n, l in enumerate(lines) if l.strip()), None)
-if i is None: sys.exit(1)
-missing = [h for h in fors if not re.search(r"(^|[^A-Za-z0-9_])@" + re.escape(h) + r"([^A-Za-z0-9_-]|$)", lines[i], re.I)]
-if missing: lines[i] = " ".join("@" + h for h in missing) + " " + lines[i]
-eol = "\r" if lines[i].endswith("\r") else ""
-block = ["", "Options:"]
-for o in opts:
-    label, text = o.split(":", 1)
-    block.append("- %s: %s" % (label, text.lstrip(" \t")))
-if (opts[-1].split(":", 1)[0], opts[-1].split(":", 1)[1].lstrip(" \t")) != ("Recap", "Explain this in plain terms first"):
-    block.append("- Recap: Explain this in plain terms first")
-if i + 1 < len(lines) and lines[i + 1].strip(): block.append("")
-lines[i + 1:i + 1] = [l + eol for l in block]
-open(dst, "wb").write("\n".join(lines).encode("utf-8", "surrogateescape"))
-PY
-  fi
-  # v0.12.0's checks, unchanged: every --for handle on the first non-blank line, then its lint on the body, against the board and alone
-  first=$(grep -v '^[[:space:]]*$' "$STAGE/body.md" | head -1 || true)
-  for h in "${FORS[@]}"; do
-    printf '%s\n' "$first" | grep -q -i -E "(^|[^[:alnum:]_])@$h([^[:alnum:]_-]|$)" || { echo "post-ask.sh: the body's first line does not address @$h; nothing written" >&2; exit 1; }
-  done
-  for b in "$BOARD" ""; do
-    "$HERE/lint-ask.sh" --old-form "$STAGE/body.md" ${b:+"$b"} || { echo "post-ask.sh: the body fails lint-ask.sh; nothing written" >&2; exit 1; }
-  done
-fi
+KEYF="$STAGE/ask.yml"; cp "$BODY" "$STAGE/body.md"
+# the whole comment as it will land, linted before the clock wait: a refusal writes nothing
+comment_file "$STAGE/lint.md" "$(now_utc)" "$(by_of "$NAME" "$MODEL" "$SESSION")" "$REPLY" "$KEYF" < "$STAGE/body.md"
+LO=$("$HERE/lint-ask.sh" --writing "$STAGE/lint.md" "$BOARD") || { printf '%s\n' "$LO"; echo "post-ask.sh: the question fails lint-ask.sh; nothing written" >&2; exit 1; }
 
 # newest: the latest created.at second among the card's comments (flow or block form), as epoch; 0 when none
 newest() {
@@ -141,7 +97,7 @@ N=$(newest)
 [ $((N - $(date -u +%s))) -le 30 ] || { echo "post-ask.sh: the card's newest comment is over 30 s ahead of the clock; restamp it first" >&2; exit 1; }
 while [ "$(date -u +%s)" -le "$N" ]; do sleep 0.1; done
 
-COID=$(LW_POST_ASK=1 "$HERE/post-comment.sh" "$BOARD" "$CID" --body "$STAGE/body.md" ${KEYF:+--ask "$KEYF"} --model "$MODEL" --name "$NAME" ${SESSION:+--session "$SESSION"} ${REPLY:+--in-reply-to "$REPLY"}) \
+COID=$(LW_POST_ASK=1 "$HERE/post-comment.sh" "$BOARD" "$CID" --body "$STAGE/body.md" --ask "$KEYF" --model "$MODEL" --name "$NAME" ${SESSION:+--session "$SESSION"} ${REPLY:+--in-reply-to "$REPLY"}) \
   || { rc=$?; if [ "$rc" -eq 3 ]; then echo "post-ask.sh: the lease on ${CID:0:8} is lost; nothing written, waiting untouched" >&2; exit 3; fi
        echo "post-ask.sh: post-comment.sh refused the ask; nothing written" >&2; exit 1; }
 

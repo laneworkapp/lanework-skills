@@ -2,7 +2,7 @@
 # Lint a board's threads and cards for lease collisions, and for a card worked in a working lane with no lease.
 # Usage: lint-leases.sh <board dir>... [--since <ts>] [--first <n>] [--window <s>] [--grace <s>]
 # Read-only. One line per finding on stdout (sorted), exit 1 if any; silent exit 0 when clean; exit 2 (message on
-# stderr) on a missing path, a dir that is no board, a bad flag value, no board or a path it could not read
+# stderr) on a missing path, a dir that is no board or whose guide is below the floor (lib.sh guide_floor), a bad flag value, no board or a path it could not read
 # (`lint-leases.sh: could not read <path>` on stderr, before the findings; what was read still prints). The tally always goes to stderr:
 #   leased cards: N, lease lost: a, two STARTs: b, lapsed: c, no lease: d
 # A comment's session is `created.by.session`; a START is a comment whose first line matches lib.sh START_ERE (`START` or `**START`);
@@ -55,6 +55,7 @@ while [ $# -gt 0 ]; do
       b=$1; while [ "${b%/}" != "$b" ] && [ "$b" != "/" ]; do b=${b%/}; done
       [ -e "$b" ] || die "no such path: $1"
       [ -f "$b/index.md" ] || die "not a board (no index.md): $1"
+      guide_floor "$b" || exit 2
       r=$(cd "$b" && pwd -P) || die "cannot enter: $1"
       i=1; dup=""; while [ "$i" -le "$nb" ]; do eval "[ \"\$real_$i\" = \"\$r\" ]" && dup=1; i=$((i + 1)); done
       if [ -z "$dup" ]; then nb=$((nb + 1)); eval "board_$nb=\$b; real_$nb=\$r"; fi; shift ;;

@@ -10,7 +10,7 @@
 #        lease.sh _timer  <board> <card-uuid> <session> <claude-pid>      internal: started detached by stake, check, renew
 # The holder is CLAUDE_CODE_SESSION_ID (never a flag); stake needs CLAUDE_PID, the session's process, which the timer
 # outlives by at most one poll. Exit: exit 0 ok (check: held); exit 1 refused (held by another, backed off, nothing to renew; stake, renew, release or a check's renewal on a card that starts with a UTF-8 byte-order mark: read through, never written, lib.sh bom_free); exit 2 usage / no model (--model, else CLAUDE_MODEL) / no session id /
-# no CLAUDE_PID (stake) / a session id with a slash, backslash, quote, space, comma or closing brace / not a board / not exactly one card with that uuid,
+# no CLAUDE_PID (stake) / a session id with a slash, backslash, quote, space, comma or closing brace / not a board or a guide below the floor (lib.sh guide_floor) / not exactly one card with that uuid,
 # exit 3 lost (or renew on another session's claim); exit 4 check: never held.
 # Memory of the cards this session staked: ${TMPDIR:-/tmp}/lanework-lease/<session>/<board key>/<card-uuid>, the board key
 # the first 16 hex of the shasum of the board's resolved path (`pwd -P`: a symlink or a trailing slash is the same board), so the
@@ -278,7 +278,7 @@ list() {
 
 SUB="${1:-}"; [ $# -gt 0 ] && shift
 case "$SUB" in
-  list) [ $# -eq 1 ] || usage "list takes one board"; BOARD="$1"; [ -f "$BOARD/index.md" ] || usage "not a board: $BOARD"; list; exit 0 ;;
+  list) [ $# -eq 1 ] || usage "list takes one board"; BOARD="$1"; [ -f "$BOARD/index.md" ] || usage "not a board: $BOARD"; guide_floor "$BOARD" || exit 2; list; exit 0 ;;
   _timer)
     [ $# -eq 4 ] || { echo "lease.sh: _timer is internal (started by stake, check, renew)" >&2; exit 2; }; BOARD="$1"; CID="$2"; SESSION="$3"; TCPID="$4"; MODEL=""; NAME=claude
     R="${TMPDIR:-/tmp}"; MEMD="${R%/}/lanework-lease/$SESSION/$(board_key "$BOARD")"; MEM="$MEMD/$CID"; timer; exit 0 ;;
@@ -303,6 +303,7 @@ case "$SESSION" in */*|*\"*|*[[:space:]]*|*\\*|*,*|*\}*) usage "session id with 
 [ "$SUB" != stake ] || [ -n "${CLAUDE_PID:-}" ] || usage "no CLAUDE_PID: the timer exits with the session's process"
 [[ "$CID" =~ $UUID_RE ]] || usage "not a lowercase card uuid: $CID"
 [ -f "$BOARD/index.md" ] || usage "not a board: $BOARD"
+guide_floor "$BOARD" || exit 2
 BOARD=$(cd "$BOARD" && pwd -P)
 R="${TMPDIR:-/tmp}"; MEMD="${R%/}/lanework-lease/$SESSION/$(board_key "$BOARD")"; MEM="$MEMD/$CID"
 # decide: the subcommand on the card as read (F, CL_*, ST); every branch exits. own_held calls it again on a changed claimed

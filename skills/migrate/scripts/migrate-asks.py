@@ -17,9 +17,9 @@ Output: the board as given (`board <path>`), then one line per comment converted
 then `converted N, skipped M` (`would convert N, skipped M` under --dry-run). A comment that is no question, one already
 carrying `ask`, and an old question to a named handle that nothing points at are left alone and not printed.
 Exit 0: the run completed (nothing to do included). Exit 1: refused or an error, nothing written on a refusal. Usage errors exit 2.
-Refusals: not a board (no index.md); the board's guide line is below lanework/scripts/lib.sh ASK_KEY_ONLY_GUIDE (read through lib.sh
-key_only_asks, so the number lives there; no guide file passes, a guide file with no readable number is refused; no override: open the board once in the current app);
-lib.sh cannot be read, lacks key_only_asks or guide_version, or gives an impossible verdict (a broken install: its own message, no word of the app); the board is in a
+Refusals: not a board (no index.md); the board's guide line is below lanework/scripts/lib.sh GUIDE_FLOOR (read through lib.sh
+guide_version, so the number lives there; no guide file passes, a guide file with no readable number is refused; no override: open the board once in the current app);
+lib.sh cannot be read, lacks guide_version or guide_absent, or gives an impossible verdict (a broken install: its own message, no word of the app); the board is in a
 git repo and a comment it would rewrite has uncommitted changes (--force overrides). A dry run never refuses: it prints its plan and notes
 the guide or the dirty files on stderr and exits 0.
 """
@@ -489,14 +489,14 @@ LIB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "lane
 
 
 def below_gate(board):
-    """None when the board passes the ask-key gate, else which fault: ("lib",) lib.sh cannot be read or sourced, lacks key_only_asks or
-    guide_version (one `type` call each: with two names bash 3.2 answers for either), or answers "below" with a number that is not below the
+    """None when the board passes the ask-key gate (lib.sh GUIDE_FLOOR, or no guide file), else which fault: ("lib",) lib.sh cannot be read or
+    sourced, lacks guide_version or guide_absent (one `type` call each: with two names bash 3.2 answers for either), or answers "below" with a number that is not below the
     gate (the gate's own functions are broken; a guide stamped twice is no such case: it has no one number); or the shell cannot start;
     ("nonum", gate) the guide has no readable number, ("below", number, gate) the board is below the gate. Asks lib.sh so the number is not
     copied here; what lib.sh prints to stdout while it is sourced is discarded, so it changes no verdict. A gate that cannot be checked writes nothing."""
-    sh = ('. "$1" >/dev/null || exit 3; type key_only_asks >/dev/null 2>&1 || exit 3; type guide_version >/dev/null 2>&1 || exit 3; '
-          'if key_only_asks "$2"; then exit 0; fi; '
-          'printf "%s\\n%s" "$(guide_version "$2")" "$ASK_KEY_ONLY_GUIDE"; exit 1')
+    sh = ('. "$1" >/dev/null || exit 3; type guide_version >/dev/null 2>&1 || exit 3; type guide_absent >/dev/null 2>&1 || exit 3; '
+          'case "${GUIDE_FLOOR:-}" in ""|*[!0-9]*) exit 3 ;; esac; v=$(guide_version "$2"); case "$v" in "") ! guide_absent "$2" || exit 0 ;; *[!0-9]*) ;; *) [ "$v" -lt "$GUIDE_FLOOR" ] || exit 0 ;; esac; '
+          'printf "%s\\n%s" "$v" "$GUIDE_FLOOR"; exit 1')
     try:
         r = subprocess.run(["bash", "-c", sh, "_", LIB, board], capture_output=True, text=True)
     except OSError:

@@ -2,8 +2,7 @@
 # Lint a board for asks whose `waiting` an agent cleared (the owner's trial, work/references/writing.md § The ask).
 # Usage: lint-waiting-clears.sh <board dir> [--since <ts>]
 # Read-only. For each card: its newest ask is the newest comment by an agent that is a question: its frontmatter carries `ask`
-# (malformed or not, on every board), or, with no key and only on a board below lib.sh ASK_KEY_ONLY_GUIDE, its body starts with `@`
-# (any handle, the anyone handle or a person's). The card is listed when that ask has no later human comment, no human comment
+# (malformed or not). The card is listed when that ask has no later human comment, no human comment
 # `in-reply-to` it, and the card has no `waiting` (flow or block form). One line per card on stdout:
 #   QUOTED <card> <ask uuid>      an agent comment `in-reply-to` the ask has a `>` line and a `**Given**` line
 #   NO-QUOTE <card> <ask uuid>    none does (also an ask that never got a mark: the two look alike; watch/scripts/arm-pass.sh
@@ -13,9 +12,9 @@
 # newest created.at among its ask and the agent comments in-reply-to it (an ask with no record: its own time). The tally counts the
 # listed cards only. A stamp with fractional seconds is read to the whole second; an offset stamp is read as unreadable (UTC `Z` is the rule).
 # Silent exit 0 when nothing is listed; exit 1 when any NO-QUOTE; QUOTED lines only: exit 0, not silent; exit 2
-# (message on stderr) on a missing path, a file, a bad flag, no argument or a path it could not read
+# (message on stderr) on a missing path, a file, a guide below the floor (lib.sh guide_floor), a bad flag, no argument or a path it could not read
 # (`lint-waiting-clears.sh: could not read <path>` on stderr, before the listed cards; what was read still lists). Skips .trash, .log, .schema and attachments.
-# The key is read by its top-level `ask:` line alone (lint-ask.sh checks it); the `@` reading checks nothing else either.
+# The key is read by its top-level `ask:` line alone (lint-ask.sh checks it).
 # A comment with no UTC stamp (none, or an offset) is no ask and orders nothing.
 # A leading UTF-8 byte-order mark on a card or comment is read through (lib.sh BOM_AWK).
 # Agent = a `created.by` with `kind: agent`; human = no `by`, or `kind: human` (lib.sh by_kind: `kind` found, and a bare value ended, by one key rule: a key, a quoted one too, is followed by a colon, then a blank or the end, so `kind:human` is no kind; case, surrounding spaces, tabs and Unicode spaces ignored, a ` #` comment cut, in any locale, as the app reads it); any other kind, or a `by` with no kind (a shortcut), is neither an ask nor an answer.
@@ -40,19 +39,18 @@ done
 [ -e "$board" ] || { echo "no such path: $board" >&2; exit 2; }
 d=$board; case "$d" in -*) d=./$d ;; esac   # a leading - is no option for test
 [ -d "$d" ] || { echo "lint-waiting-clears.sh: not a board folder: $board" >&2; exit 2; }
-keyonly=0; ! key_only_asks "$board" || keyonly=1
+guide_floor "$d" || exit 2
 # comment_row <comment index.md>: created.at, agent|human|other, in-reply-to, ask (1/0), quoting (1/0), uuid; tab-separated
 comment_row() {
   local id="${1%/index.md}"; id="${id##*/}"
-  LW_ID="$id" LW_KEYONLY="$keyonly" LC_ALL=C awk "$SHOW_NAME_AWK$BY_KIND_AWK$BOM_AWK"'   # the id rides in the environment: awk -v rejects a newline in it
-    BEGIN { id = ENVIRON["LW_ID"]; keyonly = ENVIRON["LW_KEYONLY"] + 0 }
+  LW_ID="$id" LC_ALL=C awk "$SHOW_NAME_AWK$BY_KIND_AWK$BOM_AWK"'   # the id rides in the environment: awk -v rejects a newline in it
+    BEGIN { id = ENVIRON["LW_ID"] }
     { sub(/\r$/, "") }
     NR == 1 { if ($0 == "---") fm = 1; next }
     fm && $0 == "---" { fm = 0; body = 1; next }
-    fm && /^["\x27]?ask["\x27]?[ \t]*:/ { haskey = 1 }   # the ask key (lib.sh ASK_KEY_ONLY_GUIDE): a question on every board
+    fm && /^["\x27]?ask["\x27]?[ \t]*:/ { haskey = 1 }   # the ask key: a question
     fm && /^[A-Za-z-]+:/ { key = $0; sub(/:.*/, "", key); if (key == "created") cr = cr " " $0; if (key == "in-reply-to") { irt = $0; sub(/^[^:]*:[ \t]*["\x27]?/, "", irt); sub(/["\x27 \t]*$/, "", irt) } next }
     fm && key == "created" && /^[ \t]/ { cr = cr " " $0; next }
-    body && !seen && $0 !~ /^[ \t]*$/ { seen = 1; ask = ($0 ~ /^@/) }
     body && /^[ \t]*(```|~~~)/ { fence = !fence; next }
     body && !fence && /^>[ \t]*[^ \t]/ { q = 1 }
     body && !fence && /^\*\*Given\*\*:/ { g = 1 }
@@ -62,9 +60,7 @@ comment_row() {
       if (match(cr, /(^|[ {,])at:[ \t]*["\x27]?[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z/)) { s = substr(cr, RSTART, RLENGTH); match(s, /[0-9]{4}-.*$/); at = substr(s, RSTART); sub(/\.[0-9]+Z$/, "Z", at) }
       kind = "human"
       if (cr ~ /(^|[ {,])by:/) { kind = by_kind(cr); if (kind != "agent" && kind != "human") kind = "other" }
-      if (keyonly) ask = 0
-      if (haskey) ask = 1
-      printf "%s\t%s\t%s\t%d\t%d\t%s\n", at, kind, irt, ask + 0, (q && g) + 0, id
+      printf "%s\t%s\t%s\t%d\t%d\t%s\n", at, kind, irt, haskey + 0, (q && g) + 0, id
     }' "$(dp "$1")"
 }
 # has_waiting <card index.md>: a top-level `waiting:` key in the frontmatter, flow or block

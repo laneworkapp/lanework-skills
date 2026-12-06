@@ -10,7 +10,7 @@
 # An Add Context click (lib.sh is_context_click) is no owner answer either: it stays out of the lint's copy and counts as a click that cleared `waiting`.
 # A `Recap:` click (a human comment whose first body line starts `Recap:`, a UTF-8 BOM ignored; any size) is not an owner answer: it stays out of the lint's copy.
 # Exit 2, nothing written: usage (a missing positional, flag or flag value, an unknown flag, an unreadable --ruling or --record, a --record without its quote and Given lines, a bad --to, no model (--model, else CLAUDE_MODEL)).
-# Exit 1, nothing written: no such lane or card, a card that starts with a UTF-8 byte-order mark (lib.sh bom_free; a marked comment is read through) or holds a carriage return (lib.sh cr_free), a NO-QUOTE, the lint missing or failing, the card moved during the settle, a brace in the stamp values.
+# Exit 1, nothing written: a guide below the floor (lib.sh guide_floor), no such lane or card, a card that starts with a UTF-8 byte-order mark (lib.sh bom_free; a marked comment is read through) or holds a carriage return (lib.sh cr_free), a NO-QUOTE, the lint missing or failing, the card moved during the settle, a brace in the stamp values.
 # Staged outside the board; the card path is re-resolved just before landing.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lib.sh"
@@ -42,6 +42,7 @@ if [ -n "$RECORD" ]; then
   grep -q '^>' "$RECORD" && grep -q '\*\*Given\*\*' "$RECORD" || { echo "settle-question.sh: --record needs a '>' quote line and a '**Given**: <where>, <date>' line (templates/ruling.md)" >&2; exit 2; }
 fi
 case "$TO" in settled) LANE_TITLE=Settled ;; parked) LANE_TITLE=Parked ;; *) echo "settle-question.sh: --to is settled or parked" >&2; exit 2 ;; esac
+guide_floor "$BOARD" || exit 1
 DEST=$(lane_by_title "$BOARD" "$LANE_TITLE") || { echo "settle-question.sh: no lane titled $LANE_TITLE" >&2; exit 1; }
 
 # is_recap_click <comment index.md>: exit 0 when the first non-blank body line starts `Recap:` and `created.by` is not kind: agent (no `by` = human)
@@ -74,20 +75,18 @@ waiting_comment() {
 WAITING=0; WCOMMENT=$(waiting_comment "$CARD/index.md") && WAITING=1 || true
 [ -n "$REPLY" ] || REPLY="$WCOMMENT"
 # newest_ask: uuid of the card's newest agent comment that is a question (the lint's ask), for a card whose `waiting` is gone: its frontmatter
-# carries `ask` (every board), or, with no key and below lib.sh ASK_KEY_ONLY_GUIDE, its first body line starts `@`
-KEYONLY=0; ! key_only_asks "$BOARD" || KEYONLY=1
+# carries `ask`
 newest_ask() {
   for ci in "$CARD"/comments/*/index.md; do
     [ -f "$ci" ] || continue
-    perl -pe 's/\r//g; s/^\xEF\xBB\xBF//' < "$ci" | awk -v id="$(basename "$(dirname "$ci")")" -v keyonly="$KEYONLY" '
+    perl -pe 's/\r//g; s/^\xEF\xBB\xBF//' < "$ci" | awk -v id="$(basename "$(dirname "$ci")")" '
       NR == 1 && /^---[ \t]*$/ { fm = 1; next }
-      fm && /^---[ \t]*$/ { fm = 0; body = 1; next }
+      fm && /^---[ \t]*$/ { fm = 0 }
       fm && /^["\x27]?ask["\x27]?[ \t]*:/ { haskey = 1 }
       fm && /^[^ \t]/ { inc = ($0 ~ /^created:/) }
       fm && inc && /kind:[ \t]*["\x27]?agent/ { agent = 1 }
       fm && inc && match($0, /at:[ \t]*["\x27]?[0-9T:Z.-]+/) { at = substr($0, RSTART, RLENGTH); sub(/^at:[ \t]*["\x27]?/, "", at) }
-      body && !done && /[^ \t]/ { done = 1; ask = ($0 ~ /^@/) }
-      END { if (agent && (haskey || (!keyonly && ask))) print at, id }'
+      END { if (agent && haskey) print at, id }'
   done | sort | tail -1 | cut -d' ' -f2
 }
 if [ -z "$REPLY" ] && [ "$WAITING" = 0 ]; then REPLY=$(newest_ask || true); fi   # waiting cleared (by the app after a click): --record answers the newest ask
@@ -120,7 +119,7 @@ if [ -n "$RECORD" ]; then
 fi
 if [ "$LINT" = 1 ]; then   # the waiting-clear lint on the card as it will land: one lane, one card
   LC="$STAGE/lint/lane/$CID"; mkdir -p "$LC/comments"; cp "$STAGE/index.md" "$LC/index.md"
-  for g_ in CLAUDE.md AGENTS.md; do   # both guide files: the lint reads its gate from them as lib.sh guide_gate does, newest_ask's gate alike
+  for g_ in CLAUDE.md AGENTS.md; do   # both guide files: the lint checks the floor (lib.sh guide_floor) against them
     if [ -e "$BOARD/$g_" ] || [ -L "$BOARD/$g_" ]; then cp "$BOARD/$g_" "$STAGE/lint/" 2>/dev/null || : > "$STAGE/lint/$g_"; fi   # one that cannot be read: staged empty, still a guide file with no number
   done
   for ci in "$CARD"/comments/*/index.md; do   # the lint reads only each comment's index.md: attachments stay out

@@ -12,7 +12,7 @@
 # takeover's `prior:` line first.
 # Exit 2, nothing written: usage (a missing positional, flag or flag value, no --comment, an unknown flag), no model (--model, else
 # CLAUDE_MODEL), a stamp value lib.sh stamp_args_ok refuses.
-# Exit 1, nothing written: not a board, not a lowercase card uuid, no such card or several, a card that starts with a UTF-8 byte-order mark (lib.sh bom_free), an unreadable --comment or one that is
+# Exit 1, nothing written: not a board, a guide below the floor (lib.sh guide_floor), not a lowercase card uuid, no such card or several, a card that starts with a UTF-8 byte-order mark (lib.sh bom_free), an unreadable --comment or one that is
 # no start record, no working lane, a plan board (a Frontier lane: plan/scripts/claim-ticket.sh takes its tickets), the card in a lane
 # other than Approved or the working lane (the lane named), no CLAUDE_CODE_SESSION_ID or no CLAUDE_PID (no session, no lease), no
 # lanework/scripts/lease.sh beside work; the stake refused (another session holds the card; lease.sh names it on stderr; a takeover
@@ -48,6 +48,7 @@ require_model start-card.sh "$USAGE"
 stamp_args_ok "$NAME" "$MODEL" "$SESSION"
 [ -n "$COMMENT" ] || { echo "start-card.sh: no --comment: the START record" >&2; echo "usage: $USAGE" >&2; exit 2; }
 [ -f "$BOARD/index.md" ] || { echo "start-card.sh: not a board: $BOARD" >&2; exit 1; }
+guide_floor "$BOARD" || exit 1
 [[ "$CID" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || { echo "start-card.sh: not a lowercase card uuid: $CID" >&2; exit 1; }
 [ -r "$COMMENT" ] || { echo "start-card.sh: cannot read --comment $COMMENT" >&2; exit 1; }
 # the one read of --comment: a pipe or /dev/stdin is drained by it, so the first-line test and post-comment.sh read the copy

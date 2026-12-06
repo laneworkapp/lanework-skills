@@ -8,7 +8,7 @@
 # form. Staged outside the board, one `mv` in, then the board's .schema validator on the card
 # (skipped with a note when the board has none). Prints the card's path.
 # No founding comment (post one with post-comment.sh), no git. `waiting` is written by hand.
-# Exit 1, nothing written: not a board, no such lane, a body with frontmatter,
+# Exit 1, nothing written: not a board, a guide below the floor (lib.sh guide_floor), no such lane, a body with frontmatter,
 # a malformed card-defaults (a value a comment cuts short included; so is the board's config), a --label with an undefined kind, a value a closed kind does not list or two values
 # of one `single` kind (union_labels --strict), a brace in the stamp values (--model, --name, --session). Exit 1 after
 # the `mv`: the validator failed on the card, or printed a DEPRECATED line (counts as failure).
@@ -34,6 +34,7 @@ stamp_args_ok "$NAME" "$MODEL" "$SESSION"
 [ -n "$BODY" ] || { echo "file-card.sh: no --body" >&2; echo "usage: $USAGE" >&2; exit 2; }
 [ -n "$TITLE" ] || { echo "file-card.sh: empty title" >&2; echo "usage: $USAGE" >&2; exit 2; }
 [ -f "$BOARD/index.md" ] || { echo "file-card.sh: not a board: $BOARD" >&2; exit 1; }
+guide_floor "$BOARD" || exit 1
 [ -r "$BODY" ] || { echo "file-card.sh: cannot read --body $BODY" >&2; exit 2; }
 STAGE=$(mktemp -d "${TMPDIR:-/tmp}/work-card.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
 IN="$STAGE/body.in"   # the one read of --body: a pipe is drained by it

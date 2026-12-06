@@ -195,50 +195,27 @@ guide_version() {
   local v=""
   local f; for f in "$1/CLAUDE.md" "$1/AGENTS.md"; do   # the app writes both, byte-identical
     [ -r "$f" ] || continue
-    v=$(head -1 "$f" | grep -o -E 'lanework-agent-guide v[0-9]+' | grep -o -E '[0-9]+$' || true); [ -n "$v" ] && break
+    v=$(head -1 "$f" 2>/dev/null | grep -o -E 'lanework-agent-guide v[0-9]+' | grep -o -E '[0-9]+$' || true); [ -n "$v" ] && break
   done
   printf '%s' "$v"; [ -n "$v" ]
 }
 
 # guide_absent <board>: true when neither guide file (CLAUDE.md, AGENTS.md) exists, a dangling link counting as one that exists.
 guide_absent() { local f; for f in "$1/CLAUDE.md" "$1/AGENTS.md"; do [ ! -e "$f" ] && [ ! -L "$f" ] || return 1; done; }
-# guide_gate <board> <min>: the one reading of a version gate for writers that pick today's form. True when guide_version is <min> or more,
-# or no guide file exists (a board no app has opened: the first open installs today's guide). A guide file with no readable number, or
-# that cannot be read: false (older; every build reads the older form). cite_enabled and relations_enabled read only the number.
-guide_gate() { local v; v=$(guide_version "$1" || true); if [ -n "$v" ]; then [ "$v" -ge "$2" ]; else guide_absent "$1"; fi; }
-# guide_words <board>: the guide of a board its gate refused, as the refusal names it: `guide line is N` or `guide has no readable version number`.
-guide_words() {
-  local v; v=$(guide_version "$1" || true)
-  if [ -n "$v" ]; then printf 'guide line is %s' "$v"; else printf 'guide has no readable version number'; fi
+
+# GUIDE_FLOOR: the oldest guide line the scripts work (the first with the `ask` key). The one place the number lives.
+GUIDE_FLOOR=130
+# guide_floor <board>: 0 when guide_version is GUIDE_FLOOR or more. Else one line on stderr (the guide's number, `missing`, or no readable
+# number; the way up: the current app installs the guide, then the heal skill, then migrate) and 1. Every board script calls it right after
+# its not-a-board check, exiting with that check's code; heal, migrate, merge and the founding scripts never do.
+guide_floor() {
+  local v w; v=$(guide_version "$1" || true); case "$v" in *[!0-9]*) v="" ;; esac   # a line stamped twice has no one number
+  if [ -n "$v" ] && [ "$v" -ge "$GUIDE_FLOOR" ]; then return 0; fi
+  if [ -n "$v" ]; then w="guide line is $v"; elif guide_absent "$1"; then w="guide is missing"; else w="guide has no readable version number"; fi
+  printf '%s: %s: the board'"'"'s %s, below %s: open it once in the current Lanework app, then run the heal skill, then migrate, to bring it up; nothing written\n' \
+    "$(basename "$0")" "$1" "$w" "$GUIDE_FLOOR" >&2
+  return 1
 }
-
-# ask_handle <board>: whom an ask addresses by default. `anyone` on a board whose guide has `@anyone` (guide_gate 117; older builds draw no
-# buttons for it), else owner_handle (empty + exit 1 if none, as for a guide that cannot be read). No guide file reads as current: `anyone`.
-# A person's handle for a question that is theirs alone is the caller's call, never this one's.
-ask_handle() { if guide_gate "$1" 117; then printf anyone; else owner_handle "$1"; fi; }
-
-# cite_enabled <board>: true when the board's guide line is new enough for the builds that draw a card's `cite-as`. Only then does a script
-# mint a citation and write a bare title; below it, or with no readable stamp (a board no app has opened), it files as before (unlike guide_gate, which reads no guide file as current).
-cite_enabled() { local v; v=$(guide_version "$1" || true); [ -n "$v" ] && [ "$v" -ge 117 ]; }
-
-# ASK_KEY_ONLY_GUIDE: the guide version that teaches the `ask` key (a comment is a question if and only if its frontmatter carries `ask`).
-# The one place the number lives. Writers (post-ask.sh, discovery/scripts/file-question.sh): at or above it the key, the body prose; below it
-# the guide says older builds draw no buttons for the key, so the old form (handles leading line 1, `- Label: text` lines). Readers
-# (lint-waiting-clears, arm-pass, settle-question): a comment with the key is a question on every board, malformed or not; a comment with no
-# key is a question by its leading `@` only below this version.
-ASK_KEY_ONLY_GUIDE=130
-# key_only_asks <board>: guide_gate at ASK_KEY_ONLY_GUIDE. No guide file: true (read as current: a board no app has opened gets today's guide
-# on its first open, and readers count a comment as a question by its key alone). A guide with no readable number: false, both forms count.
-key_only_asks() { guide_gate "$1" "$ASK_KEY_ONLY_GUIDE"; }
-
-# WAITING_LIST_GUIDE: the guide version from which a card's `waiting.for` may be a list; an older build reads a list as no one and never clears it.
-# waiting_lists_ok <board>: guide_gate at it; no guide file reads as current, key_only_asks' reading. post-ask.sh refuses several --for below it.
-WAITING_LIST_GUIDE=105
-waiting_lists_ok() { guide_gate "$1" "$WAITING_LIST_GUIDE"; }
-
-# relations_enabled <board>: true when the board's guide line is new enough to have relations (guide § Relations) and its .schema a relation.json.
-# Below it, or with no readable stamp, a relation fails the board's own validator: a script writes none there. cite_enabled's shape.
-relations_enabled() { local v; v=$(guide_version "$1" || true); [ -n "$v" ] && [ "$v" -ge 111 ]; }
 
 # relation_file <card dir> <rel> <to> <at> <by>: the one relation writer. Writes <card dir>/relations/<uuid>/index.md in the guide's shape (schema,
 # kind, a one-line created, rel, to; no body) and prints the uuid. <by> = by_of's mapping, <to> written as given (the full link).
