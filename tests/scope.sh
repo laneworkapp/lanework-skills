@@ -267,19 +267,19 @@ skills/discovery/references/conduct.md                    founding label_kinds l
 skills/discovery/references/corners.md                    founding label_kinds lane_actors merge signature usage_guard watch
 skills/discovery/references/records.md                    founding label_kinds lane_actors merge signature usage_guard watch
 skills/discovery/references/rounds.md                     discovery founding label_kinds lane_actors merge signature usage_guard watch
-skills/discovery/scripts/file-question.sh                 braces cite_as compact_form discovery filing_defaults founding label_kinds lane_actors lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature usage_guard watch
+skills/discovery/scripts/file-question.sh                 board_writes braces cite_as compact_form discovery filing_defaults founding label_kinds lane_actors lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature usage_guard watch
 skills/discovery/scripts/file-record.sh                   braces cite_as compact_form discovery filing_defaults founding label_kinds lane_actors lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature usage_guard watch
-skills/discovery/scripts/found-discovery-board.sh         braces cite_as compact_form discovery filing_defaults founding heal_descriptors label_kinds lane_actors lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature usage_guard watch
+skills/discovery/scripts/found-discovery-board.sh         board_writes braces cite_as compact_form discovery filing_defaults founding heal_descriptors label_kinds lane_actors lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature usage_guard watch
 skills/discovery/scripts/settle-question.sh               braces compact_form discovery founding label_kinds lane_actors lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature usage_guard watch
-skills/discovery/templates/board.md                       braces cite_as compact_form discovery filing_defaults founding heal_descriptors label_kinds lane_actors lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature usage_guard watch
-skills/discovery/templates/fact-card.md                   braces cite_as compact_form discovery filing_defaults founding label_kinds lane_actors lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature usage_guard watch
-skills/discovery/templates/glossary.md                    braces cite_as compact_form discovery filing_defaults founding label_kinds lane_actors lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature usage_guard watch
-skills/discovery/templates/lanes.md                       braces cite_as compact_form discovery filing_defaults founding heal_descriptors label_kinds lane_actors lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature usage_guard watch
-skills/discovery/templates/map-card.md                    braces cite_as compact_form discovery filing_defaults founding label_kinds lane_actors lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature usage_guard watch
-skills/discovery/templates/question-card.md               braces cite_as compact_form discovery filing_defaults founding label_kinds lane_actors lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature usage_guard watch
-skills/discovery/templates/record.md                      braces cite_as compact_form discovery filing_defaults founding label_kinds lane_actors lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature usage_guard watch
-skills/discovery/templates/ruling.md                      braces cite_as compact_form discovery filing_defaults founding label_kinds lane_actors lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature usage_guard watch
-skills/discovery/templates/topic-card.md                  braces cite_as compact_form discovery filing_defaults founding label_kinds lane_actors lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature usage_guard watch
+skills/discovery/templates/board.md                       board_writes braces cite_as compact_form discovery filing_defaults founding heal_descriptors label_kinds lane_actors lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature usage_guard watch
+skills/discovery/templates/fact-card.md                   board_writes braces cite_as compact_form discovery filing_defaults founding label_kinds lane_actors lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature usage_guard watch
+skills/discovery/templates/glossary.md                    board_writes braces cite_as compact_form discovery filing_defaults founding label_kinds lane_actors lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature usage_guard watch
+skills/discovery/templates/lanes.md                       board_writes braces cite_as compact_form discovery filing_defaults founding heal_descriptors label_kinds lane_actors lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature usage_guard watch
+skills/discovery/templates/map-card.md                    board_writes braces cite_as compact_form discovery filing_defaults founding label_kinds lane_actors lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature usage_guard watch
+skills/discovery/templates/question-card.md               board_writes braces cite_as compact_form discovery filing_defaults founding label_kinds lane_actors lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature usage_guard watch
+skills/discovery/templates/record.md                      board_writes braces cite_as compact_form discovery filing_defaults founding label_kinds lane_actors lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature usage_guard watch
+skills/discovery/templates/ruling.md                      board_writes braces cite_as compact_form discovery filing_defaults founding label_kinds lane_actors lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature usage_guard watch
+skills/discovery/templates/topic-card.md                  board_writes braces cite_as compact_form discovery filing_defaults founding label_kinds lane_actors lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature usage_guard watch
 skills/heal/SKILL.md                                      founding label_kinds lane_actors merge signature usage_guard watch
 skills/heal/references/descriptors.md                     braces founding heal_descriptors label_kinds lane_actors lint_ask merge signature usage_guard watch
 skills/heal/scripts/heal-descriptors.py                   braces heal_descriptors label_kinds lane_actors lint_ask signature usage_guard
@@ -319,16 +319,16 @@ skills/plan/references/map.md                             founding label_kinds l
 skills/plan/references/sessions.md                        founding label_kinds lane_actors merge signature usage_guard watch
 skills/plan/references/tickets.md                         founding label_kinds lane_actors merge signature usage_guard watch
 skills/plan/scripts/claim-ticket.sh                       board_writes braces cite_as commit_board founding headers label_kinds lease lint_leases plan signature start_card usage_guard
-skills/plan/scripts/deps.sh                               braces cite_as founding label_kinds lease plan signature usage_guard
-skills/plan/scripts/file-ticket.sh                        braces cite_as compact_form filing_defaults founding label_kinds lane_actors lease plan signature start_card usage_guard
+skills/plan/scripts/deps.sh                               board_writes braces cite_as founding label_kinds lease plan signature usage_guard
+skills/plan/scripts/file-ticket.sh                        board_writes braces cite_as compact_form filing_defaults founding label_kinds lane_actors lease plan signature start_card usage_guard
 skills/plan/scripts/found-plan-board.sh                   board_writes braces cite_as compact_form filing_defaults founding label_kinds lane_actors lease plan signature start_card usage_guard
 skills/plan/scripts/frontier.sh                           cite_as founding label_kinds plan signature usage_guard
-skills/plan/scripts/resolve-ticket.sh                     braces cite_as founding label_kinds lease plan signature usage_guard
+skills/plan/scripts/resolve-ticket.sh                     board_writes braces cite_as founding label_kinds lease plan signature usage_guard
 skills/plan/templates/board.md                            board_writes braces cite_as compact_form filing_defaults founding label_kinds lane_actors lease plan signature start_card usage_guard
 skills/plan/templates/lanes.md                            board_writes braces cite_as compact_form filing_defaults founding label_kinds lane_actors lease plan signature start_card usage_guard
-skills/plan/templates/map-card.md                         braces cite_as compact_form filing_defaults founding label_kinds lane_actors lease plan signature start_card usage_guard
-skills/plan/templates/resolution.md                       braces cite_as compact_form filing_defaults founding label_kinds lane_actors lease plan signature start_card usage_guard
-skills/plan/templates/ticket-card.md                      braces cite_as compact_form filing_defaults founding label_kinds lane_actors lease plan signature start_card usage_guard
+skills/plan/templates/map-card.md                         board_writes braces cite_as compact_form filing_defaults founding label_kinds lane_actors lease plan signature start_card usage_guard
+skills/plan/templates/resolution.md                       board_writes braces cite_as compact_form filing_defaults founding label_kinds lane_actors lease plan signature start_card usage_guard
+skills/plan/templates/ticket-card.md                      board_writes braces cite_as compact_form filing_defaults founding label_kinds lane_actors lease plan signature start_card usage_guard
 skills/watch/SKILL.md                                     founding label_kinds lane_actors merge signature usage_guard watch
 skills/watch/references/arming.md                         founding label_kinds lane_actors merge signature usage_guard watch
 skills/watch/references/events.md                         founding label_kinds lane_actors merge signature usage_guard watch
@@ -350,7 +350,7 @@ skills/work/references/tiers.md                           founding label_kinds l
 skills/work/references/traps.md                           founding label_kinds lane_actors lease merge signature usage_guard watch
 skills/work/references/writing.md                         board_writes braces commit_board founding headers label_kinds lane_actors lease lint_leases merge signature start_card usage_guard watch
 skills/work/scripts/ask-key.py                            board_writes braces cite_as commit_board compact_form discovery filing_defaults founding headers label_kinds lane_actors lease lint_ask lint_leases lint_stamps lint_symlinks lint_waiting migrate plan post_comment signature start_card usage_guard watch
-skills/work/scripts/commit-board.sh                       commit_board founding label_kinds lease signature start_card usage_guard
+skills/work/scripts/commit-board.sh                       board_writes commit_board founding label_kinds lease signature start_card usage_guard
 skills/work/scripts/file-card.sh                          arm_pass board_writes braces commit_board founding heal_board heal_descriptors label_kinds lane_actors lease lint_ask lint_leases lint_stamps lint_waiting post_comment signature start_card usage_guard
 skills/work/scripts/label-card.sh                         board_writes braces founding label_kinds lease signature start_card usage_guard
 skills/work/scripts/lint-ask.sh                           board_writes braces cite_as commit_board compact_form discovery filing_defaults founding headers label_kinds lane_actors lease lint_ask lint_leases lint_stamps lint_symlinks lint_waiting plan post_comment signature start_card usage_guard watch

@@ -5766,6 +5766,144 @@ for w in move label; do
 done
 [ -z "$SNF" ] || { echo "the notes with stderr open:"; printf '%s' "$SNF"; exit 1; }
 ok "move-card.sh and label-card.sh with stderr open: the no-validator and no-lease.sh notes on stderr, text unchanged"
+# the other carry-on lines (post-comment, file-card, resolve-ticket, file-question, commit-board; lib.sh side_note), each reached with
+# stderr closed (a plain 2>&-) and a reader-less pipe, SIGPIPE default and ignored (set through perl): the documented exit, stdout as
+# with stderr open, the write landed; with stderr open the line byte for byte. Every failing run is listed before the section stops
+SX="${TR:?}/sx"; mkdir -p "${SX:?}"; SXF=""; SXM='open closed dfl ign'; SXU='^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+rm -f "$SX/fifo"; mkfifo "$SX/fifo"; exec 8<>"$SX/fifo" 9>"$SX/fifo" 8>&-
+# sx_run <open|closed|dfl|ign> <dir> <cmd>...: the command run from dir with that stderr; SXRC its exit, SXO its stdout, $SX/err when open
+sx_run() { local m=$1 d=$2; shift 2; SXRC=0
+  case $m in
+    open)   SXO=$(cd "${d:?}" || exit 99; "$@" 2>"$SX/err") || SXRC=$? ;;
+    closed) SXO=$(cd "${d:?}" || exit 99; "$@" 2>&-) || SXRC=$? ;;
+    dfl)    SXO=$(cd "${d:?}" || exit 99; perl -e '$SIG{PIPE} = "DEFAULT"; exec @ARGV or exit 98' "$@" 2>&9) || SXRC=$? ;;
+    ign)    SXO=$(cd "${d:?}" || exit 99; perl -e '$SIG{PIPE} = "IGNORE"; exec @ARGV or exit 98' "$@" 2>&9) || SXRC=$? ;;
+  esac; }
+sx_fail() { SXF="$SXF$1: exit $SXRC, stdout: $SXO"$'\n'; }
+# sx_err <name> <text>: the open run's whole stderr is text; sx_line <name> <line>: it holds the line (saved-file suffix and the
+# un-committed sha masked)
+sx_err() { printf '%s\n' "$2" | cmp -s - "$SX/err" || SXF="$SXF$1, stderr open: want '$2', got: $(cat "$SX/err")"$'\n'; }
+sx_mask() { sed -E -e 's/(lanework-commit-board\.saved)\.[0-9]+\.[A-Za-z0-9]+/\1.S/g' -e 's/un-committing [0-9a-f]{8}/un-committing X/' "$SX/err"; }
+sx_line() { sx_mask | grep -qxF -- "$2" || SXF="$SXF$1, stderr open: no line '$2' in: $(cat "$SX/err")"$'\n'; }
+# post-comment.sh (lint output, no lease.sh, --release with nothing held) and file-card.sh (no validator), on a board with no .schema
+SXB="$SX/pc.lanework"; bom_pipeline "$SXB"; printf 'Which one?\n' > "$SX/q.md"; printf 'Looked at it.\n' > "$SX/rec.md"
+python3 -I -B "$SK/work/scripts/ask-key.py" emit --for anyone --option "A: one" --option "B: two" > "$SX/ask.yml"
+PC="$SK/work/scripts/post-comment.sh"
+for w in lint nolease norelease; do for m in $SXM; do
+  c=$(sncard "$SXB" "pc $w $m"); d=$(dirname "$(ls "$SXB"/*/"$c"/index.md)")
+  case $w in
+    lint)      cmd=("$PC" "$SXB" "$c" --body "$SX/q.md" --ask "$SX/ask.yml" --model smoke) ;;
+    nolease)   cmd=(env CLAUDE_CODE_SESSION_ID=S-sn "$SNS/work/scripts/post-comment.sh" "$SXB" "$c" --body "$SX/rec.md" --model smoke) ;;
+    norelease) cmd=("$PC" "$SXB" "$c" --body "$SX/rec.md" --model smoke --release) ;;
+  esac
+  sx_run $m "$SX" "${cmd[@]}"
+  { [ "$SXRC" = 0 ] && [[ "$SXO" =~ $SXU ]] && [ -f "$d/comments/$SXO/index.md" ]; } || sx_fail "post-comment $w, $m (comments on the card: $(ls "$d/comments" 2>/dev/null | grep -c . || true))"
+  [ $m = open ] || continue
+  case $w in
+    lint)      want=$("$SK/work/scripts/lint-ask.sh" --writing "$d/comments/$SXO/index.md" "$SXB"); [ -n "$want" ] || { echo "fixture: the ask draws no lint output"; exit 1; } ;;
+    nolease)   want="post-comment.sh: note: no lanework/scripts/lease.sh beside work; the lease is not checked" ;;
+    norelease) want="post-comment.sh: --release: this session holds no lease on ${c:0:8}; nothing released" ;;
+  esac
+  sx_err "post-comment $w" "$want"
+done; done
+for m in $SXM; do
+  sx_run $m "$SX" "$SK/work/scripts/file-card.sh" "$SXB" Ideas "fc $m" --body "$SX/rec.md" --model smoke
+  { [ "$SXRC" = 0 ] && [ -f "$SXO/index.md" ] && grep -qx "title: \"fc $m\"" "$SXO/index.md"; } || sx_fail "file-card no validator, $m"
+  [ $m != open ] || sx_err "file-card" "file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated"
+done
+# resolve-ticket.sh (no lease.sh; a stand-in lease.sh whose check passes and release fails): a copy of one plan board per run, so the
+# stdout is the open run's byte for byte; the ticket in Working, a second one Blocked on it
+SXP="$SX/plan.lanework"; "$PS/found-plan-board.sh" "$SXP" --model smoke >/dev/null; mkguide "$SXP" 116
+printf 'Where?\n' > "$SX/t.md"; printf 'Here.\n' > "$SX/res.md"
+t1=$(bfirst "$PS/file-ticket.sh" "$SXP" "First" --type grilling --body "$SX/t.md" --model smoke)
+t2=$(bfirst "$PS/file-ticket.sh" "$SXP" "Second" --type task --body "$SX/t.md" --depends "lanework://$(sed -n 's/^id: //p' "$SXP/index.md")/$t1" --model smoke)
+mv "$(dirname "$(ls "$SXP"/*/"$t1"/index.md)")" "$(lanedir "$SXP" Working)/"
+SXL="$SX/skills-relfail"; cp -R "$SK" "$SXL"
+printf '#!/bin/bash\n[ "$1" = check ]\n' > "$SXL/lanework/scripts/lease.sh"; chmod +x "$SXL/lanework/scripts/lease.sh"
+for w in nolease relfail; do for m in $SXM; do
+  b="$SX/plan-$w-$m.lanework"; cp -R "$SXP" "$b"
+  if [ $w = nolease ]; then rcw=0; cmd=("$SNS/plan/scripts/resolve-ticket.sh")
+  else rcw=1; cmd=(env CLAUDE_CODE_SESSION_ID=S-sn "$SXL/plan/scripts/resolve-ticket.sh"); fi
+  sx_run $m "$SX" "${cmd[@]}" "$b" "$t1" --resolution "$SX/res.md" --model smoke
+  [ $m != open ] || { SXW=$SXO; [ "$(grep -c . <<<"$SXO")" = 3 ] || { echo "fixture: resolve $w printed: $SXO"; exit 1; }
+    if [ $w = nolease ]; then sx_err "resolve $w" "resolve-ticket.sh: note: no lanework/scripts/lease.sh beside plan; the lease is not checked"
+    else sx_err "resolve $w" "resolve-ticket.sh: ${t1:0:8} resolved, but lease.sh release failed: release by hand"; fi; }
+  { [ "$SXRC" = $rcw ] && [ "$SXO" = "$SXW" ] && [ -f "$(lanedir "$b" Resolved)/$t1/index.md" ] && [ -f "$(lanedir "$b" Frontier)/$t2/index.md" ]; } \
+    || sx_fail "resolve-ticket $w, $m (blocked ticket moved: $([ -f "$(lanedir "$b" Frontier)/$t2/index.md" ] && echo yes || echo no))"
+done; done
+# file-question.sh (a stand-in lint-ask.sh that warns; no lint-ask.sh): stdout the open run's, uuids masked
+SXD="$SX/disc.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$SXD" --model smoke >/dev/null
+printf 'Is it?\n\n## Options\n\n- A: yes\n- B: no\n\n## Recommended\n\nA. Simple.\n' > "$SX/fq.md"
+SXW1="$SX/skills-lintwarn"; cp -R "$SK" "$SXW1"; printf '#!/bin/bash\necho "warning: stand-in"\n' > "$SXW1/work/scripts/lint-ask.sh"; chmod +x "$SXW1/work/scripts/lint-ask.sh"
+SXW2="$SX/skills-nolint"; cp -R "$SK" "$SXW2"; rm "${SXW2:?}/work/scripts/lint-ask.sh"
+sx_ids() { sed -E -e 's/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/U/g' -e 's/^short id [0-9a-f]{8}$/short id S/' <<<"$1"; }
+for w in warns nolint; do for m in $SXM; do
+  b="$SX/disc-$w-$m.lanework"; cp -R "$SXD" "$b"
+  if [ $w = warns ]; then k=$SXW1; else k=$SXW2; fi
+  sx_run $m "$SX" "$k/discovery/scripts/file-question.sh" "$b" "Asked $w" --round 1 --body "$SX/fq.md" --model smoke
+  [ $m != open ] || { SXW=$(sx_ids "$SXO")
+    if [ $w = warns ]; then sx_err "file-question $w" "file-question.sh: lint-ask warning:"$'\n'"warning: stand-in"
+    else sx_err "file-question $w" "file-question.sh: warning: no lint-ask.sh at $( . "$k/lanework/scripts/lib.sh"; printf '%s' "$LIB_DIR")/../../work/scripts/lint-ask.sh"; fi; }
+  { [ "$SXRC" = 0 ] && [ "$(sx_ids "$SXO")" = "$SXW" ] && [ "$(ls "$(lanedir "$b" Asked)" | grep -v -c '^index\.md$' || true)" = 1 ]; } || sx_fail "file-question $w, $m"
+done; done
+[ -z "$SXF" ] || { echo "a carry-on stderr line changed the exit, stdout or the write, or its text:"; printf '%s' "$SXF"; }
+# commit-board.sh: one throwaway repo per run, each with its own bare origin (cloned, nothing pushed to set it up), git shut in: no
+# global or system config, no discovery above the scratch dir, local-path remotes only. No lock and no save file may be left behind
+SXC=$SXF; SXF=""; CB="$SK/work/scripts/commit-board.sh"
+SXE=(GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CEILING_DIRECTORIES="${TR:?}" GIT_ALLOW_PROTOCOL=file)
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
+sxg() { env "${SXE[@]}" git "$@"; }
+sx_repo() { local d=${1:?} r; r="$d/work"; mkdir -p "$r/B" "$d/tmp"
+  sxg -C "$d" init -q -b main work; sxg -C "$r" config user.name smoke; sxg -C "$r" config user.email smoke@example.com
+  echo a > "$r/B/card.md"; echo n > "$r/notes.txt"; sxg -C "$r" add -- B/card.md notes.txt; sxg -C "$r" commit -q -m seed
+  sxg -C "$d" clone -q --bare work origin.git; sxg -C "$r" remote add origin "$d/origin.git"; sxg -C "$r" fetch -q origin; }
+# sx_hook <dir> <hook>: that hook of the dir's origin, its body from stdin; w the work tree, d the dir
+sx_hook() { local f="${1:?}/origin.git/hooks/$2"
+  { printf '#!/bin/bash\nset -euo pipefail\nunset $(git rev-parse --local-env-vars)\nw=%q; d=%q\n' "$1/work" "$1"; cat; } > "$f"; chmod +x "$f"; }
+sx_once() { sx_hook "$1" pre-receive <<<'if [ -e "${d:?}/once" ]; then exit 0; fi; : > "$d/once"; '"${2:-:}"'; exit 1'; }
+for w in reset moved reclaim fetch gone garble skip ahead uncommit stash; do for m in $SXM; do
+  d="$SX/cb-$w-$m"; r="$d/work"; sx_repo "$d"; echo "$w" > "$r/B/card.md"; args=(--push "B: $w" B/card.md); ref=origin
+  case $w in
+    reset)    sx_hook "$d" post-receive <<<'git -C "${w:?}" reset -q --soft HEAD^' ;;
+    moved)    sx_hook "$d" post-receive <<<'git -C "${w:?}" commit -q --amend -m amended' ;;
+    reclaim)  mkdir "$r/.git/lanework-commit-board.lock"; echo 999999 > "$r/.git/lanework-commit-board.lock/pid"; args=("B: $w" B/card.md); ref=work ;;
+    fetch)    sxg -C "$r" remote set-url origin "$d/nowhere.git"; args=("B: $w" B/card.md); ref=work ;;
+    gone)     sx_once "$d" 'rm -f "${w:?}"/.git/lanework-commit-board.saved.*' ;;
+    garble)   sx_once "$d" 'for f in "${w:?}"/.git/lanework-commit-board.saved.*; do echo garbage > "$f"; done'
+              echo i > "$r/B/new file.md"; sxg -C "$r" add -N -- "B/new file.md"; args=(--push "B: $w" B) ;;
+    skip)     args=("B: $w" B/gone.md B/card.md); ref=work ;;
+    ahead)    sxg -C "$r" commit -q -m "B: $w" -- B/card.md; sx_once "$d" ;;
+    uncommit) sx_once "$d" ;;
+    stash)    sx_hook "$d" post-receive <<<'echo s >> "${w:?}/notes.txt"; git -C "$w" stash push -q -- notes.txt' ;;
+  esac
+  [ "$(sxg -C "$r" rev-parse --show-toplevel)" = "$r" ] && [[ "$(sxg -C "$r" remote get-url origin)" = "$d"/* ]] || { echo "fixture: $r is not a throwaway repo with its own origin"; exit 1; }
+  sx_run $m "$r" env "${SXE[@]}" TMPDIR="$d/tmp" "$CB" "${args[@]}"
+  if [ $ref = origin ]; then at=(--git-dir="$d/origin.git"); else at=(-C "$r"); fi
+  left=$(ls "$r/.git" | grep '^lanework-commit-board' | tr '\n' ' ' || true)
+  { [ "$SXRC" = 0 ] && [ "$SXO" = "$(sxg "${at[@]}" log --oneline -1 main)" ] && [ -z "$left" ] \
+    && [ "$(sxg "${at[@]}" log -1 --format=%s main)" = "B: $w" ]; } || sx_fail "commit-board $w, $m (left: ${left:-nothing}; origin: $(sxg --git-dir="$d/origin.git" log -1 --format=%s main); local: $(sxg -C "$r" log -1 --format=%s))"
+  [ $m = open ] || continue
+  new=$(sxg "${at[@]}" rev-parse main); p="commit-board.sh:"; saved="$r/.git/lanework-commit-board.saved.S"
+  case $w in
+    reset)    old=$(sxg "${at[@]}" rev-parse main^); sx_line "$w" "$p HEAD reset to ${old:0:8} during the run, after ${new:0:8} was pushed; the index restored to what was staged before the run" ;;
+    moved)    h=$(sxg -C "$r" rev-parse HEAD); sx_line "$w" "$p HEAD moved to ${h:0:8} during the run, off ${new:0:8}; the index left as it is" ;;
+    reclaim)  sx_line "$w" "$p reclaimed the lock of pid 999999, no longer running" ;;
+    fetch)    sx_line "$w" "$p fetch from origin failed; committing locally" ;;
+    gone)     sx_line "$w" "$p the saved entries ($saved) are gone"; sx_line "$w" "$p warning: could not restore the index for the named paths" ;;
+    garble)   sx_line "$w" "$p warning: could not restore the index for the named paths"
+              want=$(printf '%s\n' "$p the saved entries are kept in $saved; to put them back:" '  git reset -q -- B' "  git update-index -z --index-info < $saved" '  git add -N -- B/new\ file.md')
+              [ "$(sx_mask | sed -n '/the saved entries are kept in/,$p'; echo end)" = "$want"$'\nend' ] || SXF="$SXF$w, stderr open: the saved-entries block: $(cat "$SX/err")"$'\n' ;;
+    skip)     sx_line "$w" "$p note: B/gone.md is neither on disk nor in HEAD; skipped" ;;
+    ahead)    sx_line "$w" "$p push of ${new:0:8} rejected (try 1 of 5); retrying" ;;
+    uncommit) sx_line "$w" "$p push rejected (try 1 of 5); un-committing X (ref only, files stay) and retrying" ;;
+    stash)    sx_line "$w" "$p WARNING: the stash count changed while committing; tell the coordinator" ;;
+  esac
+done; done
+exec 9>&-
+[ -z "$SXF" ] || { echo "commit-board.sh: a carry-on stderr line changed the exit, stdout, the commit or the cleanup, or its text:"; printf '%s' "$SXF"; }
+[ -z "$SXC$SXF" ] || exit 1
+ok "post-comment.sh, file-card.sh, resolve-ticket.sh and file-question.sh: each carry-on line with stderr closed or a reader-less pipe keeps the exit, stdout and the write; with stderr open the text is unchanged"
+ok "commit-board.sh on throwaway repos: each carry-on line (the EXIT trap's too) with stderr closed or a reader-less pipe keeps the exit, stdout and the commit and leaves no lock or save file; with stderr open the text is unchanged"
 # labels comments and the hidden match (lib.sh union_labels). LB: no .schema, so heal-board.py itself runs on it (nothing_to_heal)
 LB="$T/label-comments.lanework"; "$SK/lanework/scripts/found-board.sh" "$LB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" \
   --var project=Acme --var verified=x --labels type --model smoke >/dev/null; LBI=$(lanedir "$LB" Ideas)
