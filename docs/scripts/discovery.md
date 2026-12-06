@@ -49,7 +49,7 @@ file-question.sh <board> "<title>" \
 
 - On a board that uses citations (guide version 117 or newer), the card gets `cite-as: Q<n>` and a bare title. On any other board, including one the app has never opened, the title becomes `Q<n>: <title>`, numbered one above the highest Q in any lane.
 - The ask is for `@anyone` on boards whose guide supports it (version 117 or newer, or no guide file yet). Otherwise it is for the owner handle from the board guide, falling back to `human`. The same name goes into the ask and into the card's `waiting` field.
-- On a board whose guide is version 130 or newer, or that has no guide file yet, the question is the `ask` key on the comment. The options come from the body's `## Options` bullets, followed by the standing last option `Recap: Explain this in plain terms first`. A body with no Options section gives an ask with no buttons.
+- On a board whose guide is version 130 or newer, or that lacks a guide file yet, the question is the `ask` key on the comment. The options come from the body's `## Options` bullets, followed by the standing last option `Recap: Explain this in plain terms first`. A body with no Options section gives an ask with no buttons.
 - On a board with an older guide, no `ask` key is written. The ask comment opens with `@<handle>`, then an `Options:` line and the bullets with the Recap option, and `--ask F` is used exactly as written.
 - The ask is checked with the work skill's `lint-ask.sh`. Problems are printed as warnings and never stop the script, except the old-form check above. If `lint-ask.sh` is missing or not executable, a warning is printed and the card is still filed.
 
