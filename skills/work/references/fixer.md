@@ -22,7 +22,7 @@ One card, one lead-provided worktree with its branch checked out. Team and chann
 
 - What's heavy: `lead.md` § Slots.
 - Run the gate **exactly as written** in the board sheet / repo `CLAUDE.md`. A shipped verification script: run it, don't reason about it.
-- Quote results from the gate's own output (E1, E4 in `evidence.md`).
+- Take results from the gate's own output (E1, E4 in `evidence.md`).
 - Red → fix in place, re-run from the failing step, re-request the slot before anything heavy.
 
 ## 4. Report

@@ -102,6 +102,7 @@ It writes cards, bodies, comments, labels and lane moves on your boards, and com
 | `skills/work/references/shaper.md` | Shaping one card into a proposal |
 | `skills/work/references/researcher.md` | Looking up a fact a card waits on: sources, privacy |
 | `skills/work/templates/research-record.md` | The shape of a researcher's answer |
+| `skills/work/templates/result-record.md` | The shape of a build's result and of the record that closes a card |
 | `skills/work/references/team.md` | The roles a session spawns, review stance |
 | `skills/work/references/lead.md`, `fixer.md`, `reviewer.md` | Each role's procedure |
 | `skills/work/references/evidence.md` | Trusting a number or a green |

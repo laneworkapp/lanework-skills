@@ -88,6 +88,7 @@ OLD_BODIES = {
         "Shaping": [
             "The agent work lane. A raw idea is developed here into a proposal with scope, constraints, risks and a recommendation in the body.",
             "The agent work lane. A raw idea is developed here into a proposal with scope, constraints, risks and a recommendation in the body. Once the proposal is finished and its open questions are answered, the agent moves it to Proposed.",
+            "Where the owner puts a card to be shaped. An agent develops it into a proposal with scope, risks and a recommendation, and moves it to Proposed once its open questions are answered.",
         ],
         "Proposed": [
             "The human review gate. The proposal is finished and waiting on the owner. Agents never move a card out of this lane.",

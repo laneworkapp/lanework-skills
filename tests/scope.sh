@@ -368,6 +368,7 @@ skills/work/templates/farmed-prompt.md                    label_kinds lease sign
 skills/work/templates/fixer-phase1-report.md              label_kinds lease signature
 skills/work/templates/fixer-phase2-report.md              label_kinds lease signature
 skills/work/templates/research-record.md                  label_kinds lease signature
+skills/work/templates/result-record.md                    label_kinds lease signature
 skills/work/templates/review-verdict.md                   label_kinds lease signature
 tests/check-refs.sh                                       label_kinds
 tests/check-sizes.sh                                      label_kinds

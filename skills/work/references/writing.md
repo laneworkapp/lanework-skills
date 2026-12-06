@@ -132,6 +132,10 @@ A board whose guide predates the `ask` key draws no buttons for it. `post-ask.sh
 - A code fence carries its language (`sh`, `yaml`, `json`, `diff`, `swift`): the app colours those.
 - Cut: narrating tool use; candor self-narration; ceremonial tags ("as ruled", "is not owed"); a bold headline chaining four clauses with dashes.
 - A long thought trace = its own "more context" comment, before the conclusion.
+- A build's result and a card's closing → `templates/result-record.md`. The closing links the build record and the verdicts: it never summarises them again.
+- `post-comment.sh` warns, never refuses: first line over 40 words; over 340 words with nothing attached; a line ending in `?` (→ `post-ask.sh`). The comment is posted all the same: edit it, or leave it when the warning is wrong.
+- **A reply to an owner comment**: `in-reply-to` it. Line 1 answers what was asked, in the owner's terms. Then only what the answer needs. A call found on the way → its own ask.
+- **A ruling picked on the board**: `**Ruled <label>: <what now holds>.**`, `in-reply-to` the pick, then what changed (the body section, the lane). Never the options again.
 
 ## START
 

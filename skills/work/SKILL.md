@@ -28,7 +28,7 @@ On a pipeline, agents **shape** Shaping cards into proposals that meet the board
 | trusting a number, a zero, or a green | `references/evidence.md` |
 | other sessions on the same board | `references/companions.md` |
 | a command about to do something subtle | `references/traps.md` |
-| ask, farmed prompt, counsel prompt and record, phase reports, verdict, research record | `templates/` |
+| ask, farmed prompt, counsel prompt and record, phase reports, verdict, result record, research record | `templates/` |
 
 Fill templates with the structure they give, not free-form prose. `scripts/lint-ask.sh [--writing] <file> [<board>]` checks a comment's `ask` key and a question's prose before it lands (below the gate, a key-less ask by the old rules; `--writing` refuses an old-form body under a key); `--board <board>` reports malformed keys and look-alikes already there. `scripts/lint-stamps.sh <board>` checks no stamp is in the future. `scripts/lint-leases.sh <board>... [--since <ts>] [--first <n>]` finds lease collisions and cards worked without a lease (read-only). `scripts/lint-waiting-clears.sh <board>` lists cards whose latest ask an agent cleared or never marked. Findings print one per line: a tab, newline, carriage return, `\001` byte or backslash in a name prints as `\t`, `\n`, `\r`, `\001` or `\\`.
 
