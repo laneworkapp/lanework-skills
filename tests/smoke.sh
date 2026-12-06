@@ -1807,7 +1807,7 @@ PY
 }
 ! bfirst false >/dev/null || { echo "bfirst hides a failing script"; exit 1; }
 bodyof() { awk 'n >= 2 { print } /^---$/ { n++ }' "$1"; }
-bsnap() { (cd "$1" && find . -type f | LC_ALL=C sort | while IFS= read -r f; do shasum "$f"; done) | shasum; }
+bsnap() { (cd "$1" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum) | shasum; }
 # bholds <before copy> <after file>: the labels line and the whole old body are as they were (a body only grew by an appended ruling)
 bholds() { [ "$(grep -m1 '^labels:' "$1")" = "$(grep -m1 '^labels:' "$2")" ] && [[ "$(bodyof "$2")" == "$(bodyof "$1")"* ]]; }
 printf 'Is brace safe?\n\n## Options\n\n- A: yes\n- B: no\n\n## Recommended\n\nA. Simple.\n' > "$T/bq.md"
@@ -1848,11 +1848,25 @@ ok "resolve-ticket.sh resolves a ticket whose labels line and body hold a triple
 # stamp values: one quoting rule (lanework/scripts/lib.sh by_of). Every script that stamps a name, model or session either exits 0 and the
 # board validates, or exits non-zero and the board is unchanged. brace, quote, backslash, colon-space and hash values all come through quoted
 SV=('{n}' 'a"b' 'a\' 'a\"}}}' 'x: y' '#x')
-svcheck() { local n=$1 b=$2; shift 2; local s rc=0; s=$(bsnap "$b"); "$@" >/dev/null 2>&1 || rc=$?
+# svsame <case>: the call kept in $T/sv.err was not refused for post-comment.sh's same second, a refusal that writes nothing and would pass
+svsame() { ! grep -qF 'one distinct second per comment' "$T/sv.err" || { echo "$1: refused for a comment in the same second:"; cat "$T/sv.err"; exit 1; }; }
+svcheck() { local n=$1 b=$2; shift 2; local s rc=0; s=$(bsnap "$b"); "$@" >/dev/null 2>"$T/sv.err" || rc=$?
+  svsame "$n"
   if [ "$rc" -eq 0 ]; then validate "$b" >/dev/null || { echo "$n: exit 0 but the board is invalid"; exit 1; }
   else [ "$s" = "$(bsnap "$b")" ] || { echo "$n: exit $rc and the board changed"; exit 1; }; fi; }
-svrefused() { local n=$1 want=$2 b=$3; shift 3; local s rc=0; s=$(bsnap "$b"); "$@" >/dev/null 2>&1 || rc=$?
+svrefused() { local n=$1 want=$2 b=$3; shift 3; local s rc=0; s=$(bsnap "$b"); "$@" >/dev/null 2>"$T/sv.err" || rc=$?
+  svsame "$n"
   { [ "$rc" = "$want" ] || { [ "$want" = any ] && [ "$rc" -ne 0 ]; }; } && [ "$s" = "$(bsnap "$b")" ] || { echo "$n: exit $rc (want $want) or the board changed"; exit 1; }; }
+# the snapshot and the guard themselves: bsnap differs after a changed byte, a new file and a removed file; a call refused for the same
+# second (exit 1, nothing written) fails svcheck and svrefused any
+SNP="$T/sv-snap"; mkdir -p "$SNP/a dir"; printf 'a\n' > "$SNP/a dir/a file"; printf 'b\n' > "$SNP/two"; SN0=$(bsnap "$SNP")
+printf 'c\n' > "$SNP/two"; SN1=$(bsnap "$SNP"); [ "$SN0" != "$SN1" ] || { echo "bsnap misses a changed byte"; exit 1; }
+printf 'n\n' > "$SNP/a dir/new"; SN2=$(bsnap "$SNP"); [ "$SN1" != "$SN2" ] || { echo "bsnap misses a new file"; exit 1; }
+rm "$SNP/two"; [ "$SN2" != "$(bsnap "$SNP")" ] || { echo "bsnap misses a removed file"; exit 1; }
+SVSTUB=(sh -c 'echo "one distinct second per comment" >&2; exit 1')
+! (svcheck stub "$SNP" "${SVSTUB[@]}" >/dev/null) || { echo "svcheck passes a same-second refusal"; exit 1; }
+! (svrefused stub any "$SNP" "${SVSTUB[@]}" >/dev/null) || { echo "svrefused any passes a same-second refusal"; exit 1; }
+ok "the board snapshot differs after a changed byte, a new file and a removed file; svcheck and svrefused fail a same-second comment refusal"
 byof() { grep -m1 '^modified:' "$1" | sed 's/.*by: //'; }
 SBQ="$BQ"; BQ="$T/sv-bq.lanework"; cp -R "$SBQ" "$BQ"   # the boards under test are copies; BQ and BPL point at them until the block ends
 SBPL="$BPL"; BPL="$T/sv-bpl.lanework"; cp -R "$SBPL" "$BPL"
