@@ -1,0 +1,6 @@
+== dir Skills Pipeline.lanework: 2939 files, 0 refused (0.00%)
+== dir Board Runner Discovery.lanework: 128 files, 0 refused (0.00%)
+== dir Card Lease Discovery.lanework: 171 files, 0 refused (0.00%)
+== git history distinct blobs: 3797 files, 1 refused (0.03%)
+  continued-value	1	{'agent': 1}	ex=Boards/Skills Pipeline.lanework/11a646f0-1bb5-4867-9bbe-a29e7c5a873a/713289a0-6f91-42e2-87ed-7d41e726c11b/index.md
+indent rule (odd, or deeper than one level below the line above): dir 3238 files, 0; git 3797 blobs, 0
