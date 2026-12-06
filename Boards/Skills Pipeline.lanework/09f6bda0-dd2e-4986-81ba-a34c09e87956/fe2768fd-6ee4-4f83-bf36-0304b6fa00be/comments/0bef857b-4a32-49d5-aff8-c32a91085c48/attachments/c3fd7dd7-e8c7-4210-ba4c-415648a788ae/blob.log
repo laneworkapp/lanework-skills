@@ -1,0 +1,4 @@
+FAIL unreadable: a {...} value over lines on a dash line, last in the list: got "read as [{'text': 'a'}, {'text': 'c'}, {'e': 'b c'}]", want 'unreadable'
+FAIL unreadable, kept as the later side's lines: a {...} value over lines on a dash line, last in the list: got False, want True
+FAIL unreadable: a {...} value over lines on a dash line, with an entry after it: got "read as [{'text': 'a'}, {'text': 'c'}, {'e': 'b c'}]", want 'unreadable'
+FAIL unreadable, kept as the later side's lines: a {...} value over lines on a dash line, with an entry after it: got False, want True

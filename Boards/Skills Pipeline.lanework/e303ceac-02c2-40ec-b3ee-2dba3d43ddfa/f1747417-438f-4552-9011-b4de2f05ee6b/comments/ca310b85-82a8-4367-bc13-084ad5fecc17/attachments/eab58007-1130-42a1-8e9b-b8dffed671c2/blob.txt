@@ -1,0 +1,49 @@
+smoke: pid 61229, scratch <path>
+smoke: section merge
+ok 1 - merge case: every row resolves with no prompt, as a merge
+ok 2 - merge case: every row resolves with no prompt, as a rebase
+ok 3 - merge case: every row resolves with no prompt, as a nodriver
+ok 4 - merge case: git finishes a lossless merge alone, stops on a loss, and a comment left by a move is re-homed
+ok 5 - merge case: a rebase with a later move leaves no orphaned folder
+ok 6 - merge case: uncommitted edits in a conflicted card are carried as ours, never erased
+ok 7 - merge case: bytes the app wrote (tests/fixtures/app-writes) collide with scripted edits and resolve with no prompt
+ok 8 - merge case: a card kept against a whole-card delete keeps the survivor's whole tree, both ways, a bare move included
+ok 9 - merge case: a comment, attachment or relation added against a whole-card delete brings the whole card back, after a merge, a rebase or a stop elsewhere; one whose lane is gone lands in the trash, restamped
+ok 10 - merge case: a card changed in a lane the other side removed outright lands whole in the trash, restamped and saying why, or in its other live lane, as a merge and as a rebase; no lane folder without an index.md is left
+FAIL Acme Pipeline.lanework/.trash/9ed004a3-5049-4840-8691-f0e411cd8a3e, Acme Pipeline.lanework/af2e3248-0376-460a-b0b6-0b718935d82d/9ed004a3-5049-4840-8691-f0e411cd8a3e: duplicate-identity at #/ (instance 9ed004a3-5049-4840-8691-f0e411cd8a3e) — 2 folders on this board claim the identity 9ed004a3-5049-4840-8691-f0e411cd8a3e
+FAIL Acme Pipeline.lanework/af2e3248-0376-460a-b0b6-0b718935d82d/02bc3377-57f3-41d7-90c6-448dde89951d, Acme Pipeline.lanework/edddf5cc-c3e5-4714-9266-e64a21beac5d/02bc3377-57f3-41d7-90c6-448dde89951d: duplicate-identity at #/ (instance 02bc3377-57f3-41d7-90c6-448dde89951d) — 2 folders on this board claim the identity 02bc3377-57f3-41d7-90c6-448dde89951d
+FAIL Acme Pipeline.lanework/af2e3248-0376-460a-b0b6-0b718935d82d/5f891970-ae45-4c5f-a574-85fa486e1c78, Acme Pipeline.lanework/edddf5cc-c3e5-4714-9266-e64a21beac5d/5f891970-ae45-4c5f-a574-85fa486e1c78: duplicate-identity at #/ (instance 5f891970-ae45-4c5f-a574-85fa486e1c78) — 2 folders on this board claim the identity 5f891970-ae45-4c5f-a574-85fa486e1c78
+
+schema      <path> Pipeline.lanework/.schema (lenient)
+boards      1
+documents   48  —  board 1, lane 6, card 24, comment 13, attachment 1, config 0, relation 3
+skipped     strays 0, index-less identity folders 5, symlinks 0, retired flat attachments 0
+warnings    0
+deprecated  0
+failures    3 over 3 of 48 documents
+FAIL Acme Pipeline.lanework/.trash/9ed004a3-5049-4840-8691-f0e411cd8a3e, Acme Pipeline.lanework/af2e3248-0376-460a-b0b6-0b718935d82d/9ed004a3-5049-4840-8691-f0e411cd8a3e: duplicate-identity at #/ (instance 9ed004a3-5049-4840-8691-f0e411cd8a3e) — 2 folders on this board claim the identity 9ed004a3-5049-4840-8691-f0e411cd8a3e
+FAIL Acme Pipeline.lanework/af2e3248-0376-460a-b0b6-0b718935d82d/02bc3377-57f3-41d7-90c6-448dde89951d, Acme Pipeline.lanework/edddf5cc-c3e5-4714-9266-e64a21beac5d/02bc3377-57f3-41d7-90c6-448dde89951d: duplicate-identity at #/ (instance 02bc3377-57f3-41d7-90c6-448dde89951d) — 2 folders on this board claim the identity 02bc3377-57f3-41d7-90c6-448dde89951d
+FAIL Acme Pipeline.lanework/af2e3248-0376-460a-b0b6-0b718935d82d/5f891970-ae45-4c5f-a574-85fa486e1c78, Acme Pipeline.lanework/edddf5cc-c3e5-4714-9266-e64a21beac5d/5f891970-ae45-4c5f-a574-85fa486e1c78: duplicate-identity at #/ (instance 5f891970-ae45-4c5f-a574-85fa486e1c78) — 2 folders on this board claim the identity 5f891970-ae45-4c5f-a574-85fa486e1c78
+
+schema      <path> Pipeline.lanework/.schema (lenient)
+boards      1
+documents   48  —  board 1, lane 6, card 24, comment 13, attachment 1, config 0, relation 3
+skipped     strays 0, index-less identity folders 5, symlinks 0, retired flat attachments 0
+warnings    0
+deprecated  0
+failures    3 over 3 of 48 documents
+ok 11 - merge case: a card git finished into a lane the other side deleted (added, moved in, moved in and edited) goes back to its earlier live lane or into the trash, restamped; a lane trashed whole takes its new card; the deleted lane's folder goes, unless an untracked file keeps it, which the report names; a hand-made file where the pass writes is kept beside; a second run changes nothing; as a merge, a stopped merge, a rebase and a cherry-pick
+ok 12 - merge case: a plain file or a symlink, live or dead, where the pass needs a folder (.trash/<card>/comments, .trash/<card>, .trash, <lane>/<card>/attachments, in a restore's way, in a stopped merge) is kept as it was, never written through, and named with its card and its board-relative path; no Errno, no traceback, no git error; the card stays whole, or placed with only the named files left; a stopped merge resolves the other cards and doesn't say to commit, nor, rerun with only blocked cards left, that nothing was lost; a second run changes nothing; a repo under a symlinked parent merges as through its real path
+ok 13 - merge case: a zone-less or loosely written stamp reads as UTC and never aborts the pass
+ok 14 - merge case: a pass interrupted at its first write loses no uncommitted edit, and a rerun finishes
+ok 15 - merge case: retired keys already on both sides (an untouched card, a both-sides-edited one, one moved, one moved by hand, as a rebase) and a union of kindless labels leave the board validating, noted and signed, exit 0; a DEPRECATED line on neither side, or more copies than both sides hold, still fails it; a side that cannot be read is named on stderr
+ok 16 - merge case: reactions changed on both sides (both add; one removes while the other adds; both add beside two identical no-emoji entries) merge 3-way: every reaction neither side removed is kept, both no-emoji copies too, git finishes alone
+ok 17 - lanework-merge.py: driver with fewer than 4 paths, resolve with --model last, and resolve or install on a non-repo exit 2 with no traceback
+ok 18 - merge-board.sh: no argument, an unknown argument and --model with no value exit 2; a path that is not a repo stays exit 1
+ok 19 - watch-boards.sh: with no fswatch on PATH it prints 'needs fswatch' and exits 2 before the first snapshot
+watch-boards.sh --check, no fswatch on PATH: want rc 2, got 2; stderr: watch-boards.sh: not a board: <path>
+watch-boards.sh --check, a stub fswatch, with --skills: want rc 0, got 2; stderr: watch-boards.sh: not a board: <path>
+watch-boards.sh --check, not a board: want rc 2, got 2; stderr: watch-boards.sh: not a board: <path>
+watch-boards.sh --check, two boards with one folder name: want rc 2, got 2; stderr: watch-boards.sh: not a board: <path>
+smoke: failed in section merge
+rc 1

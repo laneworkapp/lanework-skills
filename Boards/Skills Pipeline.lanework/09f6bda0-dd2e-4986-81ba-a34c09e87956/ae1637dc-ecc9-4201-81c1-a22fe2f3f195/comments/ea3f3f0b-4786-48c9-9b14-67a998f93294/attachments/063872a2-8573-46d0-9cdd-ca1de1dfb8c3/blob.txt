@@ -1,0 +1,144 @@
+Merge-base 88fea03f with the branch's tests/smoke.sh (7b6d244c) checked out over it; one --only run per section.
+
+== discovery (exit 1)
+ok 30 - parked with a CRLF record and no --reply: in reply to waiting.comment, record and ruling written LF, read QUOTED by the waiting-clear lint
+ok 44 - found-board.sh and found-discovery-board.sh: a board title with LF, CR or CRLF founds a single '# title' heading and a matching frontmatter title, words joined by one space, and validates
+ok 48 - settle-question.sh on a CRLF card, with LF and with CRLF lanes: exit 1 naming the file, every file byte-identical
+ok 49 - settle-question.sh checks the card for a CR again just before the write: a card turned CRLF mid-run is neither written nor moved
+ok 50 - settle-question.sh with an LF card on a CRLF board index and CRLF lanes settles it, writes no CR and leaves the CRLF files byte-identical
+restamps of spelled order and modified keys:
+settle-question.sh, spaced (rc 0): ---
+settle-question.sh, quoted (rc 0): ---
+settle-question.sh, single (rc 0): ---
+settle-question.sh, block (rc 0): ---
+settle-question.sh, plainblock (rc 0): does not parse:
+smoke: failed in section discovery
+
+== plan (exit 1)
+ok 20 - resolve-ticket.sh on a CRLF ticket, and on an LF ticket with a CRLF Blocked ticket it would unblock, with LF and with CRLF lanes: exit 1 naming the file, every file byte-identical, both tickets where they were
+ok 21 - resolve-ticket.sh with LF tickets on a CRLF board index and CRLF lanes resolves and unblocks, writes no CR into a ticket and leaves the CRLF files byte-identical
+ok 22 - claim-ticket.sh on a CRLF card: refused, every file byte-identical
+restamps of spelled order and modified keys:
+claim-ticket.sh, spaced (rc 0): ---
+resolve-ticket.sh, spaced (rc 0): ---
+resolve-ticket.sh unblocking, spaced (rc 0): ---
+claim-ticket.sh, quoted (rc 0): ---
+resolve-ticket.sh, quoted (rc 0): ---
+resolve-ticket.sh unblocking, quoted (rc 0): ---
+claim-ticket.sh, single (rc 0): ---
+resolve-ticket.sh, single (rc 0): ---
+resolve-ticket.sh unblocking, single (rc 0): ---
+claim-ticket.sh, block (rc 0): ---
+resolve-ticket.sh, block (rc 0): ---
+resolve-ticket.sh unblocking, block (rc 0): ---
+resolve-ticket.sh, plainblock (rc 0): does not parse:
+resolve-ticket.sh unblocking, plainblock (rc 0): does not parse:
+smoke: failed in section plan
+
+== board_writes (exit 1)
+ok 35 - move-card.sh into a CRLF lane moves the card, writes no CR into it and leaves the lane file byte-identical
+ok 36 - move-card.sh, label-card.sh and post-ask.sh on a CRLF card: refused, every file byte-identical
+restamps of spelled order and modified keys:
+move, spaced (rc 0): ---
+label, spaced (rc 0): ---
+ask, spaced (rc 0): ---
+move, quoted (rc 0): ---
+label, quoted (rc 0): ---
+ask, quoted (rc 0): ---
+move, single (rc 0): ---
+label, single (rc 0): ---
+ask, single (rc 0): ---
+move, block (rc 0): ---
+label, block (rc 0): ---
+ask, block (rc 0): ---
+post-ask.sh, modified: then modified :: want one waiting line (got 1) and both modified lines new: modified: {at: 2026-12-06T07:38:08Z, by: {name: claude, kind: agent, model: smoke}}
+post-ask.sh, modified: then modified:: want one waiting line (got 2) and both modified lines new: modified: {at: 2026-12-06T07:38:09Z, by: {name: claude, kind: agent, model: smoke}}
+smoke: failed in section board_writes
+
+== lease (exit 1)
+ok 66 - lease.sh stake on a CRLF card: refused, the card byte-identical
+restamps of a spelled modified key:
+smoke: failed in section lease
+
+== head 7b6d244c: discovery,plan,board_writes,lease
+ok 48 - settle-question.sh on a CRLF card, with LF and with CRLF lanes: exit 1 naming the file, every file byte-identical
+ok 56 - claim-ticket.sh moves Frontier to Working with a Claimed comment and a restamp; refuses a Blocked or already-claimed ticket; resolve refuses an unclaimed one
+ok 73 - claim-ticket.sh on a CRLF card: refused, every file byte-identical
+ok 75 - resolve-ticket.sh writes a --resolution with no CR, a byte that is not UTF-8 kept, under en_US.UTF-8
+ok 96 - post-ask.sh: the ask lands after a record stamped a second ahead, waiting.comment is its uuid and since its created.at, modified restamped by the caller; --for anyone and --for kim both lint clean
+ok 111 - move-card.sh, label-card.sh and post-ask.sh on a CRLF card: refused, every file byte-identical
+ok 119 - lease: renew moves until forward and restamps modified, and leaves the body byte for byte
+ok 178 - lease.sh stake on a CRLF card: refused, the card byte-identical
+smoke: 179 passed (sections: discovery, plan, board_writes, lease)
+
+== probes, move-card.sh at base and head: plain card; an indented order/modified under a relations block and in the body; a non-UTF-8 byte under en_US.UTF-8 (both refuse at the lease check); order:/modified: with no blank after the colon. Output after masking timestamps and order: identical at base and head (diff empty). Head output:
+--- plain
+---
+schema: 1
+kind: card
+title: "plain"
+order: N
+created:  {at: T, by: {name: claude, kind: agent, model: smoke}}
+modified: {at: T, by: {name: claude, kind: agent, model: smoke}}
+---
+Body.
+--- nested
+---
+schema: 1
+kind: card
+title: "nested"
+order: N
+created:  {at: T, by: {name: claude, kind: agent, model: smoke}}
+modified: {at: T, by: {name: claude, kind: agent, model: smoke}}
+relations:
+  order: 3
+  modified: keep
+---
+Body.
+order: body
+modified: body
+--- byte rc=1
+awk: towc: multibyte conversion failure on: 'M-i'
+
+ source line number 3
+move-card.sh: lease.sh check failed (exit 2); nothing moved
+---
+schema: 1
+kind: card
+title: "byte"
+note: cafM-i
+order: N
+created:  {at: T, by: {name: claude, kind: agent, model: smoke}}
+modified: {at: T, by: {name: claude, kind: agent, model: smoke}}
+---
+Body.
+--- nospace
+---
+schema: 1
+kind: card
+title: "nospace"
+order: N
+created:  {at: T, by: {name: claude, kind: agent, model: smoke}}
+modified: {at: T, by: {name: claude, kind: agent, model: smoke}}
+---
+Body.
+
+== claim-ticket.sh restamp awk alone, base vs head, an indented comment and a whitespace-only line under one-line keys
+input:
+---$
+schema: 1$
+order: 5$
+  # a note on order$
+modified: {at: x}$
+   $
+title: t$
+---$
+Body.$
+base: both lines kept. head output:
+---$
+schema: 1$
+order: 9$
+modified: {at: y}$
+title: t$
+---$
+Body.$

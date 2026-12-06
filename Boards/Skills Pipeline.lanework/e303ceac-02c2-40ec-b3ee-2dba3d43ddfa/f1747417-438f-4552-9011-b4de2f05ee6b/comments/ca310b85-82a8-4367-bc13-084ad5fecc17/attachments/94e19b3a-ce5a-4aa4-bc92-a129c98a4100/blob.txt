@@ -1,0 +1,68 @@
+smoke: pid 137, scratch <path>
+smoke: section static
+ok 1 - syntax check on every script, by its shebang
+ok 2 - no skill folder or plugin.json entry is named pitlane, pitwall or dispatch
+ok 3 - no script under test pipes its output into head or grep -q/-m in smoke
+ok 4 - nothing under tests/ kills or waits on a process by pattern (pkill or pgrep with -f, or by name); pkill -P is allowed
+ok 5 - legacy folder name only in finding.md, which lists Boards/ first, in the table and the find loop, and sends a new board there
+ok 6 - smoke runner: --list names every section once, in order; --only with an unknown section name exits 2 before anything runs
+ok 7 - scope map: clean; a section dropped from a script's row or from a template's a script names, or a script's row removed, fails naming it
+ok 8 - scope.sh: a hunk inside one section names it, a helper line goes full, a script takes its row, a doc static alone, a script with no row full
+smoke: section watch
+ok 9 - watch-boards: comment post on the 2nd board reported with its board, draft not reported
+ok 10 - watch-boards: a second same-size write in the same second is reported (two CHANGED lines)
+ok 11 - watch-boards refuses two boards with one folder name
+ok 12 - watch-boards: without --skills no .skills state file is written
+ok 13 - watch-boards --skills: a live rule-file edit emits SKILLS CHANGED once
+ok 14 - watch-boards --skills: an edit to a template or a non-rule reference emits nothing
+ok 15 - watch-boards --skills: a restart after a rule-file edit emits it at start, and a second restart emits nothing
+ok 16 - watch-boards --skills: a root of per-skill symlinks reports an edit made through the real path, once
+ok 17 - watch-boards --skills: a restart after an edit through a symlinked skill emits it at start
+ok 18 - watch-boards --skills: a root with no watch/SKILL.md is refused with exit 2, and the usage text prints
+ok 19 - watch-boards: an edit to the board index.md, a lane index.md and CLAUDE.md each prints one CHANGED line (events.md item 9)
+smoke: section merge
+ok 20 - merge case: every row resolves with no prompt, as a merge
+ok 21 - merge case: every row resolves with no prompt, as a rebase
+ok 22 - merge case: every row resolves with no prompt, as a nodriver
+ok 23 - merge case: git finishes a lossless merge alone, stops on a loss, and a comment left by a move is re-homed
+ok 24 - merge case: a rebase with a later move leaves no orphaned folder
+ok 25 - merge case: uncommitted edits in a conflicted card are carried as ours, never erased
+ok 26 - merge case: bytes the app wrote (tests/fixtures/app-writes) collide with scripted edits and resolve with no prompt
+ok 27 - merge case: a card kept against a whole-card delete keeps the survivor's whole tree, both ways, a bare move included
+ok 28 - merge case: a comment, attachment or relation added against a whole-card delete brings the whole card back, after a merge, a rebase or a stop elsewhere; one whose lane is gone lands in the trash, restamped
+ok 29 - merge case: a card changed in a lane the other side removed outright lands whole in the trash, restamped and saying why, or in its other live lane, as a merge and as a rebase; no lane folder without an index.md is left
+FAIL Acme Pipeline.lanework/.trash/270024e9-a9a5-476f-ba1e-74cbb1bd96b7, Acme Pipeline.lanework/3538e195-553c-43af-9d1b-6839d279684f/270024e9-a9a5-476f-ba1e-74cbb1bd96b7: duplicate-identity at #/ (instance 270024e9-a9a5-476f-ba1e-74cbb1bd96b7) — 2 folders on this board claim the identity 270024e9-a9a5-476f-ba1e-74cbb1bd96b7
+FAIL Acme Pipeline.lanework/3538e195-553c-43af-9d1b-6839d279684f/6fb8c719-899e-4ac7-8141-32a04ee76860, Acme Pipeline.lanework/8bfd4cdb-e379-4e63-8fb5-6163965a5c61/6fb8c719-899e-4ac7-8141-32a04ee76860: duplicate-identity at #/ (instance 6fb8c719-899e-4ac7-8141-32a04ee76860) — 2 folders on this board claim the identity 6fb8c719-899e-4ac7-8141-32a04ee76860
+FAIL Acme Pipeline.lanework/3538e195-553c-43af-9d1b-6839d279684f/cac236ab-4927-4b1f-bb18-5c2c859016c4, Acme Pipeline.lanework/8bfd4cdb-e379-4e63-8fb5-6163965a5c61/cac236ab-4927-4b1f-bb18-5c2c859016c4: duplicate-identity at #/ (instance cac236ab-4927-4b1f-bb18-5c2c859016c4) — 2 folders on this board claim the identity cac236ab-4927-4b1f-bb18-5c2c859016c4
+
+schema      <path> Pipeline.lanework/.schema (lenient)
+boards      1
+documents   48  —  board 1, lane 6, card 24, comment 13, attachment 1, config 0, relation 3
+skipped     strays 0, index-less identity folders 5, symlinks 0, retired flat attachments 0
+warnings    0
+deprecated  0
+failures    3 over 3 of 48 documents
+FAIL Acme Pipeline.lanework/.trash/270024e9-a9a5-476f-ba1e-74cbb1bd96b7, Acme Pipeline.lanework/3538e195-553c-43af-9d1b-6839d279684f/270024e9-a9a5-476f-ba1e-74cbb1bd96b7: duplicate-identity at #/ (instance 270024e9-a9a5-476f-ba1e-74cbb1bd96b7) — 2 folders on this board claim the identity 270024e9-a9a5-476f-ba1e-74cbb1bd96b7
+FAIL Acme Pipeline.lanework/3538e195-553c-43af-9d1b-6839d279684f/6fb8c719-899e-4ac7-8141-32a04ee76860, Acme Pipeline.lanework/8bfd4cdb-e379-4e63-8fb5-6163965a5c61/6fb8c719-899e-4ac7-8141-32a04ee76860: duplicate-identity at #/ (instance 6fb8c719-899e-4ac7-8141-32a04ee76860) — 2 folders on this board claim the identity 6fb8c719-899e-4ac7-8141-32a04ee76860
+FAIL Acme Pipeline.lanework/3538e195-553c-43af-9d1b-6839d279684f/cac236ab-4927-4b1f-bb18-5c2c859016c4, Acme Pipeline.lanework/8bfd4cdb-e379-4e63-8fb5-6163965a5c61/cac236ab-4927-4b1f-bb18-5c2c859016c4: duplicate-identity at #/ (instance cac236ab-4927-4b1f-bb18-5c2c859016c4) — 2 folders on this board claim the identity cac236ab-4927-4b1f-bb18-5c2c859016c4
+
+schema      <path> Pipeline.lanework/.schema (lenient)
+boards      1
+documents   48  —  board 1, lane 6, card 24, comment 13, attachment 1, config 0, relation 3
+skipped     strays 0, index-less identity folders 5, symlinks 0, retired flat attachments 0
+warnings    0
+deprecated  0
+failures    3 over 3 of 48 documents
+ok 30 - merge case: a card git finished into a lane the other side deleted (added, moved in, moved in and edited) goes back to its earlier live lane or into the trash, restamped; a lane trashed whole takes its new card; the deleted lane's folder goes, unless an untracked file keeps it, which the report names; a hand-made file where the pass writes is kept beside; a second run changes nothing; as a merge, a stopped merge, a rebase and a cherry-pick
+ok 31 - merge case: a plain file or a symlink, live or dead, where the pass needs a folder (.trash/<card>/comments, .trash/<card>, .trash, <lane>/<card>/attachments, in a restore's way, in a stopped merge) is kept as it was, never written through, and named with its card and its board-relative path; no Errno, no traceback, no git error; the card stays whole, or placed with only the named files left; a stopped merge resolves the other cards and doesn't say to commit, nor, rerun with only blocked cards left, that nothing was lost; a second run changes nothing; a repo under a symlinked parent merges as through its real path
+ok 32 - merge case: a zone-less or loosely written stamp reads as UTC and never aborts the pass
+ok 33 - merge case: a pass interrupted at its first write loses no uncommitted edit, and a rerun finishes
+ok 34 - merge case: retired keys already on both sides (an untouched card, a both-sides-edited one, one moved, one moved by hand, as a rebase) and a union of kindless labels leave the board validating, noted and signed, exit 0; a DEPRECATED line on neither side, or more copies than both sides hold, still fails it; a side that cannot be read is named on stderr
+ok 35 - merge case: reactions changed on both sides (both add; one removes while the other adds; both add beside two identical no-emoji entries) merge 3-way: every reaction neither side removed is kept, both no-emoji copies too, git finishes alone
+ok 36 - lanework-merge.py: driver with fewer than 4 paths, resolve with --model last, and resolve or install on a non-repo exit 2 with no traceback
+ok 37 - merge-board.sh: no argument, an unknown argument and --model with no value exit 2; a path that is not a repo stays exit 1
+ok 38 - watch-boards.sh: with no fswatch on PATH it prints 'needs fswatch' and exits 2 before the first snapshot
+ok 39 - watch-boards.sh --check: no fswatch, a non-board and two boards with one folder name exit 2 with the usual message, otherwise exit 0 and silent; no state or .skills file, fswatch never run
+ok 40 - lanework-merge.py reads a marked base or theirs through the mark, never merges over a marked ours (driver: exit 1, ours kept; pass: left unmerged, the mark named), C and UTF-8
+smoke: 40 passed (sections: static, watch, merge)
+rc 0

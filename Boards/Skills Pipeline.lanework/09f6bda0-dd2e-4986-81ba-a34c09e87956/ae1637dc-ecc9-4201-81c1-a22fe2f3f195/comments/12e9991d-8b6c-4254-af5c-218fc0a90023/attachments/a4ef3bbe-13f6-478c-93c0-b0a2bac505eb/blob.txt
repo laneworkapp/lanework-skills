@@ -1,0 +1,22 @@
+######## PASS-AFTER at 7b6d244c
+smoke: pid 10259, scratch TMP/lanework-smoke.TbYtOY
+smoke: section static
+smoke: section discovery
+ok 56 - settle-question.sh on a CRLF card, with LF and with CRLF lanes: exit 1 naming the file, every file byte-identical
+ok 59 - settle-question.sh replaces a spaced, quoted or block order and modified: each written once, canonical, the board validates
+smoke: section plan
+ok 64 - claim-ticket.sh moves Frontier to Working with a Claimed comment and a restamp; refuses a Blocked or already-claimed ticket; resolve refuses an unclaimed one
+ok 81 - claim-ticket.sh on a CRLF card: refused, every file byte-identical
+ok 82 - claim-ticket.sh and resolve-ticket.sh (the unblocked ticket too) replace a spaced, quoted or block order and modified: each written once, canonical, the board validates
+ok 83 - resolve-ticket.sh writes a --resolution with no CR, a byte that is not UTF-8 kept, under en_US.UTF-8
+smoke: section board_writes
+ok 104 - post-ask.sh: the ask lands after a record stamped a second ahead, waiting.comment is its uuid and since its created.at, modified restamped by the caller; --for anyone and --for kim both lint clean
+ok 120 - move-card.sh, label-card.sh and post-ask.sh on a CRLF card: refused, every file byte-identical
+ok 121 - move-card.sh, label-card.sh and post-ask.sh replace a spaced, quoted or block key, each written once; two lines of a key both take the new value and post-ask.sh writes waiting once
+smoke: section headers
+smoke: section lease
+ok 131 - lease: renew moves until forward and restamps modified, and leaves the body byte for byte
+ok 190 - lease.sh stake on a CRLF card: refused, the card byte-identical
+ok 191 - lease.sh stake and release replace a spaced, quoted or block modified: written once, canonical
+smoke: 191 passed (sections: static, discovery, plan, board_writes, headers, lease)
+== green exit 0

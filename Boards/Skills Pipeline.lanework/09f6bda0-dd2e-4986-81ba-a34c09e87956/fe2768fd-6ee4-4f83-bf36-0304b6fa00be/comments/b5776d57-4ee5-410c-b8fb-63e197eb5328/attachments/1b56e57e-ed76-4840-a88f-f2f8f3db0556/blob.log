@@ -1,0 +1,101 @@
+## smoke --only static,founding,watch,merge,lane_actors,label_kinds at 0029469a
+smoke: section static
+smoke: section founding
+smoke: section watch
+smoke: section merge
+smoke: section lane_actors
+smoke: section label_kinds
+smoke: 109 passed (sections: static, founding, watch, merge, lane_actors, label_kinds)
+exit 0
+
+## check-sizes
+check-sizes: 67 rows, 0 wrong
+exit 0
+
+## fail-before: the comment-in-a-value block of the head's smoke.sh against the merge-base's reader
+FAIL unreadable: a {...} value over lines on a dash line, last in the list: got "read as [{'text': 'a'}, {'text': 'c'}, {'e': 'b c'}]", want 'unreadable'
+FAIL unreadable, kept as the later side's lines: a {...} value over lines on a dash line, last in the list: got False, want True
+FAIL unreadable: a {...} value over lines on a dash line, with an entry after it: got "read as [{'text': 'a'}, {'text': 'c'}, {'e': 'b c'}]", want 'unreadable'
+FAIL unreadable, kept as the later side's lines: a {...} value over lines on a dash line, with an entry after it: got False, want True
+lanework-merge.py and comments in a value: 74 cases failed
+(head: exit 0, no FAIL lines)
+
+## the 23 texts re-derived
+1 shape py==main branch ERR | swapped: py ok main ERR main!=py
+2 shape py==main branch ERR | swapped: py ok main ERR main!=py
+3 shape py==main branch ERR | swapped: py ok main ERR main!=py
+4 shape py==main branch ERR | swapped: py ok main ERR main!=py
+5 shape py==main branch ERR | swapped: py ok main ERR main!=py
+6 shape py==main branch ERR | swapped: py ok main ERR main!=py
+7 shape py==main branch ERR | swapped: py ok main ERR main!=py
+8 shape py==main branch ERR | swapped: py ok main ERR main!=py
+9 shape py==main branch ERR | swapped: py ok main ERR main!=py
+10 shape py==main branch ERR | swapped: py ok main ERR main!=py
+11 shape py==main branch ERR | swapped: py ok main ERR main!=py
+12 shape py==main branch ERR | swapped: py ok main ERR main!=py
+13 shape py==main branch ERR | swapped: py ok main ERR main!=py
+14 shape py==main branch ERR | swapped: py ok main ERR main!=py
+15 shape py==main branch ERR | swapped: py ok main ERR main!=py
+16 shape py==main branch ERR | swapped: py ok main ERR main!=py
+17 shape py==main branch ERR | swapped: py ok main ERR main!=py
+18 shape py==main branch ERR | swapped: py ok main ERR main!=py
+19 shape py==main branch ERR | swapped: py ok main ERR main!=py
+20 shape py==main branch ERR | swapped: py ok main ERR main!=py
+21 shape py==main branch ERR | swapped: py ok main ERR main!=py
+22 shape py==main branch ERR | swapped: py ok main ERR main!=py
+23 shape py==main branch ERR | swapped: py ok main ERR main!=py
+
+## fuzz, 6 seeds x 40000
+1 {'valid': 26327, 'invalid': 13673}
+2 {'valid': 26223, 'invalid': 13777}
+3 {'invalid': 13702, 'valid': 26298}
+4 {'valid': 26135, 'branch refuses valid': 4609, 'main refuses valid': 885, 'main misread': 9961, 'invalid': 13865, 'C3 main right, branch not': 2}
+5 {'valid': 26235, 'branch refuses valid': 4539, 'main refuses valid': 822, 'main misread': 9956, 'invalid': 13765, 'C3 main right, branch not': 3}
+6 {'valid': 26170, 'branch refuses valid': 4527, 'main refuses valid': 808, 'main misread': 9951, 'invalid': 13830, 'C3 main right, branch not': 1}
+-- c3 ('reactions:\n  - "q k": "#"\n  - {e: 3 # {text: old}\n      }', ('ERR', 'unclosed {'))
+-- c3 ("labels:\n  single: [{single: 3, by: p:q}, {}, x#y]\n  by:\n    - {type: http://x, by: it's, emoji: x#y # } ] ,\n        } # {text: old}", ('ERR', 'unclosed {'))
+-- c3 ('config:\n  - {color: [\'{y}\'], emoji: ["a\\"#b"], single: true # } ] ,\n      }', ('ERR', 'unclosed {'))
+-- c3 ('reactions:\n- emoji: []\n- {"q k": {kind: C#, type: "a\\"#b"}, type: {emoji: x#y, emoji: p:q}, emoji: p:q # } ] ,\n    }', ('ERR', 'unclosed {'))
+-- c3 ('reactions:\n  - ~\n    # lone {\n  - {"q k": ~ # } ] ,\n      } # why\n  # lone {', ('ERR', 'unclosed {'))
+-- c3 ('config:\n  - {type: -1, single: true, by: true # } ] ,\n      } # why\n# lone', ('ERR', 'unclosed {'))
+
+## key by key, every Lanework repo
+{'files': 37170, 'keys': 17762, 'both refuse': 26, 'differ': 3}
+3 differ: lanework-app heal fixtures H17 key-line-comment-kept (before/after), labels: # mine over a block list; main reads one string, the branch the list
+
+## uncomment hand cases vs PyYAML
+REFUSE 'labels: ["a"#x]'                                                      py=('ERR', 'yaml') main=('ok', ['a', '#x']) branch=('ERR', 'unclosed [')
+OK     'labels: [a"#b]'                                                       py=('ok', ['a"#b']) main=('ok', ['a"#b']) branch=('ok', ['a"#b'])
+OK     'labels: [a,"b#c"]'                                                    py=('ok', ['a', 'b#c']) main=('ok', ['a', 'b#c']) branch=('ok', ['a', 'b#c'])
+OK     "labels: [{text: 'it''s'}]#c"                                          py=('ok', [{'text': "it's"}]) main=('ok', [{'text': "it's"}]) branch=('ok', [{'text': "it's"}])
+OK     'title: "a"#b'                                                         py=('ok', 'a') main=('ok', 'a"#') branch=('ok', 'a')
+OK     'labels: a]#b'                                                         py=('ok', 'a]#b') main=('ok', 'a]#b') branch=('ok', 'a]#b')
+OK     'labels: ["{", a]#c'                                                   py=('ok', ['{', 'a']) main=('ok', ['{', 'a']) branch=('ok', ['{', 'a'])
+OK     "title: '''#x'"                                                        py=('ok', "'#x") main=('ok', "'#x") branch=('ok', "'#x")
+OK     'title: "a\\\\"#b'                                                     py=('ok', 'a\\') main=('ok', 'a\\\\"#') branch=('ok', 'a\\')
+DIFF   'labels:\n  - - "a # b"\n  - c'                                        py=('ok', [['a # b'], 'c']) main=('ok', ['- "a', 'c']) branch=('ok', ['- "a', 'c'])
+DIFF   'labels:\n  - text:\t"a # b"'                                          py=('ERR', 'yaml') main=('ok', [{'text': 'a # b'}]) branch=('ok', [{'text': 'a # b'}])
+DIFF   'title: "p\\\n  #q"'                                                   py=('ok', 'p#q') main=('ok', 'p') branch=('ok', 'p\\ #q')
+REFUSE 'labels:\n  - text: a\n    "b\n  - text: c # x'                        py=('ERR', 'yaml') main=('ERR', 'bad line: "b') branch=('ERR', 'bad line: "b')
+OK     'labels: a,#b'                                                         py=('ok', 'a,#b') main=('ok', 'a,#b') branch=('ok', 'a,#b')
+OK     "labels:\n  - text: it's # c\n  - x"                                   py=('ok', [{'text': "it's"}, 'x']) main=('ok', [{'text': "it's"}, 'x']) branch=('ok', [{'text': "it's"}, 'x'])
+OK     'labels:\n  - {text: "a}"}#c\n  - b'                                   py=('ok', [{'text': 'a}'}, 'b']) main=('ok', [{'text': 'a}'}, 'b']) branch=('ok', [{'text': 'a}'}, 'b'])
+OK     "labels:\n  - [']'] # c\n  - b"                                        py=('ok', [[']'], 'b']) main=('ok', [[']'], 'b']) branch=('ok', [[']'], 'b'])
+OK     'labels: [a, b]  # c'                                                  py=('ok', ['a', 'b']) main=('ok', ['a', 'b']) branch=('ok', ['a', 'b'])
+OK     'labels: [a,\n  b] # c'                                                py=('ok', ['a', 'b']) main=('ok', ['a', 'b']) branch=('ok', ['a', 'b'])
+OK     'labels:\n  - {text: a, kind: {type: t}}  # app\n  - {text: b}'        py=('ok', [{'text': 'a', 'kind': {'type': 't'}}, {'text': 'b'}]) main=('ok', [{'text': 'a', 'kind': {'type': 't'}}, {'text': 'b'}]) branch=('ok', [{'text': 'a', 'kind': {'type': 't'}}, {'text': 'b'}])
+OK     'title: x # "unclosed'                                                 py=('ok', 'x') main=('ok', 'x') branch=('ok', 'x')
+OK     "title: x #'q"                                                         py=('ok', 'x') main=('ok', 'x') branch=('ok', 'x')
+OK     'labels:\n  # "\n  - a # b\n  - c'                                     py=('ok', ['a', 'c']) main=('ok', ['a', 'c']) branch=('ok', ['a', 'c'])
+OK     'labels:\n  - text: don\'t\n    kind: {type: \'it\'\'s\'} # c\n  - {text: "#"}' py=('ok', [{'text': "don't", 'kind': {'type': "it's"}}, {'text': '#'}]) main=('ok', [{'text': "don't", 'kind': {'type': "it's"}}, {'text': '#'}]) branch=('ok', [{'text': "don't", 'kind': {'type': "it's"}}, {'text': '#'}])
+OK     'reactions: [{emoji: "👍", by: {name: a}}]#x'                           py=('ok', [{'emoji': '👍', 'by': {'name': 'a'}}]) main=('ok', [{'emoji': '👍', 'by': {'name': 'a'}}]) branch=('ok', [{'emoji': '👍', 'by': {'name': 'a'}}])
+OK     'labels: [{text: a}, {text: b}]#x'                                     py=('ok', [{'text': 'a'}, {'text': 'b'}]) main=('ok', [{'text': 'a'}, {'text': 'b'}]) branch=('ok', [{'text': 'a'}, {'text': 'b'}])
+OK     'labels:\n- {text: a}\n-\n- {text: b}'                                 py=('ok', [{'text': 'a'}, None, {'text': 'b'}]) main=('ok', [{'text': 'a'}, [{'text': 'b'}]]) branch=('ok', [{'text': 'a'}, None, {'text': 'b'}])
+OK     'labels:\n  -\n  - b'                                                  py=('ok', [None, 'b']) main=('ok', [['b']]) branch=('ok', [None, 'b'])
+OK     'labels:\n  - # x\n    text: a\n  - b'                                 py=('ok', [{'text': 'a'}, 'b']) main=('ok', ['# x']) branch=('ok', [{'text': 'a'}, 'b'])
+DIFF   'title: "a" "b"'                                                       py=('ERR', 'yaml') main=('ok', 'a" "b') branch=('ok', 'a" "b')
+OK     'labels:\n  - "a"\n    # z\n  - b'                                     py=('ok', ['a', 'b']) main=('ok', ['a', 'b']) branch=('ok', ['a', 'b'])
+REFUSE 'labels:\n  - |\n    x\n  - b'                                         py=('ok', ['x\n', 'b']) main=('ok', ['|']) branch=('ERR', 'unread line: x')
+DIFF   'labels:\n  - &a x\n  - *a'                                            py=('ok', ['x', 'x']) main=('ok', ['&a x', '*a']) branch=('ok', ['&a x', '*a'])
+DIFF   'labels:\n\t- a'                                                       py=('ERR', 'yaml') main=('ok', ['a']) branch=('ok', ['a'])
+OK     'labels:\n  - a\r\n  - b # c\r'                                        py=('ok', ['a', 'b']) main=('ok', ['a', 'b']) branch=('ok', ['a', 'b'])
