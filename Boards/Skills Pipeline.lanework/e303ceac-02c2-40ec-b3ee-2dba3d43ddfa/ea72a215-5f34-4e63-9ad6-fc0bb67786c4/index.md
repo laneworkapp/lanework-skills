@@ -2,13 +2,10 @@
 schema: 1
 kind: card
 title: "Answer an Add Context click on a record, and never count it as covering an open ask"
-order: 27648
+order: 208896
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}, {text: "watch", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-05T16:59:08Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
-modified: {at: 2026-12-06T01:49:19Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-fable-5-2, session: "fba9a872-a619-4f77-a44c-f3e1fbfb38ac"}
-  until: 2026-12-06T02:19:17Z
+modified: {at: 2026-12-06T06:03:38Z, by: {name: claude, kind: agent, model: claude-fable-5-2, session: "fba9a872-a619-4f77-a44c-f3e1fbfb38ac"}}
 ---
 The app is gaining an **Add Context** action on an agent record. A click posts one human comment, `in-reply-to` the record, with the fixed body `Context: Add the context this record leaves out`. This card gives the skills a rule for answering it, and stops their scripts from reading it as an answer to an open ask.
 
