@@ -40,7 +40,7 @@ Every script that writes to a board also leaves a small signature file in it, so
 | `discovery` | 14 | 526 | 3,075 |
 | `plan` | 9 | 467 | 2,942 |
 | `merge` | 2 | 379 | 2,664 |
-| `migrate` | 2 | 526 | 1,877 |
+| `migrate` | 2 | 526 | 1,897 |
 | `heal` | 2 | 311 | 905 |
 | `import` | 2 | 406 | 880 |
 
@@ -57,10 +57,10 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 | `references/format.md` | 143 |
 | `references/founding.md` | 467 |
 | `references/reading.md` | 314 |
-| `references/writes.md` | 2,739 |
+| `references/writes.md` | 2,747 |
 | `templates/index.md` | 76 |
 | `templates/label-kinds.md` | 254 |
-| **total** | **6,244** |
+| **total** | **6,252** |
 
 #### `work`
 
@@ -149,8 +149,8 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 | file | words |
 |---|---|
 | `SKILL.md` | 526 |
-| `references/rules.md` | 1,351 |
-| **total** | **1,877** |
+| `references/rules.md` | 1,371 |
+| **total** | **1,897** |
 
 #### `heal`
 
