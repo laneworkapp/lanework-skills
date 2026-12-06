@@ -415,14 +415,154 @@ render() {
 # frontmatter_of <file>: the frontmatter block, both --- lines included.
 frontmatter_of() { LC_ALL=C awk "$BOM_AWK"'NR==1 && $0=="---" {print; fm=1; next} fm {print} fm && $0=="---" {exit}' "$1"; }
 
+# COMMENT_RULE_PY: the one comment rule, as Python source. compact_fm, union_labels and union_lane_defaults load heal-board.py as `hb`, then exec it
+# (LW_COMMENT_RULE) beside it; nothing else defines `uncomment`. heal-board.py joins a value's lines before it parses them and its flow parser has
+# no comments, so a comment left inside a value became a key or a label (`{glyph: star, # why` then `tint: x}` a key `# why tint`). Where a comment opens
+# (what the app reads): at the line start, after a blank or tab, straight after `{`, `[` or `,` inside a flow value, and straight after a closing quote,
+# a counted `]` or `}`, or the `:` of a quoted key. `a#c` in a plain value and `key:#c` are no comment, nor is anything inside quotes or under a `|` or `>`
+# (those lines are text). uncomment(lines) -> (code, notes, cut, open_quote): the lines with their comments out; each comment as (line number, blanks
+# before it, text); cut = a comment falls inside a value and the next content follows with no separator (the app refuses it): in a flow value the text
+# before the comment does not end in `{ [ , :` and the next content does not start with `, ] }`; in a block value an unquoted scalar whose next content
+# line is indented deeper than the key or dash holding it; open_quote = a quote still open at the end. read_value(path, key) -> the first `key` read with
+# its comments out, as Doc.get reads it, hb.ParseError when a comment cuts it short. hide_commented(doc): the compaction guard.
+IFS= read -r -d '' COMMENT_RULE_PY <<'COMMENT_RULE_EOF' || true
+import re
+def uncomment(lines):
+    """-> (code, notes, cut, open_quote). code: the lines with their comments out. notes: each comment as (line number, blanks before it, text).
+    cut: a comment falls inside a value and the next content follows with no separator. open_quote: a quote still open at the end."""
+    code, notes, marks, text, fresh = [], [], [], [], []
+    q, depth, start, hashok, qc, last, bs, cont = None, 0, True, False, False, "", None, None
+    def holder(k):   # the column of the key or dash that holds line k's value, and whether that value is a plain scalar
+        ln = code[k]; col = len(ln) - len(ln.lstrip(" ")); body = ln.strip(); dash = None
+        while body[:1] == "-" and body[1:2] in ("", " "):
+            rest = body[1:]; dash, col = col, col + 1 + len(rest) - len(rest.lstrip(" ")); body = rest.strip()
+        try:
+            kv = hb.split_key(body) if body else None
+        except hb.ParseError:
+            return None, False
+        if kv:
+            v = kv[1].strip(); return col, bool(v) and v[0] not in "\"'[{|>"
+        if dash is None:   # a bare scalar: the lines at its own indent and deeper go on with it
+            return (col - 1, bool(body) and body[0] not in "\"'[{|>") if col else (None, False)
+        return dash, bool(body) and body[0] not in "\"'[{|>"
+    for n, line in enumerate(lines):
+        if bs is not None:
+            if not line.strip() or len(line) - len(line.lstrip(" ")) > bs:   # the lines under a | or > are text
+                code.append(line); text.append(True); fresh.append(False); continue
+            bs = None
+        text.append(False); fresh.append(not q and not depth)
+        again = False   # a line under a plain scalar, deeper than its key or dash, goes on with that scalar: nothing opens in it
+        if not q and not depth:
+            start = True   # a quote opens only where a scalar starts
+            again = cont is not None and bool(line.strip()) and line.lstrip()[:1] != "#" and len(line) - len(line.lstrip(" ")) > cont
+            if again:
+                start = False
+        hashok, qc, i, cut, nbs = False, False, 0, None, None
+        while i < len(line):
+            c, after = line[i], line[i + 1:i + 2]
+            nh, nq = False, False
+            if q:
+                if q == '"' and c == "\\":
+                    i += 1
+                elif c == q and q == "'" and after == "'":
+                    i += 1
+                elif c == q:
+                    q, nh, nq = None, True, True   # a comment may follow the closing quote at once
+            elif c == "#" and (i == 0 or line[i - 1] in " \t" or hashok):
+                cut = i; break
+            elif c in "\"'" and start:
+                q, start = c, False
+            elif c in "[{" and (start or depth):
+                depth, start, nh = depth + 1, True, True
+            elif c in "]}" and depth:
+                depth, start, nh = depth - 1, False, True
+            elif c == "," and depth:
+                start, nh = True, True
+            elif c == ":" and (depth or after in ("", " ", "\t", "\r")):
+                start, nh = True, bool(depth and qc)   # in a flow, the colon of a quoted key takes a comment at once
+            elif c in "|>" and start and not depth and re.match(r"[|>][-+0-9]*[ \t]*(?:[ \t]#.*)?\r?$", line[i:]):
+                nbs, start = parent_col(line, i), False
+            elif c not in " \t\r" and not (c == "-" and start and after in ("", " ")):
+                start = False
+            if c not in " \t\r":
+                last = c
+            hashok, qc = nh, nq
+            i += 1
+        if cut is not None:
+            before = line[:cut].rstrip(" \t")
+            notes.append((n, line[len(before):cut], line[cut:].rstrip()))
+            marks.append((n, depth > 0, last))
+            line = before
+        code.append(line)
+        bs = nbs
+        if line.strip() and not q and not depth and not again and fresh[-1]:
+            col, plain = holder(n)
+            cont = col if plain else None
+        elif q or depth:
+            cont = None
+    def content(m):
+        return next((k for k in range(m, len(code)) if not text[k] and code[k].strip()), None)
+    cut_short = False
+    for n, in_flow, prev in marks:
+        m = content(n + 1)
+        if m is None:
+            continue
+        nxt = code[m].lstrip()[0]
+        if in_flow:
+            cut_short = cut_short or (prev not in "{[,:" and nxt not in ",]}")
+        else:
+            k = n if code[n].strip() else max((j for j in range(n) if not text[j] and code[j].strip()), default=None)
+            if k is not None and fresh[k]:
+                col, plain = holder(k)
+                cut_short = cut_short or (plain and len(code[m]) - len(code[m].lstrip(" ")) > col)
+    return code, notes, cut_short, q is not None
+def parent_col(line, i):   # the column of the key, or of the last dash, that holds a block scalar opening at line[i]
+    m = re.match(r"( *)((?:- +)*)(.*)", line[:i])
+    ind, dashes, rest = len(m.group(1)), m.group(2), m.group(3)
+    if rest.strip():
+        return ind + len(dashes)
+    return ind + len(dashes) - len(re.findall(r"- +", dashes)[-1]) if dashes else ind
+
+
+def read_value(path, key):
+    ls = hb.Doc(path).raw_lines(key)
+    if ls is None:
+        return None
+    code, _, cut, _ = uncomment(ls)
+    if cut:
+        raise hb.ParseError("%s: a comment cuts a value short" % key)
+    return hb.block([l for l in code if l.strip()], 0, 0)[0][key]
+
+
+def hide_commented(doc):   # a key with a comment inside its value is left as written, every span of a key written twice: its name is set aside
+    hidden = set()
+    for key, ls in doc.spans:
+        if key is None:
+            continue
+        try:
+            _, notes, _, open_quote = uncomment(ls)
+        except hb.ParseError:
+            hidden.add(key); continue   # any doubt leaves the key
+        carried = bool(notes) and all(n == 0 for n, _, _ in notes) and bool(hb.key_comment(ls))   # the key line's own comment: Doc.set carries it
+        if open_quote or (notes and not carried):
+            hidden.add(key)
+    for span in doc.spans:
+        if span[0] in hidden:
+            span[0] = None
+COMMENT_RULE_EOF
+
 # compact_fm <file>: rewrite a staged file's frontmatter collections in the writer's compact form (guide § Frontmatter):
 # one flow line while it fits 120 characters, else a block whose entries stay on one line where theirs fit.
 # heal-board.py's compact-collection pass, so a script's write is never a heal's next repair. Lines already compact stay.
+# A key with a comment inside its value (COMMENT_RULE_PY) is left as written, whatever its layout; the one exception is a comment on the key's own
+# line that Doc.set carries. A quote left open counts as a comment: any doubt leaves the key.
 compact_fm() {
-  python3 -B - "$LIB_DIR/heal-board.py" "$1" <<'EOF'   # -B: no __pycache__ in the skill tree
-import importlib.util, sys
+  LW_COMMENT_RULE="$COMMENT_RULE_PY" python3 -B - "$LIB_DIR/heal-board.py" "$1" <<'EOF'   # -B: no __pycache__ in the skill tree
+import importlib.util, os, sys
 spec = importlib.util.spec_from_file_location("heal_board", sys.argv[1]); hb = importlib.util.module_from_spec(spec); spec.loader.exec_module(hb)
+exec(os.environ["LW_COMMENT_RULE"])
 path = sys.argv[2]; doc = hb.Doc(path)
+hide_commented(doc)
 if hb.Heal(".", {}).heal_layout(doc):
     with open(path, "w", encoding="utf-8", newline="") as f:
         f.write(doc.text())
@@ -451,9 +591,10 @@ EOF
 union_labels() {
   local flags="" card=""
   while [ $# -gt 0 ]; do case "$1" in --strict) flags="${flags}s"; shift ;; --json) flags="${flags}j"; shift ;; --card) card="$2"; shift 2 ;; *) break ;; esac; done
-  python3 -B - "$LIB_DIR/heal-board.py" "$flags" "$card" "$@" <<'EOF'   # -B: no __pycache__ in the skill tree
+  LW_COMMENT_RULE="$COMMENT_RULE_PY" python3 -B - "$LIB_DIR/heal-board.py" "$flags" "$card" "$@" <<'EOF'   # -B: no __pycache__ in the skill tree
 import importlib.util, json, os, sys
 spec = importlib.util.spec_from_file_location("heal_board", sys.argv[1]); hb = importlib.util.module_from_spec(spec); spec.loader.exec_module(hb)
+exec(os.environ["LW_COMMENT_RULE"])
 flags, card, staged, board, args = sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6:]
 strict, asjson = "s" in flags, "j" in flags
 def die(msg):
@@ -462,12 +603,12 @@ card_errors = (OSError, hb.ParseError, ValueError) if card else ()   # ValueErro
 def card_die(what, e):   # an OSError's own text names the staged copy: its reason alone
     die("%s: %s: %s" % (card, what, getattr(e, "strerror", None) or e))
 try:
-    cfg = hb.Doc(os.path.join(board, "index.md")).get("config")
+    cfg = read_value(os.path.join(board, "index.md"), "config")
 except (OSError, hb.ParseError, UnicodeDecodeError) as e:
     die("%s: unreadable board: %s" % (board, e))
 if isinstance(cfg, dict) and cfg.get("labels") is not None and not isinstance(cfg["labels"], list):
     die("%s: config.labels is not a list" % board)
-defs = hb.definitions_of(hb.config_labels(os.path.join(board, "index.md"), "labels"))
+defs = hb.definitions_of([hb.normalize_definition(e)[0] for e in cfg["labels"]] if isinstance(cfg, dict) and isinstance(cfg.get("labels"), list) else [])   # the same read, comments out
 raw = []
 for a in args:
     if asjson:
@@ -485,43 +626,11 @@ try:
     doc = hb.Doc(staged)
 except card_errors as e:
     card_die("unreadable card", e)
-def uncomment(lines):   # the lines without their comments, and each comment as (line number, blanks before it, text)
-    code, notes, q, depth, start = [], [], None, 0, True
-    for n, line in enumerate(lines):
-        i, cut = 0, None
-        if not q and not depth:
-            start = True   # a quote opens only where a scalar starts
-        while i < len(line):
-            c, after = line[i], line[i + 1:i + 2]
-            if q:
-                if q == '"' and c == "\\":
-                    i += 1
-                elif c == q and q == "'" and after == "'":
-                    i += 1
-                elif c == q:
-                    q = None
-            elif c == "#" and (i == 0 or line[i - 1] in " \t"):
-                cut = i; break
-            elif c in "\"'" and start:
-                q, start = c, False
-            elif c in "[{" and (start or depth):
-                depth, start = depth + 1, True
-            elif c in "]}" and depth:
-                depth, start = depth - 1, False
-            elif (c == "," and depth) or (c == ":" and (depth or after in ("", " ", "\t"))):
-                start = True
-            elif c not in " \t" and not (c == "-" and start and after in ("", " ")):
-                start = False
-            i += 1
-        if cut is not None:
-            before = line[:cut].rstrip(" \t")
-            notes.append((n, line[len(before):cut], line[cut:].rstrip()))
-            line = before
-        code.append(line)
-    return code, notes
 span = doc.raw_lines("labels") or []
-code, notes = uncomment(span)
 try:
+    code, notes, cut, _ = uncomment(span)
+    if cut:
+        raise hb.ParseError("a comment cuts a value short in labels")
     own = hb.block([l for l in code if l.strip()], 0, 0)[0]["labels"] if span else []
 except card_errors as e:
     card_die("unreadable card", e)
@@ -586,7 +695,7 @@ inner = ["  " + text for n, _, text in notes if n > 0]
 if inner:   # entries are re-stamped, folded and reordered: the top of the list is the one stable place for a comment
     new = ["labels:"] + inner + [l for x in out for l in hb.emit_item(x, 2)]
 if notes and notes[0][0] == 0 and not hb.key_comment(span):   # else Doc.set carries the key line's comment itself
-    new[0] += notes[0][1] + notes[0][2]
+    new[0] += (notes[0][1] or " ") + notes[0][2]   # a comment straight after `,` or `]` had no blank: it needs one to stay a comment
 doc.set("labels", new)
 try:
     with open(staged, "w", encoding="utf-8", newline="") as fh:
@@ -603,9 +712,10 @@ EOF
 # typed. Unreadable single items are skipped. Run it after `render`, before compact_fm; never on a move.
 union_lane_defaults() {
   local out line items=()
-  out=$(python3 -B - "$LIB_DIR/heal-board.py" "$1" <<'EOF'   # -B: no __pycache__ in the skill tree
+  out=$(LW_COMMENT_RULE="$COMMENT_RULE_PY" python3 -B - "$LIB_DIR/heal-board.py" "$1" <<'EOF'   # -B: no __pycache__ in the skill tree
 import importlib.util, json, os, sys
 spec = importlib.util.spec_from_file_location("heal_board", sys.argv[1]); hb = importlib.util.module_from_spec(spec); spec.loader.exec_module(hb)
+exec(os.environ["LW_COMMENT_RULE"])
 lane = sys.argv[2]
 def die(msg):
     print("union_lane_defaults: " + msg, file=sys.stderr); sys.exit(1)
@@ -616,7 +726,7 @@ def read_lane(typed):
     if typed:
         hb.scalar = lambda t: hb.Plain(t.strip()) if isinstance(orig(t), (bool, int, float)) else orig(t)
     try:
-        return hb.Doc(os.path.join(lane, "index.md")).get("card-defaults")
+        return read_value(os.path.join(lane, "index.md"), "card-defaults")   # comments out; a value one cuts short is hb.ParseError
     finally:
         hb.scalar = orig
 def named(n, t):   # the entry as parsed, with its text and kind.type/kind.text taken from the typed read

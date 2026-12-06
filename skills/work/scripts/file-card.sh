@@ -9,7 +9,7 @@
 # (skipped with a note when the board has none). Prints the card's path.
 # No founding comment (post one with post-comment.sh), no git. `waiting` is written by hand.
 # Exit 1, nothing written: not a board, no such lane, a body with frontmatter,
-# a malformed card-defaults, a --label with an undefined kind, a value a closed kind does not list or two values
+# a malformed card-defaults (a value a comment cuts short included; so is the board's config), a --label with an undefined kind, a value a closed kind does not list or two values
 # of one `single` kind (union_labels --strict), a brace in the stamp values (--model, --name, --session). Exit 1 after
 # the `mv`: the validator failed on the card, or printed a DEPRECATED line (counts as failure).
 # Exit 2, nothing written: no model (--model, else CLAUDE_MODEL), no --body or an unreadable one, no title, a bad flag.

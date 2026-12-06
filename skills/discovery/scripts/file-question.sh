@@ -13,7 +13,7 @@
 # At the gate an --ask body that opens with a handle or carries an options block (lint-ask.sh --writing) is refused: exit 1, nothing written.
 # Exit 1, nothing written, at the gate only: the key refused (ask-key.py's reason codes on stdout: one option, a bad or repeated label, an empty text).
 # Exit 2, nothing written: usage (a missing positional, flag or flag value, an unknown flag, no --round, an unreadable --body or --ask, no model (--model, else CLAUDE_MODEL)).
-# Exit 1, nothing written: not a board, no Asked lane, a brace in the stamp values, work's ask-key.py missing at the gate.
+# Exit 1, nothing written: not a board, no Asked lane, a card-defaults or config value a comment cuts short, a brace in the stamp values, work's ask-key.py missing at the gate.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lib.sh"
 TEMPLATES="$(cd "$(dirname "${BASH_SOURCE[0]}")/../templates" && pwd)"

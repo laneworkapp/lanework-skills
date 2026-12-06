@@ -11,7 +11,7 @@
 # --supersedes <uuid> (repeatable): each must be a card in Decisions; the new card gets one `supersedes`
 # relation per target (lib.sh `relation_file`). Nothing is written to the old card. Any bad target: exit 1, nothing written.
 # Exit 2, nothing written: usage (a missing positional, flag or flag value, an unknown flag, --record not ADR or PDR, no --title, an unreadable --body, no model (--model, else CLAUDE_MODEL)).
-# Exit 1, nothing written: not a board, no Decisions or --from lane, a bad question uuid or one not in the --from lane, a bad --supersedes, a brace in the frontmatter.
+# Exit 1, nothing written: not a board, no Decisions or --from lane, a bad question uuid or one not in the --from lane, a bad --supersedes, a card-defaults or config value a comment cuts short, a brace in the frontmatter.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lib.sh"
 TEMPLATES="$(cd "$(dirname "${BASH_SOURCE[0]}")/../templates" && pwd)"

@@ -43,7 +43,7 @@ file-question.sh <board> "<title>" \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The card was filed. | The new card in Asked, with its two comments. |
-| `1` | Not a board, no Asked lane, or a brace in the stamp values. | Nothing. |
+| `1` | Not a board, no Asked lane, an Asked `card-defaults` or a board `config` that a comment cuts short, or a brace in the stamp values. | Nothing. |
 | `1` | On a board that uses the `ask` key: the body's options make a malformed ask (a single option, a bad or repeated label, or an empty option text; the reason codes are printed to stdout), the `--ask` text opens with a handle or carries an options list, or the work skill's `ask-key.py` is missing. | Nothing. |
 | `2` | A usage error: a missing positional argument or flag value, an unknown flag, no `--round`, an unreadable `--body` or `--ask`, no model, an empty `--name` or `--model`, or a control character in a stamp value. For an unknown flag, the usage line follows the message on stderr. | Nothing. |
 
@@ -92,7 +92,7 @@ file-record.sh <board> <question-card-uuid> \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The record was filed. | The new card in Decisions, with one relation file per `--supersedes`. |
-| `1` | Not a board, no Decisions or source lane, a question uuid that is not lowercase, a question not in the source lane, a `--supersedes` target that is not a full uuid of a card in Decisions, or a brace in the frontmatter. | Nothing. |
+| `1` | Not a board, no Decisions or source lane, a question uuid that is not lowercase, a question not in the source lane, a `--supersedes` target that is not a full uuid of a card in Decisions, a Decisions `card-defaults` or a board `config` that a comment cuts short, or a brace in the frontmatter. | Nothing. |
 | `2` | A usage error: a missing positional argument or flag value, an unknown flag, a `--record` that is not `ADR` or `PDR`, no `--title`, an unreadable `--body`, no model, an empty `--name` or `--model`, or a control character in a stamp value. For an unknown flag, the usage line follows the message on stderr. | Nothing. |
 
 - The question must still be in the source lane, because a settled card is never edited.

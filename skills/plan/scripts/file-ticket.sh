@@ -13,7 +13,7 @@
 # Exit 2, nothing written: usage (a missing positional, flag or flag value, an unknown flag, no model (--model, else CLAUDE_MODEL), a bad --type, an
 # unreadable --body, a --depends that is not this board's link). Exit 1, nothing written: not a board, no Frontier or Blocked lane, a --depends card not
 # on the board or Out of scope, --depends on a board whose guide predates relations or has no readable stamp (lib.sh `relations_enabled`: open
-# the board in the app so it upgrades), a brace in the stamp values or the frontmatter. A ticket with no --depends files on any board.
+# the board in the app so it upgrades), a card-defaults or config value a comment cuts short, a brace in the stamp values or the frontmatter. A ticket with no --depends files on any board.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lib.sh"
 TEMPLATES="$(cd "$(dirname "${BASH_SOURCE[0]}")/../templates" && pwd)"
