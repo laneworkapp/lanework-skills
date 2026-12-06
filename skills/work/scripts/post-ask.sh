@@ -3,7 +3,7 @@
 # usage: post-ask.sh <board> <card-uuid> --body F --model m --for <handle|anyone> [--for <handle>]... [--option "<Label>: <text>"]... [--name n] [--session s] [--in-reply-to u]
 # F = the question's body, prose (work/templates/ask.md): no handle, no option lines. The script writes the `ask` key itself
 # (ask-key.py emit, the writer form of the app's ASK.md): `for` from --for (required, no default: `anyone`, or one or more people's handles,
-# never both), `options` from --option in order, split at the first colon, the label as given and the text with its leading spaces dropped.
+# never both; `anyone` is written in lower case whatever case was typed, a person's handle as typed), `options` from --option in order, split at the first colon, the label as given and the text with its leading spaces dropped.
 # With options, the standing `Recap: Explain this in plain terms first` is added last unless the last --option is already it. One
 # --option is refused (one option is not a choice), and so is any option the key's rules refuse (ask-key.py prints the reason codes).
 # A body that opens with a handle or carries an options block is refused (lint-ask.sh --writing names --for and --option).
@@ -44,9 +44,9 @@ require_model post-ask.sh "$USAGE"
 stamp_args_ok "$NAME" "$MODEL" "$SESSION"
 [ -n "$BODY" ] || { echo "post-ask.sh: no --body" >&2; echo "usage: $USAGE" >&2; exit 2; }
 [ "${#FORS[@]}" -gt 0 ] || { echo "post-ask.sh: no --for: name who is asked (anyone, or a person's handle)" >&2; echo "usage: $USAGE" >&2; exit 2; }
-ANY=""; for h in "${FORS[@]}"; do
+ANY=""; for i in "${!FORS[@]}"; do h="${FORS[$i]}"
   [[ "$h" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "post-ask.sh: --for is one handle, no @: $h" >&2; exit 2; }
-  [ "$(printf '%s' "$h" | tr 'A-Z' 'a-z')" != anyone ] || ANY=1
+  [ "$(printf '%s' "$h" | tr 'A-Z' 'a-z')" != anyone ] || { ANY=1; FORS[$i]=anyone; }
 done
 # a repeated handle counts once (case ignored, first spelling kept): one for the anyone rule and the written list
 U=(); for h in "${FORS[@]}"; do d=""; for u in ${U[@]+"${U[@]}"}; do [ "$(printf '%s' "$u" | tr 'A-Z' 'a-z')" != "$(printf '%s' "$h" | tr 'A-Z' 'a-z')" ] || d=1; done; [ -n "$d" ] || U+=("$h"); done; FORS=("${U[@]}")
