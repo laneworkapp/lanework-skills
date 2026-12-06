@@ -52,7 +52,7 @@ heal-descriptors.py -h | --help
 
 - The lane set is chosen by comparing the board's lane titles with the pipeline, design-loop, datapoint and discovery templates. At least 75 percent of a set's titles must be present and one set must be clearly best, otherwise nothing is changed.
 - Lanes outside the matched set, and everything else on the board, are left alone.
-- A lane folder, lane `index.md` or board sheet that is a symbolic link, or whose real path is outside the board, is never read or written, and gets a `skip` line. A file that starts with a UTF-8 byte-order mark is read but never written, and gets a `skip` line telling you to save it without the mark.
+- A lane folder, lane `index.md` or board sheet that is a symbolic link, or whose real path is outside the board, is never read or written, and gets a `skip` line. A file that starts with a UTF-8 byte-order mark is read but never written, and gets a `skip` line telling you to heal the board, or where the heal leaves the file, to save it as UTF-8 without the mark.
 - A pipeline board's sheet with no `##` heading, or with no bullet list under its first heading, gets a `skip` line instead of the `Agent lanes` bullet.
 - `--skip` takes a lane title, with or without the word `lane`, or `board sheet`.
 - Running it twice makes no further changes.

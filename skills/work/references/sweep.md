@@ -30,7 +30,7 @@ Per board, after the authority chain:
 | **Shaping to advance** | Shaping, below the board's proposal bar | farm: shape (`shaper.md`), in pick order (`lanework/references/reading.md` § Pick order) (label rule below); an open call → ask |
 | **At a human gate** | `gate` lanes (pipeline: Proposed, review) | report; move only as the `gate` key allows (`lanework/references/board-kinds.md`) |
 | **Holding** | Ideas (triage), Issues, Tasks | report; research or answer only (`lanework/references/board-kinds.md`) |
-| **Marked file** | any lane: an `index.md` starting with a UTF-8 byte-order mark (the app refuses it); `scripts/lint-stamps.sh <board>` lists it. Scripts read through it, write nothing to it | report it, file named; owner fix = save it without the mark |
+| **Marked file** | any lane: an `index.md` starting with a UTF-8 byte-order mark (the validator fails it); `scripts/lint-stamps.sh <board>` lists it. Scripts read through it; only the heal writes it | heal, as `lanework/references/writes.md` § Healing runs it; a file the heal leaves: report it, file named; the owner saves it without the mark |
 | **Hygiene** | Done / Rejected overdue for archive | only on the owner's explicit ask |
 
 **Shaping in a grouped lane** (Shaping lane `group: {by: label, kind: K}`, K not `priority`; guide § Frontmatter, lanes). Shaping only: filing and moves into other lanes are unchanged. The lane sections on K and a drop assigns it; a file write assigns nothing, so write it with `scripts/label-card.sh`:

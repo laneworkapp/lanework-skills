@@ -181,10 +181,10 @@ bom_pipeline() {
   "$SK/lanework/scripts/found-board.sh" "$1" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" \
     --var project=Acme --var verified=x --model smoke >/dev/null
   printf 'Body.\n' > "$T/bom-body.md"; BC=$("$SK/work/scripts/file-card.sh" "$1" Ideas Marked --body "$T/bom-body.md" --model smoke 2>/dev/null); }
-# bom_refused <what> <rc> <stderr file> <text> <tree> <sum before>: a non-zero exit, stderr naming the mark and holding <text> (the file's
-# card id or name) with no traceback, and the tree byte-identical
-bom_refused() { { [ "$2" != 0 ] && grep -q 'byte-order mark' "$3" && grep -qF -- "$4" "$3" && ! grep -q Traceback "$3" && [ "$(sum "$5")" = "$6" ]; } \
-  || { echo "$1: want a refusal naming the byte-order mark and $4, nothing written (rc $2):"; cat "$3"; exit 1; }; }
+# bom_refused <what> <rc> <stderr file> <text> <tree> <sum before>: a non-zero exit, stderr naming the mark, the heal as the remedy and
+# <text> (the file's card id or name) with no traceback, and the tree byte-identical
+bom_refused() { { [ "$2" != 0 ] && grep -q 'byte-order mark' "$3" && grep -q 'heal the board' "$3" && grep -qF -- "$4" "$3" && ! grep -q Traceback "$3" && [ "$(sum "$5")" = "$6" ]; } \
+  || { echo "$1: want a refusal naming the byte-order mark, $4 and heal the board, nothing written (rc $2):"; cat "$3"; exit 1; }; }
 
 # fixtures. A section that reads a board (or a body file) another section builds says so at its head: `needs fixture_<name>`. Each
 # section runs in a subshell of its own, so nothing it assigns reaches the next: a fixture sets the board's variables in the needing
@@ -4964,8 +4964,8 @@ python3 "$SK/heal/scripts/heal-descriptors.py" "$BHD" | grep -q '^lane Ideas: fi
 bomify "$BHL"
 for L in $BOM_LOCALES; do
   out=$(LC_ALL=$L python3 "$SK/heal/scripts/heal-descriptors.py" "$BHD") || { echo "heal-descriptors.py dry run on a marked lane ($L) failed"; exit 1; }
-  { grep -q 'lane set: pipeline' <<<"$out" && grep -q '^skip lane Ideas: starts with a UTF-8 byte-order mark' <<<"$out" && ! grep -q '^lane Ideas: ' <<<"$out"; } \
-    || { echo "heal-descriptors.py on a marked lane ($L): want the pipeline set, one skip naming the mark, no change:"; echo "$out"; exit 1; }
+  { grep -q 'lane set: pipeline' <<<"$out" && grep -q '^skip lane Ideas: starts with a UTF-8 byte-order mark.*heal the board' <<<"$out" && ! grep -q '^lane Ideas: ' <<<"$out"; } \
+    || { echo "heal-descriptors.py on a marked lane ($L): want the pipeline set, one skip naming the mark and heal the board, no change:"; echo "$out"; exit 1; }
   s0=$(sum "$BHD"); LC_ALL=$L python3 "$SK/heal/scripts/heal-descriptors.py" "$BHD" --apply --model smoke >/dev/null || { echo "heal-descriptors.py --apply ($L) failed"; exit 1; }
   [ "$(sum "$BHD")" = "$s0" ] || { echo "heal-descriptors.py --apply wrote a marked lane ($L)"; exit 1; }
 done

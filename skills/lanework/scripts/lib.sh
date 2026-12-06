@@ -34,7 +34,7 @@ need_value() {
   [ $# -ge 2 ] && [ -n "$2" ] || { printf '%s: %s needs a value\nusage: %s\n' "$(basename "$0")" "$1" "${USAGE:-}" >&2; exit 2; }
 }
 
-# A board file that starts with a UTF-8 byte-order mark (EF BB BF): every reader reads through the mark; no script writes to the file.
+# A board file that starts with a UTF-8 byte-order mark (EF BB BF): every reader reads through the mark; no script writes to the file but the heal.
 # BOM_AWK: an awk rule spliced first into a reading program (awk "$BOM_AWK"'...'), ahead of any line-1 match: drops the mark from each
 # file's line 1, alike under LC_ALL=C and a UTF-8 locale (index and length agree on the mark in both). A writer calls bom_free first instead.
 BOM_AWK='FNR == 1 && index($0, "\357\273\277") == 1 { $0 = substr($0, length("\357\273\277") + 1) }
@@ -45,7 +45,7 @@ nobom() { perl -pe 's/^\xEF\xBB\xBF// if $. == 1' "$1"; }
 has_bom() { [ "$(head -c 3 "$1" 2>/dev/null)" = $'\xef\xbb\xbf' ]; }
 # bom_note <file>: the one refusal message, on stderr. bom_free <file>...: the guard ahead of a script's first write: bom_note and 1 for
 # the first file that has the mark, else 0. Writing a new file beside a marked one (a comment under a marked card) is no write to it.
-bom_note() { printf '%s: %s starts with a UTF-8 byte-order mark, which the app and the validator refuse: save it as UTF-8 without the mark, then run again; nothing written\n' "$(basename "$0")" "$1" >&2; }
+bom_note() { printf '%s: %s starts with a UTF-8 byte-order mark, which the validator fails: heal the board, or where the heal leaves the file, save it as UTF-8 without the mark, then run again; nothing written\n' "$(basename "$0")" "$1" >&2; }
 bom_free() { local f; for f in "$@"; do if has_bom "$f"; then bom_note "$f"; return 1; fi; done; }
 
 # A CR anywhere in a file a script would restamp and append LF text to (resolve-ticket.sh, settle-question.sh) refuses it: the readers read a

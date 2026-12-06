@@ -32,7 +32,7 @@
 #     options, Recap last, the same prose rules; a body that mentions nobody is a record).
 #   no key otherwise (no <board>, or at the gate): an ordinary comment, nothing checked; a look-alike (a leading handle, or two or more
 #     `- Label: text` lines under a `?` on line 1 or an `Options:` line) prints one `warning: look-alike` line (post-comment.sh refuses it).
-# A file opening with a UTF-8 byte-order mark: one `byte-order mark` line, exit 1 (the app refuses the file), except a key-less file on a
+# A file opening with a UTF-8 byte-order mark: one `byte-order mark` line, exit 1 (the validator fails the file), except a key-less file on a
 # board below the gate, which gets the v0.12.0 lint. A keyed frontmatter that cannot
 # be read: one `unreadable frontmatter` line, exit 1.
 # Exit 0: clean, warnings allowed. Exit 1: a fault or a violation. Exit 2 (message on stderr): no argument, <file> unreadable, a <board> that
@@ -193,7 +193,7 @@ exit $v
 if [ "$oldform" = 1 ]; then ( old_lint ); exit $?; fi
 if [ "$(head -c 3 "$f" | od -An -tx1 | tr -d ' \n')" = efbbbf ]; then   # below the gate a key-less file reads as v0.12.0 read it
   if [ -n "$board" ] && ! key_only_asks "$board" && ! has_ask_line "$f"; then ( old_lint ); exit $?; fi
-  echo "byte-order mark: the file opens with a UTF-8 byte-order mark; the app refuses it (byte-order-mark): write it without one"; exit 1
+  echo "byte-order mark: the file opens with a UTF-8 byte-order mark; the validator fails it (byte-order-mark): write it without one"; exit 1
 fi
 krc=3; keyout=""
 if has_ask_line "$f"; then   # the reader decides; a line the awk test took for the key that the reader does not (a continuation line) is no key

@@ -293,7 +293,7 @@ lint-stamps.sh <board dir | index.md> \
 | `2` | A missing path, a bad flag or `--slack` value, no argument, or a file it could not read. Findings it did read still print, and `2` wins over `1`. | Nothing. |
 
 - Only stamps ending in `Z` (UTC) are compared, quoted or not, in flow or block form; stamps with a time zone offset are skipped.
-- The fix for a future stamp is to restamp the file from the clock. The fix for a byte-order mark is to save the file as UTF-8 without it, since the app and the validator refuse a marked file. Its stamps are still read through the mark.
+- The fix for a future stamp is to restamp the file from the clock. The validator fails a file with a byte-order mark. The fix is to heal the board, or where the heal leaves the file, to save it as UTF-8 without the mark. Its stamps are still read through the mark.
 - Stamps in CRLF files are read too.
 
 ## `lint-waiting-clears.sh`

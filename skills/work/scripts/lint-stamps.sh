@@ -4,8 +4,8 @@
 # `modified.at` and `waiting.since` to the clock. A stamp more than <slack> seconds ahead (default 60,
 # so the ask's deliberate one-second offset stays legal) is one line on stdout and exit 1:
 #   <path>: <field> <value> is <n>s ahead
-# So is an index.md of any kind that starts with a UTF-8 byte-order mark, which the app and the validator refuse (its stamps are
-# still read, through the mark). Fix = save it as UTF-8 without the mark:
+# So is an index.md of any kind that starts with a UTF-8 byte-order mark, which the validator fails (its stamps are still read,
+# through the mark). Fix = heal the board, or where the heal leaves the file, save it as UTF-8 without the mark:
 #   <path>: starts with a UTF-8 byte-order mark
 # Silent exit 0 when clean; exit 2 (message on stderr) on a missing path, a bad flag, no argument or a path it could not read
 # (`lint-stamps.sh: could not read <path>` on stderr, before the findings; what was read still prints). A symlinked board, lane or card is followed. Only

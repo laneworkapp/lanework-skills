@@ -33,6 +33,6 @@ migrate-asks.py <board> [--dry-run] [--force]
 | `2` | A usage problem: no board, a second board, or an unknown flag. The usage line goes to stderr. | Nothing. |
 
 - A board whose guide is too old has no override. Open the board once in the current Lanework app, which rewrites the guide, then run again. With `--dry-run` this is a stderr note and the plan still prints.
-- A comment is a `skip` when it should not be converted automatically: a question mark alone with no handle or `Options:` line, two options with the same label ignoring case, an empty option text, a byte-order mark, no frontmatter, a file that is not UTF-8, a label the old app may have counted differently, or a key that would be malformed. Each is listed so you can fix it by hand.
+- A comment is a `skip` when it should not be converted automatically: a question mark alone with no handle or `Options:` line, two options with the same label ignoring case, an empty option text, a byte-order mark, no frontmatter, a file that is not UTF-8, a label the old app may have counted differently, or a key that would be malformed. Each is listed so you can fix it by hand, except that a file with a byte-order mark is fixed by healing the board, and by hand only where the heal leaves it.
 - To run it on every board under a folder, use `find "<folder>" -type d -name '*.lanework' -prune -exec python3 migrate-asks.py {} --dry-run \;`. Drop `--dry-run` to apply.
 - One board with several clones is migrated once, in one clone. The script never commits, so commit the result there and let the others pull it.

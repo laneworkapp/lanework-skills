@@ -1,1 +1,1 @@
-byte-order mark
+byte-order mark: the validator fails the file; heal the board, or where the heal leaves the file, save it as UTF-8 without the mark

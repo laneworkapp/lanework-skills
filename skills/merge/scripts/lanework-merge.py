@@ -694,7 +694,7 @@ def merge_bytes(repo, c, b, o, t):
     kind = {'board': 'board', 'lane': 'lane'}.get(c['cls']) or doc_kind(c['within'])
     if kind and o is not None and t is not None:
         if o.startswith(BOM_BYTES):   # a merge would rewrite our marked file: refused, so git keeps the conflict (ours byte for byte)
-            raise MarkedOurs('our side starts with a UTF-8 byte-order mark, which the app and the validator refuse: left as a conflict, '
+            raise MarkedOurs('our side starts with a UTF-8 byte-order mark, which the validator fails: left as a conflict, '
                              'ours kept as it is; save our copy as UTF-8 without the mark and commit it, then merge again')
         try:
             so, st = o.decode('utf-8'), drop_bom(t.decode('utf-8'))
@@ -1734,7 +1734,7 @@ def cmd_resolve(argv):
     if notes['unmerged']:
         s.append('Left unmerged, untouched: %s; remove that file, then run merge-board.sh again.' % '; '.join(notes['unmerged']))
     if notes['marked']:
-        s.append('Left unmerged, untouched: %s; our side starts with a UTF-8 byte-order mark, which the app and the validator refuse: '
+        s.append('Left unmerged, untouched: %s; our side starts with a UTF-8 byte-order mark, which the validator fails: '
                  'save our copy as UTF-8 without the mark and commit it, then merge again.' % '; '.join(notes['marked']))
     if notes['unrestored']:
         s.append('Not restored against a delete: %s.' % '; '.join(notes['unrestored']))

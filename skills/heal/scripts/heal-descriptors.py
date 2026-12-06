@@ -283,7 +283,7 @@ def insert_after_first_sentence(body, sentence):
 
 
 BOM = "\ufeff"
-BOM_SKIP = "starts with a UTF-8 byte-order mark, which the app and the validator refuse: save it as UTF-8 without the mark, then run again; left as written"
+BOM_SKIP = "starts with a UTF-8 byte-order mark, which the validator fails: heal the board, or where the heal leaves the file, save it as UTF-8 without the mark, then run again; left as written"
 
 
 def drop_bom(text):

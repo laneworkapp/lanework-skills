@@ -302,7 +302,7 @@ class Skip(Exception):
 def convert(raw, comment_uuid, waiting):
     """(new bytes, what) for a comment to convert, None to leave it alone, or raises Skip(reason)."""
     if raw.startswith(b"\xef\xbb\xbf"):
-        raise Skip("has a byte-order mark: the app refuses the file, fix by hand")
+        raise Skip("has a byte-order mark: the validator fails the file; heal the board, or where the heal leaves the file, save it as UTF-8 without the mark")
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError:
