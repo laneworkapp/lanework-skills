@@ -8,6 +8,8 @@ usage: frontmatter.py check <file>...   nothing for a file in the written form; 
                                         A refused file: its refusal line, exit 1.
        frontmatter.py values <file>     the frontmatter as JSON, read as the validator reads it. A refused file: its refusal line, exit 1.
        frontmatter.py rules             each rule id and its written form, tab-separated.
+Exit 2, the usage line on stderr: no command, an unknown command or flag, or the wrong number of files for it. Exit 2 also for a file
+that cannot be read (named on stderr), for every command.
 
 Standard library only. Python callers load it by path (importlib) and call gate(bytes), read_values(path); bash calls the lib.sh
 wrappers fm_gate, fm_spans, fm_json.
