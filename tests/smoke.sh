@@ -186,6 +186,34 @@ bom_pipeline() {
 bom_refused() { { [ "$2" != 0 ] && grep -q 'byte-order mark' "$3" && grep -q 'heal the board' "$3" && grep -qF -- "$4" "$3" && ! grep -q Traceback "$3" && [ "$(sum "$5")" = "$6" ]; } \
   || { echo "$1: want a refusal naming the byte-order mark, $4 and heal the board, nothing written (rc $2):"; cat "$3"; exit 1; }; }
 
+# restamp keys: the seven restamp programs find `order` and `modified` by the readers' key rule (lib.sh fm_key).
+# rk_spell <index.md> <spaced|quoted|single|block|plainblock>: the card's order and modified lines replaced by an old pair in that
+# spelling, just before the closing fence
+rk_spell() { local at='2026-01-01T00:00:00Z' by='{name: old, kind: agent, model: old}' nl=$'\n' m add
+  m="{at: $at, by: $by}"
+  case "$2" in
+    spaced) add="order : 7${nl}modified : $m" ;;
+    quoted) add="\"order\": 7${nl}\"modified\": $m" ;;
+    single) add="'order': 7${nl}'modified' : $m" ;;
+    block) add="order : 7${nl}modified :${nl}  at: $at${nl}  by: $by" ;;
+    plainblock) add="order: 7${nl}modified:${nl}  at: $at${nl}  by: $by" ;;
+  esac
+  RK_ADD="$add" perl -0pi -e 's/\A(---\n.*?\n)(---\n)/my ($h, $t) = ($1, $2); $h =~ s{^(?:order|modified):.*\n}{}mg; "$h$ENV{RK_ADD}\n$t"/se' "$1"; }
+RK_FORMS='spaced quoted single block plainblock'
+# rk_keys <index.md> <key>: the frontmatter lines of that key, in any spelling
+rk_keys() { RK_K="$2" perl -ne 'last if $. > 1 && /^---/; print if /^(["\x27]?)$ENV{RK_K}\1[ \t]*:/' "$1"; }
+# rk_ok <index.md> <order|modified>...: each key is written once, canonical and new, and the frontmatter parses
+rk_ok() { local f="$1" k re l; shift
+  for k in "$@"; do
+    case "$k" in
+      order) re='^order: [0-9]+(\.[0-9]+)?$' ;;
+      modified) re='^modified: \{at: [0-9TZ:-]+, by: \{name: claude, kind: agent, model: smoke[^}]*\}\}$' ;;
+    esac
+    l=$(rk_keys "$f" "$k")
+    { [ "$(grep -c . <<<"$l")" = 1 ] && grep -qE "$re" <<<"$l" && [ "$l" != "order: 7" ]; } || { awk 'NR > 1 && /^---/ { exit } { print }' "$f"; return 1; }
+  done
+  fm_parses "$f" || { echo "does not parse:"; awk 'NR > 1 && /^---/ { exit } { print }' "$f"; return 1; }; }
+
 # fixtures. A section that reads a board (or a body file) another section builds says so at its head: `needs fixture_<name>`. Each
 # section runs in a subshell of its own, so nothing it assigns reaches the next: a fixture sets the board's variables in the needing
 # section, and builds the board under $T, at the path its own section uses, only when it is not on disk yet. In a full run the owning
@@ -1616,6 +1644,20 @@ CRF=$(ls "$V"/*/"$CRQ"/index.md)
 { [ "$rc" = 0 ] && grep -q '^## Ruling' "$CRF" && ! grep -q $'\r' "$CRF" && [ "$(cat "$V/index.md" "$V"/*/index.md | shasum)" = "$s0" ]; } \
   || { echo "settle-question.sh, an LF card on CRLF lanes: want it settled with no CR, lanes untouched (rc $rc)"; cat "$T/cr-err"; exit 1; }
 ok "settle-question.sh with an LF card on a CRLF board index and CRLF lanes settles it, writes no CR and leaves the CRLF files byte-identical"
+# settle-question.sh on spelled order and modified keys
+RKD="$T/Restamp Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$RKD" --model smoke >/dev/null
+printf 'Restamp me?\n\n## Options\n\n- A: yes\n- B: no\n\n## Recommended\n\nA. Simple.\n' > "$T/rk-q.md"; printf 'A.\n' > "$T/rk-ruling.md"
+RKF=""
+for form in $RK_FORMS; do
+  c=$(bfirst "$SK/discovery/scripts/file-question.sh" "$RKD" "Settle $form" --round 1 --body "$T/rk-q.md" --model smoke 2>/dev/null)
+  f=$(ls "$RKD"/*/"$c"/index.md); owner_comment "$(dirname "$f")" 'A.'; rk_spell "$f" "$form"
+  rc=0; "$SK/discovery/scripts/settle-question.sh" "$RKD" "$c" --ruling "$T/rk-ruling.md" --model smoke >/dev/null 2>"$T/rk-err" || rc=$?
+  { [ "$rc" = 0 ] && o=$(rk_ok "$(ls "$RKD"/*/"$c"/index.md)" order modified); } || RKF="${RKF}settle-question.sh, $form (rc $rc): ${o:-$(cat "$T/rk-err")}"$'\n'
+  o=""
+done
+{ vo=$(validate "$RKD"); } || RKF="${RKF}the board after settle: $vo"$'\n'
+[ -z "$RKF" ] || { echo "restamps of spelled order and modified keys:"; printf '%s' "$RKF"; exit 1; }
+ok "settle-question.sh replaces a spaced, quoted or block order and modified: each written once, canonical, the board validates"
 }
 
 sec_plan() {
@@ -1922,6 +1964,43 @@ rc=0; out=$("$PS/resolve-ticket.sh" "$V" "$CP1" --resolution "$T/cr-res.md" --mo
 { [ "$rc" = 0 ] && grep -q '^unblocked ' <<<"$out" && [ -z "$(grep -l $'\r' "$V"/*/*/index.md || true)" ] && [ "$(cat "$V/index.md" "$V"/*/index.md | shasum)" = "$s0" ]; } \
   || { echo "resolve-ticket.sh, LF tickets on CRLF lanes: want it resolved and unblocked, no CR in a ticket, lanes untouched (rc $rc): $out"; cat "$T/cr-err"; exit 1; }
 ok "resolve-ticket.sh with LF tickets on a CRLF board index and CRLF lanes resolves and unblocks, writes no CR into a ticket and leaves the CRLF files byte-identical"
+# claim-ticket.sh and resolve-ticket.sh on spelled order and modified keys, and a --resolution file with CRs
+RKB="$T/Restamp Plan.lanework"; "$PS/found-plan-board.sh" "$RKB" --model smoke >/dev/null; mkguide "$RKB" 116
+printf 'Restamp me.\n' > "$T/rk-t.md"; printf 'Done.\n' > "$T/rk-res.md"
+rkt() { local n="$1"; shift; bfirst "$PS/file-ticket.sh" "$RKB" "$n" --type task --body "$T/rk-t.md" --model smoke "$@"; }
+rkf() { ls "$RKB"/*/"$1"/index.md; }
+rkclaim() { PE "$PS/claim-ticket.sh" "$RKB" "$1" --model smoke >/dev/null 2>"$T/rk-err"; }
+rkresolve() { PE "$PS/resolve-ticket.sh" "$RKB" "$1" --resolution "${2:-$T/rk-res.md}" --model smoke >/dev/null 2>"$T/rk-err"; }
+rkrelease() { PE "$SK/lanework/scripts/lease.sh" release "$RKB" "$1" --model smoke >/dev/null 2>&1 || true; }
+c=$(rkt "CRLF claim"); perl -pi -e 's/\n/\r\n/' "$(rkf "$c")"; s0=$(sum "$RKB"); rc=0; rkclaim "$c" || rc=$?
+{ [ "$rc" = 1 ] && [ "$(sum "$RKB")" = "$s0" ]; } || { echo "claim-ticket.sh on a CRLF card: want exit 1, the board byte-identical (rc $rc)"; cat "$T/rk-err"; exit 1; }
+rm -rf "$(dirname "$(rkf "$c")")"
+ok "claim-ticket.sh on a CRLF card: refused, every file byte-identical"
+RKF=""
+for form in $RK_FORMS; do
+  c=$(rkt "Claim $form"); rk_spell "$(rkf "$c")" "$form"
+  rc=0; rkclaim "$c" || rc=$?
+  { [ "$rc" = 0 ] && o=$(rk_ok "$(rkf "$c")" order modified); } || RKF="${RKF}claim-ticket.sh, $form (rc $rc): ${o:-$(cat "$T/rk-err")}"$'\n'
+  rkrelease "$c"; o=""
+  c=$(rkt "Resolve $form"); rkclaim "$c"; rk_spell "$(rkf "$c")" "$form"
+  rc=0; rkresolve "$c" || rc=$?
+  { [ "$rc" = 0 ] && o=$(rk_ok "$(rkf "$c")" order modified); } || RKF="${RKF}resolve-ticket.sh, $form (rc $rc): ${o:-$(cat "$T/rk-err")}"$'\n'
+  rkrelease "$c"; o=""
+  c=$(rkt "Blocker $form"); b=$(rkt "Blocked $form" --depends "lanework://$(sed -n 's/^id: //p' "$RKB/index.md")/$c"); rkclaim "$c"; rk_spell "$(rkf "$b")" "$form"
+  rc=0; rkresolve "$c" || rc=$?
+  { [ "$rc" = 0 ] && o=$(rk_ok "$(rkf "$b")" order modified); } || RKF="${RKF}resolve-ticket.sh unblocking, $form (rc $rc): ${o:-$(cat "$T/rk-err")}"$'\n'
+  rkrelease "$c"; o=""
+done
+{ vo=$(validate "$RKB"); } || RKF="${RKF}the board after claim and resolve: $vo"$'\n'
+c=$(rkt "CRLF resolution"); rkclaim "$c"; printf 'One.\r\nTwo\rhalves.\r\n' > "$T/rk-crlf.md"; rc=0; rkresolve "$c" "$T/rk-crlf.md" || rc=$?
+{ [ "$rc" = 0 ] && ! grep -q $'\r' "$(rkf "$c")" && grep -qx 'Twohalves.' "$(rkf "$c")" && grep -qx 'One.' "$(rkf "$c")"; } \
+  || RKF="${RKF}resolve-ticket.sh, a CRLF --resolution (rc $rc): $(grep -c $'\r' "$(rkf "$c")" || true) line(s) with a CR in the ticket"$'\n'
+[ -z "$RKF" ] || { echo "restamps of spelled order and modified keys:"; printf '%s' "$RKF"; exit 1; }
+ok "claim-ticket.sh and resolve-ticket.sh (the unblocked ticket too) replace a spaced, quoted or block order and modified: each written once, canonical, the board validates"
+c=$(rkt "Byte resolution"); rkclaim "$c"; printf 'caf\351 stays\r\n' > "$T/rk-byte.md"
+rc=0; PE env LC_ALL=en_US.UTF-8 "$PS/resolve-ticket.sh" "$RKB" "$c" --resolution "$T/rk-byte.md" --model smoke >/dev/null 2>"$T/rk-err" || rc=$?
+{ [ "$rc" = 0 ] && LC_ALL=C grep -qx $'caf\351 stays' "$(rkf "$c")"; } || { echo "resolve-ticket.sh, a --resolution with a byte that is not UTF-8 (rc $rc)"; cat "$T/rk-err"; exit 1; }
+ok "resolve-ticket.sh writes a --resolution with no CR, a byte that is not UTF-8 kept, under en_US.UTF-8"
 }
 
 sec_braces() {
@@ -6234,6 +6313,50 @@ rc=0; "$MC" "$CRM" "$CRMC" Approved --model smoke >/dev/null 2>"$T/cr-err" || rc
 { [ "$rc" = 0 ] && [ -f "$CRMD/$CRMC/index.md" ] && ! grep -q $'\r' "$CRMD/$CRMC/index.md" && cmp -s "$CRML" "$T/cr-lane.before"; } \
   || { echo "move-card.sh into a CRLF lane: want the card moved with no CR and the lane byte-identical (rc $rc)"; cat "$T/cr-err"; exit 1; }
 ok "move-card.sh into a CRLF lane moves the card, writes no CR into it and leaves the lane file byte-identical"
+# move-card.sh, label-card.sh and post-ask.sh on spelled order and modified keys
+RKW="$T/Restamp Work.lanework"; cp -R "$P" "$RKW"; rm -rf "${RKW:?}/.schema"; cp -R "$VAL" "$RKW/.schema"; mkguide "$RKW" 130
+printf 'Restamp me.\n' > "$T/rk-c.md"; printf 'Ship the thing today?\n\nWhy now: it is ready.\n' > "$T/rk-ask.md"
+rkc() { basename "$("$FC" "$RKW" Ideas "$1" --body "$T/rk-c.md" --model smoke)"; }
+rkf() { ls "$RKW"/*/"$1"/index.md; }
+rkrun() { # rkrun <move|label|ask> <card uuid>
+  case "$1" in
+    move) "$MC" "$RKW" "$2" Approved --model smoke >/dev/null 2>"$T/rk-err" ;;
+    label) "$SK/work/scripts/label-card.sh" "$RKW" "$(dirname "$(rkf "$2")")" extra --model smoke >/dev/null 2>"$T/rk-err" ;;
+    ask) "$PA" "$RKW" "$2" --body "$T/rk-ask.md" --model smoke --for anyone >/dev/null 2>"$T/rk-err" ;;
+  esac; }
+for w in move label ask; do
+  c=$(rkc "CRLF $w"); perl -pi -e 's/\n/\r\n/' "$(rkf "$c")"; s0=$(sum "$RKW"); rc=0; rkrun $w "$c" || rc=$?
+  { [ "$rc" = 1 ] && [ "$(sum "$RKW")" = "$s0" ]; } || { echo "$w on a CRLF card: want exit 1, the board byte-identical (rc $rc)"; cat "$T/rk-err"; exit 1; }
+  rm -rf "$(dirname "$(rkf "$c")")"
+done
+ok "move-card.sh, label-card.sh and post-ask.sh on a CRLF card: refused, every file byte-identical"
+RKF=""
+for form in $RK_FORMS; do
+  for w in move label ask; do
+    c=$(rkc "$w $form"); rk_spell "$(rkf "$c")" "$form"; keys=modified; [ $w != move ] || keys='order modified'
+    rc=0; rkrun $w "$c" || rc=$?
+    { [ "$rc" = 0 ] && o=$(rk_ok "$(rkf "$c")" $keys); } || RKF="${RKF}$w, $form (rc $rc): ${o:-$(cat "$T/rk-err")}"$'\n'
+    [ $w != ask ] || [ "$(rk_keys "$(rkf "$c")" waiting | grep -c .)" = 1 ] || RKF="${RKF}post-ask.sh, $form: want one waiting line"$'\n'
+    o=""
+  done
+done
+{ vo=$(validate "$RKW"); } || RKF="${RKF}the board after move, label and ask: $vo"$'\n'
+# two order lines both take the new value
+c=$(rkc "two orders"); perl -pi -e 's/^(order: .*)$/order: 2048\norder : 77/' "$(rkf "$c")"; rkrun move "$c" || RKF="${RKF}move-card.sh on two order lines: $(cat "$T/rk-err")"$'\n'
+l=$(rk_keys "$(rkf "$c")" order)
+{ [ "$(grep -c . <<<"$l")" = 2 ] && [ "$(sort -u <<<"$l" | grep -c -E '^order: [0-9]+$')" = 1 ] && [ "$(sort -u <<<"$l" | grep -c .)" = 1 ] && ! grep -qxE 'order: (2048|77)' <<<"$l"; } \
+  || RKF="${RKF}move-card.sh on a plain and a spaced order: want both lines new and equal, got: $l"$'\n'
+# a plain plus a second modified line, spaced or plain: both replaced, waiting written once
+for second in 'modified :' 'modified:'; do
+  c=$(rkc "two modified"); RK_S="$second" perl -pi -e 's/^(modified: .*)$/$1\n$ENV{RK_S} {at: 2026-01-01T00:00:00Z}/' "$(rkf "$c")"
+  rkrun ask "$c" || RKF="${RKF}post-ask.sh on two modified lines: $(cat "$T/rk-err")"$'\n'
+  l=$(rk_keys "$(rkf "$c")" modified); n=$(rk_keys "$(rkf "$c")" waiting | grep -c . || true)
+  { [ "$n" = 1 ] && [ "$(grep -c . <<<"$l")" = 2 ] && [ "$(sort -u <<<"$l" | grep -c .)" = 1 ] && ! grep -q '2026-01-01' <<<"$l"; } \
+    || RKF="${RKF}post-ask.sh, modified: then $second: want one waiting line (got $n) and both modified lines new: $l"$'\n'
+  rm -rf "$(dirname "$(rkf "$c")")"
+done
+[ -z "$RKF" ] || { echo "restamps of spelled order and modified keys:"; printf '%s' "$RKF"; exit 1; }
+ok "move-card.sh, label-card.sh and post-ask.sh replace a spaced, quoted or block key, each written once; two lines of a key both take the new value and post-ask.sh writes waiting once"
 }
 
 sec_commit_board() {
@@ -7812,6 +7935,26 @@ for L in $BOM_LOCALES; do
   [ ! -d "$BC/comments" ] || { echo "lease.sh stake on a marked card ($L): a comment landed"; exit 1; }
 done
 ok "lease.sh stake over another session's lapsed claim on a card that starts with a byte-order mark is refused up front: no Takeover notice, nothing written (C and UTF-8)"
+# lease.sh write_card on a spelled modified key: stake and release replace it; a CRLF card is refused (a line-end rule in the writer
+# would let the stake through)
+c=$(lcard "CRLF stake"); f=$(lcf "$c"); perl -pi -e 's/\n/\r\n/' "$f"; cp "$f" "$T/rk-crlf-card"
+rc=0; L S-rk stake "$LB" "$c" --model smoke >/dev/null 2>"$T/rk-err" || rc=$?
+{ [ "$rc" = 1 ] && cmp -s "$f" "$T/rk-crlf-card" && [ ! -d "$(dirname "$f")/comments" ]; } || { echo "lease.sh stake on a CRLF card: want exit 1, the card byte-identical (rc $rc)"; cat "$T/rk-err"; exit 1; }
+rm -rf "$(dirname "$f")"
+ok "lease.sh stake on a CRLF card: refused, the card byte-identical"
+RKF=""
+for form in $RK_FORMS; do
+  c=$(lcard "Stake $form"); f=$(lcf "$c"); rk_spell "$f" "$form"
+  rc=0; L S-rk stake "$LB" "$c" --model smoke >/dev/null 2>"$T/rk-err" || rc=$?
+  { [ "$rc" = 0 ] && o=$(rk_ok "$f" modified); } || RKF="${RKF}lease.sh stake, $form (rc $rc): ${o:-$(cat "$T/rk-err")}"$'\n'
+  o=""; rk_spell "$f" "$form"
+  rc=0; L S-rk release "$LB" "$c" --model smoke >/dev/null 2>"$T/rk-err" || rc=$?
+  { [ "$rc" = 0 ] && o=$(rk_ok "$f" modified); } || RKF="${RKF}lease.sh release, $form (rc $rc): ${o:-$(cat "$T/rk-err")}"$'\n'
+  o=""; rm -rf "$(dirname "$f")"
+done
+waitfor '[ -z "$(timers_left 0 " S-rk ")" ]' || RKF="${RKF}a timer of these cases is left"$'\n'
+[ -z "$RKF" ] || { echo "restamps of a spelled modified key:"; printf '%s' "$RKF"; exit 1; }
+ok "lease.sh stake and release replace a spaced, quoted or block modified: written once, canonical"
 }
 
 sec_usage_guard() {
