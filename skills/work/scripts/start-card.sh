@@ -1,9 +1,9 @@
 #!/bin/bash
 # start-card.sh: start a work order in one call: stake the card's lease, move it into the board's working lane, post its START.
 # usage: start-card.sh <board> <card-uuid> --comment F --model m [--name n] [--session s]
-# F = the START record (references/writing.md § START), a bare body: its first non-blank line opens with START. F is read once,
-# into a temp copy (start-card-comment.*, removed on every exit; a SIGKILL leaves it), so a pipe or /dev/stdin lands whole.
-# (lanework/scripts/lib.sh START_ERE), not a shaping start. The working lane: the first of lib.sh WORKING_LANES the board has (Active).
+# F = the START record (references/writing.md § START), a bare body: its first non-blank line opens with START
+# (lanework/scripts/lib.sh START_ERE), not a shaping start. F is read once, into a temp copy (start-card-comment.*, removed on
+# every exit; a SIGKILL leaves it), so a pipe or /dev/stdin lands whole. The working lane: the first of lib.sh WORKING_LANES the board has (Active).
 # The source lane: on a board with an Approved lane, the card must be in Approved, or already in the working lane (a re-start); a
 # board with no Approved lane: any lane, unchecked (a board that renames its queue loses this gate). Steps, each by the existing
 # script: lanework/scripts/lease.sh stake (lanework/references/writes.md § Lease); move-card.sh into the working lane (none on a
