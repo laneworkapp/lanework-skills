@@ -13,7 +13,7 @@
 #        lease.sh _timer  <board> <card-uuid> <session> <claude-pid>      internal: started detached by stake, check, renew
 # The holder is CLAUDE_CODE_SESSION_ID (never a flag); stake needs CLAUDE_PID, the session's process, which the timer
 # outlives by at most one poll. Exit: exit 0 ok (check: held); exit 1 refused (held by another, backed off, nothing to renew; stake, renew, release or a check's renewal on a card that starts with a UTF-8 byte-order mark: read through, never written, lib.sh bom_free); exit 2 usage / no model (--model, else CLAUDE_MODEL) / no session id /
-# no CLAUDE_PID (stake) / a session id with a slash, backslash, quote, space, comma or closing brace / not a board or a guide below the floor (lib.sh guide_floor) / not exactly one card with that uuid,
+# no CLAUDE_PID (stake) / a session id with a slash, backslash, quote, space, comma or closing brace / not a board or a guide below the floor (lib.sh guide_floor) / not exactly one card with that uuid, or a card that cannot be read,
 # exit 3 lost (or renew on another session's claim); exit 4 check: never held.
 # Memory of the cards this session staked: ${TMPDIR:-/tmp}/lanework-lease/<session>/<board key>/<card-uuid>, the board key
 # the first 16 hex of the shasum of the board's resolved path (`pwd -P`: a symlink or a trailing slash is the same board), so the
@@ -61,13 +61,28 @@ card_file() { local f; if f=$(find_card); then printf '%s' "$f"; else echo "leas
 
 # read_claim <index.md> [tail]: CL_TEXT (the claimed lines, empty with no claimed key), CL_SESS, CL_NAME, CL_UNTIL, as the validator reads
 # them (lib.sh fm_lib claim; through a byte-order mark and CRLF). 1 for a card outside the written form, named with the tail
-# (default `nothing written`): nothing is decided from it
+# (default `nothing written`): nothing is decided from it. 3 for a file gone or unreadable, which says nothing about a claim
 read_claim() {
-  local o
+  local o rc=0
   CL_TEXT=""; CL_SESS=""; CL_NAME=""; CL_UNTIL=""
-  o=$(fm_lib claim "$1" "${2:-nothing written}") || return 1
+  o=$(fm_lib claim "$1" "${2:-nothing written}") || rc=$?
+  [ "$rc" != 3 ] || return 3
+  [ "$rc" = 0 ] || return 1
   [ -n "$o" ] || return 0
   { IFS= read -r CL_SESS; IFS= read -r CL_NAME; IFS= read -r CL_UNTIL; CL_TEXT=$(cat); } <<<"$o"
+}
+# read_card: F and its claim, the card found again when it moved between the find and the read. Exits: 1 refused; 2 not one card,
+# or still unreadable after 10 more tries 0.05 s apart
+read_card() {
+  local rc i=0
+  while :; do
+    F=$(card_file) || exit 2
+    rc=0; read_claim "$F" || rc=$?
+    [ "$rc" = 3 ] || break
+    i=$((i + 1)); [ "$i" -le 10 ] || { echo "lease.sh: $F: cannot be read; nothing written" >&2; exit 2; }
+    sleep 0.05
+  done
+  [ "$rc" = 0 ] || exit 1
 }
 # lf_card <index.md>: 1, with lib.sh cr_note, when the frontmatter has CRLF line ends: read, never written
 lf_card() { local l=""; IFS= read -r l < "$1" || true; case "$l" in *$'\r') cr_note "$1"; return 1 ;; esac; }
@@ -144,13 +159,22 @@ write_card() {
 
 # thread <card dir>: "created.at<TAB>first body line" per comment (lib.sh fm_lib comments; a refused comment is named unread, left out)
 thread() { fm_lib comments "$1"; }
+# card_thread: the card's thread, the card found again when it moved while read; 1 when it cannot be read (never an empty thread)
+card_thread() {
+  local f o i=0
+  while :; do
+    f=$(find_card) || return 1
+    if o=$(thread "$(dirname "$f")"); then printf '%s' "$o"; return 0; fi
+    i=$((i + 1)); [ "$i" -le 10 ] || return 1
+    sleep 0.05
+  done
+}
 # post_record <text>: a record on the card, stamped from the clock in a second no other comment there holds
 post_record() {
-  local f c now i stage coid
-  f=$(find_card) || return 1; c=$(dirname "$f")
+  local f c now i stage coid th
   for i in 1 2 3 4 5; do
-    now=$(now_utc)
-    if ! grep -q "^$now"$'\t' <<<"$(thread "$c")"; then break; fi
+    now=$(now_utc); th=$(card_thread) || return 1
+    if ! grep -q "^$now"$'\t' <<<"$th"; then break; fi
     sleep 1
   done
   stage=$(mktemp -d "${TMPDIR:-/tmp}/lease-comment.XXXXXX"); coid=$(uuid); mkdir "$stage/$coid"
@@ -219,7 +243,7 @@ own_held() {
   local rc=0
   if [ "${1:-}" = renew ] || [ "$ST" != live ]; then write_card renew || rc=$?; fi
   if [ "$rc" = 5 ]; then REDO=$((REDO + 1)); [ "$REDO" -le 3 ] || { echo "lease.sh: ${CID:0:8} kept changing; nothing written" >&2; exit 1; }
-    F=$(card_file); read_claim "$F" || exit 1; status_of; decide; exit 0; fi
+    read_card; status_of; decide; exit 0; fi
   [ "$rc" = 0 ] || exit 1
   mem_load; [ -f "$MEM" ] || mem_new
   ensure_timer
@@ -308,19 +332,20 @@ stake)
     live) echo "lease.sh: ${CID:0:8} is held by session $CL_SESS until $CL_UNTIL" >&2; exit 1 ;;
     lapsed)
       OLD_S="$CL_SESS"; OLD_U="$CL_UNTIL"
-      PRIOR=$(thread "$(dirname "$F")" | awk -F'\t' 'index($2, "**Lease lost**") || $2 ~ /^(\*\*)?START/' | sort | tail -1 | cut -f2-)
+      TH=$(card_thread) || { echo "lease.sh: the comments of ${CID:0:8} cannot be read; nothing written" >&2; exit 2; }
+      PRIOR=$(printf '%s\n' "$TH" | awk -F'\t' 'index($2, "**Lease lost**") || $2 ~ /^(\*\*)?START/' | sort | tail -1 | cut -f2-)
       [ -z "$PRIOR" ] || echo "prior: $PRIOR"
       W=${NOTICE_WAIT%.*}; [ -n "$W" ] || W=0
       post_record "**Takeover notice**: session $SESSION takes this card from session $OLD_S at $(now_utc "$W") unless the lease is renewed first. It lapsed at $OLD_U."
       sleep "$NOTICE_WAIT"
-      F=$(card_file); read_claim "$F" || exit 1
+      read_card
       if [ "$CL_SESS" != "$OLD_S" ] || [ "$CL_UNTIL" != "$OLD_U" ]; then
         echo "lease.sh: session ${CL_SESS:-none} answered the notice on ${CID:0:8}; backing off" >&2; exit 1
       fi ;;
   esac
   SET_CL="$CL_TEXT"; write_card set
   sleep "$STAKE_WAIT"
-  F=$(card_file); read_claim "$F" || exit 1
+  read_card
   if [ "$CL_SESS" != "$SESSION" ]; then echo "lease.sh: session ${CL_SESS:-none} staked ${CID:0:8} first; backing off" >&2; exit 1; fi
   [ -z "$IGNORED" ] || post_record "**Lease ignored**: until $IGNORED was over 35 minutes ahead of $IGN_NOW, so the card was staked as free."
   mem_new; ensure_timer; sign_board "$BOARD"   # stake and release sign; renew, check and the timer never do
@@ -360,4 +385,4 @@ exit 0
 REDO=0; F=$(card_file)
 case "$SUB" in stake|renew|release) bom_free "$F" || exit 1 ;; esac   # a marked card: read through, never written (check reads, and refuses only a renew it must write)
 case "$SUB" in stake|renew|release) fm_free "$F" && lf_card "$F" || exit 1 ;; esac   # nor a card outside the written form (lib.sh fm_free) or with CRLF
-read_claim "$F" || exit 1; status_of; decide
+read_card; status_of; decide

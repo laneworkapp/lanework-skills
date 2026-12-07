@@ -242,9 +242,13 @@ elif cmd == "next-cite":
     out("%s%d" % (prefix, top + 1))
 elif cmd == "claim":   # a lease's read: nothing for a card with no claimed key, else session, name, until, then the key's lines
     d = unmarked(args[0], args[1])
+    if d is None:   # gone or unreadable: 3, never the answer of a card with no claim
+        if args[1] == "unread":   # a scan: the file it skips is named
+            sys.stderr.buffer.write(("%s: %s: cannot be read; unread\n" % (script, args[0])).encode("utf-8", "surrogateescape"))
+        sys.exit(3)
     if d is False:
         sys.exit(1)
-    span = next((s for s in d[1] if s[0] == "claimed"), None) if d else None
+    span = next((s for s in d[1] if s[0] == "claimed"), None)
     if span:
         c = d[2].get("claimed")
         c = c if isinstance(c, dict) else {}
@@ -255,14 +259,20 @@ elif cmd == "claim":   # a lease's read: nothing for a card with no claimed key,
 elif cmd == "comments":   # one `created.at<TAB>first body line` per comment of the card dir; a refused one is named unread and left out
     for f in sorted(glob.glob(glob.escape(args[0]) + "/comments/*/index.md")):
         d = unmarked(f, "unread")
+        if d is None and not os.path.exists(f):   # moved while the thread was read: 3, never a shorter thread
+            sys.exit(3)
         if not d:
             continue
         created = d[2].get("created")
         at = str(created.get("at") or "") if isinstance(created, dict) else ""
         body = d[0].split("\n")[(d[1][-1][2] if d[1] else 1) + 1:]
         out("%s\t%s\n" % (at.translate(ONE_LINE), next((l.rstrip("\r") for l in body if l.strip()), "")))
+    if not os.path.isfile(args[0] + "/index.md"):   # the card gone: 3, never a card with no comments
+        sys.exit(3)
 elif cmd == "has":   # 0 when the key holds something: a value on its line, or lines below it
     d = unmarked(args[0], "unread")
+    if d is None:
+        sys.stderr.buffer.write(("%s: %s: cannot be read; unread\n" % (script, args[0])).encode("utf-8", "surrogateescape"))
     span = next((s for s in d[1] if s[0] == args[1]), None) if d else None
     sys.exit(0 if span and (span[2] > span[1] or raw_value(d, args[1])) else 1)
 elif cmd == "splice":   # <file> then <key> <its new lines, or empty to drop it> pairs, written over the file
