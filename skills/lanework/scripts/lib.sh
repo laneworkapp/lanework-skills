@@ -126,6 +126,19 @@ def doc(path):
         return None
     text = data.decode("utf-8")
     return text, spans, fm.parse_document(text)
+def unmarked(path, tail):
+    """doc() read through a byte-order mark (the lease and the waiting mark): None when unreadable, False when refused, named with the tail."""
+    data = read(path)[0]
+    if data is None:
+        return None
+    if data.startswith(b"\xef\xbb\xbf"):
+        data = data[3:]
+    refusal, spans = fm.gate(data)
+    if refusal:
+        say(path, refusal, tail)
+        return False
+    text = data.decode("utf-8")
+    return text, spans, fm.parse_document(text)
 def raw_value(d, key):
     """fm_value: the value as written on the key's line; a scalar folded onto the lines below, its reading, quoted (scalar_text decodes it)."""
     text, spans, values = d
@@ -227,6 +240,37 @@ elif cmd == "next-cite":
             if hit:
                 top = max(top, int(hit.group(1)))
     out("%s%d" % (prefix, top + 1))
+elif cmd == "claim":   # lease.sh read_claim: nothing for a card with no claimed key, else session, name, until, then the key's lines
+    d = unmarked(args[0], args[1])
+    if d is False:
+        sys.exit(1)
+    span = next((s for s in d[1] if s[0] == "claimed"), None) if d else None
+    if span:
+        c = d[2].get("claimed")
+        c = c if isinstance(c, dict) else {}
+        by = c.get("by") if isinstance(c.get("by"), dict) else c
+        for v in (by.get("session"), by.get("name"), c.get("until")):
+            out(("" if v is None else str(v)).translate(ONE_LINE) + "\n")
+        out("".join(l.rstrip("\r") + "\n" for l in d[0].split("\n")[span[1] - 1:span[2]]))
+elif cmd == "comments":   # one `created.at<TAB>first body line` per comment of the card dir; a refused one is named unread and left out
+    for f in sorted(glob.glob(glob.escape(args[0]) + "/comments/*/index.md")):
+        d = unmarked(f, "unread")
+        if not d:
+            continue
+        created = d[2].get("created")
+        at = str(created.get("at") or "") if isinstance(created, dict) else ""
+        body = d[0].split("\n")[(d[1][-1][2] if d[1] else 1) + 1:]
+        out("%s\t%s\n" % (at.translate(ONE_LINE), next((l.rstrip("\r") for l in body if l.strip()), "")))
+elif cmd == "has":   # 0 when the key holds something: a value on its line, or lines below it
+    d = unmarked(args[0], "unread")
+    span = next((s for s in d[1] if s[0] == args[1]), None) if d else None
+    sys.exit(0 if span and (span[2] > span[1] or raw_value(d, args[1])) else 1)
+elif cmd == "splice":   # <file> then <key> <its new lines, or empty to drop it> pairs, written over the file
+    try:
+        fm.splice_file(args[0], {k: v.split("\n") if v else None for k, v in zip(args[1::2], args[2::2])})
+    except fm.Refused as error:
+        say(args[0], (error.rule, error.line), "nothing written")
+        sys.exit(1)
 elif cmd == "free":
     for f in args:
         data, refusal, _ = read(f)

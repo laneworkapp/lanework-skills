@@ -28,14 +28,14 @@ claim-ticket.sh <board> <card-uuid> \
 | Behavior | Detail |
 |---|---|
 | Reads | The board, the card, and the lease list. |
-| Writes | Calls the shared `lease.sh stake`, which puts a lease on the card and sets its `claimed` field (and may post a takeover notice). Then rewrites the card's `order` and `modified`, moves it to the bottom of Working, and adds a `**Claimed** by <name>` comment (with `, session <s>` if given). |
+| Writes | Calls the shared `lease.sh stake`, which puts a lease on the card and sets its `claimed` field (and may post a takeover notice). Then replaces the card's `order` and `modified` (adding either one it lacks), moves it to the bottom of Working, and adds a `**Claimed** by <name>` comment (with `, session <s>` if given). |
 | Git | Not touched. |
 | Output | Any `prior:` lines from the lease helper (the previous holder's last record, when taking over), then `claimed <short id> -> Working (order N)`, then the card's `lanework://` link. |
 
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The ticket was claimed. | The card in Working with its lease and the Claimed comment. |
-| `1` | Not a board, a board whose guide is older than version 130 or missing (the guide floor), a uuid that is not lowercase, a missing Frontier or Working lane, a ticket that starts with a byte order mark, a card that is not in Frontier (or not on the board), no session id or `CLAUDE_PID`, or no `lease.sh`; a file it writes or decides from outside the written form (`frontmatter.py`; see Conventions). | Nothing. |
+| `1` | Not a board, a board whose guide is older than version 130 or missing (the guide floor), a uuid that is not lowercase, a missing Frontier or Working lane, a ticket that starts with a byte order mark, a card that is not in Frontier (or not on the board), no session id or `CLAUDE_PID`, or no `lease.sh`; a file it writes or decides from outside the written form (`frontmatter.py`; see Conventions), the board's `index.md` included. | Nothing. |
 | `1` | The lease was refused or lost. | Nothing, except a takeover notice that `lease.sh` already posted. |
 | `1` | Any other failure before the card reached Working, such as the card leaving Frontier or the lease no longer being this session's. A lease this run just took is released. | Nothing. |
 | `1` | A failure after the card was moved into Working. | The card in Working with its lease, at worst without the Claimed comment. |
@@ -176,7 +176,7 @@ frontier.sh <board>
 
 | Behavior | Detail |
 |---|---|
-| Reads | The board, its lanes, each ticket's order, `waiting` field (a key spelled `waiting :` or `"waiting":` counts, as the app reads it), citation and title, and its `depends-on` relations (through `deps.sh`). A `## Depends on` list in a ticket body is not read. |
+| Reads | The board, its lanes, each ticket's order, `waiting` field, citation and title, and its `depends-on` relations (through `deps.sh`). A `## Depends on` list in a ticket body is not read. A file outside the written form is skipped and named `unread`. |
 | Writes | Nothing. Read-only. |
 | Git | Not touched. |
 | Output | Three sections headed `== Frontier`, `== Blocked`, `== Working`. Each ticket is a line `<citation>: <title>  [short id](lanework://...)`, with `(waiting)` added when it is waiting on someone, in any of the three lanes. Under each Blocked ticket, a `waits on <ticket> (<lane>)` line per dependency that is not Resolved, or `waits on missing <link>`, `waits on elsewhere <link>` or `waits on ambiguous <link>` for a dependency that cannot be resolved. Warnings go to stderr, each starting `frontier.sh: drift:`: a Blocked ticket whose dependencies are all Resolved (or that has none), a Frontier ticket with an open dependency, and a dependency that is missing, on another board, a short link matching several cards, or Out of scope. |
@@ -218,14 +218,14 @@ resolve-ticket.sh <board> <card-uuid> \
 | Behavior | Detail |
 |---|---|
 | Reads | The resolution file, the card, the lanes, the lease state through `lease.sh`, and (for `resolved`) every Blocked ticket's `depends-on` relations. |
-| Writes | Rewrites the card (removes `claimed`, in any spelling the validator passes such as `claimed :` or `"claimed":`, whether or not a lease was held, sets a new `order` and `modified`, appends the resolution; a `waiting` field is left alone) and moves it to the bottom of the destination lane. If this session held a lease on it, releases the lease afterwards. For `resolved`, each Blocked ticket whose dependencies are all Resolved is moved to the bottom of Frontier with a fresh order and `modified`; its `waiting` field is kept. |
+| Writes | Rewrites the card (removes `claimed`, whether or not a lease was held, sets a new `order` and `modified`, appends the resolution; a `waiting` field is left alone) and moves it to the bottom of the destination lane. If this session held a lease on it, releases the lease afterwards. For `resolved`, each Blocked ticket whose dependencies are all Resolved is moved to the bottom of Frontier with a fresh order and `modified`; its `waiting` field is kept. |
 | Git | Not touched. |
 | Output | `resolved <short id> -> <Lane> (order N)`, one `unblocked <citation or T number or title>` line per ticket moved up, then the card's `lanework://` link. |
 
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The ticket was resolved or ruled out. | The card in the destination lane with its resolution, any unblocked tickets moved to Frontier, and this session's lease released if it held one. |
-| `1` | Not a board, a board whose guide is older than version 130 or missing (the guide floor), a uuid that is not lowercase, a missing destination lane, a card that is not on the board, the card in the wrong lane, the card moved during the run, a triple brace after restamping, the ticket (or a Blocked ticket this would unblock) starting with a byte order mark or holding a carriage return (CRLF line endings), another session's lease on the card, or the lease check failing; a file it writes or decides from outside the written form (`frontmatter.py`; see Conventions), or a `--resolution` that is not UTF-8. | Nothing. |
+| `1` | Not a board, a board whose guide is older than version 130 or missing (the guide floor), a uuid that is not lowercase, a missing destination lane, a card that is not on the board, the card in the wrong lane, the card moved during the run, a triple brace after restamping, the ticket (or a Blocked ticket this would unblock) starting with a byte order mark or holding a carriage return (CRLF line endings), another session's lease on the card, or the lease check failing; a file it writes or decides from outside the written form (`frontmatter.py`; see Conventions), or a `--resolution` that is not UTF-8; for `resolved`, no Blocked or Frontier lane found while some lane's `index.md` is outside the written form. | Nothing. |
 | `1` | This session's lease on the card was lost. | Nothing from this script, except the Lease lost record that `lease.sh` posted. |
 | `1` | The card was moved but releasing the lease failed. Release it by hand with `lease.sh release`. | The resolved card and any unblocked tickets; the lease is still held. |
 | `2` | A usage error: a missing positional argument or flag value, an unknown flag, no model, an empty `--name` or `--model`, a control character or a byte that is not UTF-8 in a stamp value, a missing or unreadable resolution file, or an invalid `--to`. For an unknown flag, the usage line follows the message on stderr. | Nothing. |
