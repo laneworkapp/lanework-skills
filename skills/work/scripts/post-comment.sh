@@ -126,6 +126,7 @@ for ((i = 0; i < ${#AU[@]}; i++)); do
     [ -z "${AE[$i]}" ] || printf 'extension: %s\n' "$(yaml_scalar "${AE[$i]}")"
     printf 'created:  {at: %s, by: %s}\nmodified: {at: %s, by: %s}\n---\n' "$NOW" "$BY" "$NOW" "$BY"; } > "$d/index.md"
 done
+fm_decided || exit 1   # a file it read to decide outside the written form: named, nothing written (lib.sh fm_decided)
 stamp_lines_ok "$STAGE/$COID/index.md" created modified || { echo "post-comment.sh: a brace in the stamp (--model, --name or --session); nothing written" >&2; exit 1; }
 LO=$("$(dirname "${BASH_SOURCE[0]}")/lint-ask.sh" ${ASKK:+--writing} "$STAGE/$COID/index.md" "$BOARD") || { printf '%s\n' "$LO" >&2; echo "post-comment.sh: the comment fails lint-ask.sh; nothing written" >&2; exit 1; }
 if [ -z "$ASKK" ] && grep -q '^warning: look-alike' <<<"$LO"; then

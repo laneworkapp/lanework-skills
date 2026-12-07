@@ -51,7 +51,7 @@ guide_floor "$BOARD" || exit 1
 ASKED=$(lane_by_title "$BOARD" Asked) || { echo "file-question.sh: no Asked lane on $BOARD" >&2; exit 1; }
 input_free title "$TITLE" || exit 1; input_free --file "$IN" --as "$BODY_FILE" || exit 1   # the input gate (lib.sh input_free)
 fm_free "$BOARD/index.md" "$ASKED/index.md" || exit 1   # the files it decides from, outside the written form: nothing written (lib.sh fm_free)
-BOARD_ID=$(fm_value "$BOARD/index.md" id)
+BOARD_ID=$(fm_text "$BOARD/index.md" id)
 HANDLE=anyone
 
 section_of() {  # section_of <file> <heading>: lines under "## <heading>"
@@ -85,6 +85,7 @@ KEYF="$STAGE/ask.yml"; printf '%s\n' "$ASK_BLOCK" > "$KEYF"
 { if [ -n "$ASK_FILE" ]; then cat "$ASK_FILE"; else build_ask; fi; } |
   comment_file "$C/comments/$ASK_ID/index.md" "$(now_utc 2)" "$BY" "" "$KEYF"
 
+fm_decided || exit 1   # a file it read to decide outside the written form: named, nothing written (lib.sh fm_decided)
 stamp_lines_ok "$C/comments/$ASK_ID/index.md" created modified || { echo "file-question.sh: a brace in the stamp (--model, --name or --session); nothing written" >&2; exit 1; }
 if [ -x "$LINT_SCRIPT" ]; then
   LINT_OUT=$("$LINT_SCRIPT" --writing "$C/comments/$ASK_ID/index.md" "$BOARD" 2>&1) || true

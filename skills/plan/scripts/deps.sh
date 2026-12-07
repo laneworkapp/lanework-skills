@@ -23,7 +23,7 @@ card_of() {
   r=$(printf '%s' "$r" | tr 'A-F' 'a-f')
   [[ "$r" =~ ^lanework://([0-9a-f-]{8,})/([0-9a-f-]{8,})$ ]] || return 1
   bseg=${BASH_REMATCH[1]}; cseg=${BASH_REMATCH[2]}
-  bid=$(fm_value "$b/index.md" id)
+  bid=$(fm_text "$b/index.md" id)
   case "$bid" in "$bseg"*) ;; *) return 3 ;; esac
   for d in "$b"/*/"$cseg"*; do
     [ -f "$d/index.md" ] || continue

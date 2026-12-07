@@ -104,11 +104,8 @@ import glob, importlib.util, math, os, re, sys
 spec = importlib.util.spec_from_file_location("frontmatter", sys.argv[1]); fm = importlib.util.module_from_spec(spec); spec.loader.exec_module(fm)
 script, cmd, args = sys.argv[2], sys.argv[3], sys.argv[4:]
 ONE_LINE = str.maketrans({"\t": " ", "\n": " ", "\r": " ", "\x85": " ", " ": " ", " ": " "})   # scalar_text's: a title stays one line
-def out(text):
-    try:
-        sys.stdout.buffer.write(text.encode("utf-8", "surrogateescape"))
-    except UnicodeEncodeError:
-        sys.stdout.buffer.write(text.encode("utf-8", "backslashreplace"))   # a lone surrogate an escape decoded: as written
+def out(text):   # a lone surrogate (an escape the reader decoded) as its escape, never a raw byte
+    sys.stdout.buffer.write(text.encode("utf-8", "backslashreplace"))
 def say(path, refusal, tail):
     sys.stderr.buffer.write(("%s: %s; %s\n" % (script, fm.refusal_line(path, refusal), tail)).encode("utf-8", "surrogateescape"))
 def read(path):
@@ -119,13 +116,20 @@ def read(path):
         return None, None, None
     refusal, spans = fm.gate(data)
     return data, refusal, spans
+DECIDE = os.environ.get("FM_DECIDE_LOG", "")
 def doc(path, tail="unread"):
-    """(text, spans, values) of a file in the written form; None for one that cannot be read, or, named on stderr, a refused one."""
+    """(text, spans, values) of a file in the written form; None for one that cannot be read, or, named on stderr, a refused one. Under a
+    writer (FM_DECIDE_LOG, set by stamp_args_ok) a refused file it reads to decide is `nothing written`, and logged for fm_decided."""
     data, refusal, spans = read(path)
     if data is None:
         return None
     if refusal:
-        say(path, refusal, tail)
+        if DECIDE and tail == "decide":
+            say(path, refusal, "nothing written")
+            with open(DECIDE, "a") as log:
+                log.write(path + "\n")
+        else:
+            say(path, refusal, "unread")
         return None
     text = data.decode("utf-8")
     return text, spans, fm.parse_document(text)
@@ -146,7 +150,7 @@ def title_of(d):
 def number(v):
     return v if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
 if cmd in ("value", "last"):   # fm_value: a line when the key is there; fm_last: always a line (the old awk's print and END print)
-    d = doc(args[0])
+    d = doc(args[0], "decide")
     if d and any(s[0] == args[1] for s in d[1]):
         out(raw_value(d, args[1]) + "\n")
     elif cmd == "last":
@@ -166,13 +170,18 @@ elif cmd == "text":
     else:
         v = re.sub(r"(?:\A|[ \t])#.*\Z", "", s, flags=re.S).rstrip(" \t\r")
     out(v.replace("\r\n", " ").translate(ONE_LINE))
+elif cmd == "textof":   # fm_text: the value as the validator reads it, on one line
+    d = doc(args[0], "decide")
+    if d and any(s[0] == args[1] for s in d[1]):
+        v = d[2].get(args[1])
+        out((v.translate(ONE_LINE) if isinstance(v, str) else raw_value(d, args[1])) + "\n")
 elif cmd == "title":
-    d = doc(args[0])
+    d = doc(args[0], "decide")
     if d and "title" in d[2]:
         v = d[2]["title"]
         out(" ".join((v if isinstance(v, str) else raw_value(d, "title")).split()))
 elif cmd == "facts":
-    d = doc(args[0])
+    d = doc(args[0], "decide")
     if not d:
         sys.exit(0)
     text, spans, values = d
@@ -282,6 +291,16 @@ fm_lib() {   # no frontmatter.py beside lib.sh (a partial install): one line, 2;
 # key. A refused file: nothing, and it is named unread. Returns 0.
 fm_value() { fm_lib value "$1" "$2" || true; }
 
+# fm_text <file> <key>: a top-level key's value as the validator reads it, on one line (a line break or tab a space): quotes and escapes
+# decoded. For ids, citations and relation targets, which a script compares as written text. A refused file: as fm_value.
+fm_text() { fm_lib textof "$1" "$2" || true; }
+
+# The writers' decisions (call 2 of the frontmatter-reader card): stamp_args_ok, which every writing script calls, sets FM_DECIDE_LOG. From
+# then on a file fm_value, fm_last, fm_text, fm_title or comment_facts meets outside the written form is named `...; nothing written` (not
+# unread) and logged, even from inside a $(...) or a pipe; fm_decided, called before the script's first write, is 1 when any was. The scans
+# (next_order, lane_by_title) still skip a refused sibling and name it unread.
+fm_decided() { local f=${FM_DECIDE_LOG:-}; [ -n "$f" ] && [ -e "$f" ] || return 0; rm -f "$f"; return 1; }
+
 # fm_last <file> <key>: fm_value. A key written twice is refused (repeated-key), so the first line is the last; kept for its callers
 # (arm-pass.sh's `order`, cite_of, next_cite).
 fm_last() { fm_lib last "$1" "$2" || true; }
@@ -371,15 +390,15 @@ relation_file() {
 # relation_canon <rel>: a rel as the app compares it: lower case, each `_` or space a `-` (`Depends_On`, `depends on` -> depends-on).
 relation_canon() { printf '%s' "$1" | tr 'A-Z_ ' 'a-z--'; }
 
-# relation_targets <card dir> <rel>: the `to` of each live relation on the card whose rel matches (relation_canon both sides), one per line, quotes
-# and surrounding blanks stripped. relations/.trash and every dot folder are skipped; a relation with no `to` prints nothing.
+# relation_targets <card dir> <rel>: the `to` of each live relation on the card whose rel matches (relation_canon both sides), one per line, read
+# as the validator reads them (fm_text: quotes and escapes decoded). relations/.trash and every dot folder are skipped; a relation with no `to` prints nothing.
 relation_targets() {
   local f r to want; want=$(relation_canon "$2")
   for f in "$1"/relations/*/index.md; do
     [ -f "$f" ] || continue
-    r=$(fm_value "$f" rel | sed -E "s/[[:space:]]+\$//; s/^[\"']//; s/[\"']\$//")
+    r=$(fm_text "$f" rel)
     [ "$(relation_canon "$r")" = "$want" ] || continue
-    to=$(fm_value "$f" to | sed -E "s/[[:space:]]+\$//; s/^[\"']//; s/[\"']\$//")
+    to=$(fm_text "$f" to)
     [ -z "$to" ] || printf '%s\n' "$to"
   done
 }
@@ -389,8 +408,8 @@ relation_targets() {
 # U+205F, U+3000), ends trimmed. No title: nothing. A refused file: nothing, named unread (fm_lib).
 fm_title() { fm_lib title "$1" || true; }
 
-# cite_of <index.md>: the card's `cite-as`, from its last line (the app's reading), quotes stripped; empty when it has none.
-cite_of() { fm_last "$1" cite-as | sed -E "s/[[:space:]]+\$//; s/^[\"']//; s/[\"']\$//"; }
+# cite_of <index.md>: the card's `cite-as` as the validator reads it (fm_text); empty when it has none.
+cite_of() { fm_text "$1" cite-as; }
 
 # card_ref <index.md>: what to write between the brackets of a link to the card: its citation, else its title (fm_title), escaped as link text.
 card_ref() {
@@ -449,6 +468,7 @@ RESERVED_NAMES='anyone board healer shortcuts tracker'
 stamp_args_ok() {
   local w v i=0 LC_ALL=C   # bytes: a C1 control (U+0080-U+009F, UTF-8 C2 80-9F) is caught like the ASCII ones
   input_free --name "$1" --model "$2" ${3:+--session "$3"} || exit 2   # the input gate: a value that is not UTF-8
+  export FM_DECIDE_LOG="${TMPDIR:-/tmp}/lanework-decide.$$"; rm -f "$FM_DECIDE_LOG"   # a writer from here on: see fm_decided
   for w in name model session; do
     i=$((i + 1)); [ $i -le $# ] || break; v=${!i}
     if [ -z "$v" ] && [ "$w" != session ]; then printf '%s: empty --%s; nothing written\n' "$(basename "$0")" "$w" >&2; exit 2; fi
@@ -501,15 +521,15 @@ render() {
 frontmatter_of() { LC_ALL=C awk "$BOM_AWK"'NR==1 && $0=="---" {print; fm=1; next} fm {print} fm && $0=="---" {exit}' "$1"; }
 
 # FM_HB_PY: the head of the Python of compact_fm, union_labels and union_lane_defaults: frontmatter.py as `fm` and heal-board.py as `hb`, both
-# loaded by path (LW_FM, LW_HB), and hb.emit_str replaced by fm.quote, so every string the heal's emitter writes goes through the one quoting
-# function. refused_line(path, refusal): the writers' refusal line. The file each writes is gated first and written by fm.splice and
+# loaded by path (LW_FM, LW_HB), and hb.emit_str replaced by fm.quote (fm.key_text for a key), so every string the heal's emitter writes goes
+# through the one quoting function. refused_line(path, refusal): the writers' refusal line. The file each writes is gated first and written by fm.splice and
 # fm.replace_file: every other line byte for byte, the result back through the gate before the rename.
 IFS= read -r -d '' FM_HB_PY <<'FM_HB_EOF' || true
 import importlib.util, json, os, sys
 def _load(name, path):
     spec = importlib.util.spec_from_file_location(name, path); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod); return mod
 fm, hb = _load("frontmatter", os.environ["LW_FM"]), _load("heal_board", os.environ["LW_HB"])
-hb.emit_str = fm.quote
+hb.emit_str = lambda s, plain_ok=False: fm.key_text(s) if plain_ok else fm.quote(s)   # the heal's emitter asks plain_ok for keys alone
 def refused_line(path, refusal):
     return "%s: %s; nothing written" % (os.environ.get("LW_SCRIPT", "lib.sh"), fm.refusal_line(path, refusal))
 FM_HB_EOF
@@ -1067,14 +1087,24 @@ board_index_files() {
 
 # priorities_of <card index.md>...: one Python start for any number of cards. For each card with a `priority` label entry prints
 # `<path>\t<text>\t<rank>`: the entry of the lowest rank (guide § Frontmatter, labels); `-` as the rank when no priority entry has a
-# readable rank (the first entry's text). A card with no priority entry, or unreadable labels, prints nothing. Reads the block form
+# readable rank (the first entry's text). A card with no priority entry, or unreadable labels, prints nothing; a card outside the written form
+# (frontmatter.py) prints nothing and is named `<script>: <path>:<line>: <rule>: <the written form>; unread` on stderr. Reads the block form
 # scripts write and the one-line flow form the app writes, through heal-board.py's parser (loaded by path). Read-only.
 priorities_of() {
   [ $# -gt 0 ] || return 0
-  python3 -B - "$LIB_DIR/heal-board.py" "$@" <<'EOF2'   # -B: no __pycache__ in the skill tree
-import importlib.util, math, sys
+  LW_FM="$LIB_DIR/frontmatter.py" LW_SCRIPT="$(basename "$0")" python3 -I -B - "$LIB_DIR/heal-board.py" "$@" <<'EOF2'   # -B: no __pycache__ in the skill tree
+import importlib.util, math, os, sys
 spec = importlib.util.spec_from_file_location("heal_board", sys.argv[1]); hb = importlib.util.module_from_spec(spec); spec.loader.exec_module(hb)
+spec = importlib.util.spec_from_file_location("frontmatter", os.environ["LW_FM"]); fm = importlib.util.module_from_spec(spec); spec.loader.exec_module(fm)
 def one(path):
+    try:
+        with open(path, "rb") as handle:
+            refusal, _ = fm.gate(handle.read())
+    except OSError:
+        return
+    if refusal:   # outside the written form: never read, named unread
+        sys.stderr.buffer.write(("%s: %s; unread\n" % (os.environ["LW_SCRIPT"], fm.refusal_line(path, refusal))).encode("utf-8", "surrogateescape"))
+        return
     try:
         doc = hb.Doc(path)
         items = doc.get("labels") if doc.has("labels") else None

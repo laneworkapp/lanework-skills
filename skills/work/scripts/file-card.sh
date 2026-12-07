@@ -51,6 +51,7 @@ printf -- '---\nschema: 1\nkind: card\ntitle: "%s"\norder: %s\ncreated:  {at: %s
   "$(title_str "$TITLE")" "$(next_order "$LANE")" "$NOW" "$BY" "$NOW" "$BY" > "$STAGE/fm.out"
 [ ${#LABELS[@]} -eq 0 ] || union_labels --strict "$STAGE/fm.out" "$BOARD" "${LABELS[@]}" || { echo "file-card.sh: a --label failed; nothing written" >&2; exit 1; }
 union_lane_defaults "$LANE" "$BOARD" "$STAGE/fm.out"
+fm_decided || exit 1   # a file it read to decide outside the written form: named, nothing written (lib.sh fm_decided)
 stamp_lines_ok "$STAGE/fm.out" created modified || { echo "file-card.sh: a brace in the stamp (--model, --name or --session); nothing written" >&2; exit 1; }
 compact_fm "$STAGE/fm.out"
 { cat "$STAGE/fm.out"; cat "$IN"; } > "$C/index.md"

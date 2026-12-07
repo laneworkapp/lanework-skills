@@ -16,7 +16,7 @@ case "$1" in -*) echo "frontier.sh: unknown argument: $1" >&2; echo "usage: fron
 BOARD="$1"
 [ -f "$BOARD/index.md" ] || { echo "frontier.sh: not a board: $BOARD" >&2; exit 1; }
 guide_floor "$BOARD" || exit 1
-BOARD_ID=$(fm_value "$BOARD/index.md" id)
+BOARD_ID=$(fm_text "$BOARD/index.md" id)
 
 # waiting_set <index.md>: a `waiting` with a value, inline or opened out into block lines by the compact form
 waiting_set() {

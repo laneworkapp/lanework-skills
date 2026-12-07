@@ -92,6 +92,7 @@ LW_O="order: $ORDER" LW_M="modified: {at: $NOW, by: $BY}" awk "$FM_KEY_FN"'   # 
   n==1 && fm_key($0) == "order" { print o; drop = 1; next }
   n==1 && fm_key($0) == "modified" { print m; drop = 1; next }
   { print }' "$FRONTIER/$CID/index.md" > "$STAGE/index.md"
+fm_decided || exit 1   # a file it read to decide outside the written form: named, nothing written (lib.sh fm_decided)
 if ! stamp_lines_ok "$STAGE/index.md" order modified; then echo "claim-ticket.sh: triple brace after restamp; aborting" >&2; exit 1; fi
 COID=$(uuid); mkdir -p "$STAGE/comment"
 printf '**Claimed** by %s%s.\n' "$NAME" "${SESSION:+, session $SESSION}" | comment_file "$STAGE/comment/index.md" "$NOW" "$BY"
@@ -109,4 +110,4 @@ mkdir -p "$DEST/$CID/comments"; mv "$STAGE/comment" "$DEST/$CID/comments/$COID"
 sign_board "$BOARD"
 
 printf 'claimed %s -> Working (order %s)\n' "${CID:0:8}" "$ORDER"
-printf 'lanework://%s/%s\n' "$(fm_value "$BOARD/index.md" id)" "$CID"
+printf 'lanework://%s/%s\n' "$(fm_text "$BOARD/index.md" id)" "$CID"

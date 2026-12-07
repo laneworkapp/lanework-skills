@@ -111,6 +111,7 @@ LW_O="order: $ORDER" LW_M="modified: {at: $NOW, by: $BY}" awk "$FM_KEY_FN"'   # 
   n==1 && fm_key($0) == "order" { print o; drop = 1; next }
   n==1 && fm_key($0) == "modified" { print m; drop = 1; next }
   { print }' "$CARD/index.md" > "$STAGE/index.md"
+fm_decided || exit 1   # a file it read to decide outside the written form: named, nothing written (lib.sh fm_decided)
 if ! stamp_lines_ok "$STAGE/index.md" order modified; then echo "settle-question.sh: triple brace after restamp; aborting" >&2; exit 1; fi
 { printf '\n## Ruling\n\n'; tr -d '\r' < "$RULING"; } >> "$STAGE/index.md"
 
@@ -154,4 +155,4 @@ sign_board "$BOARD"
 
 printf 'settled %s -> %s (order %s)\n' "${CID:0:8}" "$LANE_TITLE" "$ORDER"
 if [ -n "$COID" ]; then printf 'record comment %s\n' "$COID"; fi
-printf 'lanework://%s/%s\n' "$(fm_value "$BOARD/index.md" id)" "$CID"
+printf 'lanework://%s/%s\n' "$(fm_text "$BOARD/index.md" id)" "$CID"

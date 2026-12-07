@@ -1289,6 +1289,15 @@ def quote(text, plain_ok=False):
     return '"' + ESCAPED.sub(lambda m: "\\u%04x" % ord(m.group()), body) + '"'
 
 
+KEY_TEXT = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_./-]*")
+
+
+def key_text(key):
+    """A mapping key as the written form has it: bare. The validator reads a key's text whatever the resolver makes of it as a value
+    (`on` is the key "on"), so a key is never quoted for that; one that cannot be bare is quoted, and the gate then refuses the write."""
+    return key if KEY_TEXT.fullmatch(key) else quote(key)
+
+
 def emit_scalar(value, plain_ok=False):
     if value is None:
         return "null"
@@ -1305,7 +1314,7 @@ def emit_scalar(value, plain_ok=False):
 
 def flow(value, plain_ok=False):
     if isinstance(value, dict):
-        return "{" + ", ".join(quote(str(k), True) + ": " + flow(x, plain_ok) for k, x in value.items()) + "}"
+        return "{" + ", ".join(key_text(str(k)) + ": " + flow(x, plain_ok) for k, x in value.items()) + "}"
     if isinstance(value, list):
         return "[" + ", ".join(flow(x, plain_ok) for x in value) + "]"
     return emit_scalar(value, plain_ok)
@@ -1317,10 +1326,10 @@ def emit_key(key, value, ind=0):
     pad = " " * ind
     if ind == 0 and key in STAMP_KEYS:
         return [key + ":" + " " * max(1, 10 - len(key) - 1) + flow(value, plain_ok=True)]
-    one = pad + quote(key, True) + ": " + flow(value)
+    one = pad + key_text(key) + ": " + flow(value)
     if not isinstance(value, (dict, list)) or len(one) <= FLOW_LIMIT or not value:
         return [one]
-    out = [pad + quote(key, True) + ":"]
+    out = [pad + key_text(key) + ":"]
     if isinstance(value, dict):
         for k, x in value.items():
             out += emit_key(k, x, ind + 2)
@@ -1382,7 +1391,8 @@ def replace_file(path, data):
     refusal, _ = gate(data)
     if refusal:
         raise Refused(*refusal)
-    folder, name = os.path.split(os.path.abspath(path))
+    path = os.path.realpath(path)   # a symlinked index.md: the target takes the bytes, the link stays a link
+    folder, name = os.path.split(path)
     handle, staged = tempfile.mkstemp(prefix="." + name + ".", dir=folder)
     try:
         with os.fdopen(handle, "wb") as out:

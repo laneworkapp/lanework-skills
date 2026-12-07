@@ -50,7 +50,7 @@ FRONTIER=$(lane_by_title "$BOARD" Frontier) || { echo "file-ticket.sh: no Fronti
 BLOCKED=$(lane_by_title "$BOARD" Blocked) || { echo "file-ticket.sh: no Blocked lane on $BOARD" >&2; exit 1; }
 input_free title "$TITLE" || exit 1   # the input gate (lib.sh input_free)
 fm_free "$BOARD/index.md" "$FRONTIER/index.md" "$BLOCKED/index.md" || exit 1   # the files it decides from, outside the written form: nothing written (lib.sh fm_free)
-BOARD_ID=$(fm_value "$BOARD/index.md" id)
+BOARD_ID=$(fm_text "$BOARD/index.md" id)
 
 # ---- dependencies: this board's links to existing tickets; any not in Resolved -> Blocked ----
 OPEN=0
@@ -79,6 +79,7 @@ C="$STAGE/$CARD_ID"; mkdir -p "$C/comments/$FOUND_ID"
 CITE=CITEPENDING; CARD_TITLE=$(title_str "$TITLE"); frontmatter_of "$TEMPLATES/ticket-card.md" > "$STAGE/fm.md"   # the citation is scanned later (stamp_cite)
 render "$STAGE/fm.md" cite "$CITE" title "$CARD_TITLE" order "$(next_order "$DEST")" \
   type "$LABEL" rank "$RANK" glyph "$GLYPH" stamp "{at: $NOW, by: $BY}" > "$STAGE/fm.out"
+fm_decided || exit 1   # a file it read to decide outside the written form: named, nothing written (lib.sh fm_decided)
 if ! stamp_lines_ok "$STAGE/fm.out" created modified; then echo "file-ticket.sh: triple brace in the frontmatter; aborting" >&2; exit 1; fi
 union_lane_defaults "$DEST" "$BOARD" "$STAGE/fm.out"
 compact_fm "$STAGE/fm.out"

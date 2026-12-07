@@ -128,6 +128,7 @@ trap cleanup EXIT
 # child out and read what it left (a foreground child would run on while the trap undid around it)
 OUTF=$(mktemp "${TMPDIR:-/tmp}/start-card.XXXXXX")
 STAKING=1   # before the stake, so a call ended while the stake runs still releases what it left, once the stake is done
+fm_decided || exit 1   # a file it read to decide outside the written form: named, nothing written (lib.sh fm_decided)
 rc=0; "$LEASE" stake "$BOARD" "$CID" --model "$MODEL" --name "$NAME" >"$OUTF" & CHILD=$!
 wait "$CHILD" || rc=$?; CHILD=""; OUT=$(cat "$OUTF")
 case $rc in
@@ -153,4 +154,4 @@ case $rc in
 esac
 sign_board "$BOARD"   # the stake, the move and the record signed already; once more after the landing write, as every writer does
 printf 'started %s in %s\n' "${CID:0:8}" "$LANE"
-printf 'lanework://%s/%s\n' "$(fm_value "$BOARD/index.md" id)" "$CID"
+printf 'lanework://%s/%s\n' "$(fm_text "$BOARD/index.md" id)" "$CID"
