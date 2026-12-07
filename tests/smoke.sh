@@ -9304,6 +9304,61 @@ rc=0; "$SK/work/scripts/post-comment.sh" "$WP" "$WC5" --body "$GW/b.md" --model 
 [ "$rc" = 2 ] && [ "$s0" = "$(sum "$GWB")" ] && grep -qx "post-comment.sh: --name: not-utf8: every byte UTF-8; nothing written" "$GW/row.err" \
   || { echo "post-comment.sh with a --name that is not UTF-8: want rc 2, one line, nothing written (rc $rc): $(cat "$GW/row.err")"; exit 1; }
 ok "the input gate: a body file, a title and a --name that are not UTF-8 are refused with one line in the gate's shape, nothing written"
+
+# review of part 2. 1: a write decided from a refused file refuses (call 2): a dependency's relation file, the Resolved lane a dependency sits
+# in. Each: exit 1, the refused file's line and `nothing written`, the board byte-identical
+RV="$GWB/Review Plan.lanework"; "$PS/found-plan-board.sh" "$RV" --model smoke >/dev/null; mkguide "$RV" 130; RVID=$(sed -n 's/^id: //p' "$RV/index.md")
+rvt() { local n=$1; shift; bfirst "$PS/file-ticket.sh" "$RV" "$n" --type task --body "$T/t.md" --model smoke "$@"; }
+rvf() { ls "$RV"/*/"$1"/index.md; }
+rv_refused() { local what=$1 f=$2 s0 rc=0 chk; shift 2; chk=$(PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" check "$f" || true); s0=$(sum "$RV")
+  "$@" >/dev/null 2>"$GW/rv.err" || rc=$?
+  [ -n "$chk" ] && [ "$rc" = 1 ] && [ "$s0" = "$(sum "$RV")" ] && grep -qF -- "${chk#"$f"}; nothing written" "$GW/rv.err" \
+    || { echo "$what: want exit 1, nothing written and the line of ${chk:-an accepted file} (rc $rc, tree $([ "$s0" = "$(sum "$RV")" ] && echo unchanged || echo WRITTEN)): $(cat "$GW/rv.err")"; exit 1; }; }
+RA=$(rvt "Blocker A"); RB=$(rvt "Blocker B"); RC=$(rvt "Waits on both" --depends "lanework://$RVID/$RA" --depends "lanework://$RVID/$RB")
+GAS "$PS/claim-ticket.sh" "$RV" "$RA" --model smoke >/dev/null
+RREL=$(grep -l "to: lanework://$RVID/$RB" "$(dirname "$(rvf "$RC")")"/relations/*/index.md); perl -pi -e 's/^kind: relation$/kind : relation/' "$RREL"
+rv_refused "resolve-ticket.sh with a refused depends-on relation on the ticket it would unblock" "$RREL" GAS "$PS/resolve-ticket.sh" "$RV" "$RA" --resolution "$T/res1.md" --model smoke
+perl -pi -e 's/^kind : relation$/kind: relation/' "$RREL"
+GAS "$PS/claim-ticket.sh" "$RV" "$RB" --model smoke >/dev/null; GAS "$PS/resolve-ticket.sh" "$RV" "$RB" --resolution "$T/res1.md" --model smoke >/dev/null   # RB now in Resolved
+RRES=$(dirname "$(lane_of "$RV" Resolved)")/index.md; cp "$RRES" "$GW/rres.bak"; gw_add "$RRES" '# a note'
+rv_refused "file-ticket.sh --depends on a ticket in a refused Resolved lane" "$RRES" "$PS/file-ticket.sh" "$RV" "New" --type task --body "$T/t.md" --depends "lanework://$RVID/$RB" --model smoke
+s0=$(sum "$RV"); rc=0; GAS "$PS/resolve-ticket.sh" "$RV" "$RA" --resolution "$T/res1.md" --model smoke >/dev/null 2>"$GW/rv.err" || rc=$?
+[ "$rc" = 1 ] && [ "$s0" = "$(sum "$RV")" ] && grep -qE "$(basename "$(dirname "$RRES")")/index.md:[0-9]+: comment: .*; (unread|nothing written)\$" "$GW/rv.err" \
+  || { echo "resolve-ticket.sh with a refused Resolved lane: want exit 1, nothing written, the lane named (rc $rc): $(cat "$GW/rv.err")"; exit 1; }
+cp "$GW/rres.bak" "$RRES"
+ok "a write decided from a refused file refuses: resolve-ticket.sh on a refused depends-on relation or a refused Resolved lane, file-ticket.sh --depends into a refused lane: exit 1, the line named, nothing written"
+# 2: a value holding an escaped lone surrogate is never written as a raw byte: file-record.sh from a question titled "x\udc80y" writes a record
+# in the written form
+RQ="$GWB/Review Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$RQ" --model smoke >/dev/null; mkguide "$RQ" 130
+RQC=$(bfirst "$SK/discovery/scripts/file-question.sh" "$RQ" "Surrogate" --round 1 --body "$T/q5.md" --model smoke); RQF=$(ls "$RQ"/*/"$RQC"/index.md)
+perl -ni -e 'next if /^cite-as:/; s/^title: .*$/title: "x\\udc80y"/; print' "$RQF";   # no citation: the record's link text is the title spx check "$RQF" >/dev/null || { echo "review 2: the fixture is refused"; exit 1; }
+rc=0; RQR=$("$SK/discovery/scripts/file-record.sh" "$RQ" "$RQC" --record ADR --title "Rec" --body "$T/adr.md" --model smoke 2>"$GW/rv.err") || rc=$?
+[ "$rc" = 0 ] && o=$(find "$RQ" -name index.md -not -path '*/.*' -exec env PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" check {} +) || { echo "file-record.sh from a question titled with an escaped lone surrogate: want the record in the written form (rc $rc): ${o:-} $(cat "$GW/rv.err")"; exit 1; }
+ok "file-record.sh from a question titled \"x\\udc80y\": the record is in the written form (no raw byte from the escape)"
+# 3: ids, citations and relation targets read as the validator reads them: a quoted board id, a cite-as and a to with escapes
+RQ3="$GWB/Review3 Plan.lanework"; "$PS/found-plan-board.sh" "$RQ3" --model smoke >/dev/null; mkguide "$RQ3" 130; R3ID=$(sed -n 's/^id: //p' "$RQ3/index.md")
+perl -pi -e 's/^id: (.*)$/id: "$1"/' "$RQ3/index.md"
+R3A=$(bfirst "$PS/file-ticket.sh" "$RQ3" "Dep" --type task --body "$T/t.md" --model smoke)
+rc=0; "$PS/file-ticket.sh" "$RQ3" "After" --type task --body "$T/t.md" --depends "lanework://$R3ID/$R3A" --model smoke >/dev/null 2>"$GW/rv.err" || rc=$?
+[ "$rc" = 0 ] || { echo "file-ticket.sh --depends on a board whose id is quoted: want it filed (rc $rc): $(cat "$GW/rv.err")"; exit 1; }
+R3F=$(ls "$RQ3"/*/"$R3A"/index.md); perl -pi -e 's/^cite-as: T(\d+)$/cite-as: "T\\u003$1"/' "$R3F"
+mkdir -p "$GW/r3/relations/x"; printf -- '---\nschema: 1\nkind: relation\nrel: "depends\\u002Don"\nto: "lanework:\\/\\/a\\/b"\n---\n' > "$GW/r3/relations/x/index.md"
+[ "$(rdr cite_of "$R3F")" = T1 ] && [ "$(rdr relation_targets "$GW/r3" depends-on)" = lanework://a/b ] \
+  || { echo "cite_of on an escaped cite-as [$(rdr cite_of "$R3F")] (want T1), relation_targets on an escaped rel and to [$(rdr relation_targets "$GW/r3" depends-on)] (want lanework://a/b)"; exit 1; }
+ok "a quoted board id, an escaped cite-as, rel and to read as the validator reads them (file-ticket.sh --depends, cite_of, relation_targets)"
+# 4: union_labels writes a label holding a key the resolver reads as a word (`on`) bare, so its own write passes the gate
+U4="$GW/u4.md"; printf -- '---\nschema: 1\nkind: card\ntitle: "U"\nlabels: [{text: z, on: x}]\n---\nBody.\n' > "$U4"
+rc=0; ( . "$SK/lanework/scripts/lib.sh"; union_labels "$U4" "$WP" Fresh ) 2>"$GW/rv.err" || rc=$?
+[ "$rc" = 0 ] && grep -q 'Fresh' "$U4" && spx check "$U4" >/dev/null || { echo "union_labels on a label with an on: key: want the label added, the file in the written form (rc $rc): $(cat "$GW/rv.err")"; cat "$U4"; exit 1; }
+ok "union_labels adds a label beside one holding an on: key and writes the key bare: the file passes the gate"
+# 5: priorities_of reads no refused file: a card with its labels written twice is named unread and prints nothing
+P5="$GW/p5.md"; printf -- '---\nschema: 1\nkind: card\ntitle: "P"\nlabels: [{text: High, rank: 1, kind: {type: priority, text: Priority}}]\nlabels: [{text: Low, rank: 3, kind: {type: priority, text: Priority}}]\n---\nBody.\n' > "$P5"
+o=$(rdr priorities_of "$P5"); [ -z "$o" ] && grep -q "p5.md:6: repeated-key: .*; unread\$" "$GW/rd.err" || { echo "priorities_of on labels written twice: want nothing and the file named unread: $o / $(cat "$GW/rd.err")"; exit 1; }
+ok "priorities_of names a card with its labels written twice unread and prints nothing for it"
+# 6: the splice writes through a symlinked index.md: the link stays a link, its target takes the change
+mkdir -p "$GW/l6"; cp "$GW/splice.0" "$GW/l6/real.md"; ln -s real.md "$GW/l6/index.md"
+spx set "$GW/l6/index.md" order 9 && [ -L "$GW/l6/index.md" ] && grep -qx 'order: 9' "$GW/l6/real.md" || { echo "frontmatter.py set on a symlinked index.md: want the link kept and the target written"; ls -l "$GW/l6"; exit 1; }
+ok "frontmatter.py set on a symlinked index.md writes the target through the link; the link stays"
 }
 
 # the sections, in run order: one row each. --list prints them; --only runs the named ones in this order, after the prelude
