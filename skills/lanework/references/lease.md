@@ -39,7 +39,7 @@ claimed:
 
 ## Exit codes
 
-0 ok (`check`: held) · 1 refused (held by another, backed off, or nothing to renew) · 2 usage: no model, no session id, no `CLAUDE_PID` (`stake`), a session id with a character above, not a board, or not one card with that uuid · 3 lost, or `renew` on another session's claim · 4 `check`: never held.
+0 ok (`check`: held) · 1 refused (held by another, backed off, nothing to renew, a card outside the written form, or a write on a card with CRLF line ends) · 2 usage: no model, no session id, no `CLAUDE_PID` (`stake`), a session id with a character above, not a board, not one card with that uuid, or a card that cannot be read · 3 lost, or `renew` on another session's claim · 4 `check`: never held.
 
 ## Records
 

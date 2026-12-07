@@ -5,7 +5,7 @@
 # Frontier, then moves it to the bottom of Working (fresh order, `modified` rewritten whole, `claimed` carried as the stake
 # left it) and posts "**Claimed** by <name>[, session <s>]" (the `, session` part only with --session). The holder is CLAUDE_CODE_SESSION_ID, never --session (a stamp label).
 # Exit 2, nothing written: usage (a missing positional, flag or flag value, an unknown flag, an empty --name, no model (--model, else CLAUDE_MODEL)).
-# Exit 1, nothing written: not a board, a guide below the floor (lib.sh guide_floor), not a lowercase card uuid, no Frontier or Working lane; a ticket that starts with a UTF-8 byte-order mark (lib.sh bom_free); the card not in Frontier (claimed by another session, blocked, resolved); no
+# Exit 1, nothing written: not a board, a guide below the floor (lib.sh guide_floor), not a lowercase card uuid, no Frontier or Working lane; a ticket that starts with a UTF-8 byte-order mark (lib.sh bom_free); the ticket or the board's index.md outside the written form (lib.sh fm_free); the card not in Frontier (claimed by another session, blocked, resolved); no
 # CLAUDE_CODE_SESSION_ID or no CLAUDE_PID (no session, no lease); no lanework/scripts/lease.sh beside plan; the stake
 # refused or lost (lease.sh names the holder on stderr; a takeover notice it posted stays). After the stake, the card
 # leaving Frontier, the lease no longer this session's, or any other abort, a TERM during the stake included: exit 1
@@ -54,7 +54,7 @@ refuse_unless_frontier() {
 }
 refuse_unless_frontier
 bom_free "$FRONTIER/$CID/index.md" || exit 1   # a ticket that starts with a byte-order mark: never staked or moved (lib.sh bom_free)
-fm_free "$FRONTIER/$CID/index.md" || exit 1   # nor one outside the written form (lib.sh fm_free)
+fm_free "$FRONTIER/$CID/index.md" "$BOARD/index.md" || exit 1   # nor one outside the written form, nor on such a board file: its id is the link printed (lib.sh fm_free)
 
 # a lease this session held before the claim (staked by hand) is renewed by the stake, and never released by an abort here
 HOLDER=$("$LEASE" list "$BOARD" | awk -F'\t' -v c="$CID" '$1 == c { print $2 }')
@@ -83,15 +83,9 @@ refuse_unless_frontier
 
 NOW=$(now_utc); BY=$(by_of "$NAME" "$MODEL" "$SESSION"); ORDER=$(next_order "$DEST")
 STAGE=$(mktemp -d "${TMPDIR:-/tmp}/plan-claim.XXXXXX")
-# order and modified rewritten in place, their block lines going with them; every other line (claimed included, flow or block) copied as the stake left it
-LW_O="order: $ORDER" LW_M="modified: {at: $NOW, by: $BY}" awk "$FM_KEY_FN"'   # ENVIRON, not -v: awk -v interprets backslash escapes in a stamp value
-  BEGIN { o = ENVIRON["LW_O"]; m = ENVIRON["LW_M"] }
-  /^---[ \t]*$/ { n++ }
-  n==1 && drop && /^[ \t]/ { next }          # its block lines, where the compact form opened it out
-  { drop = 0 }
-  n==1 && fm_key($0) == "order" { print o; drop = 1; next }
-  n==1 && fm_key($0) == "modified" { print m; drop = 1; next }
-  { print }' "$FRONTIER/$CID/index.md" > "$STAGE/index.md"
+# order and modified replaced whole (added when missing); every other line (claimed included, flow or block) copied as the stake left it
+cp "$FRONTIER/$CID/index.md" "$STAGE/index.md"
+fm_lib splice "$STAGE/index.md" order "order: $ORDER" modified "modified: {at: $NOW, by: $BY}" || exit 1
 if ! stamp_lines_ok "$STAGE/index.md" order modified; then echo "claim-ticket.sh: triple brace after restamp; aborting" >&2; exit 1; fi
 COID=$(uuid); mkdir -p "$STAGE/comment"
 printf '**Claimed** by %s%s.\n' "$NAME" "${SESSION:+, session $SESSION}" | comment_file "$STAGE/comment/index.md" "$NOW" "$BY"
