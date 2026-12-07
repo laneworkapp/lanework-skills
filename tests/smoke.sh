@@ -9361,6 +9361,28 @@ ok "priorities_of names a card with its labels written twice unread and prints n
 mkdir -p "$GW/l6"; cp "$GW/splice.0" "$GW/l6/real.md"; ln -s real.md "$GW/l6/index.md"
 spx set "$GW/l6/index.md" order 9 && [ -L "$GW/l6/index.md" ] && grep -qx 'order: 9' "$GW/l6/real.md" || { echo "frontmatter.py set on a symlinked index.md: want the link kept and the target written"; ls -l "$GW/l6"; exit 1; }
 ok "frontmatter.py set on a symlinked index.md writes the target through the link; the link stays"
+# re-review of part 2: only the files a write decides from refuse it. An unrelated refused card (a scanned sibling) stops no claim or start;
+# a refused card read only to sort stops no resolve (a filing on such a board refuses at its citation scan, call 2); no decision log is left in TMPDIR
+R2="$GWB/Review2 Plan.lanework"; "$PS/found-plan-board.sh" "$R2" --model smoke >/dev/null; mkguide "$R2" 130; R2ID=$(sed -n 's/^id: //p' "$R2/index.md")
+r2t() { local n=$1; shift; bfirst "$PS/file-ticket.sh" "$R2" "$n" --type task --body "$T/t.md" --model smoke "$@"; }
+r2f() { ls "$R2"/*/"$1"/index.md; }
+r2lane() { sed -n 's/^title: "\(.*\)"$/\1/p' "$(dirname "$(dirname "$(r2f "$1")")")/index.md"; }
+X1=$(r2t "Odd sibling"); X2=$(r2t "Claim me too"); X3=$(r2t "Dep resolved"); X4=$(r2t "To resolve")
+GAS "$PS/claim-ticket.sh" "$R2" "$X3" --model smoke >/dev/null; GAS "$PS/resolve-ticket.sh" "$R2" "$X3" --resolution "$T/res1.md" --model smoke >/dev/null
+X5=$(r2t "Waits on two" --depends "lanework://$R2ID/$X3" --depends "lanework://$R2ID/$X4")
+gw_add "$(r2f "$X1")" '# an odd card nobody decides from'; gw_add "$(r2f "$X3")" '# a resolved dependency, read only to sort'
+rc=0; GAS "$PS/claim-ticket.sh" "$R2" "$X2" --model smoke >/dev/null 2>"$GW/r2.err" || rc=$?
+[ "$rc" = 0 ] && [ "$(r2lane "$X2")" = Working ] || { echo "claim-ticket.sh beside an unrelated refused card: want the claim (rc $rc, lane $(r2lane "$X2")): $(cat "$GW/r2.err")"; exit 1; }
+GAS "$PS/claim-ticket.sh" "$R2" "$X4" --model smoke >/dev/null
+rc=0; GAS "$PS/resolve-ticket.sh" "$R2" "$X4" --resolution "$T/res1.md" --model smoke >/dev/null 2>"$GW/r2.err" || rc=$?
+[ "$rc" = 0 ] && [ "$(r2lane "$X4")" = Resolved ] && [ "$(r2lane "$X5")" = Frontier ] || { echo "resolve-ticket.sh with a refused dependency card read only to sort: want resolved and the waiting ticket unblocked (rc $rc, $(r2lane "$X5")): $(cat "$GW/r2.err")"; exit 1; }
+WS2="$GWB/Review2 Pipeline.lanework"; "$SK/lanework/scripts/found-board.sh" "$WS2" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=R --var verified=x --model smoke >/dev/null; mkguide "$WS2" 130
+S1=$(bfirst "$SK/work/scripts/file-card.sh" "$WS2" Approved "Odd" --body "$GW/b.md" --model smoke); S2=$(bfirst "$SK/work/scripts/file-card.sh" "$WS2" Approved "Start me" --body "$GW/b.md" --model smoke)
+gw_add "$(ls "$WS2"/*/"$S1"/index.md)" '# an odd card nobody decides from'
+rc=0; GAS "$SK/work/scripts/start-card.sh" "$WS2" "$S2" --comment "$GW/start.md" --model smoke >/dev/null 2>"$GW/r2.err" || rc=$?
+[ "$rc" = 0 ] || { echo "start-card.sh beside an unrelated refused card: want it started (rc $rc): $(cat "$GW/r2.err")"; exit 1; }
+[ -z "$(ls "$GWT" | grep '^lanework-decide' || true)" ] || { echo "a decision log is left in TMPDIR: $(ls "$GWT")"; exit 1; }
+ok "an unrelated refused card stops no claim-ticket.sh or start-card.sh; a refused card read only to sort stops no resolve-ticket.sh; nothing is left in TMPDIR"
 }
 
 # the sections, in run order: one row each. --list prints them; --only runs the named ones in this order, after the prelude
