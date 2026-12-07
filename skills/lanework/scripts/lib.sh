@@ -240,7 +240,7 @@ elif cmd == "next-cite":
             if hit:
                 top = max(top, int(hit.group(1)))
     out("%s%d" % (prefix, top + 1))
-elif cmd == "claim":   # lease.sh read_claim: nothing for a card with no claimed key, else session, name, until, then the key's lines
+elif cmd == "claim":   # a lease's read: nothing for a card with no claimed key, else session, name, until, then the key's lines
     d = unmarked(args[0], args[1])
     if d is False:
         sys.exit(1)
