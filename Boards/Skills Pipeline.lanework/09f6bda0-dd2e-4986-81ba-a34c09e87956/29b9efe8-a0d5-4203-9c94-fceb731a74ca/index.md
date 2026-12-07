@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "Stop the intake outrunning the pipeline: a bar for filing a finding, fold same-file findings, cap hunts"
-order: 35157.333333333336
+order: 35840
 labels:
   - {text: "work", kind: {type: "skill", text: "Skill"}}
   - {text: "repo", kind: {type: "skill", text: "Skill"}}
@@ -12,7 +12,10 @@ labels:
     icon: {glyph: "exclamationmark"}
     kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-06T15:35:44Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
-modified: {at: 2026-12-06T16:25:25Z}
+modified: {at: 2026-12-07T12:59:49Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+claimed:
+  by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
+  until: 2026-12-07T13:29:47Z
 ---
 A finding ends as a fold, a card or one line in a record: a card only if someone can reach the fault, and never while it is the same mechanism as an open card.
 
