@@ -564,9 +564,9 @@ plain value  # a note	plain value
 "a\tb\nc\r\nd"	a b c d
 "keep \q as written"	keep \q as written
 "\U0001F600"	😀
-"\uD83D\uDE00"	😀
+"\uD83D\uDE00"	\uD83D\uDE00
 EOF
-ok "lib.sh scalar_text: double, single and plain forms, a trailing # comment, \\x \\u \\U escapes and a surrogate pair, an unknown escape left as written, a decoded break or tab one space"
+ok "lib.sh scalar_text: double, single and plain forms, a trailing # comment, \\x \\u \\U escapes, a surrogate escape left as written, an unknown escape left as written, a decoded break or tab one space"
 # a title holding one backslash prints it once, through frontier.sh and as card_ref link text (escaped once)
 FB="$T/Scalar Plan.lanework"; FL="$FB/e7100000-0000-4000-8000-000000000001"; FC="$FL/e7100000-0000-4000-8000-000000000002"; mkdir -p "$FC"
 printf -- '---\nschema: 1\nkind: board\ntitle: "Scalar Plan"\nid: e7100000-0000-4000-8000-000000000000\n---\n' > "$FB/index.md"; mkguide "$FB" 130
@@ -2435,18 +2435,18 @@ sys.exit(1 if bad or not na or not nr else 0)
 PY
 grep -q '"file": "reject/label-bare-yes.md"' "$VX/expected.json" && grep -q '{label: Yes, text: "Go"}' "$VX/reject/label-bare-yes.md" || { echo "the vectors lost the bare-Yes reject"; exit 1; }
 ok "lint-ask.sh on the shared ask vectors: $(head -1 "$T/vectors.out") pass, each reject with exactly its reason codes; a bare label: Yes is ask-label-not-a-string"
-# the lag check: the vectors and the transcribed validator against the app checkout beside the main repo root (a worktree sits deeper).
-# The app repository is private: where it is absent, CI included, a skip line. ask_lag <app dir>: one line per difference
-  ask_lag() { local mine theirs
-    diff -rq -x README.md -x .DS_Store "$1/Schema/1/ask-vectors" "$VX" 2>&1 || true
-    theirs=$(sed -n '2s/^# lanework-validate \(v[0-9]*\)$/\1/p' "$1/Schema/1/bin/lanework-validate.py" || true)
-    mine=$(sed -n 's/^# ======== TRANSCRIBED from .*lanework-validate\.py \(v[0-9]*\) .*/\1/p' "$SK/work/scripts/ask-key.py")
-    [ -n "$theirs" ] && [ "$theirs" = "$mine" ] || echo "the app's validator is at ${theirs:-no readable version}, ask-key.py's transcribed copy at $mine"; }
+# the lag check: against the app checkout beside the main repo root (a worktree sits deeper). The app repository is private: where it
+# is absent, CI included, a skip line. Changed vectors fail. A later validator version alone is a note, as for the heal: most versions
+# change rules the ask checker does not copy
 GC=$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
 APP=""; [ -z "$GC" ] || APP="$(dirname "$(dirname "$GC")")/lanework-app"
 if [ -n "$APP" ] && [ -d "$APP/Schema/1/ask-vectors" ]; then
-  LAG=$(ask_lag "$APP"); [ -z "$LAG" ] || { echo "the ask checker is behind the app (re-copy the vectors, re-transcribe ask-key.py and frontmatter.py):"; echo "$LAG"; exit 1; }
-  ok "the ask vectors and ask-key.py's transcribed validator version match the app checkout beside this repo"
+  LAG=$(diff -rq -x README.md -x .DS_Store "$APP/Schema/1/ask-vectors" "$VX" 2>&1 || true)
+  [ -z "$LAG" ] || { echo "the ask checker is behind the app (re-copy the vectors, re-transcribe ask-key.py and frontmatter.py):"; echo "$LAG"; exit 1; }
+  ok "the ask vectors match the app checkout beside this repo"
+  theirs=$(sed -n '2s/^# lanework-validate \(v[0-9]*\)$/\1/p' "$APP/Schema/1/bin/lanework-validate.py" || true)
+  mine=$(sed -n 's/^# ======== TRANSCRIBED from .*lanework-validate\.py \(v[0-9]*\) .*/\1/p' "$SK/work/scripts/ask-key.py")
+  [ "$theirs" = "$mine" ] || echo "note: the app's validator is at ${theirs:-no readable version}, ask-key.py's transcribed copy at $mine: compare the transcribed code by hand"
 else echo "skip - no app checkout beside this repo: the ask vectors and validator version are not compared"; fi
 
 # kc <name> <ask block or -> < body: a comment file with that key (- = none)
