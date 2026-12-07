@@ -8695,12 +8695,12 @@ if [ "${7:-}" = claim ] && [ "${8:-}" = "$MV_DIR/index.md" ] && [ -e "$MV_ARMED"
 exec "$MV_PY" "$@"
 MOVER
 chmod +x "$MVB/python3"
-# moved <card> <destination dir> <lease.sh args...>: that one call, as S-move, with the card moved under its first read
-moved() { local c="$1" to="$2"; shift 2; : > "$MVB/armed"
+# moved_read <card> <destination dir> <lease.sh args...>: that one call, as S-move, with the card moved under its first read
+moved_read() { local c="$1" to="$2"; shift 2; : > "$MVB/armed"
   ( export MV_PY="$(command -v python3)" MV_ARMED="$MVB/armed" MV_DIR="$(cd "$(dirname "$(lcf "$c")")" && pwd -P)" MV_TO="$to"; export PATH="$MVB:$PATH"; L S-move "$@" ); }
 for w in check renew stake release; do
   c=$(lcard "Moved at $w"); L S-move stake "$LB" "$c" --model smoke >/dev/null
-  rc=0; o=$(moved "$c" "$MVDONE" "$w" "$LB" "$c" --model smoke 2>"$T/mv16") || rc=$?
+  rc=0; o=$(moved_read "$c" "$MVDONE" "$w" "$LB" "$c" --model smoke 2>"$T/mv16") || rc=$?
   [ ! -e "$MVB/armed" ] || MVF="${MVF}$w: the card was never moved"$'\n'
   [ "$rc" = 0 ] || MVF="${MVF}$w on a card moved under the read: want exit 0 (rc $rc, $o): $(cat "$T/mv16")"$'\n'
   [ "$(records "$c" 'Lease lost')" = 0 ] && [ ! -d "$(mem S-move "$c").lost" ] || MVF="${MVF}$w: a loss was recorded for a card this session holds"$'\n'
@@ -8713,7 +8713,7 @@ for w in check renew stake release; do
 done
 for w in check renew stake release; do
   c=$(lcard "Gone at $w"); L S-move stake "$LB" "$c" --model smoke >/dev/null; d=$(dirname "$(lcf "$c")"); h0=$(shasum < "$d/index.md")
-  rc=0; o=$(moved "$c" "$MVOFF" "$w" "$LB" "$c" --model smoke 2>"$T/mv16") || rc=$?
+  rc=0; o=$(moved_read "$c" "$MVOFF" "$w" "$LB" "$c" --model smoke 2>"$T/mv16") || rc=$?
   [ ! -e "$MVB/armed" ] || MVF="${MVF}$w: the card was never moved off"$'\n'
   [ "$rc" = 2 ] || MVF="${MVF}$w on a card gone from the board: want exit 2 (rc $rc, $o): $(cat "$T/mv16")"$'\n'
   [ "$h0" = "$(shasum < "$MVOFF/$c/index.md")" ] && [ ! -d "$(mem S-move "$c").lost" ] && [ -f "$(mem S-move "$c")" ] \
