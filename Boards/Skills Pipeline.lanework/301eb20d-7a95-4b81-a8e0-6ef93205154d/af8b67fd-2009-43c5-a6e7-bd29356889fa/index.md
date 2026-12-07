@@ -1,8 +1,8 @@
 ---
 schema: 1
 kind: card
-title: "Port the board healer from v11 to the app's v16"
-order: 2048
+title: "Port the board healer from v11 to the app's current version"
+order: 1024
 labels:
   - text: "High"
     rank: 1
@@ -11,13 +11,13 @@ labels:
     kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
   - {text: "lanework", kind: {type: "skill", text: "Skill"}}
 created:  {at: 2026-12-07T12:46:57Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-07T13:02:50Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-07T13:08:56Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
-`heal-board.py` repairs a board exactly as the app's healer does at heal v16: it keeps the comments it would have removed, and leaves what it cannot read as written.
+`heal-board.py` repairs a board exactly as the app's healer does at the version on the app's `main` when it is built (v17 on 2026-12-07): it keeps the comments it would have removed, and leaves what it cannot read as written.
 
 ## What is wrong
 
-The port is at heal v11; the app's `main` is at v16. Run over the app's 176 heal fixture cases at its `main`: the app's script passes all of them, the port fails 94 (2 of them crash). All 18 attachment-extension cases bar two fail (rule H22, which the port lacks), as do all 22 files the app now leaves whole.
+The port is at heal v11; the app's `main` is at v17. Run over the app's 176 heal fixture cases when it was at v16: the app's script passes all of them, the port fails 94 (2 of them crash). All 18 attachment-extension cases bar two fail (rule H22, which the port lacks), as do all 22 files the app now leaves whole.
 
 What the port is missing, by version:
 
@@ -28,8 +28,9 @@ What the port is missing, by version:
 | v14 | the board's healer is looked for in `.bin/` (taken by [the path fix](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/0f1f231e-f445-4022-b1f8-22d9f7e8f4bb)) |
 | v15 | a comment inside a rewritten value is quoted in a record on a card, or holds the repair back on a board or lane |
 | v16 | a file or key the heal did not fully read is left as written, with a skip line |
+| v17 | also left as written: an anchor, alias or tag on the key's own line, a list inside a list, a key written twice |
 
-The card as filed names three cards for v15 and v16. v12 and v13 come with them: a port cannot state v16 without them.
+The card as filed names three cards for v15 and v16. v12 and v13 come with them: a port cannot state a later version without them. Wherever this card says v16 below, read the version on the app's `main` at build time; the fixture counts are taken again then.
 
 ## Proposal
 
@@ -81,12 +82,12 @@ Their app-side parts shipped as v15 and v16. This card is their port; each close
 ## Risks
 
 - Every script that writes frontmatter loads this reader, and a wrong reading is written into files. Adversarial review.
-- The app's healer may move past v16 before the build. This card takes v16; anything later is a new card.
+- The app's healer may move again before the build. The build takes the version on `main` when it starts; anything later is a new card.
 - Cases that check results with the validator need a newer one than the borrowed v6 may be. A check dropped for that reason is named in the closing record.
 
 ## Open calls
 
-1. What the port is checked against. Standing rulings, your answers in the threads of [the comment-drop card](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/72c8a071-5f46-4ae1-af29-51756305b6c7/80286e21-12da-4b29-8809-0a4ba5375105) and [the unread-frontmatter card](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/3249bd63-97a7-4a55-9612-ab6544080534/72f0d476-55a7-4969-ac16-1489776ba87b) (which [the third card](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/4f232d8b-64ed-4784-88e2-0f666677bc81) follows): the port waits until this board's healer states a later version. Only the app's source does, at v16; this board still carries v11, so the side-by-side cases would skip.
+1. ~~What the port is checked against.~~ **ruled 2026-12-07: [A, build now](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/af8b67fd-2009-43c5-a6e7-bd29356889fa/bd38918b-2ff8-4718-b438-1d257f22f03f)**. Standing rulings, your answers in the threads of [the comment-drop card](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/72c8a071-5f46-4ae1-af29-51756305b6c7/80286e21-12da-4b29-8809-0a4ba5375105) and [the unread-frontmatter card](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/3249bd63-97a7-4a55-9612-ab6544080534/72f0d476-55a7-4969-ac16-1489776ba87b) (which [the third card](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/4f232d8b-64ed-4784-88e2-0f666677bc81) follows): the port waits until this board's healer states a later version. Only the app's source does, at v16; this board still carries v11, so the side-by-side cases would skip.
    - **A (recommended)**: build now, checked against the app's fixtures and its `main` script (smoke takes `SMOKE_BOARD_HEALER`). On 2026-12-06, after that second answer, [you asked to be told when the app's heal script is complete](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/3249bd63-97a7-4a55-9612-ab6544080534/6f995353-1402-4b54-b2ba-df92382d6e00): read as the script itself being the trigger, and it is at v16.
    - B: wait until the new app has opened this board.
 
