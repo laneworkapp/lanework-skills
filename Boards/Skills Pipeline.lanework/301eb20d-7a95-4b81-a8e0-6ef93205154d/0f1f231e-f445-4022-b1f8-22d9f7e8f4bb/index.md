@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "The skills look for the board scripts in .schema/bin; the app moved them to .bin (guide v137)"
-order: 1024
+order: 3072
 labels:
   - text: "High"
     rank: 1
@@ -14,8 +14,7 @@ labels:
   - {text: "merge", kind: {type: "skill", text: "Skill"}}
   - {text: "repo", kind: {type: "skill", text: "Skill"}}
 created:  {at: 2026-12-07T05:41:02Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-waiting: {for: anyone, since: 2026-12-07T11:58:48Z, comment: a1b6e258-d891-4d2e-a4c6-5e8d56c54450}
-modified: {at: 2026-12-07T11:58:49Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-07T12:46:59Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 On a board the current app has opened, the skills' scripts again find the board's validator and healer in `.bin/`, and the skill text matches guide v137.
 
@@ -42,7 +41,7 @@ By reading:
 
 Order: build on top of part 3 of [2f923020](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/2f923020-3348-48c4-96d3-828360f18ced), which edits the same three `work` scripts, and after the open text and script branches of [3e1d6a28](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/3e1d6a28-5620-47bc-b531-7071dbe87e14) land, or on top of them: they edit those scripts and references too.
 
-Not here: the healer port (open call). Not touched: the frontmatter reader work of [2f923020](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/2f923020-3348-48c4-96d3-828360f18ced). Its transcribed reader is from validator v6, and its own risk line sends it back to Shaping if a newer validator reads a fixture differently.
+Not here: the [healer port](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/af8b67fd-2009-43c5-a6e7-bd29356889fa). Not touched: the frontmatter reader work of [2f923020](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/2f923020-3348-48c4-96d3-828360f18ced). Its transcribed reader is from validator v6, and its own risk line sends it back to Shaping if a newer validator reads a fixture differently.
 
 ## Files
 
@@ -83,9 +82,7 @@ Green before and after: the same cases on an old-layout board. Both layouts pres
 
 ## Open calls
 
-1. Where the healer port goes. The card as filed asked for heal v14. The app is at v16, and v15 and v16 fix what [72c8a071](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/72c8a071-5f46-4ae1-af29-51756305b6c7), [4f232d8b](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/4f232d8b-64ed-4784-88e2-0f666677bc81) and [3249bd63](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/3249bd63-97a7-4a55-9612-ab6544080534) (all Approved) describe.
-   - **A (recommended)**: a separate card ports v16 and takes those three with it. This card ships the path fix without waiting.
-   - B: this card also ports v16 and takes those three.
+None. Ruled A by the owner: [a separate card](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/af8b67fd-2009-43c5-a6e7-bd29356889fa) ports v16 and takes the three Approved heal cards; this card ships the path fix first.
 
 ## Recommendation
 
