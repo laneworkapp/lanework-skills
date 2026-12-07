@@ -2413,10 +2413,11 @@ LA="$SK/work/scripts/lint-ask.sh"
 # the shared conformance vectors (tests/fixtures/ask-vectors, copied from the app): every one, accept = no code, reject = exactly its codes
 VX="$ROOT/tests/fixtures/ask-vectors"
 python3 - "$VX" "$LA" > "$T/vectors.out" <<'PY' || { cat "$T/vectors.out"; exit 1; }
-import json, subprocess, sys
+import json, os, subprocess, sys
 d, la = sys.argv[1], sys.argv[2]
 e = json.load(open(d + "/expected.json"))
-assert len(e["codes"]) == 14, "the fixed list is 14 codes"
+listed = sorted(v["file"] for v in e["vectors"])
+assert listed == sorted(s + "/" + f for s in ("accept", "reject") for f in os.listdir(d + "/" + s)), "expected.json and the vector files differ"
 na = nr = 0; bad = []
 for v in e["vectors"]:
     r = subprocess.run(["bash", la, d + "/" + v["file"]], capture_output=True, text=True)
@@ -2430,10 +2431,23 @@ for v in e["vectors"]:
         else: nr += 1
 print("accept %d, reject %d" % (na, nr))
 for b in bad: print(b)
-sys.exit(1 if bad or na != 14 or nr != 35 else 0)
+sys.exit(1 if bad or not na or not nr else 0)
 PY
 grep -q '"file": "reject/label-bare-yes.md"' "$VX/expected.json" && grep -q '{label: Yes, text: "Go"}' "$VX/reject/label-bare-yes.md" || { echo "the vectors lost the bare-Yes reject"; exit 1; }
 ok "lint-ask.sh on the shared ask vectors: $(head -1 "$T/vectors.out") pass, each reject with exactly its reason codes; a bare label: Yes is ask-label-not-a-string"
+# the lag check: the vectors and the transcribed validator against the app checkout beside the main repo root (a worktree sits deeper).
+# The app repository is private: where it is absent, CI included, a skip line. ask_lag <app dir>: one line per difference
+  ask_lag() { local mine theirs
+    diff -rq -x README.md -x .DS_Store "$1/Schema/1/ask-vectors" "$VX" 2>&1 || true
+    theirs=$(sed -n '2s/^# lanework-validate \(v[0-9]*\)$/\1/p' "$1/Schema/1/bin/lanework-validate.py" || true)
+    mine=$(sed -n 's/^# ======== TRANSCRIBED from .*lanework-validate\.py \(v[0-9]*\) .*/\1/p' "$SK/work/scripts/ask-key.py")
+    [ -n "$theirs" ] && [ "$theirs" = "$mine" ] || echo "the app's validator is at ${theirs:-no readable version}, ask-key.py's transcribed copy at $mine"; }
+GC=$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
+APP=""; [ -z "$GC" ] || APP="$(dirname "$(dirname "$GC")")/lanework-app"
+if [ -n "$APP" ] && [ -d "$APP/Schema/1/ask-vectors" ]; then
+  LAG=$(ask_lag "$APP"); [ -z "$LAG" ] || { echo "the ask checker is behind the app (re-copy the vectors, re-transcribe ask-key.py and frontmatter.py):"; echo "$LAG"; exit 1; }
+  ok "the ask vectors and ask-key.py's transcribed validator version match the app checkout beside this repo"
+else echo "skip - no app checkout beside this repo: the ask vectors and validator version are not compared"; fi
 
 # kc <name> <ask block or -> < body: a comment file with that key (- = none)
 kc() { { printf -- '---\nschema: 1\nkind: comment\ncreated:  %s\nmodified: %s\n' "$STAMP" "$STAMP"; [ "$2" = - ] || printf '%s\n' "$2"; printf -- '---\n'; cat; } > "$T/$1.md"; }

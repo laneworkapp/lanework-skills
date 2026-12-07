@@ -8,7 +8,7 @@ A question to the owner is a comment with an `ask` key in its frontmatter. The k
 
 ## `ask-key.py`
 
-Builds, checks and reads the `ask` key of a comment. `post-ask.sh` and `lint-ask.sh` call it for you; run it by hand only to see what the key would look like or why one is refused. It is a Python script with no dependencies beyond the standard library, and it applies the same rules as the app's own validator.
+Builds, checks and reads the `ask` key of a comment. `post-ask.sh` and `lint-ask.sh` call it for you; run it by hand only to see what the key would look like or why one is refused. It is a Python script with no dependencies beyond the standard library, and it applies the same rules as the app's own validator, including those for a multi-part question (`parts`: at most four, never beside `options`). `emit` writes `options` only.
 
 ```sh
 ask-key.py emit \

@@ -1,5 +1,7 @@
 **December 2026**
 
+A malformed multi-part question, such as one with more than four parts or with both options and parts, is now refused before it is posted.
+
 Version 0.15.0: A session running on a cheaper model can now hand each card's key decisions to a counsel on your strongest model, which posts them on the card or steps aside when the work is low stakes.
 
 Questions asked on a board the app has not opened yet now get their buttons.
