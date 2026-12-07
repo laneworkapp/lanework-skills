@@ -160,15 +160,15 @@ settle-question.sh <board> <card-uuid> \
 
 | Behavior | Detail |
 |---|---|
-| Reads | The ruling and record files, the card and its comments, the board's guide file, and the Settled or Parked lane. |
-| Writes | Rewrites the card's `index.md` (removes `waiting`, found in any spelling the validator passes, such as `waiting :` or `"waiting":`; sets a new `order` and `modified`, appends the ruling), adds the record comment if given (an agent comment replying to the ask), and moves the card to the bottom of the destination lane. Work is staged outside the board first. |
+| Reads | The ruling and record files, the card and its comments, the board's `index.md` and guide file, and the Settled or Parked lane. |
+| Writes | Rewrites the card's `index.md` (removes `waiting`, found in any spelling the validator passes, such as `waiting :` or `"waiting":`; sets a new `order` and `modified`, adding either one the card lacks, and appends the ruling), adds the record comment if given (an agent comment replying to the ask), and moves the card to the bottom of the destination lane. Work is staged outside the board first. |
 | Git | Not touched. |
 | Output | `settled <short id> -> <Lane> (order N)`, then `record comment <uuid>` if one was posted, then the card's `lanework://` link. |
 
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The card was settled. | The card, rewritten and moved to the destination lane, and the record comment if one was given. |
-| `1` | A board whose guide is older than version 130 or missing (the guide floor), no such lane or card, the card moved during the run, the card starts with a byte order mark or holds a carriage return (CRLF line endings), the waiting check could not run, the waiting check script is missing or not executable, the card is waiting (or had `waiting` cleared after a `Recap:` click) and no owner answer is on it, or a triple brace after restamping; a file it writes or decides from outside the written form (`frontmatter.py`; see Conventions), or a `--ruling` or `--record` that is not UTF-8; also a comment on the card it reads outside the written form. | Nothing. |
+| `1` | A board whose guide is older than version 130 or missing (the guide floor), no such lane or card, the card moved during the run, the card starts with a byte order mark or holds a carriage return (CRLF line endings), the waiting check could not run, the waiting check script is missing or not executable, the card is waiting (or had `waiting` cleared after a `Recap:` click) and no owner answer is on it, or a triple brace after restamping; a file it writes or decides from outside the written form (`frontmatter.py`; see Conventions), or a `--ruling` or `--record` that is not UTF-8; also a comment on the card it reads, or the board's `index.md`, outside the written form. | Nothing. |
 | `2` | A usage error: a missing positional argument or flag value, an unknown flag, no model, an empty `--name` or `--model`, a control character or a byte that is not UTF-8 in a stamp value, a missing or unreadable ruling or record file, a record missing its `>` or `**Given**` line, or an invalid `--to`. For an unknown flag, the usage line follows the message on stderr. | Nothing. |
 
 - When the card has `waiting` set, the script runs the work skill's `lint-waiting-clears.sh` first and refuses unless an owner comment, or the record you pass, answers the ask. That script must be present and executable, so install the work skill beside discovery.
