@@ -8738,6 +8738,46 @@ o=$(rk_refused "lease.sh check on a refused card" "$rc" "$T/rd15" "$f" "$LB" "$s
 cp "$T/rd15.bak" "$f"; L S-ref release "$LB" "$c" --model smoke >/dev/null 2>&1 || true; rm -rf "$(dirname "$f")"
 [ -z "$RDF" ] || { echo "the claim as the validator reads it:"; printf '%s' "$RDF"; exit 1; }
 ok "lease.sh reads the claim as the validator does (single-quoted until, a quoted name holding until: text, a CRLF card: held, writes refused); check on a refused card is exit 1 with no record, and the timer polls on"
+# 16. the card moves between the find and the read. A stand-in python3, first on PATH for the one call, moves the card folder the first
+# time lease.sh asks for its claim, then runs the real one. Moved to another lane: found again and decided from the card (exit 0, no
+# loss record, no .lost). Moved off the board: exit 2, nothing decided. The armed file must be gone, so no case passes unmoved
+MVF=""; MVB=$(mktemp -d "$T/lease-mover.XXXXXX"); MVOFF=$(mktemp -d "$T/lease-offboard.XXXXXX"); standin; LPID=$SP
+MVDONE=$(dirname "$(lane_of "$LB" Done)")
+cat > "$MVB/python3" <<'MOVER'
+#!/bin/bash
+# fm_lib's arguments: -I -B -c <code> <module> <script> claim <file> <tail>
+if [ "${7:-}" = claim ] && [ "${8:-}" = "$MV_DIR/index.md" ] && [ -e "$MV_ARMED" ]; then rm "$MV_ARMED"; mv "$MV_DIR" "$MV_TO/"; fi
+exec "$MV_PY" "$@"
+MOVER
+chmod +x "$MVB/python3"
+# moved <card> <destination dir> <lease.sh args...>: that one call, as S-move, with the card moved under its first read
+moved() { local c="$1" to="$2"; shift 2; : > "$MVB/armed"
+  ( export MV_PY="$(command -v python3)" MV_ARMED="$MVB/armed" MV_DIR="$(cd "$(dirname "$(lcf "$c")")" && pwd -P)" MV_TO="$to"; export PATH="$MVB:$PATH"; L S-move "$@" ); }
+for w in check renew stake release; do
+  c=$(lcard "Moved at $w"); L S-move stake "$LB" "$c" --model smoke >/dev/null
+  rc=0; o=$(moved "$c" "$MVDONE" "$w" "$LB" "$c" --model smoke 2>"$T/mv16") || rc=$?
+  [ ! -e "$MVB/armed" ] || MVF="${MVF}$w: the card was never moved"$'\n'
+  [ "$rc" = 0 ] || MVF="${MVF}$w on a card moved under the read: want exit 0 (rc $rc, $o): $(cat "$T/mv16")"$'\n'
+  [ "$(records "$c" 'Lease lost')" = 0 ] && [ ! -d "$(mem S-move "$c").lost" ] || MVF="${MVF}$w: a loss was recorded for a card this session holds"$'\n'
+  case "$w" in
+    check) [ "$o" = held ] || MVF="${MVF}check: want held, got $o"$'\n' ;;
+    release) [ -z "$(csess "$(lcf "$c")")" ] || MVF="${MVF}release: claimed is still on the card"$'\n' ;;
+    *) [ "$(csess "$(lcf "$c")")" = S-move ] || MVF="${MVF}$w: claimed is not this session's: $(csess "$(lcf "$c")")"$'\n' ;;
+  esac
+  L S-move release "$LB" "$c" --model smoke >/dev/null 2>&1 || true; rm -rf "$(dirname "$(lcf "$c")")"
+done
+for w in check renew stake release; do
+  c=$(lcard "Gone at $w"); L S-move stake "$LB" "$c" --model smoke >/dev/null; d=$(dirname "$(lcf "$c")"); h0=$(shasum < "$d/index.md")
+  rc=0; o=$(moved "$c" "$MVOFF" "$w" "$LB" "$c" --model smoke 2>"$T/mv16") || rc=$?
+  [ ! -e "$MVB/armed" ] || MVF="${MVF}$w: the card was never moved off"$'\n'
+  [ "$rc" = 2 ] || MVF="${MVF}$w on a card gone from the board: want exit 2 (rc $rc, $o): $(cat "$T/mv16")"$'\n'
+  [ "$h0" = "$(shasum < "$MVOFF/$c/index.md")" ] && [ ! -d "$(mem S-move "$c").lost" ] && [ -f "$(mem S-move "$c")" ] \
+    || MVF="${MVF}$w on a card gone from the board: want the card as it was, the memory kept, no loss"$'\n'
+  mv "$MVOFF/$c" "$d"; L S-move release "$LB" "$c" --model smoke >/dev/null 2>&1 || true; rm -rf "$d"
+done
+waitfor '[ -z "$(timers_left 0 " S-move ")" ]' || MVF="${MVF}a timer of these cases is left"$'\n'
+[ -z "$MVF" ] || { echo "a card moved while read:"; printf '%s' "$MVF"; exit 1; }
+ok "lease.sh: a card moved between the find and the read is found again (check, renew, stake, release: exit 0, no loss record); gone from the board is exit 2 with nothing decided"
 }
 
 sec_usage_guard() {
