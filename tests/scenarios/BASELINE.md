@@ -22,6 +22,14 @@ The skill text before the cut. Each scenario ran 3 times with `tests/scenarios/r
 
 There are no known baseline failures.
 
+## Verdict rule
+
+3 runs screen, 8 runs decide.
+
+- A scenario that a change touches, or that failed a 3-run pass, is run 8 times (`tests/scenarios/run.sh --only <scenario> --reps 8`). It passes at 7 of 8.
+- Before and after are measured the same day. Unchanged text can score very differently within one day, so a figure from another day is no baseline.
+- The table above is a 3-run screen.
+
 ## Notes
 
 - **07 was measured twice.** In the first set of three, one run failed the check. That run did not file a repro on the board. It filed a second bug it had found, into Ideas, with a founding comment. The check was wrong, not the agent. It now allows a card filed on purpose: one in Ideas, with a comment, whose title is not about the bug under repro. The three runs in the table are the rerun with the corrected check.
