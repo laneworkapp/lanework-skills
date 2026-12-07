@@ -2059,6 +2059,31 @@ done
 validate "$SPQ" >/dev/null || SQF="${SQF}the board after the resolves does not validate"$'\n'
 [ -z "$SQF" ] || { echo "spelled waiting and claimed keys:"; printf '%s' "$SQF"; exit 1; }
 ok "frontier.sh names a card whose waiting key is spelled with a space or quoted (flow or block) unread; resolve-ticket.sh refuses a card whose claimed key is spelled so, its own lease or another session's: nothing written, the line named"
+# the plan scripts on frontmatter.py: a CRLF waiting key is marked; a claim writes the order a ticket lacks; claim-ticket.sh refuses on a
+# refused board index.md (its link is the output), resolve-ticket.sh on a refused Blocked or Frontier lane (it decides the unblock from them)
+PM="$T/Module Plan.lanework"; rm -rf "$PM"; "$PS/found-plan-board.sh" "$PM" --model smoke >/dev/null; mkguide "$PM" 130; PMID=$(sed -n 's/^id: //p' "$PM/index.md"); PMF=""
+printf 'Module me.\n' > "$T/pm-t.md"; printf 'Done.\n' > "$T/pm-res.md"
+pmt() { local n="$1"; shift; bfirst "$PS/file-ticket.sh" "$PM" "$n" --type task --body "$T/pm-t.md" --model smoke "$@"; }
+pmf() { ls "$PM"/*/"$1"/index.md; }
+pmno() { local what=$1 f=$2 s0 rc=0; shift 2; cp "$f" "$T/pm.bak"; perl -pi -e 's/^(kind: \w+)$/$1\n# a note/' "$f"; s0=$(sum "$PM")
+  PE "$@" >/dev/null 2>"$T/pm-err" || rc=$?
+  { [ "$rc" = 1 ] && [ "$s0" = "$(sum "$PM")" ] && grep -q ': comment: .*; nothing written$' "$T/pm-err"; } \
+    || PMF="${PMF}$what: want exit 1, nothing written (rc $rc, tree $([ "$s0" = "$(sum "$PM")" ] && echo unchanged || echo WRITTEN)): $(cat "$T/pm-err")"$'\n'
+  cp "$T/pm.bak" "$f"; }
+a=$(pmt "Waits CRLF"); f=$(pmf "$a"); perl -0pi -e 's/\n---\n/\nwaiting: {for: anyone, since: 2026-01-01T00:00:00Z, comment: 11111111-1111-4111-8111-111111111111}\n---\n/' "$f"; perl -pi -e 's/$/\r/' "$f"
+o=$("$PS/frontier.sh" "$PM" 2>/dev/null); grep -q "$a.*(waiting)" <<<"$o" || PMF="${PMF}frontier.sh: a CRLF ticket with a waiting key is not marked (waiting)"$'\n'
+rm -rf "$(dirname "$f")"
+b=$(pmt "No order"); perl -ni -e 'print unless /^order:/' "$(pmf "$b")"
+pmno "claim-ticket.sh on a refused board index.md" "$PM/index.md" "$PS/claim-ticket.sh" "$PM" "$b" --model smoke
+rc=0; PE "$PS/claim-ticket.sh" "$PM" "$b" --model smoke >/dev/null 2>"$T/pm-err" || rc=$?
+{ [ "$rc" = 0 ] && grep -q '^order: [0-9]*$' "$(pmf "$b")"; } || PMF="${PMF}claim-ticket.sh on a ticket with no order: want the order written (rc $rc): $(cat "$T/pm-err")"$'\n'
+c=$(pmt "Held back" --depends "lanework://$PMID/$b")
+for l in Blocked Frontier; do
+  [ -f "$(pmf "$b")" ] && [ "$(dirname "$(dirname "$(dirname "$(pmf "$b")")")")" = "$PM" ] || break
+  pmno "resolve-ticket.sh on a refused $l lane" "$(lane_of "$PM" $l)" "$PS/resolve-ticket.sh" "$PM" "$b" --resolution "$T/pm-res.md" --model smoke
+done
+[ -z "$PMF" ] || { echo "the plan scripts on frontmatter.py:"; printf '%s' "$PMF"; exit 1; }
+ok "plan: a CRLF waiting key is marked; a claim writes a missing order; claim-ticket.sh refuses on a refused board index.md, resolve-ticket.sh on a refused Blocked or Frontier lane"
 }
 
 sec_braces() {
@@ -8628,6 +8653,35 @@ validate "$LB" >/dev/null || SPKF="${SPKF}the board does not validate"$'\n'
 waitfor '[ -z "$(timers_left 0 " S-spell ")" ] && [ -z "$(timers_left 0 " S-newer ")" ]' || SPKF="${SPKF}a timer of these cases is left"$'\n'
 [ -z "$SPKF" ] || { echo "claimed key spellings:"; printf '%s' "$SPKF"; exit 1; }
 ok "lease.sh: a claimed key spelled with a space or quoted (flow or block) is outside the written form: stake, renew and release are refused (exit 1, the file byte-identical, the line named)"
+# 15. the claim is read as the validator reads it (frontmatter.py): a single-quoted until, a quoted name holding `until:` text, CRLF line
+# ends; and nothing is decided from a card outside the written form: check posts no loss record for it, the timer polls on
+RDF=""; RDU=$(iso $(( $(date -u +%s) + 1200 ))); Q="'"; standin; LPID=$SP   # a live CLAUDE_PID again: these cases need timers
+rd_card() { local c f; c=$(lcard "$1"); f=$(lcf "$c"); CX="$2"$'\n' perl -0pi -e 's/^(order: 1024\n)/$1$ENV{CX}/m' "$f"
+  PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$SK/lanework/scripts/frontmatter.py" check "$f" >&2 || { echo "case 15 fixture $1 is refused" >&2; return 1; }; echo "$c"; }
+c1=$(rd_card "Single quoted until" $'claimed:\n  by: {name: claude, kind: agent, model: smoke, session: "S-held"}\n  until: '"$Q$RDU$Q")
+c2=$(rd_card "Name with until text" 'claimed: {by: {name: "until: soon", kind: agent, model: smoke, session: "S-held"}, until: '"$RDU"'}')
+for x in "$c1" "$c2"; do
+  f=$(lcf "$x"); h0=$(shasum < "$f"); rc=0; L S-taker stake "$LB" "$x" --model smoke >/dev/null 2>"$T/rd15" || rc=$?
+  [ "$rc" = 1 ] && [ "$h0" = "$(shasum < "$f")" ] && grep -q 'is held by session S-held' "$T/rd15" \
+    || RDF="${RDF}stake over a live lease in a spelling the validator reads: want held, exit 1 (rc $rc): $(cat "$T/rd15")"$'\n'
+  L S-taker release "$LB" "$x" --model smoke >/dev/null 2>&1 || true; rm -rf "$(dirname "$f")"
+done
+c=$(lcard "CRLF held"); L S-crlf stake "$LB" "$c" --model smoke >/dev/null; f=$(lcf "$c"); perl -pi -e 's/$/\r/' "$f"; h0=$(shasum < "$f")
+rc=0; o=$(L S-crlf check "$LB" "$c" --model smoke 2>"$T/rd15") || rc=$?
+[ "$rc" = 0 ] && [ "$o" = held ] && [ "$(records "$c" 'Lease lost')" = 0 ] || RDF="${RDF}check on an own lease on a CRLF card: want held, no record (rc $rc, $o): $(cat "$T/rd15")"$'\n'
+for w in renew release stake; do
+  rc=0; L S-crlf $w "$LB" "$c" --model smoke >/dev/null 2>"$T/rd15" || rc=$?
+  [ "$rc" = 1 ] && [ "$h0" = "$(shasum < "$f")" ] || RDF="${RDF}$w on a CRLF card: want exit 1, unchanged (rc $rc): $(cat "$T/rd15")"$'\n'
+done
+perl -pi -e 's/\r$//' "$f"; L S-crlf release "$LB" "$c" --model smoke >/dev/null 2>&1 || true; rm -rf "$(dirname "$f")"
+c=$(lcard "Refused held"); L S-ref stake "$LB" "$c" --model smoke >/dev/null; f=$(lcf "$c"); cp "$f" "$T/rd15.bak"
+perl -0pi -e 's/^claimed:.*\n(?:[ \t].*\n)*//m; s/^(order: 1024\n)/$1# a note\n/m' "$f"
+sleep 0.8; { [ "$(records "$c" 'Lease lost')" = 0 ] && alive "$(mpid S-ref "$c")"; } || RDF="${RDF}the timer on a refused card: want no record and the timer polling on"$'\n'
+s0=$(sum "$LB"); rc=0; L S-ref check "$LB" "$c" --model smoke >/dev/null 2>"$T/rd15" || rc=$?
+o=$(rk_refused "lease.sh check on a refused card" "$rc" "$T/rd15" "$f" "$LB" "$s0") || RDF="${RDF}${o}"$'\n'
+cp "$T/rd15.bak" "$f"; L S-ref release "$LB" "$c" --model smoke >/dev/null 2>&1 || true; rm -rf "$(dirname "$f")"
+[ -z "$RDF" ] || { echo "the claim as the validator reads it:"; printf '%s' "$RDF"; exit 1; }
+ok "lease.sh reads the claim as the validator does (single-quoted until, a quoted name holding until: text, a CRLF card: held, writes refused); check on a refused card is exit 1 with no record, and the timer polls on"
 }
 
 sec_usage_guard() {
