@@ -153,6 +153,17 @@ def raw_value(d, key):
 def title_of(d):
     v = d[2].get("title")
     return v.translate(ONE_LINE) if isinstance(v, str) else raw_value(d, "title")
+def kind_of(values):
+    """Who wrote a file: human (no created.by, or its kind human), agent, or other."""
+    created = values.get("created")
+    if isinstance(created, dict) and "by" in created:
+        k = created["by"].get("kind") if isinstance(created["by"], dict) else None
+        k = k.strip().lower() if isinstance(k, str) else ""
+        return k if k in ("agent", "human") else "other"
+    return "human"
+def cannot(path, code):   # a writer's read that failed: never the answer of a missing key or a missing comment
+    sys.stderr.buffer.write(("%s: %s: cannot be read; nothing written\n" % (script, path)).encode("utf-8", "surrogateescape"))
+    sys.exit(code)
 def number(v):
     return v if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
 if cmd in ("value", "last"):   # fm_value: a line when the key is there; fm_last: always a line (the old awk's print and END print)
@@ -191,11 +202,7 @@ elif cmd == "facts":
     if not d:
         sys.exit(0)
     text, spans, values = d
-    created, kind = values.get("created"), "human"
-    if isinstance(created, dict) and "by" in created:
-        k = created["by"].get("kind") if isinstance(created["by"], dict) else None
-        k = k.strip().lower() if isinstance(k, str) else ""
-        kind = k if k in ("agent", "human") else "other"
+    kind = kind_of(values)
     irt = values.get("in-reply-to")
     irt = "-" if irt is None or irt == "" else str(irt)
     close = spans[-1][2] if spans else 1
@@ -269,6 +276,54 @@ elif cmd == "comments":   # one `created.at<TAB>first body line` per comment of 
         out("%s\t%s\n" % (at.translate(ONE_LINE), next((l.rstrip("\r") for l in body if l.strip()), "")))
     if not os.path.isfile(args[0] + "/index.md"):   # the card gone: 3, never a card with no comments
         sys.exit(3)
+elif cmd == "waiting":   # <card index.md>: nothing for a card with no waiting key, else `waiting` and its comment id (empty when none)
+    data, refusal, _ = read(args[0])
+    if data is None:
+        cannot(args[0], 3)
+    if refusal:
+        say(args[0], refusal, "nothing written")
+        sys.exit(1)
+    values = fm.parse_document(data.decode("utf-8"))
+    if "waiting" in values:
+        w = values["waiting"]
+        c = str(w.get("comment") or "") if isinstance(w, dict) else ""
+        out("waiting\n%s\n" % (c if re.fullmatch("[0-9A-Fa-f-]+", c) else ""))
+elif cmd == "thread":   # a writer's read of a card's comments, one line each: <folder> <agent|human|other> <ask 1/0> <Recap 1/0> <created.at>
+    card, rows = args[0], []
+    try:
+        names = sorted(os.listdir(card + "/comments"))
+    except FileNotFoundError:
+        names = []
+    except OSError:
+        cannot(card + "/comments", 3)
+    for name in names:
+        if name.startswith("."):
+            continue
+        folder = card + "/comments/" + name
+        data, refusal, spans = read(folder + "/index.md")
+        if data is None:
+            try:
+                os.stat(folder + "/index.md")
+            except (FileNotFoundError, NotADirectoryError):
+                if os.path.lexists(folder):   # a stray file, or a folder with no index.md: no comment
+                    continue
+            except OSError:
+                pass
+            cannot(folder + "/index.md", 3)
+        if refusal:
+            say(folder + "/index.md", refusal, "nothing written")
+            sys.exit(1)
+        text = data.decode("utf-8")
+        values = fm.parse_document(text)
+        created = values.get("created")
+        at = str(created.get("at") or "") if isinstance(created, dict) else ""
+        body = text.split("\n")[(spans[-1][2] if spans else 1) + 1:]
+        first = next((l for l in (l.rstrip("\r").lstrip("﻿") for l in body) if l.strip(" \t")), "")
+        rows.append("%s\t%s\t%d\t%d\t%s\n" % (name.translate(ONE_LINE), kind_of(values), "ask" in values,
+                                              first.lstrip(" \t").startswith("Recap:"), at.translate(ONE_LINE)))
+    if not os.path.isfile(card + "/index.md"):   # the card gone: never a card with no comments
+        cannot(card + "/index.md", 3)
+    out("".join(rows))
 elif cmd == "has":   # 0 when the key holds something: a value on its line, or lines below it
     d = unmarked(args[0], "unread")
     if d is None:
