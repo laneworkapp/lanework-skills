@@ -1,0 +1,35 @@
+10:37  up 16:52, 29 users, load averages: 12.54 12.62 14.58
+10:37:57 smoke: section static
+10:37:58 ok 1 - syntax check on every script, by its shebang
+10:37:58 ok 2 - no skill folder or plugin.json entry is named pitlane, pitwall or dispatch
+10:37:58 ok 3 - no script under test pipes its output into head or grep -q/-m in smoke
+10:37:58 ok 4 - nothing under tests/ kills or waits on a process by pattern (pkill or pgrep with -f, or by name); pkill -P is allowed
+10:37:58 ok 5 - legacy folder name only in finding.md, which lists Boards/ first, in the table and the find loop, and sends a new board there
+10:37:58 ok 6 - smoke runner: --list names every section once, in order; --only with an unknown section name exits 2 before anything runs
+10:38:10 ok 7 - scope map: clean; a section dropped from a script's row or from a template's a script names, or a script's row removed, fails naming it
+10:38:22 ok 8 - scope.sh: a hunk inside one section names it, a helper line goes full, a script takes its row, a doc static alone, a script with no row full
+10:38:22 smoke: section braces
+10:38:30 ok 9 - move-card.sh moves a card whose labels line and body hold a triple brace: labels and body byte for byte, board validates
+10:38:31 ok 10 - post-ask.sh sets waiting on a card whose labels line and body hold a triple brace: labels and body byte for byte, board validates
+10:38:32 ok 11 - settle-question.sh settles a card whose labels line and body hold a triple brace, with a triple brace in the ruling: labels and old body byte for byte, board validates
+10:38:34 ok 12 - file-record.sh files a record whose title holds a triple brace; the board validates
+10:38:37 ok 13 - file-ticket.sh files a ticket whose title holds a triple brace; the board validates
+10:38:39 ok 14 - claim-ticket.sh claims a ticket whose labels line and body hold a triple brace: labels and body byte for byte, board validates
+10:38:40 ok 15 - resolve-ticket.sh resolves a ticket whose labels line and body hold a triple brace: labels and old body byte for byte, board validates
+10:38:41 ok 16 - the board snapshot differs after a changed byte, a new file and a removed file; svcheck and svrefused fail a same-second comment refusal
+10:49:37 ok 17 - file-card, file-question, post-ask, settle-question, file-record, file-ticket, claim-ticket, resolve-ticket, start-card, post-comment and move-card, given {n}, a"b, a\, a\"}}}, 'x: y' and #x as --name, --model and --session: exit 0 and the board validates, or nothing written; the stamp's by is the same from a comment and a card
+10:49:51 ok 18 - found-board.sh given {n}, a"b, a\, a\"}}}, 'x: y' and #x as --name or --model: the board validates, or no folder is created
+10:50:19 ok 19 - a newline or a C1 control in --name or --model, a tab or a C1 control in --session: exit 2 and nothing written from every stamping script; an empty --name is refused too
+10:51:10 ok 20 - a reserved signer name (anyone, board, healer, shortcuts, tracker, any case) or a padded one (' board', 'board ', ' alice ', a leading U+00A0 or U+2003, a trailing U+3000) as --name: exit 2 and nothing written from every stamping script, lease.sh included, named on stderr
+10:52:17 ok 21 - null, ~, true, 123 and 1e3 as --name or --model are written quoted by file-card, post-comment, move-card and label-card: the board validates and the by is the same from a comment and a card
+10:52:17 ok 22 - stamp_lines_ok refuses a triple brace and an unbalanced brace on the stamp lines, and passes a quoted brace and a copied iconed label
+10:52:19 ok 23 - a plain --name and --model stay bare in the stamp, byte for byte as before
+10:52:19 ok 24 - lanework-merge.py signer: model 'a: b', '{n}', a quote, a backslash and '#x' parse back unchanged, a plain model stays bare, a control character is dropped
+10:52:19 ok 25 - lanework-merge.py stamp_desc: a quoted name holding a comma, quotes, a backslash and a brace prints whole; a bare name and no name as before
+10:52:30 ok 26 - a --session holding a brace, or a triple brace, is a valid quoted stamp: move-card.sh and post-comment.sh write it and the board validates
+10:52:32 ok 27 - a card whose closing --- has trailing spaces is outside the written form: settle-question.sh refuses it (the gate's line, nothing written), the body line that starts like a stamp key unchanged
+10:52:32 ok 28 - no script outside lib.sh greps a whole file for a triple brace
+10:52:32 smoke: 28 passed (sections: static, braces)
+pipestatus 0
+seconds 876
+10:52  up 17:07, 29 users, load averages: 27.00 24.07 20.37
