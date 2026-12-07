@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "Port the board healer from v11 to the app's current version"
-order: 1024
+order: -153.59999999999997
 labels:
   - text: "High"
     rank: 1
@@ -11,7 +11,7 @@ labels:
     kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
   - {text: "lanework", kind: {type: "skill", text: "Skill"}}
 created:  {at: 2026-12-07T12:46:57Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-07T13:08:56Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-07T13:11:37Z}
 ---
 `heal-board.py` repairs a board exactly as the app's healer does at the version on the app's `main` when it is built (v17 on 2026-12-07): it keeps the comments it would have removed, and leaves what it cannot read as written.
 
