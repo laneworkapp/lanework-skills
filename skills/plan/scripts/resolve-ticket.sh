@@ -82,12 +82,16 @@ if [ "$TO" = resolved ]; then   # and no Blocked ticket this resolve would unblo
   BL=$(lane_by_title "$BOARD" Blocked || true)
   for g in ${BL:+"$BL"/*/index.md}; do
     [ -f "$g" ] || continue   # every Blocked ticket's dependencies are read here, so the decision is whole before the first write
+    fm_free "$(dirname "$g")"/relations/*/index.md || exit 1   # the relations it decides from, outside the written form: nothing written (lib.sh fm_free)
     deps=$(deps_of "$BOARD" "$(dirname "$g")"); [ -n "$deps" ] || continue
-    all=1; while IFS= read -r d; do [ "$d" = "$CID" ] || [ "$(lane_of "$BOARD" "$d" || true)" = Resolved ] || { all=0; break; }; done <<<"$deps"
+    all=1; while IFS= read -r d; do
+      [ "$d" != "$CID" ] || continue
+      dc=$(card_of "$BOARD" "$d" || true); [ -z "$dc" ] || fm_free "$(dirname "$dc")/index.md" || exit 1   # and the lane each dependency sits in
+      [ "$(lane_of "$BOARD" "$d" || true)" = Resolved ] || { all=0; break; }
+    done <<<"$deps"
     [ "$all" -eq 0 ] || ! { has_bom "$g" || has_cr "$g" || ! fm_lib free "$g" 2>/dev/null; } || { bom_free "$g" && cr_free "$g" && fm_free "$g"; exit 1; }
   done
 fi
-fm_decided || exit 1   # a relation or a lane read above outside the written form: named, nothing written (lib.sh fm_decided)
 
 LEASE="$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lease.sh"; HELD=""
 if [ ! -f "$LEASE" ]; then
@@ -140,7 +144,7 @@ if [ "$TO" = resolved ]; then
         if [[ "$t" =~ ^T[0-9]+:\  ]]; then t="${t%%:*}"; fi
       fi
       printf 'unblocked %s\n' "$t"
-    done < <(for g in "$BLOCKED"/*/index.md; do [ -f "$g" ] && printf '%s\t%s\n' "$(FM_DECIDE_LOG= fm_value "$g" order)" "$g"; done | sort -n | cut -f2-)
+    done < <(for g in "$BLOCKED"/*/index.md; do [ -f "$g" ] && printf '%s\t%s\n' "$(fm_value "$g" order)" "$g"; done | sort -n | cut -f2-)
   fi
 fi
 [ "$RC" != 0 ] || sign_board "$BOARD"   # a failed release (exit 1) is no success path

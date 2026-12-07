@@ -64,7 +64,6 @@ C="$STAGE/$CARD_ID"; mkdir -p "$C"
 
 CITE=CITEPENDING; CTITLE=$(title_str "$TITLE"); frontmatter_of "$TEMPLATES/record.md" > "$STAGE/fm.md"   # the citation is scanned later (stamp_cite)
 render "$STAGE/fm.md" kind "$KIND" cite "$CITE" rank "$RANK" title "$CTITLE" order "$(next_order "$DEC")" stamp "{at: $NOW, by: $BY}" > "$STAGE/fm.out"
-fm_decided || exit 1   # a file it read to decide outside the written form: named, nothing written (lib.sh fm_decided)
 if ! stamp_lines_ok "$STAGE/fm.out" created modified; then echo "file-record.sh: triple brace in the frontmatter; aborting" >&2; exit 1; fi
 union_lane_defaults "$DEC" "$BOARD" "$STAGE/fm.out"
 compact_fm "$STAGE/fm.out"

@@ -85,7 +85,6 @@ KEYF="$STAGE/ask.yml"; printf '%s\n' "$ASK_BLOCK" > "$KEYF"
 { if [ -n "$ASK_FILE" ]; then cat "$ASK_FILE"; else build_ask; fi; } |
   comment_file "$C/comments/$ASK_ID/index.md" "$(now_utc 2)" "$BY" "" "$KEYF"
 
-fm_decided || exit 1   # a file it read to decide outside the written form: named, nothing written (lib.sh fm_decided)
 stamp_lines_ok "$C/comments/$ASK_ID/index.md" created modified || { echo "file-question.sh: a brace in the stamp (--model, --name or --session); nothing written" >&2; exit 1; }
 if [ -x "$LINT_SCRIPT" ]; then
   LINT_OUT=$("$LINT_SCRIPT" --writing "$C/comments/$ASK_ID/index.md" "$BOARD" 2>&1) || true

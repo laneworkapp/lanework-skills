@@ -374,5 +374,4 @@ exit 0
 REDO=0; F=$(card_file)
 case "$SUB" in stake|renew|release) bom_free "$F" || exit 1 ;; esac   # a marked card: read through, never written (check reads, and refuses only a renew it must write)
 case "$SUB" in stake|renew|release) fm_free "$F" || exit 1 ;; esac   # nor a card outside the written form (lib.sh fm_free)
-fm_decided || exit 1   # a file it read to decide outside the written form: named, nothing written (lib.sh fm_decided)
 read_claim "$F"; status_of; decide

@@ -116,20 +116,13 @@ def read(path):
         return None, None, None
     refusal, spans = fm.gate(data)
     return data, refusal, spans
-DECIDE = os.environ.get("FM_DECIDE_LOG", "")
-def doc(path, tail="unread"):
-    """(text, spans, values) of a file in the written form; None for one that cannot be read, or, named on stderr, a refused one. Under a
-    writer (FM_DECIDE_LOG, set by stamp_args_ok) a refused file it reads to decide is `nothing written`, and logged for fm_decided."""
+def doc(path):
+    """(text, spans, values) of a file in the written form; None for one that cannot be read, or, named unread on stderr, a refused one."""
     data, refusal, spans = read(path)
     if data is None:
         return None
     if refusal:
-        if DECIDE and tail == "decide":
-            say(path, refusal, "nothing written")
-            with open(DECIDE, "a") as log:
-                log.write(path + "\n")
-        else:
-            say(path, refusal, "unread")
+        say(path, refusal, "unread")
         return None
     text = data.decode("utf-8")
     return text, spans, fm.parse_document(text)
@@ -150,7 +143,7 @@ def title_of(d):
 def number(v):
     return v if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
 if cmd in ("value", "last"):   # fm_value: a line when the key is there; fm_last: always a line (the old awk's print and END print)
-    d = doc(args[0], "decide")
+    d = doc(args[0])
     if d and any(s[0] == args[1] for s in d[1]):
         out(raw_value(d, args[1]) + "\n")
     elif cmd == "last":
@@ -171,17 +164,17 @@ elif cmd == "text":
         v = re.sub(r"(?:\A|[ \t])#.*\Z", "", s, flags=re.S).rstrip(" \t\r")
     out(v.replace("\r\n", " ").translate(ONE_LINE))
 elif cmd == "textof":   # fm_text: the value as the validator reads it, on one line
-    d = doc(args[0], "decide")
+    d = doc(args[0])
     if d and any(s[0] == args[1] for s in d[1]):
         v = d[2].get(args[1])
         out((v.translate(ONE_LINE) if isinstance(v, str) else raw_value(d, args[1])) + "\n")
 elif cmd == "title":
-    d = doc(args[0], "decide")
+    d = doc(args[0])
     if d and "title" in d[2]:
         v = d[2]["title"]
         out(" ".join((v if isinstance(v, str) else raw_value(d, "title")).split()))
 elif cmd == "facts":
-    d = doc(args[0], "decide")
+    d = doc(args[0])
     if not d:
         sys.exit(0)
     text, spans, values = d
@@ -294,12 +287,6 @@ fm_value() { fm_lib value "$1" "$2" || true; }
 # fm_text <file> <key>: a top-level key's value as the validator reads it, on one line (a line break or tab a space): quotes and escapes
 # decoded. For ids, citations and relation targets, which a script compares as written text. A refused file: as fm_value.
 fm_text() { fm_lib textof "$1" "$2" || true; }
-
-# The writers' decisions (call 2 of the frontmatter-reader card): stamp_args_ok, which every writing script calls, sets FM_DECIDE_LOG. From
-# then on a file fm_value, fm_last, fm_text, fm_title or comment_facts meets outside the written form is named `...; nothing written` (not
-# unread) and logged, even from inside a $(...) or a pipe; fm_decided, called before the script's first write, is 1 when any was. The scans
-# (next_order, lane_by_title) still skip a refused sibling and name it unread.
-fm_decided() { local f=${FM_DECIDE_LOG:-}; [ -n "$f" ] && [ -e "$f" ] || return 0; rm -f "$f"; return 1; }
 
 # fm_last <file> <key>: fm_value. A key written twice is refused (repeated-key), so the first line is the last; kept for its callers
 # (arm-pass.sh's `order`, cite_of, next_cite).
@@ -468,7 +455,6 @@ RESERVED_NAMES='anyone board healer shortcuts tracker'
 stamp_args_ok() {
   local w v i=0 LC_ALL=C   # bytes: a C1 control (U+0080-U+009F, UTF-8 C2 80-9F) is caught like the ASCII ones
   input_free --name "$1" --model "$2" ${3:+--session "$3"} || exit 2   # the input gate: a value that is not UTF-8
-  export FM_DECIDE_LOG="${TMPDIR:-/tmp}/lanework-decide.$$"; rm -f "$FM_DECIDE_LOG"   # a writer from here on: see fm_decided
   for w in name model session; do
     i=$((i + 1)); [ $i -le $# ] || break; v=${!i}
     if [ -z "$v" ] && [ "$w" != session ]; then printf '%s: empty --%s; nothing written\n' "$(basename "$0")" "$w" >&2; exit 2; fi

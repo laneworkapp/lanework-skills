@@ -59,6 +59,7 @@ for link in ${DEPENDS[@]+"${DEPENDS[@]}"}; do
     || { echo "file-ticket.sh: --depends wants lanework://$BOARD_ID/<card-uuid>, got: $link" >&2; exit 2; }
   dcard=$(ls -d "$BOARD"/*/"${BASH_REMATCH[1]}" 2>/dev/null | head -1 || true)
   [ -n "$dcard" ] && [ -f "$dcard/index.md" ] || { echo "file-ticket.sh: no card ${BASH_REMATCH[1]} on the board (file dependencies first)" >&2; exit 1; }
+  fm_free "$(dirname "$dcard")/index.md" || exit 1   # the dependency's lane decides Blocked or Frontier: outside the written form, nothing written (lib.sh fm_free)
   dlane=$(scalar_text "$(fm_value "$(dirname "$dcard")/index.md" title)")
   dtitle=$(card_ref "$dcard/index.md")
   case "$dlane" in
@@ -79,7 +80,6 @@ C="$STAGE/$CARD_ID"; mkdir -p "$C/comments/$FOUND_ID"
 CITE=CITEPENDING; CARD_TITLE=$(title_str "$TITLE"); frontmatter_of "$TEMPLATES/ticket-card.md" > "$STAGE/fm.md"   # the citation is scanned later (stamp_cite)
 render "$STAGE/fm.md" cite "$CITE" title "$CARD_TITLE" order "$(next_order "$DEST")" \
   type "$LABEL" rank "$RANK" glyph "$GLYPH" stamp "{at: $NOW, by: $BY}" > "$STAGE/fm.out"
-fm_decided || exit 1   # a file it read to decide outside the written form: named, nothing written (lib.sh fm_decided)
 if ! stamp_lines_ok "$STAGE/fm.out" created modified; then echo "file-ticket.sh: triple brace in the frontmatter; aborting" >&2; exit 1; fi
 union_lane_defaults "$DEST" "$BOARD" "$STAGE/fm.out"
 compact_fm "$STAGE/fm.out"

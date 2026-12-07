@@ -116,7 +116,6 @@ LW_W="waiting: {for: $WFOR, since: $SINCE, comment: $COID}" LW_M="modified: {at:
   fm && fm_key($0) == "waiting" { drop = 1; next }
   fm && fm_key($0) == "modified" { if (!sm) print w; print m; sm = 1; drop = 1; next }   # waiting once, however many modified lines
   { print }' "$CARD/index.md" > "$STAGE/index.md" || RESTAMP_FAILED=1
-fm_decided || exit 1   # a file it read to decide outside the written form: named, nothing written (lib.sh fm_decided)
 if [ -n "$RESTAMP_FAILED" ] || [ -z "$SINCE" ] || ! stamp_lines_ok "$STAGE/index.md" waiting modified || [ "$(head -1 "$STAGE/index.md")" != "---" ]; then
   echo "post-ask.sh: ask $COID landed, but the card could not be restamped; set waiting by hand" >&2; exit 1
 fi

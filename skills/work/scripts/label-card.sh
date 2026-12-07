@@ -79,7 +79,6 @@ LW_M="modified: {at: $(now_utc), by: $BY}" awk "$FM_KEY_FN"'   # ENVIRON, not -v
   fm && $0 == "---" { if (!sm) print m; fm = 0; print; next }
   fm && fm_key($0) == "modified" { print m; sm = 1; drop = 1; next }
   { print }' "$STAGE/index.md" > "$STAGE/new" && mv "$STAGE/new" "$STAGE/index.md"
-fm_decided || exit 1   # a file it read to decide outside the written form: named, nothing written (lib.sh fm_decided)
 stamp_lines_ok "$STAGE/index.md" modified || { echo "label-card.sh: a brace in the stamp (--model, --name or --session); nothing written" >&2; exit 1; }
 VAL="$BOARD/.schema/bin/lanework-validate.py"
 if [ -f "$VAL" ]; then

@@ -59,7 +59,7 @@ find_card() {
   local lane c hits=() n
   for lane in "$BOARD"/*/; do
     lane="${lane%/}"
-    [ -f "$lane/index.md" ] && [ "$(FM_DECIDE_LOG= fm_value "$lane/index.md" kind)" = lane ] || continue   # a scan: a refused lane is passed by, named unread
+    [ -f "$lane/index.md" ] && [ "$(fm_value "$lane/index.md" kind)" = lane ] || continue
     for c in "$lane/$PREFIX"*/; do
       c="${c%/}"; [ -f "$c/index.md" ] && hits+=("$c")
     done
@@ -73,7 +73,7 @@ low_order() {
   local f o min=""
   for f in "$1"/*/index.md; do
     [ -f "$f" ] || continue
-    o=$(FM_DECIDE_LOG= fm_value "$f" order)   # a scan: a refused sibling is passed by, named unread (call 2)
+    o=$(fm_value "$f" order)
     case "$o" in ''|*[!0-9.-]*) continue ;; esac
     if [ -z "$min" ] || awk -v a="$o" -v b="$min" 'BEGIN{exit !(a<b)}'; then min="$o"; fi
   done
@@ -133,7 +133,6 @@ LW_O="order: $ORDER" LW_M="modified: {at: $NOW, by: $BY}" awk "$FM_KEY_FN"'   # 
   fm && fm_key($0) == "order" { print o; so = 1; drop = 1; next }
   fm && fm_key($0) == "modified" { print m; sm = 1; drop = 1; next }
   { print }' "$CARD/index.md" > "$STAGE/index.md"
-fm_decided || exit 1   # a file it read to decide outside the written form: named, nothing written (lib.sh fm_decided)
 if ! stamp_lines_ok "$STAGE/index.md" order modified; then echo "move-card.sh: triple brace after the restamp; nothing written" >&2; exit 1; fi
 [ "$(head -1 "$STAGE/index.md")" = "---" ] || { echo "move-card.sh: $CARD/index.md has no frontmatter; nothing written" >&2; exit 1; }
 

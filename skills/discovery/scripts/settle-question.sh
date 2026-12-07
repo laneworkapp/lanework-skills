@@ -111,7 +111,6 @@ LW_O="order: $ORDER" LW_M="modified: {at: $NOW, by: $BY}" awk "$FM_KEY_FN"'   # 
   n==1 && fm_key($0) == "order" { print o; drop = 1; next }
   n==1 && fm_key($0) == "modified" { print m; drop = 1; next }
   { print }' "$CARD/index.md" > "$STAGE/index.md"
-fm_decided || exit 1   # a file it read to decide outside the written form: named, nothing written (lib.sh fm_decided)
 if ! stamp_lines_ok "$STAGE/index.md" order modified; then echo "settle-question.sh: triple brace after restamp; aborting" >&2; exit 1; fi
 { printf '\n## Ruling\n\n'; tr -d '\r' < "$RULING"; } >> "$STAGE/index.md"
 
