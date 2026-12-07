@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "label-card writes to the labels key the app does not read when a card has two"
-order: 11264
+order: 235520
 labels:
   - {text: "work", kind: {type: "skill", text: "Skill"}}
   - {text: "lanework", kind: {type: "skill", text: "Skill"}}
@@ -12,7 +12,7 @@ labels:
     icon: {glyph: "exclamationmark"}
     kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-06T01:38:59Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T02:11:51Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
+modified: {at: 2026-12-07T04:37:03Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 On a card with two top-level `labels:` keys, `label-card.sh` reads and writes the last one, which is the one the app reads.
 

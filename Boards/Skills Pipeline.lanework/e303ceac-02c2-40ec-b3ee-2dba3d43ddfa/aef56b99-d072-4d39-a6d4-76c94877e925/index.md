@@ -2,12 +2,12 @@
 schema: 1
 kind: card
 title: "hide_commented raises on a bad unicode escape and the write is refused"
-order: 45056
+order: 232448
 labels:
   - {text: "lanework", kind: {type: "skill", text: "Skill"}}
   - {text: "Medium", rank: 2, kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}}
 created:  {at: 2026-12-06T11:50:34Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T18:32:29Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "board watch"}}
+modified: {at: 2026-12-07T04:36:57Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 A script write on a card whose key holds a quoted escape the reader cannot read, or cannot write, leaves the key as written and the write lands, where today it is refused or dies with the staged file emptied.
 

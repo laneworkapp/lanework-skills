@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "label-card silently drops a labels line it does not read, on a board with no validator"
-order: 9216
+order: 234496
 labels:
   - {text: "work", kind: {type: "skill", text: "Skill"}}
   - {text: "lanework", kind: {type: "skill", text: "Skill"}}
@@ -12,7 +12,7 @@ labels:
     icon: {glyph: "exclamationmark"}
     kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-05T22:25:50Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T02:11:48Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
+modified: {at: 2026-12-07T04:37:01Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 `label-card.sh` run on a card whose `labels` value it does not read to the end says so and writes nothing, instead of rewriting the list without the unread lines.
 
