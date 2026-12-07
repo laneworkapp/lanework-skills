@@ -9328,7 +9328,10 @@ s0=$(sum "$RV"); rc=0; GAS "$PS/resolve-ticket.sh" "$RV" "$RA" --resolution "$T/
 [ "$rc" = 1 ] && [ "$s0" = "$(sum "$RV")" ] && grep -qE "$(basename "$(dirname "$RRES")")/index.md:[0-9]+: comment: .*; (unread|nothing written)\$" "$GW/rv.err" \
   || { echo "resolve-ticket.sh with a refused Resolved lane: want exit 1, nothing written, the lane named (rc $rc): $(cat "$GW/rv.err")"; exit 1; }
 cp "$GW/rres.bak" "$RRES"
-ok "a write decided from a refused file refuses: resolve-ticket.sh on a refused depends-on relation or a refused Resolved lane, file-ticket.sh --depends into a refused lane: exit 1, the line named, nothing written"
+cp "$RV/index.md" "$GW/rvb.bak"; gw_add "$RV/index.md" '# a note'
+rv_refused "resolve-ticket.sh on a refused board index.md (it matches every depends-on link by the board id)" "$RV/index.md" GAS "$PS/resolve-ticket.sh" "$RV" "$RA" --resolution "$T/res1.md" --model smoke
+cp "$GW/rvb.bak" "$RV/index.md"
+ok "a write decided from a refused file refuses: resolve-ticket.sh on a refused board index.md, a refused depends-on relation or a refused Resolved lane, file-ticket.sh --depends into a refused lane: exit 1, the line named, nothing written"
 # 2: a value holding an escaped lone surrogate is never written as a raw byte: file-record.sh from a question titled "x\udc80y" writes a record
 # in the written form
 RQ="$GWB/Review Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$RQ" --model smoke >/dev/null; mkguide "$RQ" 130

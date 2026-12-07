@@ -76,7 +76,7 @@ esac
 
 bom_free "$CARD/index.md" || exit 1   # a ticket that starts with a byte-order mark: never written (lib.sh bom_free)
 cr_free "$CARD/index.md" || exit 1    # nor one with a CR (lib.sh cr_free)
-fm_free "$CARD/index.md" || exit 1    # nor one outside the written form (lib.sh fm_free)
+fm_free "$CARD/index.md" "$BOARD/index.md" || exit 1    # nor one outside the written form, nor on such a board file: its id matches every depends-on link (lib.sh fm_free)
 input_free --file "$RESOLUTION" || exit 1   # the input gate (lib.sh input_free)
 if [ "$TO" = resolved ]; then   # and no Blocked ticket this resolve would unblock: each is refused before anything is written
   BL=$(lane_by_title "$BOARD" Blocked || true)
