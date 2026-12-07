@@ -1684,6 +1684,58 @@ done
 validate "$SPB" >/dev/null || SPF2="${SPF2}the board does not validate"$'\n'
 [ -z "$SPF2" ] || { echo "settle-question.sh over spelled waiting keys:"; printf '%s' "$SPF2"; exit 1; }
 ok "settle-question.sh refuses a card whose waiting key is spelled with a space or quoted (flow or block): exit 1, nothing written, the line named"
+# settle-question.sh reads the card and its comments as the validator does, and decides nothing from a file it could not read
+GB="$T/SettleGate.lanework"; rm -rf "$GB"; "$SK/discovery/scripts/found-discovery-board.sh" "$GB" --model smoke >/dev/null; mkguide "$GB" 130
+GF=""
+# gq <title>: a filed question; GC the card id, GA its ask, GD the card dir
+gq() { local o; o=$("$SK/discovery/scripts/file-question.sh" "$GB" "$1" --round 1 --body "$T/q1.md" --model smoke 2>&1); GC=$(head -1 <<<"$o" | sed 's#.*/##'); GA=$(sed -n 's/^ask comment //p' <<<"$o"); GD=$(ls -d "$GB"/*/"$GC"); }
+# gcom <card dir> <created value> <ask 1/0> <body>: a comment with that created stamp
+gcom() { local d="$1/comments/$(uuidgen | tr A-Z a-z)"; mkdir -p "$d"
+  { printf -- '---\nschema: 1\nkind: comment\ncreated:  %s\nmodified: %s\n' "$2" "$2"; [ "$3" = 0 ] || printf 'ask:\n  options:\n    - {label: A, text: yes}\n    - {label: B, text: no}\n'; printf -- '---\n%s\n' "$4"; } > "$d/index.md"; GN="$d"; }
+gs() { rc=0; "$SK/discovery/scripts/settle-question.sh" "$GB" "$GC" --ruling "$T/r1.md" --model smoke "$@" >"$T/g-out" 2>"$T/g-err" || rc=$?; }
+gsettled() { grep -qx 'title: "Settled"' "$(dirname "$(dirname "$(ls "$GB"/*/"$GC"/index.md)")")/index.md"; }
+# the click's author name holds the text `kind: agent`: still a person's Recap: click, never an answer
+gq "Click, name holds kind agent"
+gcom "$GD" "{at: $(date -u -v+5S +%FT%TZ), by: {name: \"x kind: agent\", kind: human}}" 0 'Recap: Explain this in plain terms first'
+perl -0pi -e 's/^waiting: [^\n]*\n//m' "$GD/index.md"; s0=$(sum "$GB"); gs
+{ [ "$rc" = 1 ] && grep -q -- '--record' "$T/g-err" && [ "$(sum "$GB")" = "$s0" ]; } || GF="${GF}a Recap: click whose author name holds kind agent: want exit 1 naming --record, nothing written (rc $rc): $(cat "$T/g-out" "$T/g-err" | tr '\n' ' ')"$'\n'
+rm -rf "$GB"/*/"$GC"
+# waiting.comment is read from the mapping, not the first `comment:` text on the line
+gq "Waiting for holds comment text"
+perl -pi -e 's/^waiting: \{for: [^,]*,/waiting: {for: ["x, comment: dead"],/' "$GD/index.md"; grep -q 'comment: dead' "$GD/index.md"; gs --record "$T/rec.md"
+{ [ "$rc" = 0 ] && gsettled && grep -qx "in-reply-to: $GA" "$GB"/*/"$GC"/comments/*/index.md; } || GF="${GF}a for entry holding comment text: want the record in reply to the ask (rc $rc): $(tr '\n' ' ' < "$T/g-err")"$'\n'
+rm -rf "$GB"/*/"$GC"
+# the newest ask is chosen by created.at, not by the first `at:` text in the stamp
+gq "Older ask, name holds at"
+gcom "$GD" '{by: {name: "at: 2999", kind: agent, model: smoke}, at: 2020-01-01T00:00:00Z}' 1 'An older question.'
+perl -0pi -e 's/^waiting: [^\n]*\n//m' "$GD/index.md"; gs --record "$T/rec.md"
+{ [ "$rc" = 0 ] && gsettled && grep -qx "in-reply-to: $GA" "$GB"/*/"$GC"/comments/*/index.md; } || GF="${GF}an older ask whose author name holds at: want the record in reply to the newest ask (rc $rc): $(tr '\n' ' ' < "$T/g-err")"$'\n'
+rm -rf "$GB"/*/"$GC"
+# a click that cannot be opened (its index.md, then its folder) or a comments folder that cannot be listed is never "no click"
+for what in 'comment file' 'comment folder' 'comments folder'; do
+  gq "Unreadable $what"
+  gcom "$GD" "{at: $(date -u -v+5S +%FT%TZ), by: {name: owner, kind: human}}" 0 'Recap: Explain this in plain terms first'
+  perl -0pi -e 's/^waiting: [^\n]*\n//m' "$GD/index.md"; s0=$(sum "$GB")
+  case "$what" in 'comment file') p="$GN/index.md"; named="$p" ;; 'comment folder') p="$GN"; named="$p/index.md" ;; *) p="$GD/comments"; named="$p" ;; esac
+  chmod 000 "$p"; gs; chmod -R u+rwX,go+rX "$GB"   # the whole board: a run that settled moved the card
+  { [ "$rc" = 1 ] && [ "$(sum "$GB")" = "$s0" ] && grep -qF -- "${named#"$GB"}: cannot be read; nothing written" "$T/g-err"; } \
+    || GF="${GF}an unreadable $what: want exit 1, nothing written, the path named (rc $rc): $(cat "$T/g-out" "$T/g-err" | tr '\n' ' ')"$'\n'
+  rm -rf "$GB"/*/"$GC"
+done
+gq "Unreadable card"; s0=$(sum "$GB"); chmod 000 "$GD/index.md"; gs --record "$T/rec.md"; chmod -R u+rwX,go+rX "$GB"
+{ [ "$rc" = 1 ] && [ "$(sum "$GB")" = "$s0" ] && grep -qF -- "$GC/index.md: cannot be read; nothing written" "$T/g-err"; } \
+  || GF="${GF}an unreadable card: want exit 1, nothing written, the card named (rc $rc): $(tr '\n' ' ' < "$T/g-err")"$'\n'
+rm -rf "$GB"/*/"$GC"
+# the board's index.md gives the id of the printed link: outside the written form, refused
+gq "Refused board index"; cp "$GB/index.md" "$T/g-board"; perl -pi -e 's/^title:/title :/' "$GB/index.md"; s0=$(sum "$GB"); gs --record "$T/rec.md"
+o=$(rk_refused "a board index.md outside the written form" "$rc" "$T/g-err" "$GB/index.md" "$GB" "$s0") || GF="${GF}${o}"$'\n'
+cp "$T/g-board" "$GB/index.md"; rm -rf "$GB"/*/"$GC"
+# a card with no order key gets one where it lands
+gq "No order key"; perl -0pi -e 's/^order: [^\n]*\n//m' "$GD/index.md"; gs --record "$T/rec.md"
+{ [ "$rc" = 0 ] && gsettled && [ "$(grep -c '^order: ' "$(ls "$GB"/*/"$GC"/index.md)")" = 1 ]; } || GF="${GF}a card with no order: want one written (rc $rc): $(tr '\n' ' ' < "$T/g-err")"$'\n'
+validate "$GB" >/dev/null || GF="${GF}the board does not validate: $(validate "$GB" 2>&1 | tr '\n' ' ')"$'\n'
+[ -z "$GF" ] || { echo "settle-question.sh and the shared frontmatter reader:"; printf '%s' "$GF"; exit 1; }
+ok "settle-question.sh reads waiting, the newest ask and a Recap: click as the validator does, refuses an unreadable card, comment or comments folder and a refused board index.md by name, and writes a missing order"
 }
 
 sec_plan() {
