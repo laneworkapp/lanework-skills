@@ -11,8 +11,8 @@ labels:
     kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
   - {text: "lanework", kind: {type: "skill", text: "Skill"}}
 created:  {at: 2026-12-07T12:46:57Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-waiting: {for: anyone, since: 2026-12-07T12:59:19Z, comment: 44408c94-0db6-444d-99d9-bb43f1c624af}
-modified: {at: 2026-12-07T12:59:19Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+waiting: {for: anyone, since: 2026-12-07T13:02:50Z, comment: bcb2c788-9933-490f-ba76-fbff5ff2b454}
+modified: {at: 2026-12-07T13:02:50Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 `heal-board.py` repairs a board exactly as the app's healer does at heal v16: it keeps the comments it would have removed, and leaves what it cannot read as written.
 
