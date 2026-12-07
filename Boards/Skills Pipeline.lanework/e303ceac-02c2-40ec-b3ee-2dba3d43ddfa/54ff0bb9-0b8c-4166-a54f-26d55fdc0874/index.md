@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "A smoke check calls has_bom, which does not exist, so it can never fail"
-order: 1024
+order: 236544
 labels: [{text: "repo", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-07T06:06:01Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-07T11:56:44Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-07T12:50:11Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 This card repeats [a card already shaped and in Approved](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/e77bd2f7-4fe5-43cc-8264-cb30c9e2676f), so it should be dropped and nothing built from it.
 
