@@ -1694,6 +1694,16 @@ gcom() { local d="$1/comments/$(uuidgen | tr A-Z a-z)"; mkdir -p "$d"
   { printf -- '---\nschema: 1\nkind: comment\ncreated:  %s\nmodified: %s\n' "$2" "$2"; [ "$3" = 0 ] || printf 'ask:\n  options:\n    - {label: A, text: yes}\n    - {label: B, text: no}\n'; printf -- '---\n%s\n' "$4"; } > "$d/index.md"; GN="$d"; }
 gs() { rc=0; "$SK/discovery/scripts/settle-question.sh" "$GB" "$GC" --ruling "$T/r1.md" --model smoke "$@" >"$T/g-out" 2>"$T/g-err" || rc=$?; }
 gsettled() { grep -qx 'title: "Settled"' "$(dirname "$(dirname "$(ls "$GB"/*/"$GC"/index.md)")")/index.md"; }
+# the board's index.md gives the id of the printed link: outside the written form, refused
+gq "Refused board index"; cp "$GB/index.md" "$T/g-board"; perl -pi -e 's/^title:/title :/' "$GB/index.md"; s0=$(sum "$GB"); gs --record "$T/rec.md"
+o=$(rk_refused "a board index.md outside the written form" "$rc" "$T/g-err" "$GB/index.md" "$GB" "$s0") || GF="${GF}${o}"$'\n'
+cp "$T/g-board" "$GB/index.md"; rm -rf "$GB"/*/"$GC"
+# a card with no order key gets one where it lands
+gq "No order key"; perl -0pi -e 's/^order: [^\n]*\n//m' "$GD/index.md"; gs --record "$T/rec.md"
+{ [ "$rc" = 0 ] && gsettled && [ "$(grep -c '^order: ' "$(ls "$GB"/*/"$GC"/index.md)")" = 1 ]; } || GF="${GF}a card with no order: want one written (rc $rc): $(tr '\n' ' ' < "$T/g-err")"$'\n'
+rm -rf "$GB"/*/"$GC"
+[ -z "$GF" ] || { echo "settle-question.sh, the board index.md and a missing order:"; printf '%s' "$GF"; exit 1; }
+ok "settle-question.sh refuses a board index.md outside the written form by its line and writes a missing order"
 # the click's author name holds the text `kind: agent`: still a person's Recap: click, never an answer
 gq "Click, name holds kind agent"
 gcom "$GD" "{at: $(date -u -v+5S +%FT%TZ), by: {name: \"x kind: agent\", kind: human}}" 0 'Recap: Explain this in plain terms first'
@@ -1726,16 +1736,9 @@ gq "Unreadable card"; s0=$(sum "$GB"); chmod 000 "$GD/index.md"; gs --record "$T
 { [ "$rc" = 1 ] && [ "$(sum "$GB")" = "$s0" ] && grep -qF -- "$GC/index.md: cannot be read; nothing written" "$T/g-err"; } \
   || GF="${GF}an unreadable card: want exit 1, nothing written, the card named (rc $rc): $(tr '\n' ' ' < "$T/g-err")"$'\n'
 rm -rf "$GB"/*/"$GC"
-# the board's index.md gives the id of the printed link: outside the written form, refused
-gq "Refused board index"; cp "$GB/index.md" "$T/g-board"; perl -pi -e 's/^title:/title :/' "$GB/index.md"; s0=$(sum "$GB"); gs --record "$T/rec.md"
-o=$(rk_refused "a board index.md outside the written form" "$rc" "$T/g-err" "$GB/index.md" "$GB" "$s0") || GF="${GF}${o}"$'\n'
-cp "$T/g-board" "$GB/index.md"; rm -rf "$GB"/*/"$GC"
-# a card with no order key gets one where it lands
-gq "No order key"; perl -0pi -e 's/^order: [^\n]*\n//m' "$GD/index.md"; gs --record "$T/rec.md"
-{ [ "$rc" = 0 ] && gsettled && [ "$(grep -c '^order: ' "$(ls "$GB"/*/"$GC"/index.md)")" = 1 ]; } || GF="${GF}a card with no order: want one written (rc $rc): $(tr '\n' ' ' < "$T/g-err")"$'\n'
 validate "$GB" >/dev/null || GF="${GF}the board does not validate: $(validate "$GB" 2>&1 | tr '\n' ' ')"$'\n'
 [ -z "$GF" ] || { echo "settle-question.sh and the shared frontmatter reader:"; printf '%s' "$GF"; exit 1; }
-ok "settle-question.sh reads waiting, the newest ask and a Recap: click as the validator does, refuses an unreadable card, comment or comments folder and a refused board index.md by name, and writes a missing order"
+ok "settle-question.sh reads waiting, the newest ask and a Recap: click as the validator does and refuses an unreadable card, comment or comments folder by name"
 }
 
 sec_plan() {
