@@ -2318,9 +2318,10 @@ import sys
 p = sys.argv[1]; h, fm, b = open(p).read().split("---\n", 2)
 open(p, "w").write(h + "---\n" + fm + "---  \n" + b.rstrip("\n") + '\n\nmodified: {"a": {"b": {"c": 1}}}\n')
 PY
-"$SK/discovery/scripts/settle-question.sh" "$BQ" "$BQT" --ruling "$T/bruling.md" --model smoke >/dev/null || { echo "settle-question.sh refused a card whose front matter closes with trailing spaces"; exit 1; }
+s0=$(bsnap "$BQ"); rc=0; "$SK/discovery/scripts/settle-question.sh" "$BQ" "$BQT" --ruling "$T/bruling.md" --model smoke >/dev/null 2>"$T/btf.err" || rc=$?   # a closing --- with trailing blanks is outside the written form
+[ "$rc" = 1 ] && [ "$s0" = "$(bsnap "$BQ")" ] && grep -q ': frontmatter-delimiters: .*; nothing written$' "$T/btf.err" || { echo "settle-question.sh on a card whose front matter closes with trailing spaces: want the gate's refusal, nothing written (rc $rc): $(cat "$T/btf.err")"; exit 1; }
 grep -qxF 'modified: {"a": {"b": {"c": 1}}}' "$(bcard "$BQT")" || { echo "settle-question.sh changed the body line that looks like a stamp"; exit 1; }
-ok "a card whose closing --- has trailing spaces: the guard stops at it, so a body line starting like a stamp key is not read (settle-question.sh exits 0, line unchanged)"
+ok "a card whose closing --- has trailing spaces is outside the written form: settle-question.sh refuses it (the gate's line, nothing written), the body line that starts like a stamp key unchanged"
 if grep -rn "grep -q '}}}'" "$SK" | grep -v '/lib.sh:' | grep -q .; then echo "a script still greps a whole file for a triple brace:"; grep -rn "grep -q '}}}'" "$SK" | grep -v '/lib.sh:'; exit 1; fi
 ok "no script outside lib.sh greps a whole file for a triple brace"
 }
@@ -4039,7 +4040,8 @@ XB="$T/Overflow Pipeline.lanework"
 xlabel() { python3 - "$1" "$2" <<'PY'
 import sys
 p, lab = sys.argv[1:]; head, fm, body = open(p).read().split("---\n", 2)
-open(p, "w").write("---\n".join([head, fm.rstrip("\n") + "\nlabels: [" + lab + "]\n", body]))
+fm = "\n".join(l for l in fm.rstrip("\n").split("\n") if not l.startswith("labels:"))   # replaced, never a second labels key
+open(p, "w").write("---\n".join([head, fm + "\nlabels: [" + lab + "]\n", body]))
 PY
 }
 X1=$(PFB="$XB" pfile Approved "Overflow first"); X2=$(PFB="$XB" pfile Approved "Normal second"); X3=$(PFB="$XB" pfile Approved "Huge third")
