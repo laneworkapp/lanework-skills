@@ -86,12 +86,10 @@ comes back as an integer (`2.0` as `2`), as the app's emitter does.
 import math
 import os
 import re
-import shutil
-import subprocess
 import sys
-import tempfile
-import uuid
-from datetime import datetime, timezone
+
+# shutil, subprocess, tempfile, uuid and datetime are imported in the functions that write: lib.sh loads this module for its
+# parser and emitter on every compact_fm, and never writes through them.
 
 # The board heal's version this copy is ported from (its line 2, `# lanework-heal vN`). A board copy at
 # this version or later wins.
@@ -1844,6 +1842,7 @@ def used_root_kinds(paths):
 
 def move_in(src, dst, board):
     """Rename a staged file or folder into the board; across volumes, restage beside the board (still outside it) first."""
+    import shutil, tempfile
     try:
         os.replace(src, dst)
     except OSError:
@@ -1857,6 +1856,7 @@ def move_in(src, dst, board):
 
 def stage_and_move(board, files):
     """Write each (path, text) to a staging dir outside the board, then rename it into place."""
+    import shutil, tempfile
     stage = tempfile.mkdtemp(prefix="lanework-heal-")
     try:
         for n, (path, text) in enumerate(files):
@@ -1869,6 +1869,7 @@ def stage_and_move(board, files):
 
 
 def new_id():
+    import subprocess, uuid
     try:
         return subprocess.run(["uuidgen"], capture_output=True, text=True, check=True).stdout.strip().lower()
     except (OSError, subprocess.CalledProcessError):
@@ -1890,6 +1891,7 @@ def same_record(posted, body):
 
 
 def post_record(board, card_dir, facts, at, by):
+    import shutil, tempfile
     cid = new_id()
     body = "**Healed this card: a repair dropped what is quoted below.**\n\n" + "\n\n".join(facts) + \
         "\n\nRun by `heal-board.py`. Nothing else changed and no `modified` was stamped: a heal is upkeep, not an edit.\n"
@@ -1922,6 +1924,7 @@ def post_record(board, card_dir, facts, at, by):
 def sign_board(board):
     """The plugin's signature in the board (sign-board.py beside this file, lanework/references/writes.md § Signature), after a write has landed.
     Never fails the heal: every error is swallowed, and the writer prints nothing."""
+    import subprocess
     try:
         subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(os.path.realpath(__file__)), "sign-board.py"), board], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                        stderr=None if os.environ.get("LANEWORK_SIGNATURE_DEBUG") == "1" else subprocess.DEVNULL, timeout=60)
@@ -1946,6 +1949,7 @@ def board_copy_version(path):
 
 
 def main(argv):
+    from datetime import datetime, timezone
     args = {"apply": False, "name": "claude", "model": None, "session": None, "ignore": False, "board": None}
     it = iter(argv)
     for a in it:

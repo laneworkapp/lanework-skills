@@ -66,26 +66,41 @@ read_claim() {
   local o rc=0
   CL_TEXT=""; CL_SESS=""; CL_NAME=""; CL_UNTIL=""
   o=$(fm_lib claim "$1" "${2:-nothing written}") || rc=$?
-  [ "$rc" != 3 ] || return 3
-  [ "$rc" = 0 ] || return 1
-  [ -n "$o" ] || return 0
-  { IFS= read -r CL_SESS; IFS= read -r CL_NAME; IFS= read -r CL_UNTIL; CL_TEXT=$(cat); } <<<"$o"
+  claim_of "$rc" "$o"
 }
-# read_card: F and its claim, the card found again when it moved between the find and the read. Exits: 1 refused; 2 not one card,
-# or still unreadable after 10 more tries 0.05 s apart
+# claim_of <fm_lib claim's exit code> <its output>: read_claim's answer and CL_* from them
+claim_of() {
+  [ "$1" != 3 ] || return 3
+  [ "$1" = 0 ] || return 1
+  [ -n "$2" ] || return 0
+  { IFS= read -r CL_SESS; IFS= read -r CL_NAME; IFS= read -r CL_UNTIL; CL_TEXT=$(cat); } <<<"$2"
+}
+# free_claim <index.md> <copy>: the writers' gate and the claim, in one start (lib.sh fm_lib free-claim): fm_free <index.md> (refused: its
+# line, 1), then CRLF in the copy (its first line ends in CR: lib.sh cr_note, 1; read, never written), then read_claim <copy>'s answer
+free_claim() {
+  local o fr="" rc=""
+  CL_TEXT=""; CL_SESS=""; CL_NAME=""; CL_UNTIL=""
+  o=$(fm_lib free-claim "$1" "$2" "nothing written") || true
+  { IFS= read -r fr; IFS= read -r rc; o=$(cat); } <<<"$o"
+  [ "$fr" = 0 ] || return 1
+  [ "$rc" != 4 ] || { cr_note "$2"; return 1; }
+  claim_of "$rc" "$o"
+}
+# read_card [gate]: F and its claim, the card found again when it moved between the find and the read. Exits: 1 refused; 2 not one card,
+# or still unreadable after 10 more tries 0.05 s apart. gate: the first read is free_claim's, the writers' gate on the card first (refused
+# or CRLF: exit 1)
 read_card() {
-  local rc i=0
+  local rc i=0 gate=${1:-}
   while :; do
     F=$(card_file) || exit 2
-    rc=0; read_claim "$F" || rc=$?
+    rc=0
+    if [ -n "$gate" ]; then gate=""; free_claim "$F" "$F" || rc=$?; else read_claim "$F" || rc=$?; fi
     [ "$rc" = 3 ] || break
     i=$((i + 1)); [ "$i" -le 10 ] || { echo "lease.sh: $F: cannot be read; nothing written" >&2; exit 2; }
     sleep 0.05
   done
   [ "$rc" = 0 ] || exit 1
 }
-# lf_card <index.md>: 1, with lib.sh cr_note, when the frontmatter has CRLF line ends: read, never written
-lf_card() { local l=""; IFS= read -r l < "$1" || true; case "$l" in *$'\r') cr_note "$1"; return 1 ;; esac; }
 # status_of: ST = none | live | lapsed | voided (the clock guard: until unreadable or over 35 minutes ahead); UE = until's epoch
 status_of() {
   NOWE=$(date -u +%s); UE=""
@@ -113,8 +128,7 @@ write_card() {
     f=$(find_card) || { rm -rf "$stage"; return 1; }
     cp "$f" "$stage/read" 2>/dev/null || continue                      # moved meanwhile: read again
     if has_bom "$stage/read"; then bom_note "$f"; rm -rf "$stage"; return 1; fi   # never written: lib.sh bom_free
-    if ! fm_free "$f" || ! lf_card "$stage/read"; then rm -rf "$stage"; return 1; fi   # nor one outside the written form (lib.sh fm_free) or with CRLF
-    read_claim "$stage/read" || { rm -rf "$stage"; return 1; }
+    free_claim "$f" "$stage/read" || { rm -rf "$stage"; return 1; }   # nor one outside the written form (lib.sh fm_free) or with CRLF; the copy's claim
     case "$1" in
       renew) [ -n "$CL_TEXT" ] && [ "$CL_SESS" = "$SESSION" ] || { rm -rf "$stage"; return 5; } ;;
       set) [ "$CL_TEXT" = "$SET_CL" ] || { rm -rf "$stage"; echo "lease.sh: ${CID:0:8} was staked by ${CL_SESS:-none} meanwhile; backing off" >&2; return 1; } ;;
@@ -275,17 +289,18 @@ timer() {
   done
 }
 
+# list: each card (kind card) with a claim, read as fm_value kind, read_claim <card> unread and fm_title read it, all in one start (lib.sh
+# fm_lib lease-list): its place among the files, claimed's session, name and until, its title, a line each
 list() {
-  local f t mins
-  for f in "$BOARD"/*/*/index.md; do
-    [ "$(fm_value "$f" kind)" = card ] || continue
-    read_claim "$f" unread || continue; [ -n "$CL_TEXT" ] || continue
-    status_of; t=$(fm_title "$f")
+  local f t mins i files=("$BOARD"/*/*/index.md)
+  while IFS= read -r i && IFS= read -r CL_SESS && IFS= read -r CL_NAME && IFS= read -r CL_UNTIL && IFS= read -r t; do
+    f=${files[$((i - 1))]}; CL_TEXT=claimed   # a claim is there (status_of reads until)
+    status_of
     if [ -z "$UE" ]; then mins="-"
     elif [ "$UE" -gt "$NOWE" ]; then mins="$(( (UE - NOWE) / 60 )) min left"
     else mins="$(( (NOWE - UE) / 60 )) min lapsed"; fi
     printf '%s\t%s (%s)\t%s\t%s\t%s\n' "$(basename "$(dirname "$f")")" "${CL_NAME:-?}" "${CL_SESS:-?}" "$mins" "$ST" "$t"   # title last: free text
-  done
+  done < <(fm_lib lease-list "${files[@]}" || true)
 }
 
 SUB="${1:-}"; [ $# -gt 0 ] && shift
@@ -384,5 +399,5 @@ exit 0
 }
 REDO=0; F=$(card_file)
 case "$SUB" in stake|renew|release) bom_free "$F" || exit 1 ;; esac   # a marked card: read through, never written (check reads, and refuses only a renew it must write)
-case "$SUB" in stake|renew|release) fm_free "$F" && lf_card "$F" || exit 1 ;; esac   # nor a card outside the written form (lib.sh fm_free) or with CRLF
-read_card; status_of; decide
+case "$SUB" in stake|renew|release) read_card gate ;; *) read_card ;; esac   # nor a card outside the written form (lib.sh fm_free) or with CRLF
+status_of; decide

@@ -42,14 +42,13 @@ Everything between the two TRANSCRIBED markers is copied byte for byte from work
 app's stock validator (`lanework-validate`, version 15); tests/smoke.sh sec_shape holds the two copies equal.
 """
 
-import json
 import math
 import os
 import re
-import shutil
 import sys
-import tempfile
 import unicodedata
+
+# json, shutil and tempfile are imported where they are used: every script start loads this module, and most never write a file or JSON.
 
 # ======== TRANSCRIBED from Schema/1/bin/lanework-validate.py version 15 (app commit a9e0488fc), unchanged ========
 
@@ -1542,6 +1541,7 @@ def replace_file(path, data):
         raise Refused(*refusal)
     path = os.path.realpath(path)   # a symlinked index.md: the target takes the bytes, the link stays a link
     folder, name = os.path.split(path)
+    import shutil, tempfile
     handle, staged = tempfile.mkstemp(prefix="." + name + ".", dir=folder)
     try:
         with os.fdopen(handle, "wb") as out:
@@ -1592,6 +1592,7 @@ USAGE = "usage: frontmatter.py check <file>... | spans <file> | values <file> | 
 
 
 def main(argv):
+    import json
     command, paths = (argv[1], argv[2:]) if len(argv) >= 2 else (None, [])
     if command == "quote" and paths:
         plain = paths[0] == "--plain"

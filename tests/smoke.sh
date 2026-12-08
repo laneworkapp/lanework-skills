@@ -8908,8 +8908,8 @@ MVF=""; MVB=$(mktemp -d "$T/lease-mover.XXXXXX"); MVOFF=$(mktemp -d "$T/lease-of
 MVDONE=$(dirname "$(lane_of "$LB" Done)")
 cat > "$MVB/python3" <<'MOVER'
 #!/bin/bash
-# fm_lib's arguments: -I -B -c <code> <module> <script> claim <file> <tail>
-if [ "${7:-}" = claim ] && [ "${8:-}" = "$MV_DIR/index.md" ] && [ -e "$MV_ARMED" ]; then rm "$MV_ARMED"; mv "$MV_DIR" "$MV_TO/"; fi
+# fm_lib's arguments: -I -B -c <code> <module> <script> claim <file> <tail> (free-claim <file> <copy> <tail>: a write's first read)
+if { [ "${7:-}" = claim ] || [ "${7:-}" = free-claim ]; } && [ "${8:-}" = "$MV_DIR/index.md" ] && [ -e "$MV_ARMED" ]; then rm "$MV_ARMED"; mv "$MV_DIR" "$MV_TO/"; fi
 exec "$MV_PY" "$@"
 MOVER
 chmod +x "$MVB/python3"

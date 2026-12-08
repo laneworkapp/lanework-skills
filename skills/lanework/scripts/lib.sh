@@ -59,8 +59,13 @@ fm_free() { fm_lib free "$@"; }
 # its arguments (--as: the name the message gives a staged copy). The first body file or value that is not UTF-8 -> `<script>: <path>:<line>:
 # not-utf8: every byte UTF-8; nothing written`
 # (a value: `<script>: <label>: not-utf8: ...`) on stderr and 1. stamp_args_ok runs it on the stamp values; a script runs it on its
-# body files and titles before it writes.
-input_free() { fm_lib input "$@"; }
+# body files and titles before it writes. Bytes below 0x80 alone are UTF-8: values with no other byte are passed here (ascii_args), with
+# no Python start. A file always goes to fm_lib input: a shell tool may not open the path, or read it, as Python does.
+input_free() {
+  if [ "${1:-}" != --file ] && ascii_args "$@"; then return 0; fi
+  fm_lib input "$@"
+}
+ascii_args() { local LC_ALL=C a; for a in "$@"; do case $a in *[$'\x80'-$'\xff']*) return 1 ;; esac; done; }
 
 # A CR anywhere in a file a script would restamp and append LF text to (resolve-ticket.sh, settle-question.sh) refuses it: the readers read a
 # CRLF file, but such a write would mix line ends. label-card.sh keeps its own check. has_cr, cr_note, cr_free: has_bom, bom_note, bom_free's
@@ -94,15 +99,24 @@ FM_KEY_FN='function fm_key(l,   n, k) { n = index(l, ":"); if (!n) return ""; k 
 FM_KEY_AWK='{ sub(/\r$/, "") }
 '"$FM_KEY_FN"
 
-# The readers and writers on the frontmatter gate (frontmatter.py beside this file). FM_LIB_PY is one Python program, run as fm_lib <command>
-# <arg>...; it loads the module by path. A file outside the written form is never read: a reader prints nothing for it and names it on stderr,
+# PY_FD3: a Python program's head that runs the program on fd 3 (a here-document at the call: `python3 -I -B -c "$PY_FD3" <arg>... 3<<'EOF'`),
+# in __main__'s globals and as `<string>`, as -c runs it. The long programs are here-documents at their call, never read into a variable when
+# lib.sh is sourced: bash reads `read -d ''` one byte at a time, which cost every script that sources lib.sh ~12 ms of CPU.
+PY_FD3='with open(3, "rb") as _fd3:
+    _src = _fd3.read()
+exec(compile(_src, "<string>", "exec"))
+'
+# The readers and writers on the frontmatter gate (frontmatter.py beside this file). FM_LIB_PY, the FM_LIB_EOF here-document in fm_lib, is one
+# Python program, run as fm_lib <command> <arg>...; it loads the module by path. A file outside the written form is never read: a reader prints nothing for it and names it on stderr,
 # `<script>: <path>:<line>: <rule>: <the written form>; unread`, and returns as it would for a file without the key; a writer's guard
 # (fm_free) and a scan whose answer is written as a name (next_cite) refuse with `...; nothing written` and 1. A file that cannot be read
 # is read as empty, silently, as before, by the scan readers (fm_value, next_order, lane_by_title); the writers' reads (get, waiting,
 # thread, claim) refuse on one, `<script>: <path>: cannot be read; nothing written`, and the lints' (board-facts, stamps, ask-of) name it
 # `...; unread` and decide nothing from it.
-IFS= read -r -d '' FM_LIB_PY <<'FM_LIB_EOF' || true
-import glob, importlib.util, math, os, re, sys
+fm_lib() {   # no frontmatter.py beside lib.sh (a partial install): one line, 2; a writer refuses on it (fm_free || exit 1)
+  [ -f "$LIB_DIR/frontmatter.py" ] || { printf '%s: no frontmatter.py beside lib.sh in %s: install the lanework skills together\n' "$(basename "$0")" "$LIB_DIR" >&2; return 2; }
+  python3 -I -B -c "$PY_FD3" "$LIB_DIR/frontmatter.py" "$(basename "$0")" "$@" 3<<'FM_LIB_EOF'
+import importlib.util, math, os, re, sys
 spec = importlib.util.spec_from_file_location("frontmatter", sys.argv[1]); fm = importlib.util.module_from_spec(spec); spec.loader.exec_module(fm)
 script, cmd, args = sys.argv[2], sys.argv[3], sys.argv[4:]
 ONE_LINE = str.maketrans({"\t": " ", "\n": " ", "\r": " ", "\x85": " ", " ": " ", " ": " "})   # scalar_text's: a title stays one line
@@ -219,6 +233,30 @@ def raw(s):   # a name's bytes as on disk (surrogateescape); a surrogate no byte
         return s.encode("utf-8", "backslashreplace")
 def record(*fields):   # one tab-separated line of fields already through show
     sys.stdout.buffer.write(b"\t".join(raw(str(f)) for f in fields) + b"\n")
+COMMANDS = None
+def call(c, a):
+    """One command of this program run in this start as a start of its own runs it: (exit code, stdout as a shell's $(...) keeps it,
+    NUL bytes and trailing newlines dropped); its stderr lines written as they come. The composite commands (lease-list, free-claim) run
+    their steps through it, so one start reads what several did, each step as it was. The commands are this program's text from the
+    `# the commands` line on (_src: the text PY_FD3 read), compiled once, at their own line numbers."""
+    global cmd, args, COMMANDS
+    import io
+    if COMMANDS is None:
+        at = _src.index(b"\n# the commands\n")
+        COMMANDS = compile(b"\n" * _src.count(b"\n", 0, at) + _src[at:], "<string>", "exec")
+    saved, buf = (cmd, args, sys.stdout), io.BytesIO()
+    cmd, args, sys.stdout = c, list(a), io.TextIOWrapper(buf, encoding="utf-8", errors="backslashreplace")
+    try:
+        exec(COMMANDS, globals())
+        code = 0
+    except SystemExit as e:
+        code = 0 if e.code is None else e.code
+        if not isinstance(code, int):
+            sys.stderr.write("%s\n" % code); code = 1
+    finally:
+        sys.stdout.flush(); text = buf.getvalue().replace(b"\0", b"").rstrip(b"\n"); cmd, args, sys.stdout = saved
+    return code, text
+# the commands
 if cmd in ("value", "last"):   # fm_value: a line when the key is there; fm_last: always a line (the old awk's print and END print)
     d = doc(args[0])
     if d and any(s[0] == args[1] for s in d[1]):
@@ -263,6 +301,7 @@ elif cmd == "facts":
     out("%s\t%d\t%s\t%d\n" % (kind, "ask" in values, irt, body == args[1]))
 elif cmd == "next-order":
     best = None
+    import glob   # here, not at the top: most commands read no folder
     for f in sorted(glob.glob(glob.escape(args[0]) + "/*/index.md")):
         d = doc(f) if os.path.isfile(f) else None
         v = number(d[2].get("order")) if d else None
@@ -283,6 +322,7 @@ elif cmd == "lane":
     sys.exit(1)
 elif cmd == "next-cite":
     board, prefix = args
+    import glob   # here, not at the top: most commands read no folder
     files = [p for g in ("/*/*/index.md", "/.trash/*/index.md", "/.trash/*/*/index.md") for p in sorted(glob.glob(glob.escape(board) + g))]
     top = 0
     for f in files:
@@ -317,6 +357,7 @@ elif cmd == "claim":   # a lease's read: nothing for a card with no claimed key,
             out(("" if v is None else str(v)).translate(ONE_LINE) + "\n")
         out("".join(l.rstrip("\r") + "\n" for l in d[0].split("\n")[span[1] - 1:span[2]]))
 elif cmd == "comments":   # one `created.at<TAB>first body line` per comment of the card dir; a refused one is named unread and left out
+    import glob   # here, not at the top: most commands read no folder
     for f in sorted(glob.glob(glob.escape(args[0]) + "/comments/*/index.md")):
         d = unmarked(f, "unread")
         if d is None and not os.path.exists(f):   # moved while the thread was read: 3, never a shorter thread
@@ -592,12 +633,44 @@ elif cmd == "input":
             except UnicodeDecodeError:
                 sys.stderr.buffer.write(("%s: %s: not-utf8: %s; nothing written\n" % (script, label, fm.WRITTEN["not-utf8"])).encode())
                 sys.exit(1)
+elif cmd == "lease-list":
+    # <index.md>...: the lease list's read (lease.sh list), one start for the board. Per file, as fm_value kind, read_claim <file> unread
+    # and fm_title read it one start each: a card whose claim reads and is there prints 5 lines, its place in the arguments (from 1),
+    # claimed.by.session, claimed.by.name, claimed.until and its title; any other file, nothing
+    def lease_rows(files):
+        for i, f in enumerate(files, 1):
+            if call("value", [f, "kind"])[1] != b"card":
+                continue
+            rc, o = call("claim", [f, "unread"])
+            if rc != 0 or not o:
+                continue
+            lines = o.split(b"\n")
+            if len(lines) < 4:   # read_claim: the key's lines (its fourth line on) are CL_TEXT; none, no claim
+                continue
+            sys.stdout.buffer.write(b"%d\n" % i + b"\n".join(lines[:3]) + b"\n" + call("title", [f])[1] + b"\n")
+    lease_rows(args)
+elif cmd == "free-claim":
+    # <file> <copy> <tail>: a lease write's read (lease.sh write_card) and the first read of a lease write's main, in one start: fm_free
+    # <file>, then the copy's first line (ending in CR: 4, for lease.sh's CRLF note), then fm_lib claim <copy> <tail>. Prints the free
+    # step's exit code, then the claim's, then the claim's output
+    def free_claim(f, copy, tail):
+        rc = call("free", [f])[0]
+        if rc != 0:
+            return sys.stdout.buffer.write(b"%d\n" % rc)
+        try:
+            with open(copy, "rb") as handle:
+                first = handle.readline()
+        except OSError:
+            first = b""
+        if first.rstrip(b"\n").replace(b"\0", b"").endswith(b"\r"):
+            return sys.stdout.buffer.write(b"0\n4\n")
+        rc, o = call("claim", [copy, tail])
+        sys.stdout.buffer.write(b"0\n%d\n" % rc + o)
+    free_claim(*args)
 else:
     sys.exit("lib.sh: fm_lib: no command %s" % cmd)
 FM_LIB_EOF
-fm_lib() {   # no frontmatter.py beside lib.sh (a partial install): one line, 2; a writer refuses on it (fm_free || exit 1)
-  [ -f "$LIB_DIR/frontmatter.py" ] || { printf '%s: no frontmatter.py beside lib.sh in %s: install the lanework skills together\n' "$(basename "$0")" "$LIB_DIR" >&2; return 2; }
-  python3 -I -B -c "$FM_LIB_PY" "$LIB_DIR/frontmatter.py" "$(basename "$0")" "$@"; }
+}
 
 # thread_of_card <board> <card-uuid>: a writer's read of the card's thread (fm_lib thread), the card found again when it moved lanes while
 # it was read, as lease.sh card_thread does: the card looked up fresh each try (exactly one <lane>/<uuid>/index.md), up to 10 more tries
@@ -774,10 +847,26 @@ yaml_quote() { python3 -I -B "$LIB_DIR/frontmatter.py" quote "$1"; }
 yaml_scalar() { python3 -I -B "$LIB_DIR/frontmatter.py" quote --plain "$1"; }
 
 # by_of <name> <model> [session]: the stamp's `by` mapping. The one writer: name and model through yaml_scalar, session always yaml_quote'd.
+# One start: frontmatter.py's quote command's reading of its arguments, name and model as `quote --plain` takes them together (one not
+# UTF-8: its line, nothing printed, 1), the session as `quote` alone (not UTF-8: its line, and the session empty).
 by_of() {
-  local nm n m; nm=$(python3 -I -B "$LIB_DIR/frontmatter.py" quote --plain "$1" "$2") || return 1; n=${nm%%$'\n'*}; m=${nm#*$'\n'}
-  if [ -n "${3:-}" ]; then printf '{name: %s, kind: agent, model: %s, session: %s}' "$n" "$m" "$(yaml_quote "$3")"
-  else printf '{name: %s, kind: agent, model: %s}' "$n" "$m"; fi
+  python3 -I -B -c 'import importlib.util, os, sys
+spec = importlib.util.spec_from_file_location("frontmatter", sys.argv[1]); fm = importlib.util.module_from_spec(spec); spec.loader.exec_module(fm)
+def utf8(texts):
+    try:
+        return [os.fsencode(t).decode("utf-8") for t in texts]
+    except UnicodeDecodeError:
+        fm.emit("frontmatter.py: quote: not-utf8: %s" % fm.WRITTEN["not-utf8"], sys.stderr); sys.stderr.flush()
+texts = utf8(sys.argv[2:4])
+if texts is None:
+    sys.exit(1)
+n, m = (fm.quote(t, True) for t in texts)
+if len(sys.argv) > 4:
+    s = utf8(sys.argv[4:])
+    out = "{name: %s, kind: agent, model: %s, session: %s}" % (n, m, fm.quote(s[0]) if s else "")
+else:
+    out = "{name: %s, kind: agent, model: %s}" % (n, m)
+sys.stdout.buffer.write(out.encode("utf-8", "surrogateescape"))' "$LIB_DIR/frontmatter.py" "$1" "$2" ${3:+"$3"}
 }
 
 # deprecated_new <before> <after>: the DEPRECATED lines of the validator output <after> that <before> lacks, whole, one per line (empty when
@@ -865,8 +954,8 @@ hb.emit_str = lambda s, plain_ok=False: fm.key_text(s) if plain_ok else fm.quote
 def refused_line(path, refusal):
     return "%s: %s; nothing written" % (os.environ.get("LW_SCRIPT", "lib.sh"), fm.refusal_line(path, refusal))
 FM_HB_EOF
-# fm_hb_py <python program> <arg>...: FM_HB_PY, then the program
-fm_hb_py() { local p=$1; shift; LW_FM="$LIB_DIR/frontmatter.py" LW_HB="$LIB_DIR/heal-board.py" LW_SCRIPT="$(basename "$0")" python3 -I -B -c "$FM_HB_PY$p" "$@"; }   # -B: no __pycache__ in the skill tree
+# fm_hb_py <python program> <arg>...: FM_HB_PY, then the program; `-` for the program on fd 3 (PY_FD3)
+fm_hb_py() { local p=$1; shift; [ "$p" != - ] || p=$PY_FD3; LW_FM="$LIB_DIR/frontmatter.py" LW_HB="$LIB_DIR/heal-board.py" LW_SCRIPT="$(basename "$0")" python3 -I -B -c "$FM_HB_PY$p" "$@"; }   # -B: no __pycache__ in the skill tree
 
 # compact_fm <file>: rewrite a staged file's frontmatter collections in the writer's compact form (guide § Frontmatter):
 # one flow line while it fits 120 characters, else a block whose entries stay on one line where theirs fit.
@@ -923,7 +1012,10 @@ if edits:
 # --card <path> (label-card.sh): the name the messages give the card, in place of the staged file. With it, a card that cannot be read (the
 # document, or its `labels`) or the staged file that cannot be written is one stderr line, `<path>: unreadable card: <reason>` or
 # `<path>: cannot write the card: <reason>`, and exit 1. Without it those failures are Python's traceback (the filing scripts).
-IFS= read -r -d '' UNION_LABELS_PY <<'UNION_LABELS_EOF' || true
+union_labels() {
+  local flags="" card=""
+  while [ $# -gt 0 ]; do case "$1" in --strict) flags="${flags}s"; shift ;; --json) flags="${flags}j"; shift ;; --card) card="$2"; shift 2 ;; *) break ;; esac; done
+  fm_hb_py - "$flags" "$card" "$@" 3<<'UNION_LABELS_EOF'
 flags, card, staged, board, args = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5:]
 strict, asjson = "s" in flags, "j" in flags
 def die(msg):
@@ -1032,10 +1124,6 @@ except fm.Refused as r:
 except card_errors as e:
     card_die("cannot write the card", e)
 UNION_LABELS_EOF
-union_labels() {
-  local flags="" card=""
-  while [ $# -gt 0 ]; do case "$1" in --strict) flags="${flags}s"; shift ;; --json) flags="${flags}j"; shift ;; --card) card="$2"; shift 2 ;; *) break ;; esac; done
-  fm_hb_py "$UNION_LABELS_PY" "$flags" "$card" "$@"
 }
 
 # union_lane_defaults <lane> <board> <staged-fm>: a card born by file into <lane> starts with the lane's card-defaults.labels (guide § Frontmatter, lanes).
@@ -1044,14 +1132,10 @@ union_labels() {
 # exit 1, nothing written, by this card's ruling (the app would ignore the value and still make the card). A lane index.md outside the written form:
 # its refusal line and exit 1. A bare number or boolean is the label's text as typed. Unreadable single items are skipped. Run it after `render`,
 # before compact_fm; never on a move.
-union_lane_defaults() {
-  local out line items=()
-  out=$(fm_hb_py "$UNION_LANE_DEFAULTS_PY" "$1") || return 1
-  [ -n "$out" ] || return 0
-  while IFS= read -r line; do items+=("$line"); done <<<"$out"
-  union_labels --json "$3" "$2" "${items[@]}"
-}
-IFS= read -r -d '' UNION_LANE_DEFAULTS_PY <<'UNION_LANE_DEFAULTS_EOF' || true
+# lane_defaults_labels <lane>: union_lane_defaults' read of the lane, one JSON value per label (a function of its own: a here-document
+# inside $(...) is misparsed by bash 3.2)
+lane_defaults_labels() {
+  fm_hb_py - "$1" 3<<'UNION_LANE_DEFAULTS_EOF'
 lane = sys.argv[1]
 def die(msg):
     print("union_lane_defaults: " + msg, file=sys.stderr); sys.exit(1)
@@ -1105,6 +1189,14 @@ if not isinstance(raw, list):
 for item in raw:
     print(json.dumps(item, default=str))
 UNION_LANE_DEFAULTS_EOF
+}
+union_lane_defaults() {
+  local out line items=()
+  out=$(lane_defaults_labels "$1") || return 1
+  [ -n "$out" ] || return 0
+  while IFS= read -r line; do items+=("$line"); done <<<"$out"
+  union_labels --json "$3" "$2" "${items[@]}"
+}
 
 # stamp_lines_ok <file> <key>...: the guard for the stamp lines a script wrote. Reads the front matter only (line 2 to the closing ---, trailing
 # blanks allowed), keeps each top-level line whose key is listed plus its indented continuation lines, and returns 1 if the kept lines hold `}}}`
