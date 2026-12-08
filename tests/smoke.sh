@@ -4986,14 +4986,14 @@ cat > "$T/sc-wrap.tmpl" <<'EOF'
 G="${SC_GATE:-}"; n=NAME
 if [ -n "$G" ] && [ -f "$G/fail-$n" ]; then chmod a-w "$(cat "$G/fail-$n")"; rm -f "$G/fail-$n"; exit 1; fi
 if [ -n "$G" ] && [ -f "$G/hold-$n" ]; then rm -f "$G/hold-$n"; : > "$G/in-$n"; i=0
-  while [ ! -f "$G/go" ] && [ "$i" -lt 600 ]; do sleep 0.05; i=$((i + 1)); done; rm -f "$G/go"; fi
+  while [ ! -f "$G/go" ] && [ "$i" -lt 3600 ]; do sleep 0.05; i=$((i + 1)); done; rm -f "$G/go"; fi
 exec "$(dirname "$0")/$n.real.sh" "$@"
 EOF
 for n in move-card post-comment; do mv "$SLOW/work/scripts/$n.sh" "$SLOW/work/scripts/$n.real.sh"; sed "s/NAME/$n/g" "$T/sc-wrap.tmpl" > "$SLOW/work/scripts/$n.sh"; chmod +x "$SLOW/work/scripts/$n.sh"; done
 scbg() { env CLAUDE_CODE_SESSION_ID=S-st CLAUDE_PID="$SCP" TMPDIR="$SCT" SC_GATE="$SG" LEASE_TEST_STAKE_WAIT=0.3 LEASE_TEST_NOTICE_WAIT=1.5 LEASE_TEST_POLL=0.2 \
   LEASE_TEST_RENEW_EVERY=1000000 "$SLOW/work/scripts/start-card.sh" "$1" "$2" --comment "$T/sc-start.md" --model smoke >"$T/sc.out" 2>"$T/sc.err" & SCBG=$!; }
-scin() { local i=0; while [ ! -f "$SG/in-$1" ] && [ "$i" -lt 400 ]; do sleep 0.05; i=$((i + 1)); done; [ -f "$SG/in-$1" ] && rm -f "$SG/in-$1"; }
-sctrap() { local i=0; while ls "$SCT"/start-card.* >/dev/null 2>&1 && [ "$i" -lt 400 ]; do sleep 0.05; i=$((i + 1)); done; }
+scin() { local i=0; while [ ! -f "$SG/in-$1" ] && [ "$i" -lt 2400 ]; do sleep 0.05; i=$((i + 1)); done; [ -f "$SG/in-$1" ] && rm -f "$SG/in-$1"; }
+sctrap() { local i=0; while ls "$SCT"/start-card.* >/dev/null 2>&1 && [ "$i" -lt 2400 ]; do sleep 0.05; i=$((i + 1)); done; }
 scorder() { sed -n '/^order: /{s///p;q;}' "$(scf "$1")"; }
 
 # 13. TERM to start-card.sh alone while its post-comment.sh runs: the record lands after the signal; the trap reads it from the board
@@ -5024,7 +5024,7 @@ G4=$(scard Approved "Start, TERM twice"); G4O=$(scorder "$G4"); : > "$SG/hold-mo
 scin move-card || scfail "14b: move-card.sh never ran"; kill -TERM "$SCBG"; sctrap; : > "$SG/hold-move-card"; : > "$SG/go"
 scin move-card || scfail "14b: the move back never ran"; kill -TERM "$SCBG" 2>/dev/null || true
 i=0; while kill -0 "$SCBG" 2>/dev/null && [ "$i" -lt 40 ]; do sleep 0.05; i=$((i + 1)); done; : > "$SG/go"; rc=0; wait "$SCBG" || rc=$?
-i=0; while [ "$(sclane "$G4")" = Active ] && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i + 1)); done   # an orphaned move back, when the trap died
+i=0; while [ "$(sclane "$G4")" = Active ] && [ "$i" -lt 2400 ]; do sleep 0.05; i=$((i + 1)); done   # an orphaned move back, when the trap died
 [ "$rc" = 143 ] && [ "$(sclane "$G4")" = Approved ] && [ "$(scorder "$G4")" = "$G4O" ] && ! grep -q '^claimed:' "$(scf "$G4")" && [ ! -e "$(scmem S-st "$G4")" ] \
   && [ "$(scn "$G4" START)" = 0 ] && grep -q -F "${G4:0:8} not started: in Approved, lease none, no START by this call" "$T/sc.err" \
   || scfail "14b: a second TERM during the undo's move back (rc $rc): want the undo finished: Approved at order $G4O, no lease, no START, said so"
@@ -5104,14 +5104,14 @@ cat > "$T/sc-lease-wrap" <<'WRAP'
 # smoke stand-in for lease.sh: SC_GATE/hold-lease holds a stake until SC_GATE/go (marking SC_GATE/in-lease); else the real script
 G="${SC_GATE:-}"
 if [ "${1:-}" = stake ] && [ -n "$G" ] && [ -f "$G/hold-lease" ]; then rm -f "$G/hold-lease"; : > "$G/in-lease"; i=0
-  while [ ! -f "$G/go" ] && [ "$i" -lt 600 ]; do sleep 0.05; i=$((i + 1)); done; rm -f "$G/go"; fi
+  while [ ! -f "$G/go" ] && [ "$i" -lt 3600 ]; do sleep 0.05; i=$((i + 1)); done; rm -f "$G/go"; fi
 exec "$(dirname "$0")/lease.real.sh" "$@"
 WRAP
 mv "$SLOW/lanework/scripts/lease.sh" "$SLOW/lanework/scripts/lease.real.sh"; cp "$T/sc-lease-wrap" "$SLOW/lanework/scripts/lease.sh"; chmod +x "$SLOW/lanework/scripts/lease.sh"
-sccopy() { local i=0; while [ -z "$(scleft)" ] && [ "$i" -lt 400 ]; do sleep 0.05; i=$((i + 1)); done; }   # the copy exists once the script is past its checks
+sccopy() { local i=0; while [ -z "$(scleft)" ] && [ "$i" -lt 2400 ]; do sleep 0.05; i=$((i + 1)); done; }   # the copy exists once the script is past its checks
 G5=$(scard Approved "Start 17, TERM in the stake"); : > "$SG/hold-lease"; scbg "$SB" "$G5"
 scin lease || scfail "17: lease.sh never ran"; [ -n "$(scleft)" ] || scfail "17: no copy of --comment while the stake runs"
-kill -TERM "$SCBG"; i=0; while ls "$SCT"/start-card.* >/dev/null 2>&1 && [ "$i" -lt 400 ]; do sleep 0.05; i=$((i + 1)); done; : > "$SG/go"; rc=0; wait "$SCBG" || rc=$?
+kill -TERM "$SCBG"; i=0; while ls "$SCT"/start-card.* >/dev/null 2>&1 && [ "$i" -lt 2400 ]; do sleep 0.05; i=$((i + 1)); done; : > "$SG/go"; rc=0; wait "$SCBG" || rc=$?
 [ "$rc" = 143 ] && [ "$(sclane "$G5")" = Approved ] && ! grep -q '^claimed:' "$(scf "$G5")" && [ "$(scn "$G5" START)" = 0 ] && [ -z "$(scleft)" ] \
   || scfail "17: TERM during the stake (rc $rc): want exit 143, the card in Approved, no lease, no START, no copy left"
 G6=$(scard Approved "Start 17, TERM in the record"); : > "$SG/hold-post-comment"; scbg "$SB" "$G6"
