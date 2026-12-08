@@ -14,11 +14,10 @@ labels:
   - {text: "work", kind: {type: "skill", text: "Skill"}}
   - {text: "merge", kind: {type: "skill", text: "Skill"}}
 created:  {at: 2026-12-06T15:35:43Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
-waiting: {for: rzen, since: 2026-12-08T01:41:22Z, comment: 42c461ea-b55d-46f5-bb61-be7c6fb20c18}
-modified: {at: 2026-12-08T02:07:27Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-08T02:22:34Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 claimed:
   by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-08T02:37:27Z
+  until: 2026-12-08T02:52:34Z
 ---
 One module in `lanework/scripts/` recognises the frontmatter shape the app and the guide write. Every script that reads or writes frontmatter goes through it. A file outside that shape is refused (writers: exit 1, nothing written, file and line named; read-only scripts: the file named `unread`; only a lint exits unclean on one), and no script keeps a key pattern of its own.
 
