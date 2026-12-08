@@ -2414,31 +2414,42 @@ sec_lint_ask() {
 # work: lint-ask. A comment is a question if and only if its frontmatter carries `ask` (the app's Schema/1/ASK.md)
 needs fixture_discovery
 LA="$SK/work/scripts/lint-ask.sh"
-# the shared conformance vectors (tests/fixtures/ask-vectors, copied from the app): every one, accept = no code, reject = exactly its codes
+# the shared conformance vectors (tests/fixtures/ask-vectors, copied from the app): every one, accept = no code, reject = exactly its codes.
+# They pin the value reader, ask-key.py, so every one runs against it without the gate; each runs through lint-ask.sh too, save the ones
+# below, spellings outside the written form that the lint names unread. The list is exact: a vector joining or leaving it fails here
 VX="$ROOT/tests/fixtures/ask-vectors"
-python3 - "$VX" "$LA" > "$T/vectors.out" <<'PY' || { cat "$T/vectors.out"; exit 1; }
+python3 - "$VX" "$LA" "$SK/work/scripts/ask-key.py" > "$T/vectors.out" <<'PY' || { cat "$T/vectors.out"; exit 1; }
 import json, os, subprocess, sys
-d, la = sys.argv[1], sys.argv[2]
+d, la, ak = sys.argv[1:4]
+unread = {"accept/flow-text-on-its-own-line.md", "accept/flow-text-crlf.md"}
 e = json.load(open(d + "/expected.json"))
 listed = sorted(v["file"] for v in e["vectors"])
 assert listed == sorted(s + "/" + f for s in ("accept", "reject") for f in os.listdir(d + "/" + s)), "expected.json and the vector files differ"
+assert unread <= set(listed), "a gate-refused vector is gone"
 na = nr = 0; bad = []
 for v in e["vectors"]:
+    want = [] if v["verdict"] == "accept" else sorted(v["codes"])
+    k = subprocess.run([sys.executable, "-I", "-B", ak, "check", d + "/" + v["file"]], capture_output=True, text=True)
+    kgot = sorted({l.split("\t", 1)[0] for l in k.stdout.splitlines()})
+    if kgot != want or k.returncode not in ([1] if want else [0, 3]):
+        bad.append("%s: ask-key.py want %s, got %s rc %d" % (v["file"], want, kgot, k.returncode))
+        continue
     r = subprocess.run(["bash", la, d + "/" + v["file"]], capture_output=True, text=True)
     got = sorted({l.split(" ", 1)[0] for l in r.stdout.splitlines() if l.startswith("ask-")})
     assert all(c in e["codes"] for c in got), (v["file"], got)
-    if v["verdict"] == "accept":
-        if got or r.returncode != 0: bad.append("%s: accept, got %s rc %d" % (v["file"], got, r.returncode))
+    if v["file"] in unread:
+        if got or r.returncode != 1 or not r.stderr.rstrip().endswith("; unread"): bad.append("%s: want unread, got %s rc %d %s" % (v["file"], got, r.returncode, r.stderr.strip()))
         else: na += 1
-    else:
-        if got != sorted(v["codes"]) or r.returncode != 1: bad.append("%s: want %s, got %s rc %d" % (v["file"], sorted(v["codes"]), got, r.returncode))
-        else: nr += 1
+    elif got != want or r.returncode != (1 if want else 0):
+        bad.append("%s: want %s, got %s rc %d" % (v["file"], want, got, r.returncode))
+    elif want: nr += 1
+    else: na += 1
 print("accept %d, reject %d" % (na, nr))
 for b in bad: print(b)
 sys.exit(1 if bad or not na or not nr else 0)
 PY
 grep -q '"file": "reject/label-bare-yes.md"' "$VX/expected.json" && grep -q '{label: Yes, text: "Go"}' "$VX/reject/label-bare-yes.md" || { echo "the vectors lost the bare-Yes reject"; exit 1; }
-ok "lint-ask.sh on the shared ask vectors: $(head -1 "$T/vectors.out") pass, each reject with exactly its reason codes; a bare label: Yes is ask-label-not-a-string"
+ok "lint-ask.sh on the shared ask vectors: $(head -1 "$T/vectors.out") pass in ask-key.py and lint-ask.sh (two spellings outside the written form named unread by the lint), each reject with exactly its reason codes; a bare label: Yes is ask-label-not-a-string"
 # the lag check: against the app checkout beside the main repo root (a worktree sits deeper). The app repository is private: where it
 # is absent, CI included, a skip line. Changed vectors fail. A later validator version alone is a note, as for the heal: most versions
 # change rules the ask checker does not copy
