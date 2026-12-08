@@ -2,7 +2,7 @@
 # resolve-ticket.sh: record a ticket's resolution and move it; unblock what it was holding.
 # usage: resolve-ticket.sh <board> <card-uuid> --resolution F [--to resolved|out-of-scope] \
 #          --model m [--name n] [--session s]
-# Appends `## Resolution` + the --resolution text (templates/resolution.md), drops `claimed` (in any spelling the validator passes: `claimed :`, `"claimed":`; on every resolve, held lease or not),
+# Appends `## Resolution` + the --resolution text (templates/resolution.md), drops `claimed` (on every resolve, held lease or not),
 # restamps, moves the card to the bottom of Resolved (card must be in Working) or Out of scope
 # (card in Frontier, Blocked or Working). --resolution is written with LF line ends. Then, only for resolved: every Blocked ticket with a dependency (a `depends-on` relation, deps.sh)
 # and every one in Resolved moves to the bottom of Frontier (fresh order,
@@ -16,7 +16,8 @@
 # over). Another check failure: exit 1, nothing written. No lanework/scripts/lease.sh beside plan: one note, no check.
 # Exit 2, nothing written: usage (a missing positional, flag or flag value, an unknown flag, no --resolution file, a bad --to, no model (--model, else CLAUDE_MODEL)).
 # Exit 1, nothing written: a guide below the floor (lib.sh guide_floor), the ticket, or a Blocked ticket this resolve would unblock, starts with a UTF-8 byte-order mark (lib.sh bom_free)
-# or holds a carriage return (lib.sh cr_free).
+# or holds a carriage return (lib.sh cr_free). Also: a file it writes or decides from outside the written form (lib.sh fm_free), a Blocked or
+# Frontier lane it cannot find while a lane's index.md is refused included.
 # Exit 1 after the card landed: the release failed; lease.sh release by hand.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lib.sh"
@@ -53,15 +54,9 @@ DEST=$(lane_by_title "$BOARD" "$LANE_TITLE") || { echo "resolve-ticket.sh: no la
 BOARD_ID=$(fm_text "$BOARD/index.md" id)
 
 restamp() {  # restamp <src> <order> <dest> [claimed]: fresh order + modified, waiting kept, and claimed with "claimed"
-  LW_O="order: $2" LW_M="modified: {at: $NOW, by: $BY}" awk -v cl="${4:-}" "$FM_KEY_FN"'   # ENVIRON, not -v: awk -v interprets backslash escapes in a stamp value
-    BEGIN { o = ENVIRON["LW_O"]; m = ENVIRON["LW_M"] }
-    /^---[ \t]*$/ { n++ }
-    n==1 && drop && /^[ \t]/ { next }          # its block lines, where the compact form opened it out
-    { drop = 0 }
-    n==1 && cl == "claimed" && fm_key($0) == "claimed" { drop = 1; next }
-    n==1 && fm_key($0) == "order" { print o; drop = 1; next }
-    n==1 && fm_key($0) == "modified" { print m; drop = 1; next }
-    { print }' "$1" > "$3"
+  local drop=(); [ "${4:-}" != claimed ] || drop=(claimed "")
+  cp "$1" "$3"
+  fm_lib splice "$3" order "order: $2" modified "modified: {at: $NOW, by: $BY}" ${drop[@]+"${drop[@]}"} || exit 1
   if ! stamp_lines_ok "$3" order modified; then echo "resolve-ticket.sh: triple brace after restamp; aborting" >&2; exit 1; fi
 }
 
@@ -79,7 +74,9 @@ cr_free "$CARD/index.md" || exit 1    # nor one with a CR (lib.sh cr_free)
 fm_free "$CARD/index.md" "$BOARD/index.md" || exit 1    # nor one outside the written form, nor on such a board file: its id matches every depends-on link (lib.sh fm_free)
 input_free --file "$RESOLUTION" || exit 1   # the input gate (lib.sh input_free)
 if [ "$TO" = resolved ]; then   # and no Blocked ticket this resolve would unblock: each is refused before anything is written
-  BL=$(lane_by_title "$BOARD" Blocked || true)
+  BL=$(lane_by_title "$BOARD" Blocked || true); FR=$(lane_by_title "$BOARD" Frontier || true)
+  # one of the two not found: a refused lane index may be it, and the unblock is decided from both
+  [ -n "$BL" ] && [ -n "$FR" ] || fm_free "$BOARD"/*/index.md || exit 1
   for g in ${BL:+"$BL"/*/index.md}; do
     [ -f "$g" ] || continue   # every Blocked ticket's dependencies are read here, so the decision is whole before the first write
     fm_free "$(dirname "$g")"/relations/*/index.md || exit 1   # the relations it decides from, outside the written form: nothing written (lib.sh fm_free)

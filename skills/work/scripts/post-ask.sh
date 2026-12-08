@@ -11,13 +11,17 @@
 # warnings are printed and post anyway), the clock waits until it is at least one second past the card's newest comment (a record
 # posted just before), the comment is posted through post-comment.sh --ask (clock stamp, same-second refusal), and the card's
 # frontmatter is rewritten: `waiting: {for: <handle or [list]>, since: <the ask's created.at>, comment: <the ask's uuid>}` (replacing
-# any earlier `waiting`, in any spelling the validator passes: `waiting :`, `"waiting":`) and `modified` whole with the caller's `by`. Staged outside the board, then `mv`. Prints the ask's uuid.
+# any earlier `waiting`) and `modified` whole with the caller's `by`, through lanework/scripts/frontmatter.py's splice (every other line byte
+# for byte). Staged outside the board, then `mv`. Prints the ask's uuid.
 # A repeated --for handle counts once (case ignored, the first spelling kept): `--for kim --for Kim` is one handle for the `anyone` rule and the written list.
-# Exit 2, nothing written: no model (--model, else CLAUDE_MODEL), no --body, no --for, a bad flag or handle, `anyone` beside a handle, no card or several.
+# Exit 2, nothing written: no model (--model, else CLAUDE_MODEL), no --body, no --for, a bad flag or handle, `anyone` beside a handle, no card or several
+# (also the card gone from the board while the clock wait reads its thread, lease.sh's exit for it).
 # Exit 1, nothing written: not a board, a guide below the floor (lib.sh guide_floor), not a lowercase uuid, a card that starts with a UTF-8 byte-order mark (lib.sh bom_free; a marked comment is read through), a card with a carriage return anywhere,
 # body included (lib.sh cr_free), a card that is not valid UTF-8 anywhere, body included (lib.sh utf8_free), a card whose first line is not exactly `---` (no frontmatter), a card whose closing fence (the first later
 # line that starts with `---`) is missing or not exactly `---`, the key refused (reason codes on stdout) or the comment failing lint-ask.sh,
-# the newest comment over 30 s ahead of the clock, post-comment.sh refused. Exit 3, nothing
+# a comment on the card outside the written form or that cannot be read while the clock wait reads the comments (lib.sh thread_of_card
+# names it; a card that moved lanes meanwhile is found again and read there), the newest comment over 30 s ahead of the clock,
+# post-comment.sh refused. Exit 3, nothing
 # written but the Lease lost record: post-comment.sh found this session's lease on the card lost
 # (lanework/references/lease.md); `waiting` untouched. Exit 1 after the ask landed: the card
 # could not be restamped, the restamp program included failing (set `waiting` by hand).
@@ -80,21 +84,16 @@ KEYF="$STAGE/ask.yml"; cp "$BODY" "$STAGE/body.md"
 comment_file "$STAGE/lint.md" "$(now_utc)" "$(by_of "$NAME" "$MODEL" "$SESSION")" "$REPLY" "$KEYF" < "$STAGE/body.md"
 LO=$("$HERE/lint-ask.sh" --writing "$STAGE/lint.md" "$BOARD") || { printf '%s\n' "$LO"; echo "post-ask.sh: the question fails lint-ask.sh; nothing written" >&2; exit 1; }
 
-# newest: the latest created.at second among the card's comments (flow or block form), as epoch; 0 when none
+# newest: the latest created.at second among the card's comments, as epoch; 0 when none. Read as the validator reads them (lib.sh
+# thread_of_card, fractional seconds dropped; a card that moved lanes is found again): a comment outside the written form or that cannot be
+# read refuses the ask (exit 1), the card gone from the board too (exit 2)
 newest() {
-  local f t="" s
-  for f in "$(card)"/comments/*/index.md; do   # an unmatched glob stays literal: the -f test skips it
-    [ -f "$f" ] || continue
-    s=$(awk "$BOM_AWK"'
-      FNR == 1 && $0 ~ /^---[ \t\r]*$/ { fm = 1; next }
-      fm && $0 ~ /^---[ \t\r]*$/ { exit }
-      fm && /^[A-Za-z-]+:/ { key = $0; sub(/:.*/, "", key) }
-      fm && key == "created" && match($0, /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z/) { print substr($0, RSTART, RLENGTH); exit }' "$f")
-    if [ -n "$s" ] && [[ "$s" > "$t" ]]; then t="$s"; fi
-  done
+  local t
+  thread_of_card "$BOARD" "$CID" || exit $?
+  t=$(awk -F'\t' '{ a = $5; sub(/\.[0-9]+Z$/, "Z", a) } a ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z$/ && a > t { t = a } END { print t }' <<<"$TH_ROWS")
   if [ -n "$t" ]; then date -j -u -f %Y-%m-%dT%H:%M:%SZ "$t" +%s 2>/dev/null || echo 0; else echo 0; fi
 }
-N=$(newest)
+N=$(newest) || exit $?
 [ $((N - $(date -u +%s))) -le 30 ] || { echo "post-ask.sh: the card's newest comment is over 30 s ahead of the clock; restamp it first" >&2; exit 1; }
 while [ "$(date -u +%s)" -le "$N" ]; do sleep 0.1; done
 
@@ -103,19 +102,12 @@ COID=$(LW_POST_ASK=1 "$HERE/post-comment.sh" "$BOARD" "$CID" --body "$STAGE/body
        echo "post-ask.sh: post-comment.sh refused the ask; nothing written" >&2; exit 1; }
 
 CARD=$(card); RESTAMP_FAILED=
-SINCE=$(sed -n 's/^created: *{at: \([^,}]*\).*/\1/p' "$CARD/comments/$COID/index.md" | head -1)
+SINCE=$(fm_lib get "$CARD/comments/$COID/index.md" created.at) || SINCE=""   # the ask's created.at, as the validator reads it
 BY=$(by_of "$NAME" "$MODEL" "$SESSION"); NOW=$(now_utc)
 if [ "${#FORS[@]}" -eq 1 ]; then WFOR=$(yaml_scalar "${FORS[0]}"); else WFOR="["; for h in "${FORS[@]}"; do WFOR="$WFOR$(yaml_scalar "$h"), "; done; WFOR="${WFOR%, }]"; fi
-# frontmatter only: any waiting (and its block lines) dropped, modified rewritten whole, the new waiting just before it
-LW_W="waiting: {for: $WFOR, since: $SINCE, comment: $COID}" LW_M="modified: {at: $NOW, by: $BY}" awk "$FM_KEY_FN"'   # ENVIRON, not -v: awk -v interprets backslash escapes in a stamp value
-  BEGIN { w = ENVIRON["LW_W"]; m = ENVIRON["LW_M"] }
-  NR == 1 && $0 == "---" { fm = 1; print; next }
-  fm && drop && /^[ \t]/ { next }
-  fm { drop = 0 }
-  fm && $0 == "---" { if (!sm) { print w; print m }; fm = 0; print; next }
-  fm && fm_key($0) == "waiting" { drop = 1; next }
-  fm && fm_key($0) == "modified" { if (!sm) print w; print m; sm = 1; drop = 1; next }   # waiting once, however many modified lines
-  { print }' "$CARD/index.md" > "$STAGE/index.md" || RESTAMP_FAILED=1
+# frontmatter only, through the splice (lib.sh fm_lib splice): waiting set (an earlier one and its block lines replaced; a new one goes in
+# above the stamps) and modified rewritten whole; every other line byte for byte
+{ cat "$CARD/index.md" > "$STAGE/index.md" && fm_lib splice "$STAGE/index.md" waiting "waiting: {for: $WFOR, since: $SINCE, comment: $COID}" modified "modified: {at: $NOW, by: $BY}"; } || RESTAMP_FAILED=1
 if [ -n "$RESTAMP_FAILED" ] || [ -z "$SINCE" ] || ! stamp_lines_ok "$STAGE/index.md" waiting modified || [ "$(head -1 "$STAGE/index.md")" != "---" ]; then
   echo "post-ask.sh: ask $COID landed, but the card could not be restamped; set waiting by hand" >&2; exit 1
 fi

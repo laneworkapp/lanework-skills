@@ -6,7 +6,7 @@ Lanes, cards, ties: guide § Reading the board.
 
 ## One pass
 
-`scripts/read-board.sh <board>` prints every lane and card in that order: a card's `cite-as` before its title, then its short id; a card with a priority ends its line `  priority: <text> (<rank>)` (`(-)` = no readable rank). It never re-sorts by priority. Then read, in order: board body, lane bodies, the cards you care about.
+`scripts/read-board.sh <board>` prints every lane and card in that order: a card's `cite-as` before its title, then its short id; a card with a priority ends its line `  priority: <text> (<rank>)` (`(-)` = no readable rank). It never re-sorts by priority. A file it cannot read prints `unread (<line>: <rule>)`, last in its lane or board, and is named on stderr: decide nothing from it. Then read, in order: board body, lane bodies, the cards you care about.
 
 ## Pick order
 

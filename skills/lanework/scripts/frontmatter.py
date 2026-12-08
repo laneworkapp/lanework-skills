@@ -27,7 +27,8 @@ every other line byte for byte, and the result goes back through the gate before
 refused there, nothing is written.
 
 Accepted, all of it: UTF-8, no byte-order mark; line 1 `---`, a later line `---` closing the frontmatter; from line 1 through that
-`---`, every line end LF or every one CRLF (the body is not judged). A top-level line is a bare key at column 0, `:` straight after it, then one or more spaces and a value, or nothing (a block
+`---`, every line end LF or every one CRLF (the body is not judged), no raw character YAML refuses (a C0 or C1 control but tab
+and U+0085, DEL, U+FFFE, U+FFFF: an escape inside double quotes instead). A top-level line is a bare key at column 0, `:` straight after it, then one or more spaces and a value, or nothing (a block
 below it, or null). A value is a plain, double-quoted or single-quoted scalar, or a `{...}` or `[...]` whole on its line. A scalar
 may fold onto the lines below it, each indented deeper than its key or dash: the app's older writer wrapped long titles at about 80
 columns and single-quoted some (owner ruling, 2026-12-06). A block is two spaces a level: `subkey: value` lines or `- ` items, an item
@@ -38,18 +39,18 @@ Refused, one rule id each (RULES below). The line rules come first; then the TRA
 a span it refuses is `unreadable` at the key's line, so an accepted file always reads as the validator reads it.
 
 Everything between the two TRANSCRIBED markers is copied byte for byte from work/scripts/ask-key.py, itself unchanged from the
-app's stock validator (`lanework-validate v6`); tests/smoke.sh sec_shape holds the two copies equal.
+app's stock validator (`lanework-validate`, version 15); tests/smoke.sh sec_shape holds the two copies equal.
 """
 
-import json
 import math
 import os
 import re
-import shutil
 import sys
-import tempfile
+import unicodedata
 
-# ======== TRANSCRIBED from Schema/1/bin/lanework-validate.py v6 (app commit 7ffdab57d), unchanged ========
+# json, shutil and tempfile are imported where they are used: every script start loads this module, and most never write a file or JSON.
+
+# ======== TRANSCRIBED from Schema/1/bin/lanework-validate.py version 15 (app commit a9e0488fc), unchanged ========
 
 # MARK: - What can go wrong while reading a file (Frontmatter.Failure)
 
@@ -67,6 +68,10 @@ class YAMLError(Exception):
     """The reader refused the block. Reported as `unparseable-yaml`, the same keyword Yams' refusal gets."""
 
 
+class DialectError(YAMLError):
+    """A construct the app reads and this script does not: reported as `outside-dialect`."""
+
+
 # MARK: - The frontmatter splitter (Frontmatter.swift, transcribed from FrontmatterDocument.parse)
 
 
@@ -81,7 +86,8 @@ def lines_of(text):
 
 def is_delimiter(line):
     """`FrontmatterDocument.isDelimiter(_:)`: the line is `---` once trailing whitespace is dropped."""
-    return line.rstrip() == "---"
+    return line.rstrip(u"\t\n\x0b\x0c\r\x85\u0020\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005"
+                       u"\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000") == "---"
 
 
 def read_document(path):
@@ -105,6 +111,19 @@ def read_document(path):
     return parse_document(text)
 
 
+def refused_raw(char):
+    """A character libYAML's reader refuses unescaped: the C0 controls but tab, LF and CR, DEL, the C1
+    controls but U+0085, a surrogate, U+FFFE and U+FFFF (`yaml_parser_update_buffer`). Yams fails the
+    whole block on one, so the script does too, naming its line in the file."""
+    code = ord(char)
+    return (
+        (code < 0x20 and code not in (0x09, 0x0A, 0x0D))
+        or (0x7F <= code <= 0x9F and code != 0x85)
+        or 0xD800 <= code <= 0xDFFF
+        or code in (0xFFFE, 0xFFFF)
+    )
+
+
 def parse_document(text):
     """`FrontmatterDocument.parse`, transcribed: line 1 must be a `---` delimiter, the block ends at the
     next one, and the body is ignored entirely."""
@@ -121,8 +140,18 @@ def parse_document(text):
             "frontmatter-delimiters", "the frontmatter block is never closed by a second `---`"
         )
     yaml_lines = [line.rstrip("\r\n") for line in all_lines[1:closing]]
+    for number, line in enumerate(yaml_lines, 2):
+        refused = next((char for char in line if refused_raw(char)), None)
+        if refused is not None:
+            raise FrontmatterFailure(
+                "unparseable-yaml",
+                "the frontmatter does not parse: a raw U+%04X on line %d of the file, which YAML refuses"
+                % (ord(refused), number),
+            )
     try:
         root = Reader(yaml_lines).read_root()
+    except DialectError as error:
+        raise FrontmatterFailure("outside-dialect", str(error))
     except YAMLError as error:
         raise FrontmatterFailure("unparseable-yaml", "the frontmatter does not parse: %s" % error)
     # `FrontmatterDocument.parse`'s own three cases: no node and an explicitly null block both read
@@ -323,7 +352,7 @@ def indent_of(line):
 
 
 def is_blank_or_comment(line):
-    stripped = line.strip()
+    stripped = line.strip(" \t")
     return stripped == "" or stripped.startswith("#")
 
 
@@ -360,7 +389,7 @@ class Reader:
         root = self.read_node(0, top_level=True)
         trailing = self.next_content()
         if trailing is not None:
-            raise YAMLError("line %d: unexpected content `%s`" % (trailing + 1, self.lines[trailing].strip()))
+            raise YAMLError("line %d: unexpected content `%s`" % (trailing + 1, self.lines[trailing].strip(" \t")))
         return root
 
     def read_node(self, min_indent, top_level=False):
@@ -401,10 +430,10 @@ class Reader:
                 raise YAMLError("line %d: expected a `key:` line, found `%s`" % (index + 1, text))
             key, rest = span
             self.index = index + 1
-            if rest.strip() == "" or rest.lstrip().startswith("#"):
+            if rest.strip(" \t") == "" or rest.lstrip(" \t").startswith("#"):
                 value = self.read_nested_value(indent)
             else:
-                value = self.read_inline_value(indent, rest.lstrip(), indent)
+                value = self.read_inline_value(indent, rest.lstrip(" \t"), indent)
             if key in seen:
                 if not top_level:
                     raise YAMLError("line %d: duplicate key `%s` inside a nested mapping" % (index + 1, key))
@@ -434,7 +463,7 @@ class Reader:
             if not is_sequence_entry(text):
                 raise YAMLError("line %d: expected a `- ` entry, found `%s`" % (index + 1, text))
             rest = text[1:]
-            stripped = rest.lstrip()
+            stripped = rest.lstrip(" \t")
             if stripped == "" or stripped.startswith("#"):
                 self.index = index + 1
                 items.append(self.read_nested_value(indent, same_indent_sequence=False))
@@ -481,13 +510,13 @@ class Reader:
         if first in "\"'":
             return self.read_quoted(text, column)
         if first in "|>":
-            raise YAMLError("a block scalar (`%s`) is outside the dialect this script reads; run scripts/validate-schema.sh" % first)
+            raise DialectError("a block scalar (`%s`) is outside the YAML this script reads. The app reads it, but nothing in this file was checked: write the value as one double-quoted line to check it" % first)
         if first in "&*!":
-            raise YAMLError("an anchor, alias or tag (`%s`) is outside the dialect this script reads; run scripts/validate-schema.sh" % first)
+            raise DialectError("an anchor, alias or tag (`%s`) is outside the YAML this script reads. The app reads it, but nothing in this file was checked: write the value as one double-quoted line to check it" % first)
         if first in "%@`":
             raise YAMLError("a value may not begin with `%s`" % first)
         if first == "?":
-            raise YAMLError("a complex key (`? `) is outside the dialect this script reads")
+            raise DialectError("a complex key (`? `) is outside the YAML this script reads. The app reads it, but nothing in this file was checked: write the key as a plain or quoted scalar to check it")
         if is_sequence_entry(text):
             raise YAMLError("block sequence entries are not allowed in this context")
         return self.read_plain(text, owner_indent)
@@ -507,11 +536,11 @@ class Reader:
         pieces = [first]
         while not commented and self.index < len(self.lines):
             line = self.lines[self.index]
-            if line.strip() == "":
+            if line.strip(" \t") == "":
                 # A blank line inside a plain scalar folds to a newline, but only if a continuation
                 # follows; trailing blank lines belong to nobody.
                 probe = self.index + 1
-                while probe < len(self.lines) and self.lines[probe].strip() == "":
+                while probe < len(self.lines) and self.lines[probe].strip(" \t") == "":
                     probe += 1
                 if probe < len(self.lines) and not is_blank_or_comment(self.lines[probe]) \
                         and indent_of(self.lines[probe]) > owner_indent:
@@ -519,7 +548,7 @@ class Reader:
                     self.index = probe
                     continue
                 break
-            if line.lstrip().startswith("#"):
+            if line.lstrip(" \t").startswith("#"):
                 break
             line_indent = indent_of(line)
             if line_indent <= owner_indent:
@@ -546,7 +575,7 @@ class Reader:
         self.index += consumed
         last_line_end = text.find("\n", end)
         rest = text[end:] if last_line_end < 0 else text[end:last_line_end]
-        stripped = rest.strip()
+        stripped = rest.strip(" \t")
         if stripped and not stripped.startswith("#"):
             raise YAMLError("unexpected content after a value: `%s`" % stripped)
 
@@ -589,7 +618,7 @@ def key_span(text):
         if colon < 0:
             return None
         if colon + 1 == len(text) or text[colon + 1] in " \t":
-            key = text[:colon].rstrip()
+            key = text[:colon].rstrip(" \t")
             if key == "" or " #" in key:
                 return None
             return key, text[colon + 1:]
@@ -601,8 +630,8 @@ def split_inline_comment(text):
     glued to text is text. The flag is for `read_plain`: a comment ends a plain scalar."""
     for index in range(len(text)):
         if text[index] == "#" and index > 0 and text[index - 1] in " \t":
-            return text[:index].rstrip(), True
-    return text.rstrip(), False
+            return text[:index].rstrip(" \t"), True
+    return text.rstrip(" \t"), False
 
 
 def fold_plain(pieces):
@@ -615,12 +644,12 @@ def fold_plain(pieces):
             result += piece
             pending_space = False
             continue
-        piece = piece.strip()
+        piece = piece.strip(" \t")
         if pending_space and piece:
             result += " "
         result += piece
         pending_space = True
-    return result.strip()
+    return result.strip(" \t\n")
 
 
 def read_quoted_scalar(text, start):
@@ -654,9 +683,13 @@ def read_quoted_scalar(text, start):
             if escaped in "xuU":
                 width = {"x": 2, "u": 4, "U": 8}[escaped]
                 digits = text[position + 1:position + 1 + width]
-                if len(digits) != width or not re.match(r"^[0-9a-fA-F]+$", digits):
+                # Exactly `width` ASCII digits: `re.match` with `$` let a line break end them.
+                if not re.fullmatch(r"[0-9a-fA-F]{%d}" % width, digits):
                     raise YAMLError("a `\\%s` escape needs %d hexadecimal digits" % (escaped, width))
-                pieces.append(chr(int(digits, 16)))
+                code = int(digits, 16)
+                if 0xD800 <= code <= 0xDFFF or code > 0x10FFFF:
+                    raise YAMLError("found invalid Unicode character escape code `\\%s%s`" % (escaped, digits))
+                pieces.append(chr(code))
                 position += 1 + width
                 continue
             if escaped not in DOUBLE_QUOTED_ESCAPES:
@@ -763,7 +796,7 @@ class FlowScanner:
         reads as its text whatever it would resolve to, `Node.string`'s own reading."""
         char = self.text[self.position]
         if char == "?":
-            raise YAMLError("a complex key (`? `) is outside the dialect this script reads")
+            raise DialectError("a complex key (`? `) is outside the YAML this script reads. The app reads it, but nothing in this file was checked: write the key as a plain or quoted scalar to check it")
         if char in "\"'":
             key, end = read_quoted_scalar(self.text, self.position)
             self.position = end
@@ -791,7 +824,7 @@ class FlowScanner:
         if char in "|>":
             raise YAMLError("a block scalar is not allowed inside a flow collection")
         if char in "&*!":
-            raise YAMLError("an anchor, alias or tag (`%s`) is outside the dialect this script reads; run scripts/validate-schema.sh" % char)
+            raise DialectError("an anchor, alias or tag (`%s`) is outside the YAML this script reads. The app reads it, but nothing in this file was checked: write the value as one double-quoted line to check it" % char)
         if char in "%@`?":
             raise YAMLError("a value may not begin with `%s`" % char)
         if char in "]}":
@@ -815,10 +848,10 @@ class FlowScanner:
                 break
             self.position += 1
         raw = self.text[start:self.position]
-        if raw.strip() == "":
+        if raw.strip(" \t\n\r") == "":
             raise YAMLError("expected a plain scalar")
-        lines = [line.strip() for line in raw.split("\n")]
-        return fold_plain([line if line else "\n" for line in lines]) if len(lines) > 1 else raw.strip()
+        lines = [line.strip(" \t") for line in raw.split("\n")]
+        return fold_plain([line if line else "\n" for line in lines]) if len(lines) > 1 else raw.strip(" \t\n\r")
 
 
 def json_type(value):
@@ -837,14 +870,7 @@ def json_type(value):
     return "object"
 
 
-
 # MARK: - The `ask` key (Schema/1/ASK.md)
-
-# The label grammar and the text grammar, spelled once; the schema's `ask` definition carries the same two
-# patterns (`$` is the end of the string only, see `pattern_matches`).
-ASK_LABEL_PATTERN = re.compile(r"^[A-Za-z](?:[^:\r\n]{0,22}[^:\s])?\Z")
-ASK_TEXT_PATTERN = re.compile(r"^[^\r\n]*\S[^\r\n]*\Z")
-
 
 def ask_problems(ask):
     """A comment's `ask` value against the rules `ASK.md` states, as `(reason code, instance locator,
@@ -861,21 +887,137 @@ def ask_problems(ask):
         if isinstance(target, list):
             if not target:
                 problems.append(("ask-for-empty", "#/ask/for", "`for` is an empty list"))
-            elif not all(isinstance(item, str) and item.strip() for item in target):
+            elif not all(isinstance(item, str) and ask_non_blank(item) for item in target):
                 problems.append(("ask-for-invalid", "#/ask/for", "every handle in `for` must be a non-blank string"))
-        elif not (isinstance(target, str) and target.strip()):
+        elif not (isinstance(target, str) and ask_non_blank(target)):
             problems.append(("ask-for-invalid", "#/ask/for", "`for` must be a non-blank string or a list of them"))
-    options = ask.get("options")
-    if "options" not in ask or options == []:
+    if "options" in ask:
+        problems.extend(ask_option_problems(ask["options"], "#/ask/options"))
+    if "parts" in ask:
+        problems.extend(ask_part_problems(ask["parts"], "options" in ask))
+    return problems
+
+
+# The most parts a question holds (`ASK.md` ▸ `parts`): more is a document, not a question.
+ASK_MAX_PARTS = 4
+
+
+def ask_part_problems(parts, beside_options):
+    """A multi-part question's `parts` (`ASK.md` version 2): the list, each part's title, and each part's
+    options by the option rules under their own codes, at the part's own locator."""
+    problems = []
+    if beside_options:
+        problems.append(("ask-parts-with-options", "#/ask/parts", "a question carries `options` or `parts`, never both"))
+    if not isinstance(parts, list):
+        problems.append(("ask-parts-not-a-list", "#/ask/parts", "`parts` must be a list"))
+        return problems
+    if not parts:
+        problems.append(("ask-parts-empty", "#/ask/parts", "`parts` is an empty list: write one to four parts"))
+    if len(parts) > ASK_MAX_PARTS:
+        problems.append(("ask-parts-too-many", "#/ask/parts",
+                         "a question holds at most %d parts; it has %d" % (ASK_MAX_PARTS, len(parts))))
+    seen = {}
+    for index, part in enumerate(parts):
+        here = "#/ask/parts/%d" % index
+        if not isinstance(part, dict):
+            problems.append(("ask-part-not-a-mapping", here, "a part must be a mapping `{title, options}`"))
+            continue
+        if "title" not in part:
+            problems.append(("ask-part-title-missing", here + "/title", "a part needs a `title`"))
+        else:
+            title = part["title"]
+            if isinstance(title, str) and ask_is_text(title):
+                seen.setdefault(ask_fold_title(title), []).append(index)
+            else:
+                problems.append(("ask-part-title-invalid", here + "/title", "a part's title is one non-empty line of text"))
+        # Unlike a whole question's, a part's options are never absent or empty: it would ask nothing.
+        if "options" not in part or part["options"] == []:
+            problems.append(("ask-part-options-missing", here + "/options", "a part needs two or more options"))
+        else:
+            problems.extend(ask_option_problems(part["options"], here + "/options"))
+    for key in sorted(seen):
+        if len(seen[key]) > 1:
+            problems.append(("ask-part-title-duplicate", "#/ask/parts/%d/title" % seen[key][1],
+                             "titles %s are the same after trim and case folding" % ", ".join("#%d" % i for i in seen[key])))
+    return problems
+
+
+# The whitespace every ask rule judges by (`for`, a label's last character, `text`, a part's title): the app's
+# Swift set (`CharacterSet.whitespacesAndNewlines`), spelled out, since neither `str.isspace` nor `str.strip`
+# nor the categories match it. Python's set adds U+001C-U+001F and lacks U+200B, which Swift counts as whitespace.
+ASK_BLANKS = frozenset(u"\t\n\x0b\x0c\r\x85\u0020\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005"
+                       u"\u2006\u2007\u2008\u2009\u200a\u200b\u2028\u2029\u202f\u205f\u3000")
+
+
+def ask_non_blank(value):
+    """The value holds a character outside the app's whitespace set."""
+    return any(character not in ASK_BLANKS for character in value)
+
+
+def ask_is_text(text):
+    """`text`, and a part's title, is one line holding something besides whitespace, by the app's own
+    whitespace set (`AskKey.isText`)."""
+    if "\r" in text or "\n" in text:
+        return False
+    return ask_non_blank(text)
+
+
+def ask_is_label(label):
+    """`AskKey.isLabel`: the first character an ASCII letter; a single character passes; otherwise at most 24
+    characters, the last neither `:` nor whitespace by the app's set, and no `:`, CR or LF after the first."""
+    if not label or not (u"A" <= label[0] <= u"Z" or u"a" <= label[0] <= u"z"):
+        return False
+    if len(label) == 1:
+        return True
+    if len(label) > 24:
+        return False
+    if label[-1] == u":" or label[-1] in ASK_BLANKS:
+        return False
+    return not any(character in u":\r\n" for character in label[1:])
+
+
+# The 40 capitals Unicode 14 added, with their lowercase (15.0 added none): Python 3.9 carries Unicode 13
+# tables and leaves them as they are. A newer Python has lowered them before this table is read.
+ASK_LOWER_14 = {0x2C2F: 0x2C5F}
+ASK_LOWER_14.update((code, code + 1) for code in (0xA7C0, 0xA7D0, 0xA7D6, 0xA7D8))
+ASK_LOWER_14.update((code, code + 0x27) for first, last in
+                    ((0x10570, 0x1057A), (0x1057C, 0x1058A), (0x1058C, 0x10592), (0x10594, 0x10595))
+                    for code in range(first, last + 1))
+
+
+def ask_fold(text):
+    """Case folding as the app's Swift does it: lowered one character at a time, so a final sigma folds as
+    any other sigma (`str.lower` on the whole string would apply the context rule Swift's `lowercased` does
+    not). Then NFC: Swift compares strings by canonical equivalence, so a composed `é` and `e` with a
+    combining acute fold to one key. Every letter Unicode 15.0 lowers is lowered, whichever tables Python has."""
+    return unicodedata.normalize("NFC", "".join(character.lower().translate(ASK_LOWER_14) for character in text))
+
+
+def ask_fold_title(title):
+    """Two titles compare after trim and case folding: trimmed of the app's whitespace set (`ASK_BLANKS`)
+    rather than `str.strip`'s, then folded as a label is (`ask_fold`)."""
+    start, end = 0, len(title)
+    while start < end and title[start] in ASK_BLANKS:
+        start += 1
+    while end > start and title[end - 1] in ASK_BLANKS:
+        end -= 1
+    return ask_fold(title[start:end])
+
+
+def ask_option_problems(options, base):
+    """One list of options, a whole question's or a part's, by the option rules. `[]` asks nothing and is
+    the caller's call; labels are unique within this list alone."""
+    problems = []
+    if options == []:
         return problems
     if not isinstance(options, list):
-        problems.append(("ask-options-not-a-list", "#/ask/options", "`options` must be a list"))
+        problems.append(("ask-options-not-a-list", base, "`options` must be a list"))
         return problems
     if len(options) == 1:
-        problems.append(("ask-options-one", "#/ask/options", "one option is not a choice: write none, or two or more"))
+        problems.append(("ask-options-one", base, "one option is not a choice: write none, or two or more"))
     seen = {}
     for index, option in enumerate(options):
-        here = "#/ask/options/%d" % index
+        here = "%s/%d" % (base, index)
         if not isinstance(option, dict):
             problems.append(("ask-option-not-a-mapping", here, "an option must be a mapping `{label, text}`"))
             continue
@@ -886,11 +1028,11 @@ def ask_problems(ask):
             if not isinstance(label, str):
                 problems.append(("ask-label-not-a-string", here + "/label",
                                  "a label is a string; YAML read this one as %s (write it quoted)" % json_type(label)))
-            elif ASK_LABEL_PATTERN.search(label) is None:
+            elif not ask_is_label(label):
                 problems.append(("ask-label-invalid", here + "/label",
                                  "a label starts with an ASCII letter, holds no colon or line break, has no padding and is at most 24 characters"))
             else:
-                seen.setdefault(label.lower(), []).append(index)
+                seen.setdefault(ask_fold(label), []).append(index)
         if "text" not in option:
             problems.append(("ask-text-missing", here + "/text", "an option needs a `text`"))
         else:
@@ -898,11 +1040,11 @@ def ask_problems(ask):
             if not isinstance(text, str):
                 problems.append(("ask-text-not-a-string", here + "/text",
                                  "text is a string; YAML read this one as %s (write it double-quoted)" % json_type(text)))
-            elif ASK_TEXT_PATTERN.search(text) is None:
+            elif not ask_is_text(text):
                 problems.append(("ask-text-invalid", here + "/text", "text is one non-empty line"))
     for key in sorted(seen):
         if len(seen[key]) > 1:
-            problems.append(("ask-label-duplicate", "#/ask/options/%d/label" % seen[key][1],
+            problems.append(("ask-label-duplicate", "%s/%d/label" % (base, seen[key][1]),
                              "labels %s differ only in case" % ", ".join("#%d" % i for i in seen[key])))
     return problems
 
@@ -917,6 +1059,7 @@ RULES = (
     ("byte-order-mark", "the file opens with `---`, no byte-order mark"),
     ("frontmatter-delimiters", "`---` on line 1 and a later `---` line closing the frontmatter"),
     ("mixed-line-ends", "every line ending LF, or every one CRLF"),
+    ("raw-character", "a control character, U+FFFE or U+FFFF written as an escape inside double quotes: `\"a\\u001Cb\"`"),
     ("blank-line", "no blank line inside the frontmatter"),
     ("tab-indent", "two spaces a level, no tab"),
     ("indent", "two spaces a level: a block one level below its key, items included"),
@@ -930,7 +1073,7 @@ RULES = (
     ("question-key", "a bare key: `key: value`, no `? `"),
     ("repeated-key", "each key once in its mapping"),
     ("continued-value", "close each quote, on its line or a folded line deeper than its key, and each `{...}` or `[...]` on its key's line"),
-    ("bad-escape", "YAML escapes only inside double quotes: `\\\\` for a backslash"),
+    ("bad-escape", "YAML escapes only inside double quotes, each naming a character (no surrogate `\\uD800`): `\\\\` for a backslash"),
     ("stray-text", "`key: value` lines, and `- ` items in a block below a key"),
     ("unreadable", "a value the validator reads: text holding `: ` or opening with an indicator goes inside double quotes"),
 )
@@ -970,6 +1113,9 @@ def quoted_end(text, start, quote, line):
                 digits = text[i + 2:i + 2 + width]
                 if len(digits) != width or not re.match(r"^[0-9a-fA-F]+$", digits):
                     raise Refused("bad-escape", line)
+                code = int(digits, 16)
+                if 0xD800 <= code <= 0xDFFF or code > 0x10FFFF:
+                    raise Refused("bad-escape", line)   # no character: the validator's reader refuses it
                 i += 2 + width
                 continue
             if escaped not in DOUBLE_QUOTED_ESCAPES:
@@ -1163,6 +1309,8 @@ def recognize(data):
         line, number = lines[index], index + 1
         if "\r" in line:
             raise Refused("mixed-line-ends", number)
+        if any(refused_raw(char) for char in line):
+            raise Refused("raw-character", number)   # the validator's parse_document refuses the whole block on one
         if line.strip() == "":
             raise Refused("blank-line", number)
         body = line.lstrip(" \t")
@@ -1393,6 +1541,7 @@ def replace_file(path, data):
         raise Refused(*refusal)
     path = os.path.realpath(path)   # a symlinked index.md: the target takes the bytes, the link stays a link
     folder, name = os.path.split(path)
+    import shutil, tempfile
     handle, staged = tempfile.mkstemp(prefix="." + name + ".", dir=folder)
     try:
         with os.fdopen(handle, "wb") as out:
@@ -1443,6 +1592,7 @@ USAGE = "usage: frontmatter.py check <file>... | spans <file> | values <file> | 
 
 
 def main(argv):
+    import json
     command, paths = (argv[1], argv[2:]) if len(argv) >= 2 else (None, [])
     if command == "quote" and paths:
         plain = paths[0] == "--plain"
