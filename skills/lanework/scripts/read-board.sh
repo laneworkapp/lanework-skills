@@ -1,19 +1,19 @@
 #!/bin/bash
 # read-board.sh: print a board in reading order: lanes by `order`, cards by `order` within each.
 # usage: read-board.sh "<path>/<Name>.lanework"
-# Missing or non-numeric `order` sorts last; ties go by folder name (references/reading.md § Order). `order` prints as written, a missing one
-# as 999999999. A card id prints as its first 8 characters. Dot-folders (.schema, .log, .trash) are skipped.
+# Missing or non-numeric `order` sorts last; ties go by folder name (references/reading.md § Order). `order` and the board `id` print as
+# written, a missing `order` as 999999999. A card id prints as its first 8 characters. Dot-folders (.schema, .log, .trash) are skipped.
 # Titles and ids only, a card's `cite-as` before its title as `<citation>: <title>`; read the bodies next (references/reading.md).
-# Titles and `cite-as` print on one line: read through heal-board.py's parser (a folded title whole, escapes decoded), every whitespace
-# run (a tab, a line break) as one space. A file the parser can't read falls back to the `fm_value` line read, so it still prints (a title
-# decoded by lib.sh scalar_text).
+# Titles and `cite-as` print on one line, as the validator reads them (a folded one whole, escapes decoded), every whitespace run (a tab, a
+# line break) as one space.
 # A card with a `priority` label ends its line with `  priority: <text> (<rank>)` (its lowest rank; `(-)` = no readable rank); a card with none
 # prints as before. Cards still print by `order`, never re-sorted by priority; apply the pick order (references/reading.md) from the ranks.
-# A key written twice in one frontmatter (`title`, `cite-as`, `order`, the board `id`) reads from its last occurrence, as the app does; the
-# fallback line read stays first-wins (no parse to say which is last). lib.sh reads `title`, `cite-as` and `order` last too (fm_title,
-# cite_of, fm_last), and the fallback line read takes lib.sh's line and key rule (FM_KEY_AWK): a CR before a LF dropped, blanks before the
-# colon, a key in one pair of quotes.
-# One python3 pass for the whole board; priorities_of (lib.sh) runs once, joined by card folder name.
+# Read through the shared frontmatter reader (lib.sh fm_lib, frontmatter.py). A file outside the written form, or one that cannot be read,
+# is never read: it is named on stderr (`read-board.sh: <path>:<line>: <rule>: <the written form>; unread`) and prints in its place as
+# `unread (<line>: <rule>)` (`unread` alone when it cannot be read), last in its lane or board since its order is unknown; the rest prints
+# and the exit stays 0. A card: `   -        unread (...)  [<id8>]`. A lane: `== unread (...) [<id8>]`, its cards still listed. The board's
+# own index.md: `unread (...)  [-]` as the first line.
+# One python3 start for the whole board.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 # Exit: exit 0 read; exit 1 not a board, or a guide below the floor (lib.sh guide_floor); exit 2 usage or setup (no argument, an unknown argument, python3 or heal-board.py missing: one stderr line).
@@ -24,141 +24,54 @@ guide_floor "$BOARD" || exit 1
 command -v python3 >/dev/null || { echo "read-board.sh: python3 not found" >&2; exit 2; }
 [ -r "$LIB_DIR/heal-board.py" ] || { echo "read-board.sh: cannot read $LIB_DIR/heal-board.py: install the skills side by side" >&2; exit 2; }
 
-# priorities: `<card path>\t<text>\t<rank>` per card with a priority, read as a file (a board of priorities could overflow an env var)
-python3 -B - "$LIB_DIR/heal-board.py" "$BOARD" <(priorities_of "$BOARD"/*/*/index.md 2>/dev/null || true) <<'EOF'
-import importlib.util, math, os, signal, subprocess, sys
-signal.signal(signal.SIGPIPE, signal.SIG_DFL)   # a closed pipe ends the read quietly, as the shell's printf did
-spec = importlib.util.spec_from_file_location("heal_board", sys.argv[1]); hb = importlib.util.module_from_spec(spec); spec.loader.exec_module(hb)
-board = sys.argv[2]
-LIB = os.path.join(os.path.dirname(sys.argv[1]), "lib.sh")
-BOM = b"\xef\xbb\xbf"
+fm_lib script "$BOARD" 4<<'EOF'
+import signal
+signal.signal(signal.SIGPIPE, signal.SIG_DFL)   # a closed pipe ends the read quietly
+board = args[0]
 
-def dec(b):
-    return b.decode("utf-8", "surrogateescape")
-
-def fm_value(path, key):
-    """lib.sh fm_value: the raw text after the colon on the first frontmatter line of that key (lib.sh FM_KEY_AWK), leading blanks dropped; '' if none."""
-    try:
-        with open(path, "rb") as f:
-            lines = [l[:-1] if l.endswith(b"\r") else l for l in f.read().split(b"\n")]
-    except OSError:
-        return ""
-    if lines[0].startswith(BOM):
-        lines[0] = lines[0][len(BOM):]
-    if lines[0] != b"---":
-        return ""
-    k = key.encode()
-    for line in lines[1:]:
-        if line == b"---":
-            break
-        n = line.find(b":")
-        name = line[:n].rstrip(b" \t")
-        if len(name) >= 2 and name[:1] in (b'"', b"'") and name.find(name[:1], 1) == len(name) - 1:
-            name = name[1:-1]
-        if n > 0 and name == k:
-            return dec(line[n + 1:].lstrip(b" \t"))
-    return ""
-
-def doc(path):
-    try:
-        return hb.Doc(path)
-    except Exception:
-        return None
-
-def parsed(d, key):
-    """(value, True) for a key the parser reads, else (None, False)."""
-    if d is None or not d.has(key):
-        return None, False
-    try:
-        return d.last(key), True
-    except Exception:
-        return None, False
-
-def raw(d, path, key):
-    """The key's text as written: from the parsed file's own last line (a CRLF file too), else the fm_value line read."""
-    ls = next((ls for k, ls in reversed(d.spans) if k == key), None) if d is not None else None
-    if ls:
-        return ls[0].split(":", 1)[1].lstrip(" \t")
-    return fm_value(path, key)
-
-def flat(s):
-    return " ".join(s.split())
-
-def title_of(d, path):
-    v, ok = parsed(d, "title")
-    if ok and isinstance(v, str):
-        return flat(v)
-    s = raw(d, path, "title")   # fallback: lib.sh scalar_text over the line read (one bash call: the decoder lives in lib.sh alone); a parsed file's last line, fm_value only for an unparsed one
-    r = subprocess.run(["bash", "-c", '. "$1"; scalar_text "$2"', "_", LIB, s], stdout=subprocess.PIPE)
-    return flat(dec(r.stdout) if r.returncode == 0 else s)
-
-def cite_of(d, path):
-    v, ok = parsed(d, "cite-as")
-    if ok and isinstance(v, str):
-        return flat(v)
-    s = raw(d, path, "cite-as").rstrip()   # fallback: lib.sh cite_of, from the parsed file's last line
-    if s[:1] in ("\"", "'"):
-        s = s[1:]
-    if s[-1:] in ("\"", "'"):
-        s = s[:-1]
-    return flat(s)
-
-def order_key(d, path):
-    """(0, order) for a numeric `order`, else (1, 0): sorts last."""
-    v, ok = parsed(d, "order")
-    if not ok:
-        raw = fm_value(path, "order")
-        try:
-            v = hb.inline(raw) if raw else None
-        except Exception:
-            v = None
-    v = hb.yaml_number(v)
-    try:
-        if v is not None and math.isfinite(float(v)):
-            return (0, float(v))
-    except OverflowError:
-        pass
-    return (1, 0.0)
+def unread(why):
+    return "unread (%s)" % why if why else "unread"
 
 def entries(parent):
-    """[(sort key, name, path, doc)] for the non-dot folders holding an index.md, in reading order."""
-    out = []
-    try:
-        names = os.listdir(parent)
-    except OSError:
-        return out
-    for name in names:
-        p = os.path.join(parent, name)
-        f = os.path.join(p, "index.md")
-        if name.startswith(".") or not os.path.isdir(p) or not os.path.isfile(f):
+    """([(name, folder, document or None, why)] in reading order, an unread one last; [what could not be looked into])."""
+    found, blocked = members(parent)
+    rows = []
+    for name, folder in found:
+        d, why = looked(os.path.join(folder, "index.md"))
+        rows.append((order_key(d[2]) if d else (2, 0.0), name, folder, d, why))
+    rows.sort(key=lambda r: r[:2])
+    return [r[1:] for r in rows], blocked
+
+def emit(line):
+    sys.stdout.buffer.write(raw(line + "\n"))
+
+def named(path, parent):   # the folder a blocked path stands for, as an id
+    return os.path.basename(path if path == parent else os.path.dirname(path))[:8]
+
+d, why = looked(os.path.join(board, "index.md"))
+emit("%s  [%s]" % (flat_value(d, "title"), raw_value(d, "id")) if d else "%s  [-]" % unread(why))
+lanes, blocked = entries(board)
+for name, lane, d, why in lanes:
+    emit("")
+    emit("== %s (order %s)" % (flat_value(d, "title"), raw_value(d, "order") or "999999999") if d else "== %s [%s]" % (unread(why), name[:8]))
+    cards, hidden = entries(lane)
+    for cid, folder, d, why in cards:
+        if d is None:
+            emit("   -        %s  [%s]" % (unread(why), cid[:8]))
             continue
-        d = doc(f)
-        out.append((order_key(d, f) + (name,), name, f, d))
-    out.sort(key=lambda e: e[0])
-    return out
-
-pri = {}
-with open(sys.argv[3], "rb") as fh:
-    for line in fh.read().split(b"\n"):
-        parts = dec(line).split("\t")
-        if len(parts) >= 3:
-            segs = parts[0].split("/")
-            if len(segs) >= 2:
-                pri.setdefault(segs[-2], (parts[1], parts[2]))
-
-out = []
-bf = os.path.join(board, "index.md")
-bd = doc(bf)
-out.append("%s  [%s]\n" % (title_of(bd, bf), raw(bd, bf, "id")))
-for _, _, lf, ld in entries(board):
-    lane = os.path.dirname(lf)
-    out.append("\n== %s (order %s)\n" % (title_of(ld, lf), raw(ld, lf, "order") or "999999999"))
-    for _, cid, cf, cd in entries(lane):
-        co = raw(cd, cf, "order") or "999999999"
-        pad = " " * max(0, 8 - len(co.encode("utf-8", "surrogateescape")))   # printf %-8s: bytes
-        c = cite_of(cd, cf)
-        t = title_of(cd, cf)
-        p = pri.get(cid)
-        out.append("   %s%s %s  [%s]%s\n" % (co, pad, "%s: %s" % (c, t) if c else t, cid[:8], "  priority: %s (%s)" % p if p else ""))
-sys.stdout.buffer.write("".join(out).encode("utf-8", "surrogateescape"))
+        co = raw_value(d, "order") or "999999999"
+        pad = " " * max(0, 8 - len(raw(co)))   # printf %-8s: bytes
+        cite, title = flat_value(d, "cite-as"), flat_value(d, "title")
+        p = priority(os.path.join(folder, "index.md"), d[2])
+        tail = ""
+        if p:
+            text, rank = p
+            shown = "-" if rank is None else int(rank) if rank == int(rank) and abs(rank) < 1e15 else repr(rank)
+            tail = "  priority: %s (%s)" % (text, shown)
+        emit("   %s%s %s  [%s]%s" % (co, pad, "%s: %s" % (cite, title) if cite else title, cid[:8], tail))
+    for path in hidden:   # a card, or the lane's own listing, that could not be looked into
+        emit("   -        unread  [%s]" % named(path, lane))
+for path in blocked:
+    emit("")
+    emit("== unread [%s]" % named(path, board))
 EOF

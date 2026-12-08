@@ -19,7 +19,7 @@ arm-pass.sh <board> [<agent lane title>...]
 
 | Behavior | Detail |
 |---|---|
-| Reads | The board's lane and card `index.md` files, every comment under each card (not `.draft` folders), a card's `waiting` key (a key spelled `waiting :` or `"waiting":` counts, as the app reads it), the output of `lease.sh list` for the board, and the board's guide version. Card priority labels are read in one `python3` start for the whole board. It also reads `lanework/references/board-kinds.md`, for the agent lanes when no lane titles are given and, whenever the file exists, for the lanes marked `none`. Lanes are read in `order`, then cards in `order`; when a file repeats the `order` or `title` key, the last one is read. The `Done` lane is skipped. |
+| Reads | The board's lane and card `index.md` files, every comment under each card (not `.draft` folders), a card's `waiting` key, the output of `lease.sh list` for the board, and the board's guide version. Board files are read through the shared frontmatter reader, in one `python3` start for the whole sweep besides `lease.sh list`'s own. It also reads `lanework/references/board-kinds.md`, for the agent lanes when no lane titles are given and, whenever the file exists, for the lanes marked `none`. Lanes are read in `order`, then cards in `order`. The cards of a `Done` lane are not opened. |
 | Writes | Nothing. Read-only. It runs `lease.sh list`, which also writes nothing. |
 | Git | Not touched. |
 | Output | One tab-separated line per card and kind, in lane then card order, with seven fields: kind, board folder name, card uuid, lane title, card title, author, paths. A title is printed on one line. The kinds are described in the next table. |
@@ -32,18 +32,30 @@ arm-pass.sh <board> [<agent lane title>...]
 | `held` | The card has a valid lease. Report only. | `-`, and the minutes left, such as `12m`. |
 | `stale` | The card has a lapsed lease. Report only; it is never worked or taken over. | `-`, and the minutes since it lapsed. |
 | `unstaked` | The card is in a working lane (`Active` or `Working`), has no lease at all and no `waiting` key, and an agent comment that carries a session. The work was done without a lease. Report only. Comments signed by the app (`board`, `healer`, `shortcuts`) and merge comments do not count. | `-`, and the path of the latest such comment. |
+| `unread` | A lane, card or comment file was not read: it is outside the written form (a byte-order mark, a repeated or quoted key, a comment, a block never closed and the like) or cannot be opened. Standard error names the rule and line. | `-`, and the file, relative to the board. The card uuid, lane title and card title are `-` where unknown. |
+
+Nothing is decided from a file that was not read:
+
+| Not read | Effect |
+|---|---|
+| A card's `index.md` | The `unread` line is all the card prints. |
+| A comment | No `comment`, `arm`, `unmarked` or `unstaked` for its card. `held` and `stale` still print. |
+| A lane's `index.md` | Its cards are not swept. |
+| A card's `index.md` in `Approved` | No card in `Approved` is armed, since the first card by pick order is unknown. |
+
+Unread cards and lanes come last in their order. They do not change the exit code.
 
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The listing was printed. | Nothing. Read-only. |
 | `1` | `lease.sh list` failed or is missing, so only `comment` and `unmarked` lines are printed (no `arm`, `held`, `stale` or `unstaked`) and a message goes to stderr. | Nothing. |
-| `2` | A usage or setup problem: no board argument, a path that is not a board, a board whose guide is older than version 130 or missing (the guide floor), or no lane titles given and the board-kinds file is missing. A message goes to stderr. | Nothing. Nothing is printed to stdout. |
+| `2` | A usage or setup problem: no board argument, a path that is not a board, a board whose guide is older than version 130 or missing (the guide floor), or no lane titles given and the board-kinds file is missing. A message goes to stderr. Also `2`: the sweep could not run, or stopped part way (`python3`). | Nothing. A setup problem prints nothing to stdout; a sweep that stopped keeps the lines already printed. |
 
 - Lease state comes only from `lease.sh list`. A card is armed only if a lease lookup succeeded, so this script cannot cause a second session to be handed a card another session holds.
 - A question is a comment by an agent whose front matter has an `ask` key.
 - A question answered by the owner counts only when the stamps can be read as UTC times ending in `Z`; a stamp with an offset cannot be compared.
-- A comment's session and name are read as YAML reads the `by` map, by the same reader `lint-leases.sh` uses, so the two scripts always agree on which comments count as a session's work. A session or name outside the `by` map does not count. A stamp that YAML could not read counts as work when it writes a `session` key and is not a human's.
-- Owner comments are the ones with no `by`, or with a `by` of kind `human`. The `kind` key, bare or quoted, counts only with a blank (or the end) after its colon, and a bare value ends at the next key written the same way, so `kind:human` is no kind.
+- A comment's session and name are the entries of its `by` map, read by the same reader `lint-leases.sh` uses, so the two scripts always agree on which comments count as a session's work. A session or name outside the `by` map does not count.
+- Owner comments are the ones with no `by`, or with a `by` of kind `human`.
 
 ## `watch-boards.sh`
 
