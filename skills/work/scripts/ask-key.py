@@ -7,7 +7,7 @@ usage: ask-key.py check <comment file>
        ask-key.py emit [--for <handle>]... [--option "<Label>: <text>"]... [--recap]
 
 The spec is the app's Schema/1/ASK.md. Standard library only. Everything between the two TRANSCRIBED markers below is copied
-unchanged from the app's stock validator, Schema/1/bin/lanework-validate.py (`# lanework-validate v15`, app commit a9e0488fc):
+unchanged from the app's stock validator, Schema/1/bin/lanework-validate.py (version 15, app commit a9e0488fc):
 its frontmatter splitter, its Yams scalar resolution, its YAML-subset reader and `ask_problems` with its helpers. So this script reads a comment
 exactly as that validator does; the app's conformance vectors (Schema/1/ask-vectors/) pin the two together.
 
@@ -33,7 +33,7 @@ import re
 import sys
 import unicodedata
 
-# ======== TRANSCRIBED from Schema/1/bin/lanework-validate.py v15 (app commit a9e0488fc), unchanged ========
+# ======== TRANSCRIBED from Schema/1/bin/lanework-validate.py version 15 (app commit a9e0488fc), unchanged ========
 
 # MARK: - What can go wrong while reading a file (Frontmatter.Failure)
 

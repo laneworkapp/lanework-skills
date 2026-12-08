@@ -2445,7 +2445,7 @@ if [ -n "$APP" ] && [ -d "$APP/Schema/1/ask-vectors" ]; then
   [ -z "$LAG" ] || { echo "the ask checker is behind the app (re-copy the vectors, re-transcribe ask-key.py and frontmatter.py):"; echo "$LAG"; exit 1; }
   ok "the ask vectors match the app checkout beside this repo"
   theirs=$(sed -n '2s/^# lanework-validate \(v[0-9]*\)$/\1/p' "$APP/Schema/1/bin/lanework-validate.py" || true)
-  mine=$(sed -n 's/^# ======== TRANSCRIBED from .*lanework-validate\.py \(v[0-9]*\) .*/\1/p' "$SK/work/scripts/ask-key.py")
+  mine=$(sed -n 's/^# ======== TRANSCRIBED from .*lanework-validate\.py version \([0-9]*\) .*/v\1/p' "$SK/work/scripts/ask-key.py")   # "version N": a bare v and two digits reads as a guide version (sec_versions)
   [ "$theirs" = "$mine" ] || echo "note: the app's validator is at ${theirs:-no readable version}, ask-key.py's transcribed copy at $mine: compare the transcribed code by hand"
 else echo "skip - no app checkout beside this repo: the ask vectors and validator version are not compared"; fi
 
@@ -4032,18 +4032,22 @@ ok "card_ref: a link to a folded card carries the whole title, a tabbed title as
 # fm_title reads the same in every locale, by read-board.sh's rule (Python str.split whitespace, literal or decoded): a quoted title and a plain one
 # whose U+00A0 is no YAML blank (its # stays text); and a 9000-character title of short words reads whole in 10 s (it took minutes when the collapse was quadratic)
 ftt() { LC_ALL="$1" bash -c 'source "$1"; fm_title "$2"' _ "$SK/lanework/scripts/lib.sh" "$2"; }
-printf -- '---\nkind: card\ntitle: "  a\302\240b\342\200\203c\343\200\200d\034e \\u00a0 f\\u2003g\342\200\224h\t "\n---\n' > "$T/ft-hostile1.md"
+printf -- '---\nkind: card\ntitle: "  a\302\240b\342\200\203c\343\200\200d\302\205e \\u00a0 f\\u2003g\342\200\224h\t "\n---\n' > "$T/ft-hostile1.md"
+printf -- '---\nkind: card\ntitle: "a\034b"\n---\n' > "$T/ft-hostile3.md"
 printf -- '---\nkind: card\ntitle: a\302\240#b  \342\200\257 c\n---\n' > "$T/ft-hostile2.md"
 for lc in C en_US.UTF-8; do
   [ "$(ftt $lc "$T/ft-hostile1.md")" = $'a b c d e f g\342\200\224h' ] && [ "$(ftt $lc "$T/ft-hostile2.md")" = 'a #b c' ] \
     || { echo "fm_title under LC_ALL=$lc: [$(ftt $lc "$T/ft-hostile1.md" | od -c)] [$(ftt $lc "$T/ft-hostile2.md" | od -c)]"; exit 1; }
+  out=$(ftt $lc "$T/ft-hostile3.md" 2>"$T/ft-hostile3.err"); err=$(cat "$T/ft-hostile3.err")
+  [ -z "$out" ] && [[ "$err" == *"ft-hostile3.md:3: raw-character: "*"; unread" ]] && [ "$(grep -c . <<<"$err")" = 1 ] \
+    || { echo "fm_title on a raw U+001C under LC_ALL=$lc: want nothing and one unread line, got [$out] [$err]"; exit 1; }
 done
 { printf -- '---\nkind: card\ntitle: "'; perl -e 'print "ab  " x 2250'; printf '"\n---\n'; } > "$T/ft-long.md"
 for lc in C en_US.UTF-8; do
   out=$(perl -e 'alarm 10; exec @ARGV' env LC_ALL=$lc bash -c 'source "$1"; fm_title "$2"' _ "$SK/lanework/scripts/lib.sh" "$T/ft-long.md") \
     && [ "$out" = "$(perl -e 'print join(" ", ("ab") x 2250)')" ] || { echo "fm_title on a 9000-character title under LC_ALL=$lc: not read whole within 10 s"; exit 1; }
 done
-ok "fm_title: a title holding Unicode and control whitespace reads the same under LC_ALL=C and UTF-8, as read-board.sh reads it; a 9000-character title reads in under 10 s in both"
+ok "fm_title: a title holding Unicode and control whitespace reads the same under LC_ALL=C and UTF-8, as read-board.sh reads it; a raw U+001C, which the validator refuses, reads nothing and is named unread, no traceback; a 9000-character title reads in under 10 s in both"
 # a duplicated title, cite-as or order: read-board.sh's own reader (part 3 of the frontmatter-reader card) reads the last occurrence; the lib.sh
 # readers refuse the file (repeated-key) and name it unread, so arm-pass.sh names those cards unread and keeps its exit
 RLB="$T/Last Pipeline.lanework"; RLS=$(dirname "$("$SK/lanework/scripts/found-board.sh" "$RLB" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=Last --var verified=make --model smoke >/dev/null; mkguide "$RLB" 130; lane_of "$RLB" Shaping)")
@@ -6940,13 +6944,10 @@ urr "frontmatter never closed" b2 '---\ntitle: "x"\n'
 urr "non-UTF-8 byte in the frontmatter" b3 '---\ntitle: "\377"\n---\nBody.\n'
 urr "non-UTF-8 byte in the body" b4 '---\ntitle: "x"\n---\n\377\n'
 ur_labels "labels not a list" b5 'labels: nope' "labels is not a list" "labels is not a list"
-# a lone surrogate escape is in the written form: the label lands and the escape is written back as written (the one quoting function)
-lb_card "$URI" "$(lbid b6)" 'labels: [{text: "\ud800", kind: {type: text}}]'; rc=0
-env -u CLAUDE_CODE_SESSION_ID "$LC" "$UR" "$URI/$(lbid b6)/index.md" newone --model smoke >/dev/null 2>"$T/ur-err" || rc=$?
-{ [ "$rc" = 0 ] && grep -qF '"\ud800"' "$URI/$(lbid b6)/index.md" && grep -qF newone "$URI/$(lbid b6)/index.md" && PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$SK/lanework/scripts/frontmatter.py" check "$URI/$(lbid b6)/index.md"; } \
-  || URF="${URF}lone surrogate: want the label added and the escape written back (rc $rc): $(cat "$T/ur-err")"$'\n'
-[ "$URN" = 14 ] && [ -z "$URF" ] || { echo "label-card.sh on cards it cannot read ($URN run):"; printf '%s' "$URF"; exit 1; }
-ok "label-card.sh on 13 cards outside the written form: the gate's one line, exit 1, the card byte for byte; labels not a list: union_labels' line; a lone surrogate escape: the label lands, the escape written back"
+# a lone surrogate escape names no character: the validator's reader refuses the file, so the gate does (bad-escape)
+urg "lone surrogate escape" b6 'labels: [{text: "\ud800", kind: {type: text}}]'
+[ "$URN" = 15 ] && [ -z "$URF" ] || { echo "label-card.sh on cards it cannot read ($URN run):"; printf '%s' "$URF"; exit 1; }
+ok "label-card.sh on 14 cards outside the written form, a lone surrogate escape among them: the gate's one line, exit 1, the card byte for byte; labels not a list: union_labels' line"
 lb_card "$URI" "$(lbid b7)" "labels: [{text: kept, $TXT}]"
 rc=0; env -u CLAUDE_CODE_SESSION_ID "$LC" "$UR" "$URI/$(lbid b7)" newone --model smoke >/dev/null 2>"$T/ur-err" || rc=$?
 [ "$rc" = 0 ] && [ "$(labels_of "$UR" "$(lbid b7)")" = "labels: [{text: kept, $TXT}, {text: newone, $TXT}]" ] || { echo "label-card.sh on a readable card beside them: rc $rc:"; cat "$T/ur-err" "$URI/$(lbid b7)/index.md"; exit 1; }
@@ -9333,7 +9334,7 @@ gw_row "resolve-ticket.sh, a blank before a colon" resolve-ticket.sh blank-befor
 ok "each writing script refuses a file outside the written form before it writes (file-card, label-card, move-card, post-ask, lease stake, renew and release, post-comment, start-card, file-question, file-record, settle-question, file-ticket, claim-ticket, resolve-ticket): exit 1, one line naming the file, line, rule and written form, nothing written"
 
 # the shapes of the absorbed cards, through lease.sh stake (every stake runs compact_fm): the lossy shapes (db6a9f7a) and the bad escapes
-# (aef56b99, 3439b409) are refused before the write; a lone or paired surrogate escape is written back as the escape (aef56b99, 8c554ecf)
+# (aef56b99, 3439b409) are refused before the write; so is a lone or paired surrogate escape, which the validator's reader refuses (8c554ecf)
 GWBAD=""
 while IFS='|' read -r rule add; do
   [ -n "$rule" ] || continue
@@ -9347,16 +9348,13 @@ continued-value|icon: {glyph: star,\n  tin\n  t: x}
 bad-escape|tags:\n  - "\\uZZZZ"
 bad-escape|tags:\n  - "\\u+041"
 bad-escape|tags:\n  - "\\u12"
+bad-escape|tags:\n  - "\\ud800"
+bad-escape|tags:\n  - "\\ud83d\\ude00"\n  - "x"
 quoted-key|"\\uZZZZ": 1
 ROWS
 [ -z "$GWBAD" ] || { echo "lease.sh stake wrote to a card outside the written form:$GWBAD"; exit 1; }
 gw_vals() { PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" values "$1" | python3 -c 'import json, sys; d = json.loads(sys.stdin.read()); print(json.dumps(d.get(sys.argv[1]), ensure_ascii=True))' "$2"; }
-WS=$(gwf "$WP" "$WC4"); cp "$WS" "$GW/sur.bak"; gw_add "$WS" $'tags:\n  - "\\ud800"\n  - "\\ud83d\\ude00"\n  - "x"'; v0=$(gw_vals "$WS" tags)
-rc=0; GAS "$SK/lanework/scripts/lease.sh" stake "$WP" "$WC4" --model smoke >/dev/null 2>"$GW/row.err" || rc=$?
-{ [ "$rc" = 0 ] && grep -q '^claimed:' "$WS" && [ "$(gw_vals "$WS" tags)" = "$v0" ] && [ "$v0" = '["\ud800", "\ud83d\ude00", "x"]' ] \
-  && PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" check "$WS"; } || { echo "lease.sh stake on surrogate escapes: want the lease, the tags read the same (rc $rc, $v0 -> $(gw_vals "$WS" tags)):"; cat "$GW/row.err" "$WS"; exit 1; }
-GAS "$SK/lanework/scripts/lease.sh" release "$WP" "$WC4" --model smoke >/dev/null; cp "$GW/sur.bak" "$WS"
-ok "lease.sh stake refuses the lossy shapes and the bad escapes of the absorbed cards (? item, tab, blank line, flow over lines, \\uZZZZ, \\u+041, \\u12, a quoted key at column 0), nothing written; surrogate escapes are staked and written back as escapes"
+ok "lease.sh stake refuses the lossy shapes and the bad escapes of the absorbed cards (? item, tab, blank line, flow over lines, \\uZZZZ, \\u+041, \\u12, a quoted key at column 0, a lone and a paired surrogate escape), nothing written"
 
 # label-card.sh behind the gate: the labels-write shapes (545d1da8, 7659d3f3, 8c1f9bd3) are refused, nothing written
 GWBAD=""
@@ -9496,14 +9494,22 @@ cp "$RV/index.md" "$GW/rvb.bak"; gw_add "$RV/index.md" '# a note'
 rv_refused "resolve-ticket.sh on a refused board index.md (it matches every depends-on link by the board id)" "$RV/index.md" GAS "$PS/resolve-ticket.sh" "$RV" "$RA" --resolution "$T/res1.md" --model smoke
 cp "$GW/rvb.bak" "$RV/index.md"
 ok "a write decided from a refused file refuses: resolve-ticket.sh on a refused board index.md, a refused depends-on relation or a refused Resolved lane, file-ticket.sh --depends into a refused lane: exit 1, the line named, nothing written"
-# 2: a value holding an escaped lone surrogate is never written as a raw byte: file-record.sh from a question titled "x\udc80y" writes a record
-# in the written form
+# 2: a value holding an escape is never written as a raw byte: file-record.sh from a question titled "x\u0001y" writes a record in the
+# written form; from one titled "x\udc80y", an escape naming no character that the validator's reader refuses, it refuses: exit 1, the
+# question's gate line named, nothing written
 RQ="$GWB/Review Discovery.lanework"; "$SK/discovery/scripts/found-discovery-board.sh" "$RQ" --model smoke >/dev/null; mkguide "$RQ" 130
-RQC=$(bfirst "$SK/discovery/scripts/file-question.sh" "$RQ" "Surrogate" --round 1 --body "$T/q5.md" --model smoke); RQF=$(ls "$RQ"/*/"$RQC"/index.md)
-perl -ni -e 'next if /^cite-as:/; s/^title: .*$/title: "x\\udc80y"/; print' "$RQF";   # no citation: the record's link text is the title spx check "$RQF" >/dev/null || { echo "review 2: the fixture is refused"; exit 1; }
+RQC=$(bfirst "$SK/discovery/scripts/file-question.sh" "$RQ" "Control" --round 1 --body "$T/q5.md" --model smoke); RQF=$(ls "$RQ"/*/"$RQC"/index.md)
+perl -ni -e 'next if /^cite-as:/; s/^title: .*$/title: "x\\u0001y"/; print' "$RQF"   # no citation: the record's link text is the title
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" check "$RQF" >/dev/null || { echo "review 2: the fixture is refused"; exit 1; }
 rc=0; RQR=$("$SK/discovery/scripts/file-record.sh" "$RQ" "$RQC" --record ADR --title "Rec" --body "$T/adr.md" --model smoke 2>"$GW/rv.err") || rc=$?
-[ "$rc" = 0 ] && o=$(find "$RQ" -name index.md -not -path '*/.*' -exec env PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" check {} +) || { echo "file-record.sh from a question titled with an escaped lone surrogate: want the record in the written form (rc $rc): ${o:-} $(cat "$GW/rv.err")"; exit 1; }
-ok "file-record.sh from a question titled \"x\\udc80y\": the record is in the written form (no raw byte from the escape)"
+[ "$rc" = 0 ] && o=$(find "$RQ" -name index.md -not -path '*/.*' -exec env PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" check {} +) || { echo "file-record.sh from a question titled with an escaped control: want the record in the written form (rc $rc): ${o:-} $(cat "$GW/rv.err")"; exit 1; }
+RQC2=$(bfirst "$SK/discovery/scripts/file-question.sh" "$RQ" "Surrogate" --round 1 --body "$T/q5.md" --model smoke); RQF2=$(ls "$RQ"/*/"$RQC2"/index.md)
+perl -ni -e 'next if /^cite-as:/; s/^title: .*$/title: "x\\udc80y"/; print' "$RQF2"
+chk=$(PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" check "$RQF2" || true); s0=$(sum "$RQ")
+rc=0; "$SK/discovery/scripts/file-record.sh" "$RQ" "$RQC2" --record ADR --title "Rec2" --body "$T/adr.md" --model smoke >/dev/null 2>"$GW/rv.err" || rc=$?
+[[ "$chk" == *": bad-escape: "* ]] && [ "$rc" = 1 ] && [ "$s0" = "$(sum "$RQ")" ] && grep -qF -- "${chk#"$RQF2"}" "$GW/rv.err" && ! grep -q Traceback "$GW/rv.err" \
+  || { echo "file-record.sh from a question titled with a surrogate escape: want exit 1, nothing written and the line of ${chk:-an accepted file} (rc $rc): $(cat "$GW/rv.err")"; exit 1; }
+ok "file-record.sh from a question titled \"x\\u0001y\": the record is in the written form (no raw byte from the escape); titled \"x\\udc80y\": refused, the question named, nothing written"
 # 3: ids, citations and relation targets read as the validator reads them: a quoted board id, a cite-as and a to with escapes
 RQ3="$GWB/Review3 Plan.lanework"; "$PS/found-plan-board.sh" "$RQ3" --model smoke >/dev/null; mkguide "$RQ3" 130; R3ID=$(sed -n 's/^id: //p' "$RQ3/index.md")
 perl -pi -e 's/^id: (.*)$/id: "$1"/' "$RQ3/index.md"

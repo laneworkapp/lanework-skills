@@ -27,7 +27,8 @@ every other line byte for byte, and the result goes back through the gate before
 refused there, nothing is written.
 
 Accepted, all of it: UTF-8, no byte-order mark; line 1 `---`, a later line `---` closing the frontmatter; from line 1 through that
-`---`, every line end LF or every one CRLF (the body is not judged). A top-level line is a bare key at column 0, `:` straight after it, then one or more spaces and a value, or nothing (a block
+`---`, every line end LF or every one CRLF (the body is not judged), no raw character YAML refuses (a C0 or C1 control but tab
+and U+0085, DEL, U+FFFE, U+FFFF: an escape inside double quotes instead). A top-level line is a bare key at column 0, `:` straight after it, then one or more spaces and a value, or nothing (a block
 below it, or null). A value is a plain, double-quoted or single-quoted scalar, or a `{...}` or `[...]` whole on its line. A scalar
 may fold onto the lines below it, each indented deeper than its key or dash: the app's older writer wrapped long titles at about 80
 columns and single-quoted some (owner ruling, 2026-12-06). A block is two spaces a level: `subkey: value` lines or `- ` items, an item
@@ -38,7 +39,7 @@ Refused, one rule id each (RULES below). The line rules come first; then the TRA
 a span it refuses is `unreadable` at the key's line, so an accepted file always reads as the validator reads it.
 
 Everything between the two TRANSCRIBED markers is copied byte for byte from work/scripts/ask-key.py, itself unchanged from the
-app's stock validator (`lanework-validate v15`); tests/smoke.sh sec_shape holds the two copies equal.
+app's stock validator (`lanework-validate`, version 15); tests/smoke.sh sec_shape holds the two copies equal.
 """
 
 import json
@@ -50,7 +51,7 @@ import sys
 import tempfile
 import unicodedata
 
-# ======== TRANSCRIBED from Schema/1/bin/lanework-validate.py v15 (app commit a9e0488fc), unchanged ========
+# ======== TRANSCRIBED from Schema/1/bin/lanework-validate.py version 15 (app commit a9e0488fc), unchanged ========
 
 # MARK: - What can go wrong while reading a file (Frontmatter.Failure)
 
@@ -1059,6 +1060,7 @@ RULES = (
     ("byte-order-mark", "the file opens with `---`, no byte-order mark"),
     ("frontmatter-delimiters", "`---` on line 1 and a later `---` line closing the frontmatter"),
     ("mixed-line-ends", "every line ending LF, or every one CRLF"),
+    ("raw-character", "a control character, U+FFFE or U+FFFF written as an escape inside double quotes: `\"a\\u001Cb\"`"),
     ("blank-line", "no blank line inside the frontmatter"),
     ("tab-indent", "two spaces a level, no tab"),
     ("indent", "two spaces a level: a block one level below its key, items included"),
@@ -1072,7 +1074,7 @@ RULES = (
     ("question-key", "a bare key: `key: value`, no `? `"),
     ("repeated-key", "each key once in its mapping"),
     ("continued-value", "close each quote, on its line or a folded line deeper than its key, and each `{...}` or `[...]` on its key's line"),
-    ("bad-escape", "YAML escapes only inside double quotes: `\\\\` for a backslash"),
+    ("bad-escape", "YAML escapes only inside double quotes, each naming a character (no surrogate `\\uD800`): `\\\\` for a backslash"),
     ("stray-text", "`key: value` lines, and `- ` items in a block below a key"),
     ("unreadable", "a value the validator reads: text holding `: ` or opening with an indicator goes inside double quotes"),
 )
@@ -1112,6 +1114,9 @@ def quoted_end(text, start, quote, line):
                 digits = text[i + 2:i + 2 + width]
                 if len(digits) != width or not re.match(r"^[0-9a-fA-F]+$", digits):
                     raise Refused("bad-escape", line)
+                code = int(digits, 16)
+                if 0xD800 <= code <= 0xDFFF or code > 0x10FFFF:
+                    raise Refused("bad-escape", line)   # no character: the validator's reader refuses it
                 i += 2 + width
                 continue
             if escaped not in DOUBLE_QUOTED_ESCAPES:
@@ -1305,6 +1310,8 @@ def recognize(data):
         line, number = lines[index], index + 1
         if "\r" in line:
             raise Refused("mixed-line-ends", number)
+        if any(refused_raw(char) for char in line):
+            raise Refused("raw-character", number)   # the validator's parse_document refuses the whole block on one
         if line.strip() == "":
             raise Refused("blank-line", number)
         body = line.lstrip(" \t")

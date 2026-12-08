@@ -501,7 +501,8 @@ relation_targets() {
 
 # fm_title <file>: a title as one line, for a listing or link text: the validator's reading of `title`, every whitespace run one space
 # (Python's str.split set: tab, LF, VT, FF, CR, U+001C..U+001F, space, U+0085, U+00A0, U+1680, U+2000..U+200A, U+2028, U+2029, U+202F,
-# U+205F, U+3000), ends trimmed. No title: nothing. A refused file: nothing, named unread (fm_lib).
+# U+205F, U+3000), ends trimmed; the controls among them only as escapes, a raw one being refused (raw-character). No title: nothing.
+# A refused file: nothing, named unread (fm_lib).
 fm_title() { fm_lib title "$1" || true; }
 
 # cite_of <index.md>: the card's `cite-as` as the validator reads it (fm_text); empty when it has none.

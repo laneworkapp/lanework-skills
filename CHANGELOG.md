@@ -2,6 +2,8 @@
 
 A malformed multi-part question, such as one with more than four parts or with both options and parts, is now refused before it is posted.
 
+A card holding a raw control character or a surrogate escape such as `\ud800`, which the app cannot read, is now refused by the scripts with its line named, as the app refuses it.
+
 Version 0.15.0: A session running on a cheaper model can now hand each card's key decisions to a counsel on your strongest model, which posts them on the card or steps aside when the work is low stakes.
 
 Questions asked on a board the app has not opened yet now get their buttons.
