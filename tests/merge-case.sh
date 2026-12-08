@@ -432,14 +432,14 @@ sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location('lm', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 U = datetime.timezone.utc
 def at(s):
-    return m.stamp_at(m.split_doc('---\nmodified: {at: %s, by: {name: x, kind: human}}\n---\n' % s)[0])
+    return m.stamp_at(m.Doc('---\nmodified: {at: %s, by: {name: x, kind: human}}\n---\n' % s))
 want = {'2026-01-03': datetime.datetime(2026, 1, 3, tzinfo=U), '2026-01-03T00:00:00': datetime.datetime(2026, 1, 3, tzinfo=U),
         '2026-01-03 00:00:00Z': datetime.datetime(2026, 1, 3, tzinfo=U), '2026-01-03t00:00:00Z': datetime.datetime(2026, 1, 3, tzinfo=U),
         '2026-1-3T0:00:00Z': datetime.datetime(2026, 1, 3, tzinfo=U), '2026-01-03T02:00:00+02': datetime.datetime(2026, 1, 3, tzinfo=U),
         '2026-01-03T02:30:00.5+02:30': datetime.datetime(2026, 1, 3, 0, 0, 0, 500000, tzinfo=U), '"2026-01-03 00:00:00 Z"': datetime.datetime(2026, 1, 3, tzinfo=U)}
 bad = ['%s -> %r, want %s' % (k, at(k), v) for k, v in want.items() if at(k) != v]
 for k in want:
-    m.later(m.split_doc('---\nmodified: {at: 2026-01-02T00:00:00Z, by: x}\n---\n')[0], m.split_doc('---\nmodified: {at: %s, by: x}\n---\n' % k)[0])
+    m.later(m.Doc('---\nmodified: {at: 2026-01-02T00:00:00Z, by: x}\n---\n'), m.Doc('---\nmodified: {at: %s, by: x}\n---\n' % k))
 bad and print('\n'.join(bad)); sys.exit(1 if bad else 0)
 PY
   # ours zoned, theirs zone-less and later: the pass finishes and theirs wins
