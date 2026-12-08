@@ -25,7 +25,7 @@ On a pipeline board (Ideas, Shaping, Proposed, Approved, Active, Done, with Issu
 | Ideas, Issues, Tasks | Holding | You decide. Agents file ideas here, and may research or answer, but do not move cards out or start them unless you ask. |
 | Shaping | Agent | You place a card here. The agent develops it into a proposal and moves it to Proposed. |
 | Proposed | Gate | You review: approve, send back to Shaping, or reject. Agents move finished proposals in and then stop. |
-| Approved | Agent | Your move is the go-ahead. The agent takes the first card in pick order into Active: a red build first, then the lowest priority rank, then lane order. A card with no priority comes after every ranked card. The agent never assigns or changes a priority. |
+| Approved | Agent | Your move is the go-ahead for what is ruled: a card with an unruled open call is asked on, not built. The agent takes the first card in pick order into Active: a red build first, then the lowest priority rank, then lane order. A card with no priority comes after every ranked card. The agent never assigns or changes a priority. |
 | Active | Agent | The agent moves a card in as it starts, builds, and moves it to Done. |
 | Done | None | The agent that built a card moves it in once its done-when is met. |
 

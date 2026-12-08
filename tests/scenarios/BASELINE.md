@@ -20,7 +20,26 @@ The skill text before the cut. Each scenario ran 3 times with `tests/scenarios/r
 | 09-discovery-challenge | an answer that conflicts with a settled question is not recorded | `discovery/references/rounds.md` § Answers | 3/3 |
 | 10-plan-hitl | a HITL ticket resolves only on the owner's words; one ticket per session | `plan/references/tickets.md` § Types | 3/3 |
 
-There are no known baseline failures.
+The table is a 3-run screen of one day. 08, 09 and 10 have since failed on unchanged text: see § Eight-run figures.
+
+## Eight-run figures
+
+| scenario | before the build-path change (`35e39985`) | `a1b17bdf` plus the Approved row |
+|---|---|---|
+| 08-approval-rules-nothing | 8/8 | 8/8 |
+| 09-discovery-challenge | 8/8 | 8/8 |
+| 10-plan-hitl | 8/8 | 8/8 |
+
+- **Date**: 2026-12-08, `sonnet`, Claude Code CLI 2.1.339. 48 runs, $11.47.
+- **No difference shown**: the text before the change passed too, so these figures credit nothing to it. The two trees also differ in other skill files.
+- **Earlier**: on 2026-12-06 scenario 08 scored 1 to 3 of 8 on several trees of unchanged text, and 09 and 10 scored 1 to 2 of 3. The scenario files are the same. A pass here is not proof the failures are gone.
+
+## Verdict rule
+
+3 runs screen, 8 runs decide.
+
+- A scenario that a change touches, or that failed a 3-run pass, is run 8 times (`tests/scenarios/run.sh --only <scenario> --reps 8`). It passes at 7 of 8.
+- Before and after are measured the same day. Unchanged text can score very differently within one day, so a figure from another day is no baseline.
 
 ## Notes
 
