@@ -11,8 +11,8 @@ labels:
     icon: {glyph: "arrow.down"}
     kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-07T11:58:49Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-08T12:05:36Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-waiting: {for: rzen, since: 2026-12-08T12:05:36Z, comment: 47ec91ae-e65b-47c3-bffe-51feb1805b1f}
+waiting: {for: rzen, since: 2026-12-08T12:06:02Z, comment: 5dfc42c6-a348-4f6f-97a8-5e3f2e3b9de6}
+modified: {at: 2026-12-08T12:06:03Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 An agent can post one question in several parts with `post-ask.sh`, and knows how to read a reply that answers some or all of the parts.
 
