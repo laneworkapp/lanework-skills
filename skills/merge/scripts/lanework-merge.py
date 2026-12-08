@@ -36,7 +36,7 @@ Exit codes:
            exit 2 too when <repo> is not a git repo (resolve, install): `lanework-merge: not a git repo: <path>`.
            exit 1, one line, nothing done: no frontmatter.py beside this file (in a skills tree: lanework/scripts/ beside merge/).
 """
-import collections, copy, datetime, importlib.util, io, os, re, shlex, shutil, subprocess, sys, tarfile, tempfile, uuid as uuidlib
+import collections, copy, datetime, importlib.util, io, os, re, shutil, subprocess, sys, tarfile, tempfile, uuid as uuidlib
 
 
 def module_path():
@@ -1594,10 +1594,17 @@ def rebase_onto(repo):
 
 def remedy(repo, how, theirs, side, paths):
     """What to do about a side the gate refused, for the operation in progress: each git step a command the owner can run as written,
-    from the repo's top. A rebase or cherry-pick replays its theirs commit as it is, so that commit itself is mended (a fixup folded in
-    where it stands by --autosquash), then the operation runs again."""
+    from the repo's top. Never a command that rewrites history (no fixup, autosquash, amend or rebase of existing commits): a rebase's
+    own refused commit is fixed in a new commit and the upstream merged instead; a picked commit that is refused is reported."""
     t = (theirs or '')[:12]
-    files = ' '.join(shlex.quote(p) for p in sorted(set(paths)))
+    files = ', '.join('`%s`' % p for p in sorted(set(paths)))
+    if side == 'to restamp':
+        tail = {'merge': '',
+                'rebase': ' If it came in with your commit being replayed, fix it in a new commit on your branch and run `git merge %s` '
+                          'instead of rebasing.' % rebase_onto(repo),
+                'cherry-pick': ' If it came in with the picked commit %s, that commit cannot be picked as it is: report it.' % t}[how]
+        return ('To restamp (a card placed into the trash): `git %s --abort`, fix the named line in a new commit on the branch that '
+                'holds it, then run the %s again.%s' % (how, how, tail))
     if side == 'ours':
         where = {'merge': 'your branch', 'rebase': 'the upstream you rebase onto', 'cherry-pick': 'your branch'}[how]
         again = {'merge': 'merge again', 'rebase': 'rebase again', 'cherry-pick': 'run `git cherry-pick %s` again' % t}[how]
@@ -1605,13 +1612,12 @@ def remedy(repo, how, theirs, side, paths):
     if side == 'theirs' and how == 'merge':
         return 'Theirs (the branch you merge): `git merge --abort`, fix the named line in a new commit on that branch, then merge it again.'
     if side == 'theirs' and how == 'rebase':
-        return ('Theirs (your own commit %s, being replayed): `git rebase --abort`; on your branch fix the named line, '
-                '`git commit --fixup=%s -- %s`, then `git rebase --autosquash %s~1` (git 2.44 or later), which folds the fix into '
-                'that commit where it stands; then `git rebase %s` again.' % (t, t, files, t, rebase_onto(repo)))
+        return ('Theirs (your own commit %s, being replayed): `git rebase --abort`; fix the named line in a new commit on your '
+                'branch; then `git merge %s` instead of rebasing (a rebase would replay that commit as it is again).'
+                % (t, rebase_onto(repo)))
     if side == 'theirs':
-        return ('Theirs (the picked commit %s): `git cherry-pick --abort`; on the branch that holds it, fix the named line, '
-                '`git commit --fixup=%s -- %s`, then `git rebase --autosquash %s~1` there (git 2.44 or later); back on your branch, '
-                'cherry-pick the rewritten commit (the fixup is folded into it).' % (t, t, files, t))
+        return ('Theirs (the picked commit %s): `git cherry-pick --abort`. That commit cannot be picked as it is (%s, at the named '
+                'line): report it.' % (t, files))
     return 'Base (the common ancestor): no commit of yours to mend; named only.'
 
 
@@ -1766,8 +1772,10 @@ def cmd_resolve(argv):
         s.append('Left unmerged, untouched: %s; our side starts with a UTF-8 byte-order mark, which the validator fails: '
                  'save our copy as UTF-8 without the mark and commit it, then merge again.' % '; '.join(notes['marked']))
     if notes['refused']:
-        fix = ' '.join(remedy(repo, how, theirs, side, notes['sides'][side]) for side in ('ours', 'theirs', 'base')
-                       if side in notes['sides']) if how \
+        order = ['ours', 'theirs', 'to restamp', 'base']
+        fix = ' '.join(remedy(repo, how, theirs, side, notes['sides'][side])
+                       for side in sorted((x for x in notes['sides'] if x is not None),   # None: an unwritable merge, its own line
+                                          key=lambda x: order.index(x) if x in order else len(order))) if how \
             else 'Edit the named line in that file, then run merge-board.sh again.'
         s.append('Outside the written form, so not read and left as it is: %s. %s' % ('; '.join(notes['refused']), fix))
     if notes['unwritable']:
