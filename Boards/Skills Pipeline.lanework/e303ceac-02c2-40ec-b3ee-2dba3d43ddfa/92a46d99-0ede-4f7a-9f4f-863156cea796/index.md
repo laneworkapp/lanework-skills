@@ -2,10 +2,10 @@
 schema: 1
 kind: card
 title: "Question readers disagree with the app on option labels"
-order: 46080
+order: 239616
 labels: [{text: "work", kind: {type: "skill", text: "Skill"}}, {text: "lanework", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-07T11:34:54Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-07T12:49:51Z}
+modified: {at: 2026-12-08T11:59:19Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 The skills' question checker is brought up to the app's validator v13, so it judges every question as the app does, multi-part questions included.
 
