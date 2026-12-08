@@ -449,7 +449,7 @@ post-comment.sh <board> <card-uuid> \
 | `--in-reply-to u` | No | | UUID of the comment being answered. |
 | `--ahead 0-30` | No | `0` | Stamp the comment this many seconds in the future, 0 to 30. |
 | `--release` | No | | After the comment lands, release this session's lease on the card, only if the check found it held. |
-| `--ask K` | No | | A file holding an `ask` block, the lines `ask-key.py emit` prints. `post-ask.sh` passes it for you; to ask a question, use `post-ask.sh` rather than this flag. The file's first line must be `ask:`. The board's guide must be version 130 or later. |
+| `--ask K` | No | | A file holding an `ask` block, the lines `ask-key.py emit` prints. `post-ask.sh` passes it for you; to ask a question, use `post-ask.sh` rather than this flag. The file's first line must be `ask:`. A pipe or `/dev/stdin` works: it is read once and whole. The board's guide must be version 130 or later. |
 | `--attach FILE` | No | | A file to attach to the comment. Repeat it for several files. It cannot be combined with `--ask`: post the evidence as a record first, then ask. In the body, a link target `attach:<file name>`, as in `[the full walk](attach:review-r1.md)`, is rewritten to the attachment's path. Links inside code are left as written. |
 | `CLAUDE_CODE_SESSION_ID` (environment) | No | | When set, runs `lease.sh check` just before writing. It is not taken from `--session`. |
 

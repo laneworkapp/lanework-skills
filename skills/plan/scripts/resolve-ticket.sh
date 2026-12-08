@@ -4,7 +4,8 @@
 #          --model m [--name n] [--session s]
 # Appends `## Resolution` + the --resolution text (templates/resolution.md), drops `claimed` (on every resolve, held lease or not),
 # restamps, moves the card to the bottom of Resolved (card must be in Working) or Out of scope
-# (card in Frontier, Blocked or Working). --resolution is written with LF line ends. Then, only for resolved: every Blocked ticket with a dependency (a `depends-on` relation, deps.sh)
+# (card in Frontier, Blocked or Working). --resolution is written with LF line ends, read once into the stage (a pipe or /dev/stdin lands
+# whole; the gate reads that copy and names the argument as given). Then, only for resolved: every Blocked ticket with a dependency (a `depends-on` relation, deps.sh)
 # and every one in Resolved moves to the bottom of Frontier (fresh order,
 # `modified` rewritten whole, `waiting` kept), one `unblocked <name>` line each (its citation; a card with none: the `T<n>` of a legacy `T<n>: ` title, else the title). Staged outside the board; each
 # card path is re-resolved just before landing. Prints `resolved <id> -> <lane> (order <n>)` first, then the `unblocked` lines, then the resolved card's link.
@@ -42,6 +43,9 @@ done
 require_model resolve-ticket.sh "resolve-ticket.sh <board> <card-uuid> --resolution F --model m [...]"
 stamp_args_ok "$NAME" "$MODEL" "$SESSION"
 [ -r "${RESOLUTION:-}" ] || { echo "resolve-ticket.sh: --resolution must name a readable file" >&2; exit 2; }
+# the one read of --resolution: a pipe or /dev/stdin is drained by it, so the gate and the append read the stage's copy
+STAGE=$(mktemp -d "${TMPDIR:-/tmp}/plan-resolve.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
+cat -- "$RESOLUTION" > "$STAGE/resolution.in" 2>/dev/null || { echo "resolve-ticket.sh: --resolution must name a readable file" >&2; exit 2; }
 case "$TO" in
   resolved)     LANE_TITLE=Resolved; FROM="Working" ;;
   out-of-scope) LANE_TITLE="Out of scope"; FROM="Frontier Blocked Working" ;;
@@ -72,7 +76,7 @@ esac
 bom_free "$CARD/index.md" || exit 1   # a ticket that starts with a byte-order mark: never written (lib.sh bom_free)
 cr_free "$CARD/index.md" || exit 1    # nor one with a CR (lib.sh cr_free)
 fm_free "$CARD/index.md" "$BOARD/index.md" || exit 1    # nor one outside the written form, nor on such a board file: its id matches every depends-on link (lib.sh fm_free)
-input_free --file "$RESOLUTION" || exit 1   # the input gate (lib.sh input_free)
+input_free --file "$STAGE/resolution.in" --as "$RESOLUTION" || exit 1   # the input gate, on the copy (lib.sh input_free)
 if [ "$TO" = resolved ]; then   # and no Blocked ticket this resolve would unblock: each is refused before anything is written
   BL=$(lane_by_title "$BOARD" Blocked || true); FR=$(lane_by_title "$BOARD" Frontier || true)
   # one of the two not found: a refused lane index may be it, and the unblock is decided from both
@@ -107,9 +111,8 @@ else
 fi
 
 NOW=$(now_utc); BY=$(by_of "$NAME" "$MODEL" "$SESSION"); ORDER=$(next_order "$DEST")
-STAGE=$(mktemp -d "${TMPDIR:-/tmp}/plan-resolve.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
 restamp "$CARD/index.md" "$ORDER" "$STAGE/index.md" claimed
-{ printf '\n## Resolution\n\n'; LC_ALL=C tr -d '\r' < "$RESOLUTION"; } >> "$STAGE/index.md"
+{ printf '\n## Resolution\n\n'; LC_ALL=C tr -d '\r' < "$STAGE/resolution.in"; } >> "$STAGE/index.md"
 
 CARD=$(card_of "$BOARD" "$CID" || true)
 [ -n "$CARD" ] && [ -f "$CARD/index.md" ] && [ "$(lane_of "$BOARD" "$CID")" = "$HERE_LANE" ] || { echo "resolve-ticket.sh: card $CID moved during resolve; nothing written" >&2; exit 1; }

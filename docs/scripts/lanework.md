@@ -22,8 +22,8 @@ found-board.sh <board> \
 | Input | Required | Default | Meaning |
 |---|---|---|---|
 | `<board>` | Yes | | The path of the board folder to create, for example `Boards/Work.lanework`. It must come first. |
-| `--index <template>` | Yes | | A readable template file for the board's `index.md`. Its `{{title}}`, `{{title_yaml}}`, `{{id}}`, `{{stamp}}`, `{{labels}}` and `{{label_entries}}` slots, and one slot per `--var`, are filled in. |
-| `--lanes <lanes.md>` | Yes | | A readable Markdown table with one row per lane: order, title, collapsed (`yes` or empty), icon (a YAML mapping or empty) and body. |
+| `--index <template>` | Yes | | A readable template file for the board's `index.md`. Its `{{title}}`, `{{title_yaml}}`, `{{id}}`, `{{stamp}}`, `{{labels}}` and `{{label_entries}}` slots, and one slot per `--var`, are filled in. A pipe or `/dev/stdin` works: it is read once and whole. |
+| `--lanes <lanes.md>` | Yes | | A readable Markdown table with one row per lane: order, title, collapsed (`yes` or empty), icon (a YAML mapping or empty) and body. A pipe or `/dev/stdin` works: it is read once and whole. |
 | `--model <m>` | Yes, unless `CLAUDE_MODEL` is set | `CLAUDE_MODEL` | The model name recorded in the stamps. An empty model, or one holding a control character such as a tab or line break, is refused. |
 | `--title <T>` | No | The folder name without `.lanework` | The board title. A title that is blank once line breaks are flattened is refused. |
 | `--var key=value` | No | | Fills the template slot `{{key}}`. Repeatable. The names `labels`, `label_entries`, `title`, `title_yaml`, `id` and `stamp` are reserved and refused. |

@@ -150,10 +150,10 @@ settle-question.sh <board> <card-uuid> \
 |---|---|---|---|
 | `<board>` | Yes | | Path to the board folder. |
 | `<card-uuid>` | Yes | | Full uuid of the card, found in whichever lane it is in. |
-| `--ruling F` | Yes | | Path to a readable file; its text is appended under a `## Ruling` heading. |
+| `--ruling F` | Yes | | Path to a readable file; its text is appended under a `## Ruling` heading. A pipe or `/dev/stdin` works: it is read once and whole. |
 | `--model m` | Yes | `CLAUDE_MODEL` | Model name for the stamps. |
 | `--to settled\|parked` | No | `settled` | Destination lane. |
-| `--record F` | No | | Path to a file holding the owner's words, posted as a comment on the card. It must contain a line starting with `>` (the quote) and a `**Given**` line. |
+| `--record F` | No | | Path to a file holding the owner's words, posted as a comment on the card. It must contain a line starting with `>` (the quote) and a `**Given**` line. A pipe or `/dev/stdin` works: it is read once and whole. |
 | `--reply <ask-uuid>` | No | The card's `waiting.comment`, or its newest ask when `waiting` is gone (no reply link if there is none) | The ask comment the record answers. Only used with `--record`. |
 | `--name n` | No | `claude` | Author name in stamps. It must not be empty. |
 | `--session s` | No | | Session label added to stamps. |

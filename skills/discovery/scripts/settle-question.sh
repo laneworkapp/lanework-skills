@@ -5,6 +5,7 @@
 # Appends `## Ruling` + the --ruling text (templates/ruling.md), drops `waiting`, restamps,
 # posts --record (a `>` quote line and a `**Given**` line, else exit 2) as a comment (in reply to --reply, default the card's
 # `waiting.comment`, or its newest ask when `waiting` is gone), moves the card to the bottom of Settled or Parked. --ruling and --record are written with LF line ends.
+# Each is read once, into the stage (a pipe or /dev/stdin lands whole); every check reads that copy, and a refusal names the argument as given.
 # `waiting` set, or cleared with a `Recap:` click on the card (and the lint present): the staged card and its comments are run through work/scripts/lint-waiting-clears.sh first; a NO-QUOTE
 # (no owner comment answers the newest ask, and no record in reply to it) = exit 1, nothing written. So a click that left `waiting` cleared still needs --record or a real answer.
 # An Add Context click (lib.sh is_context_click) is no owner answer either: it stays out of the lint's copy and counts as a click that cleared `waiting`.
@@ -38,8 +39,12 @@ require_model settle-question.sh "settle-question.sh <board> <card-uuid> --rulin
 stamp_args_ok "$NAME" "$MODEL" "$SESSION"
 [ -r "${RULING:-}" ] || { echo "settle-question.sh: --ruling must name a readable file" >&2; exit 2; }
 [ -z "$RECORD" ] || [ -r "$RECORD" ] || { echo "settle-question.sh: --record must name a readable file" >&2; exit 2; }
+# the one read of --ruling and --record: a pipe or /dev/stdin is drained by it, so every later reader reads the stage's copy
+STAGE=$(mktemp -d "${TMPDIR:-/tmp}/discovery-settle.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
+cat -- "$RULING" > "$STAGE/ruling.in" 2>/dev/null || { echo "settle-question.sh: --ruling must name a readable file" >&2; exit 2; }
 if [ -n "$RECORD" ]; then
-  grep -q '^>' "$RECORD" && grep -q '\*\*Given\*\*' "$RECORD" || { echo "settle-question.sh: --record needs a '>' quote line and a '**Given**: <where>, <date>' line (templates/ruling.md)" >&2; exit 2; }
+  cat -- "$RECORD" > "$STAGE/record.in" 2>/dev/null || { echo "settle-question.sh: --record must name a readable file" >&2; exit 2; }
+  grep -q '^>' "$STAGE/record.in" && grep -q '\*\*Given\*\*' "$STAGE/record.in" || { echo "settle-question.sh: --record needs a '>' quote line and a '**Given**: <where>, <date>' line (templates/ruling.md)" >&2; exit 2; }
 fi
 case "$TO" in settled) LANE_TITLE=Settled ;; parked) LANE_TITLE=Parked ;; *) echo "settle-question.sh: --to is settled or parked" >&2; exit 2 ;; esac
 guide_floor "$BOARD" || exit 1
@@ -51,7 +56,7 @@ CARD=$(find_card)
 bom_free "$CARD/index.md" || exit 1   # a card that starts with a byte-order mark: never written (lib.sh bom_free)
 cr_free "$CARD/index.md" || exit 1    # nor one with a CR (lib.sh cr_free)
 fm_free "$BOARD/index.md" "$CARD/index.md" "$CARD"/comments/*/index.md || exit 1   # nor one outside the written form, nor a comment or the board index it reads (lib.sh fm_free)
-input_free --file "$RULING" ${RECORD:+"$RECORD"} || exit 1   # the input gate (lib.sh input_free)
+input_free --file "$STAGE/ruling.in" --as "$RULING" ${RECORD:+"$STAGE/record.in" --as "$RECORD"} || exit 1   # the input gate, on the copies (lib.sh input_free)
 
 # What the settle decides from, as the validator reads it (lib.sh fm_lib waiting, thread): either one refuses a file it cannot read, by name.
 WOUT=$(fm_lib waiting "$CARD/index.md") || exit 1   # nothing: no `waiting`; else `waiting`, then `waiting.comment` on its own line when it has one
@@ -74,17 +79,16 @@ if [ "$WAITING" = 1 ] && [ ! -e "$LINT_CLEARS" ]; then echo "settle-question.sh:
 if [ "$WAITING" = 1 ] && [ ! -x "$LINT_CLEARS" ]; then echo "settle-question.sh: waiting is set and $LINT_CLEARS is not executable; nothing written" >&2; exit 1; fi
 
 NOW=$(now_utc); BY=$(by_of "$NAME" "$MODEL" "$SESSION"); ORDER=$(next_order "$DEST")
-STAGE=$(mktemp -d "${TMPDIR:-/tmp}/discovery-settle.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
 
 cat "$CARD/index.md" > "$STAGE/index.md"   # not cp: a card's mode stays off the staged copy
 fm_lib splice "$STAGE/index.md" order "order: $ORDER" modified "modified: {at: $NOW, by: $BY}" waiting "" || exit 1   # a key's block lines go with it
 if ! stamp_lines_ok "$STAGE/index.md" order modified; then echo "settle-question.sh: triple brace after restamp; aborting" >&2; exit 1; fi
-{ printf '\n## Ruling\n\n'; tr -d '\r' < "$RULING"; } >> "$STAGE/index.md"
+{ printf '\n## Ruling\n\n'; tr -d '\r' < "$STAGE/ruling.in"; } >> "$STAGE/index.md"
 
 COID=""
 if [ -n "$RECORD" ]; then
   COID=$(uuid); mkdir -p "$STAGE/comment"
-  tr -d '\r' < "$RECORD" | comment_file "$STAGE/comment/index.md" "$NOW" "$BY" "$REPLY"
+  tr -d '\r' < "$STAGE/record.in" | comment_file "$STAGE/comment/index.md" "$NOW" "$BY" "$REPLY"
 fi
 if [ "$LINT" = 1 ]; then   # the waiting-clear lint on the card as it will land: one lane, one card
   LC="$STAGE/lint/lane/$CID"; mkdir -p "$LC/comments"; cp "$STAGE/index.md" "$LC/index.md"

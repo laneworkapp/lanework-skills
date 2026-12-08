@@ -535,6 +535,26 @@ for fl in index lanes; do
     --lanes "$SK/lanework/templates/$([ $fl = lanes ] && echo no-such-lanes.md || echo pipeline-lanes.md)" --var project=x --var verified=x --model smoke >/dev/null 2>&1 || RC=$?
   [ "$RC" = 2 ] && [ ! -e "$T/Unreadable $fl.lanework" ] || { echo "found-board, unreadable --$fl: want exit 2 and no folder, got $RC"; exit 1; }
 done; ok "found-board.sh: an unreadable --index or --lanes exits 2, nothing written"
+# --index and --lanes are read once: from <(...), a here-document on /dev/stdin and a pipe on /dev/stdin the board is the one a file
+# founds (ids and stamps aside; the template was read three times, so a piped one failed); a slot left unfilled names --index as given
+fb_norm() { local f; grep -v '^id:\|^created:\|^modified:' "$1/index.md"; for f in "$1"/*/index.md; do grep -v '^created:\|^modified:' "$f" | tr '\n' '\037'; echo; done | sort; }
+FBI="$SK/lanework/templates/pipeline-index.md"; FBL="$SK/lanework/templates/pipeline-lanes.md"; FBT="$T/fb-tmp"; mkdir -p "$FBT"
+for how in procsub heredoc pipe; do FB="$T/Piped $how.lanework"; rc=0
+  case $how in
+    procsub) TMPDIR="$FBT" "$SK/lanework/scripts/found-board.sh" "$FB" --index <(cat "$FBI") --lanes <(cat "$FBL") --title "Acme Pipeline" --var project=Acme --var verified='`make check`' --model smoke >/dev/null 2>"$T/fb.err" || rc=$? ;;
+    heredoc) TMPDIR="$FBT" "$SK/lanework/scripts/found-board.sh" "$FB" --index /dev/stdin --lanes "$FBL" --title "Acme Pipeline" --var project=Acme --var verified='`make check`' --model smoke >/dev/null 2>"$T/fb.err" <<FB_INDEX || rc=$?
+$(cat "$FBI")
+FB_INDEX
+    ;;
+    pipe) cat "$FBL" | TMPDIR="$FBT" "$SK/lanework/scripts/found-board.sh" "$FB" --index "$FBI" --lanes /dev/stdin --title "Acme Pipeline" --var project=Acme --var verified='`make check`' --model smoke >/dev/null 2>"$T/fb.err" || rc=$? ;;
+  esac
+  [ "$rc" = 0 ] && [ "$(fb_norm "$FB")" = "$(fb_norm "$P")" ] || { echo "found-board.sh --index/--lanes from $how: rc $rc, want the board a file founds"; cat "$T/fb.err"; diff <(fb_norm "$P") <(fb_norm "$FB" 2>/dev/null) | head -10; exit 1; }
+done
+rc=0; TMPDIR="$FBT" "$SK/lanework/scripts/found-board.sh" "$T/Unfilled.lanework" --index "$FBI" --lanes "$FBL" --var verified=x --model smoke >/dev/null 2>"$T/fb.err" || rc=$?
+[ "$rc" = 2 ] && grep -qxF "render: {{project}} unfilled in $FBI" "$T/fb.err" && [ ! -e "$T/Unfilled.lanework" ] \
+  || { echo "found-board.sh, a slot left unfilled: want exit 2 and the render line naming --index as given (rc $rc)"; cat "$T/fb.err"; exit 1; }
+[ -z "$(ls -A "$FBT")" ] || { echo "found-board.sh left a stage folder:"; ls -A "$FBT"; exit 1; }
+ok "found-board.sh: --index and --lanes from <(...), a here-document and a pipe found the board a file founds; an unfilled slot names --index as given; no stage folder left"
 # a lane that fails mid-loop: a uuidgen stand-in on PATH hands the second lane the name index.md/x, whose parent is the board's own index.md (a file), so its mkdir fails.
 # The run exits 1 with the lanes made so far undone: a folder this run created is gone, one that was there empty is left empty
 mkdir -p "$T/fl-bin"; printf '#!/bin/bash\nn=$(cat "%s/n" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "%s/n"\nif [ "$n" = 3 ]; then echo index.md/x; else /usr/bin/uuidgen; fi\n' "$T/fl-bin" "$T/fl-bin" > "$T/fl-bin/uuidgen"; chmod +x "$T/fl-bin/uuidgen"
@@ -1560,6 +1580,38 @@ TMPDIR="$PQT" "$SK/discovery/scripts/file-question.sh" "$PQB" "Pipe" --round 1 -
 [ -z "$(ls -A "$PQT")" ] || { echo "file-question or file-record left a stage folder:"; ls -A "$PQT"; exit 1; }
 validate "$PQB" >/dev/null
 ok "file-question.sh: --body from a pipe and from /dev/stdin, under and over 64 KB, lands byte for byte and asks what a file asks; a directory exits 2 with the unreadable line; no stage folder left"
+# settle-question.sh reads --ruling and --record once: from <(...), a here-document on /dev/stdin and a pipe on /dev/stdin each lands
+# byte for byte (the gate read them first and the append read nothing: an empty Ruling, exit 0); a --record here-document passes its
+# quote and Given checks and lands; a ruling that is not UTF-8 from a pipe is refused naming /dev/stdin, not a staged copy, nothing written
+printf '> A.\n\n**Given**: chat, 2026-09-27.\n' > "$T/pipe-rec.md"
+psq() { bfirst "$SK/discovery/scripts/file-question.sh" "$PQB" "Settle $1" --round 1 --body "$T/pipe-small.md" --model smoke; }
+ruling_of() { sed -n '/^## Ruling$/,$p' "$(ls "$PQB"/*/"$1"/index.md)" | sed '1,2d'; }
+for n in small big; do for how in procsub heredoc pipe; do
+  src="$T/pipe-$n.md"; q=$(psq "$how $n"); owner_comment "$(dirname "$(ls "$PQB"/*/"$q"/index.md)")" 'A.'; rc=0
+  case $how in
+    procsub) TMPDIR="$PQT" "$SK/discovery/scripts/settle-question.sh" "$PQB" "$q" --ruling <(cat "$src") --model smoke >/dev/null 2>"$T/pipe-err" || rc=$? ;;
+    heredoc) TMPDIR="$PQT" "$SK/discovery/scripts/settle-question.sh" "$PQB" "$q" --ruling /dev/stdin --model smoke >/dev/null 2>"$T/pipe-err" <<PIPE_RULING || rc=$?
+$(cat "$src")
+PIPE_RULING
+    ;;
+    pipe) cat "$src" | TMPDIR="$PQT" "$SK/discovery/scripts/settle-question.sh" "$PQB" "$q" --ruling /dev/stdin --model smoke >/dev/null 2>"$T/pipe-err" || rc=$? ;;
+  esac
+  [ "$rc" = 0 ] && ruling_of "$q" | cmp -s - "$src" || { echo "settle-question --ruling from $how ($n): rc $rc, the Ruling is $(ruling_of "$q" | wc -c | tr -d ' ') bytes, the source $(wc -c < "$src" | tr -d ' ')"; cat "$T/pipe-err"; exit 1; }
+done; done
+q=$(psq record); rc=0
+o=$(TMPDIR="$PQT" "$SK/discovery/scripts/settle-question.sh" "$PQB" "$q" --ruling <(cat "$T/pipe-small.md") --record /dev/stdin --model smoke 2>"$T/pipe-err" <<PIPE_RECORD) || rc=$?
+$(cat "$T/pipe-rec.md")
+PIPE_RECORD
+rf="$(dirname "$(ls "$PQB"/*/"$q"/index.md)")/comments/$(sed -n 's/^record comment //p' <<<"$o")/index.md"
+[ "$rc" = 0 ] && [ -f "$rf" ] && sed '1,/^---$/d' "$rf" | cmp -s - "$T/pipe-rec.md" \
+  || { echo "settle-question --record from a here-document: rc $rc, want the record landed byte for byte: $(cat "$T/pipe-err")"; exit 1; }
+q=$(psq bad); owner_comment "$(dirname "$(ls "$PQB"/*/"$q"/index.md)")" 'A.'; S0=$(sum "$PQB"); rc=0
+printf 'Ruled caf\351.\n' | TMPDIR="$PQT" "$SK/discovery/scripts/settle-question.sh" "$PQB" "$q" --ruling /dev/stdin --model smoke >/dev/null 2>"$T/pipe-err" || rc=$?
+[ "$rc" = 1 ] && [ "$(cat "$T/pipe-err")" = "settle-question.sh: /dev/stdin:1: not-utf8: every byte UTF-8; nothing written" ] && [ "$S0" = "$(sum "$PQB")" ] \
+  || { echo "settle-question --ruling, a pipe that is not UTF-8: want exit 1, the gate's line naming /dev/stdin, nothing written (rc $rc)"; cat "$T/pipe-err"; exit 1; }
+[ -z "$(ls -A "$PQT")" ] || { echo "settle-question left a stage folder:"; ls -A "$PQT"; exit 1; }
+validate "$PQB" >/dev/null
+ok "settle-question.sh: --ruling from <(...), a here-document and a pipe, under and over 64 KB, and --record from a here-document land byte for byte; a piped ruling that is not UTF-8 is refused naming /dev/stdin, nothing written; no stage folder left"
 # a question with no waiting settles with no record, as before
 O6=$("$SK/discovery/scripts/file-question.sh" "$D" "No waiting" --round 1 --body "$T/q1.md" --model smoke 2>&1); C6=$(head -1 <<<"$O6" | sed 's#.*/##')
 CF6="$(ls "$D"/*/"$C6"/index.md)"; perl -ni -e 'print unless /^waiting:/' "$CF6"; ! grep -q '^waiting:' "$CF6" || { echo "the no-waiting card still has a waiting line"; exit 1; }
@@ -1850,6 +1902,30 @@ for n in small big; do for how in pipe stdin; do
   [ "$rc" = 0 ] && sed '1,/^---$/d' "$got" | cmp -s - "$src" || { echo "file-ticket --body from $how ($n): rc $rc, the ticket body differs"; exit 1; }
 done; done
 ok "file-ticket.sh: --body from a pipe and from /dev/stdin, under and over 64 KB, lands byte for byte"
+# resolve-ticket.sh reads --resolution once: from <(...), a here-document on /dev/stdin and a pipe on /dev/stdin each lands byte for byte
+# (the gate read it first and the append read nothing: an empty Resolution, exit 0); a piped resolution that is not UTF-8 is refused
+# naming /dev/stdin, not a staged copy, nothing written. Out of scope from Frontier: no claim, no lease
+PRT="$T/pipe-r-tmp"; mkdir -p "$PRT"
+resolution_of() { sed -n '/^## Resolution$/,$p' "$(ls "$PTB"/*/"$1"/index.md)" | sed '1,2d'; }
+for n in small big; do for how in procsub heredoc pipe; do
+  src="$T/pipe-$n.md"; t=$(bfirst "$PS/file-ticket.sh" "$PTB" "Resolve $how $n" --type task --body "$T/pipe-small.md" --model smoke); rc=0
+  case $how in
+    procsub) TMPDIR="$PRT" "$PS/resolve-ticket.sh" "$PTB" "$t" --resolution <(cat "$src") --to out-of-scope --model smoke >/dev/null 2>"$T/pipe-err" || rc=$? ;;
+    heredoc) TMPDIR="$PRT" "$PS/resolve-ticket.sh" "$PTB" "$t" --resolution /dev/stdin --to out-of-scope --model smoke >/dev/null 2>"$T/pipe-err" <<PIPE_RES || rc=$?
+$(cat "$src")
+PIPE_RES
+    ;;
+    pipe) cat "$src" | TMPDIR="$PRT" "$PS/resolve-ticket.sh" "$PTB" "$t" --resolution /dev/stdin --to out-of-scope --model smoke >/dev/null 2>"$T/pipe-err" || rc=$? ;;
+  esac
+  [ "$rc" = 0 ] && resolution_of "$t" | cmp -s - "$src" || { echo "resolve-ticket --resolution from $how ($n): rc $rc, the Resolution is $(resolution_of "$t" | wc -c | tr -d ' ') bytes, the source $(wc -c < "$src" | tr -d ' ')"; cat "$T/pipe-err"; exit 1; }
+done; done
+t=$(bfirst "$PS/file-ticket.sh" "$PTB" "Resolve bad" --type task --body "$T/pipe-small.md" --model smoke); S0=$(sum "$PTB"); rc=0
+printf 'Done caf\351.\n' | TMPDIR="$PRT" "$PS/resolve-ticket.sh" "$PTB" "$t" --resolution /dev/stdin --to out-of-scope --model smoke >/dev/null 2>"$T/pipe-err" || rc=$?
+[ "$rc" = 1 ] && [ "$(cat "$T/pipe-err")" = "resolve-ticket.sh: /dev/stdin:1: not-utf8: every byte UTF-8; nothing written" ] && [ "$S0" = "$(sum "$PTB")" ] \
+  || { echo "resolve-ticket --resolution, a pipe that is not UTF-8: want exit 1, the gate's line naming /dev/stdin, nothing written (rc $rc)"; cat "$T/pipe-err"; exit 1; }
+[ -z "$(ls -A "$PRT")" ] || { echo "resolve-ticket left a stage folder:"; ls -A "$PRT"; exit 1; }
+validate "$PTB" >/dev/null
+ok "resolve-ticket.sh: --resolution from <(...), a here-document and a pipe, under and over 64 KB, lands byte for byte; a piped resolution that is not UTF-8 is refused naming /dev/stdin, nothing written; no stage folder left"
 if PE "$PS/claim-ticket.sh" "$PL" "$T3" --model smoke 2>"$T/err.txt"; then echo "claimed a Blocked ticket"; exit 1; fi
 grep -q 'is in Blocked, not Frontier' "$T/err.txt" || { cat "$T/err.txt"; exit 1; }
 PE "$PS/claim-ticket.sh" "$PL" "$T1" --model smoke --session s1 >/dev/null
@@ -3644,6 +3720,36 @@ rc=0; TMPDIR="$PPT" "$SK/work/scripts/post-comment.sh" "$PP" "$PPC" --body "$T/p
   || { echo "post-comment, a directory as --body: want exit 1, the one unreadable line, nothing written (rc $rc)"; cat "$T/pipe-err"; exit 1; }
 [ -z "$(ls -A "$PPT")" ] || { echo "post-comment or post-ask left a stage folder:"; ls -A "$PPT"; exit 1; }
 ok "post-comment.sh: --body from a pipe and from /dev/stdin, under and over 64 KB, lands byte for byte; through a pipe attach: links and warnings work and frontmatter is refused; a directory exits 1 with the unreadable line; no stage folder left"
+# post-comment.sh reads --ask once: from <(...), a here-document on /dev/stdin and a pipe on /dev/stdin the comment carries the block
+# byte for byte (the first-line check read it first: refused, or the block lost); an ask block that is not UTF-8, from a file or a pipe,
+# is the gate's one line naming the argument as given, nothing written, no awk line
+python3 -I -B "$SK/work/scripts/ask-key.py" emit --for anyone --option "A: Keep" --option "B: Move" --recap > "$T/pipe-ask.yml"
+printf 'Which lane do we build?\n' > "$T/pipe-askbody.md"
+ask_block() { sed -n '/^modified:/,/^---$/p' "$1" | sed '1d;$d'; }
+for how in procsub heredoc pipe; do rc=0
+  case $how in
+    procsub) id=$(TMPDIR="$PPT" "$SK/work/scripts/post-comment.sh" "$PP" "$PPC" --body "$T/pipe-askbody.md" --ask <(cat "$T/pipe-ask.yml") --ahead 2 --model smoke 2>"$T/pipe-err") || rc=$? ;;
+    heredoc) TMPDIR="$PPT" "$SK/work/scripts/post-comment.sh" "$PP" "$PPC" --body "$T/pipe-askbody.md" --ask /dev/stdin --ahead 2 --model smoke >"$T/pipe-out" 2>"$T/pipe-err" <<PIPE_ASK || rc=$?
+$(cat "$T/pipe-ask.yml")
+PIPE_ASK
+      id=$(cat "$T/pipe-out") ;;
+    pipe) id=$(cat "$T/pipe-ask.yml" | TMPDIR="$PPT" "$SK/work/scripts/post-comment.sh" "$PP" "$PPC" --body "$T/pipe-askbody.md" --ask /dev/stdin --ahead 2 --model smoke 2>"$T/pipe-err") || rc=$? ;;
+  esac
+  got="$BC/comments/$id/index.md"
+  [ "$rc" = 0 ] && [ -n "$id" ] && ask_block "$got" | cmp -s - "$T/pipe-ask.yml" && sed '1,/^---$/d' "$got" | cmp -s - "$T/pipe-askbody.md" \
+    || { echo "post-comment --ask from $how: rc $rc, want the ask block and the body byte for byte"; cat "$T/pipe-err"; [ -z "$id" ] || cat "$got"; exit 1; }
+  rm -rf "${BC:?}/comments/${id:?}"
+done
+perl -pe 's/Keep/K\xe9ep/' "$T/pipe-ask.yml" > "$T/pipe-ask-bad.yml"; S0=$(sum "$PP")
+for how in file pipe; do rc=0
+  if [ $how = file ]; then a="$T/pipe-ask-bad.yml"; LC_ALL=en_US.UTF-8 TMPDIR="$PPT" "$SK/work/scripts/post-comment.sh" "$PP" "$PPC" --body "$T/pipe-askbody.md" --ask "$a" --model smoke >/dev/null 2>"$T/pipe-err" || rc=$?
+  else a=/dev/stdin; LC_ALL=en_US.UTF-8 TMPDIR="$PPT" "$SK/work/scripts/post-comment.sh" "$PP" "$PPC" --body "$T/pipe-askbody.md" --ask /dev/stdin --model smoke >/dev/null 2>"$T/pipe-err" < "$T/pipe-ask-bad.yml" || rc=$?; fi
+  l=$(grep -n Keep "$T/pipe-ask.yml" | head -1 | cut -d: -f1)
+  [ "$rc" = 1 ] && [ "$(cat "$T/pipe-err")" = "post-comment.sh: $a:$l: not-utf8: every byte UTF-8; nothing written" ] && [ "$S0" = "$(sum "$PP")" ] \
+    || { echo "post-comment --ask not UTF-8 ($how): want exit 1, the gate's one line naming $a, nothing written (rc $rc)"; cat "$T/pipe-err"; exit 1; }
+done
+[ -z "$(ls -A "$PPT")" ] || { echo "post-comment --ask left a stage folder:"; ls -A "$PPT"; exit 1; }
+ok "post-comment.sh: --ask from <(...), a here-document and a pipe lands the block byte for byte; an ask block that is not UTF-8, from a file or a pipe, is refused naming the argument, nothing written"
 printf '\xef\xbb\xbfWhich lane do we build?\n' > "$T/bombody.md"; rc=0
 "$SK/work/scripts/post-ask.sh" "$PK" "$PCARD" --body "$T/bombody.md" --model smoke --for anyone >"$T/out.txt" 2>&1 || rc=$?
 [ "$rc" = 1 ] && grep -q 'byte-order mark' "$T/out.txt" || { echo "post-ask at the gate: a body opening with a byte-order mark must be refused (rc $rc)"; cat "$T/out.txt"; exit 1; }
