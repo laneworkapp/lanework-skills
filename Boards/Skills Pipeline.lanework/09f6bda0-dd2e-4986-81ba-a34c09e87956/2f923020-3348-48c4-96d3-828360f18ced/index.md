@@ -14,11 +14,10 @@ labels:
   - {text: "work", kind: {type: "skill", text: "Skill"}}
   - {text: "merge", kind: {type: "skill", text: "Skill"}}
 created:  {at: 2026-12-06T15:35:43Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
-waiting: {for: rzen, since: 2026-12-08T13:35:31Z, comment: 9848b64c-0252-4c8d-b076-5d2701380517}
-modified: {at: 2026-12-08T13:55:56Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-08T14:29:30Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 claimed:
   by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-08T14:25:56Z
+  until: 2026-12-08T14:56:04Z
 ---
 One module in `lanework/scripts/` recognises the frontmatter shape the app and the guide write. Every script that reads or writes frontmatter goes through it. A file outside that shape is refused (writers: exit 1, nothing written, file and line named; read-only scripts: the file named `unread`; only a lint exits unclean on one), and no script keeps a key pattern of its own.
 
@@ -120,6 +119,7 @@ Approved cards in the class are not built before their part; the lead holds them
 1. Who mends a refused file, and what the message tells the person. Recommended: nobody mends; the message carries the written form.
 2. How far one refused file reaches when a script only scans siblings. Recommended: a write refuses on the file it writes and the files it decides from; a scanned sibling is skipped and named, except where the answer is written as a name (`next_cite`).
 3. The merge driver. Recommended: a side outside the written form is refused, the conflict stays and is named; the shape rows of the merge-reader cards close as moot.
+   - Ruled on 2026-12-08 for the old common version (comment 1d2341cd): a base outside the written form does not stop the merge. It is read as no base: ours wins clashes, the other side's text is kept, and a removed label may come back. Ours or theirs outside the written form is still refused.
 
 The three asks are posted by the session; Proposed waits on them.
 
