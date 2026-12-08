@@ -4,9 +4,10 @@
 
     heal-board.py <board> [--apply --model M [--name N] [--session S]] [--ignore-board-copy]
 
-A hand port of the board's own heal, `.schema/bin/lanework-heal.py`, at the heal version HEAL_VERSION
-names. Its catalog, `.schema/HEAL.md` beside it, is the specification: every repair is one of its
-rules and carries the rule id.
+A hand port of the board's own heal, `lanework-heal.py`, at the heal version HEAL_VERSION
+names. Its catalog, the board's `HEAL.md`, is the specification: every repair is one of its
+rules and carries the rule id. Where the board keeps them: `.bin/` (older apps: the script in
+`.schema/bin/`, the catalog in `.schema/`).
 Dry run by default: one line per repair, `<file>: <rule id> <code> <what>`, nothing written. A
 `skip <file>: <why>` line is left for a hand. `--apply` writes each repaired file (staged outside
 the board, then moved in). No `modified` is restamped: a heal is upkeep, not an edit (the app's own
@@ -14,7 +15,8 @@ heal rule). `--name`/`--model` sign the records a heal posts. Idempotent: a seco
 nothing, and a record an interrupted run already posted is not posted again, even by the other copy
 (a record that differs only in the script name its last line names is the same record).
 `-h`/`--help` prints this text, exit 0.
-Which copy: the later heal version wins. A board whose `.schema/bin/lanework-heal.py` states this
+Which copy: the later heal version wins. The board's own is `.bin/lanework-heal.py`, else
+`.schema/bin/lanework-heal.py`. A board whose own copy states this
 version or a later one on its line 2 (`# lanework-heal vN`, trailing blanks and a CR allowed) heals
 with its own; one stating an earlier version or none, or one that can't be read (or isn't a file),
 heals with this copy, which says so in one line on stderr.
@@ -26,7 +28,7 @@ this version or later and `--ignore-board-copy` is absent; exit 64 usage (unknow
 Definitions healed against: the built-in `text` kind, plus the board's own `config.labels` (its
 retired `config.priorities` read as its `priority` kind).
 
-Rules (`.schema/HEAL.md` has each one in full, with its before and after):
+Rules (the board's `HEAL.md` has each one in full, with its before and after):
   H01 title-quote       a `title` YAML cannot read as one line of text, or one carrying a line break
   H02 bare-stamp        `created`/`modified` as a bare timestamp, or `by` as a bare name
   H03 bare-icon         `icon: <glyph>` and `iconColor:` folded into the `icon` mapping (the mapping wins)
@@ -273,7 +275,7 @@ KIND_CATALOG = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "
 
 def load_suggested(path=KIND_CATALOG):
     """The suggested priority kind: its row in templates/label-kinds.md when that file
-    sits beside the skill, else the embedded copy (the app ships this script alone as `.schema/bin/lanework-heal.py`).
+    sits beside the skill, else the embedded copy (the app ships this script alone, as `lanework-heal.py` in the board).
     smoke asserts the embedded copy equals the rows, so the two cannot drift."""
     try:
         with open(path, encoding="utf-8") as fh:
@@ -1970,7 +1972,9 @@ def main(argv):
         print("usage: heal-board.py <board> [--apply --model M [--name N] [--session S]] [--ignore-board-copy]", file=sys.stderr)
         return 64
     board = os.path.abspath(board)
-    own = os.path.join(board, ".schema", "bin", "lanework-heal.py")
+    own = os.path.join(board, ".bin", "lanework-heal.py")
+    if not os.path.lexists(own):                        # where older apps put it; the first present decides
+        own = os.path.join(board, ".schema", "bin", "lanework-heal.py")
     if os.path.lexists(own) and os.path.realpath(own) != os.path.realpath(__file__) and not args["ignore"]:
         read, v = board_copy_version(own)
         if v is not None and v >= HEAL_VERSION:     # the later heal version wins: the board's, on a tie

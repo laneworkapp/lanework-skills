@@ -10,7 +10,7 @@ Lanes, cards, ties: guide § Reading the board.
 
 ## Pick order
 
-Among the cards waiting in one lane you act on: build-blockers first (a red gate on main), then the lowest priority rank, then lane `order`. No priority, or no readable rank, sorts after every ranked card, in lane order among themselves. Rank: guide § Frontmatter (`labels`).
+Among the cards waiting in one lane you act on: build-blockers first (a red gate on main), then the lowest priority rank, then lane `order`. No priority, or no readable rank, sorts after every ranked card, in lane order among themselves. Rank: guide `.agentguide/labels.md`.
 
 - Within one lane only: the lane says who acts.
 - A card in Active is finished or released before a higher-priority Approved card is started; a lapsed Active card counts as in progress.

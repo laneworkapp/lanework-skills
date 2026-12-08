@@ -832,6 +832,14 @@ owner_handle() {
   printf '%s' "$h"; [ -n "$h" ]
 }
 
+# board_tool <board> <name>: the path of the board's own copy of a tool the app installs: `.bin/<name>`, else `.schema/bin/<name>` (where
+# older apps put it). The first present decides; neither = the `.bin/` path, so the caller's file test fails. The one shell lookup.
+board_tool() {
+  local p="$1/.bin/$2"
+  if [ ! -e "$p" ] && [ ! -L "$p" ] && { [ -e "$1/.schema/bin/$2" ] || [ -L "$1/.schema/bin/$2" ]; }; then p="$1/.schema/bin/$2"; fi
+  printf '%s' "$p"
+}
+
 # guide_version <board>: N from the `lanework-agent-guide vN` stamp on line 1 of the board's CLAUDE.md; empty + exit 1 if none.
 guide_version() {
   local v=""

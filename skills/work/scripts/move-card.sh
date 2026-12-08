@@ -11,7 +11,7 @@
 # (lanework/scripts/frontmatter.py's splice).
 # --comment F posts F through post-comment.sh with the same `by`, only once every refusal below has passed
 # (just before the first `mv`); a validator failure after the `mv` leaves it posted. Staged outside the board, then one `mv` of the
-# card's folder, then the board's .schema validator on the card (skipped with a note when the board
+# card's folder, then the board's validator on the card (lib.sh board_tool; skipped with a note when the board
 # has none), which also runs on the card as read, before anything is written. Prints the card's new path. No git, no commit.
 # Exit 2, nothing written: no model (--model, else CLAUDE_MODEL), a bad flag, fewer than 3 arguments, an id that is not a lowercase uuid or a prefix of 8+ characters, no match or several. Exit 1, nothing written: not a
 # board, a guide below the floor (lib.sh guide_floor), an unreadable --comment, the card's index.md starting with a UTF-8 byte-order mark (lib.sh bom_free, ahead of the lease check), a folder at the board's top level that cannot be read (a lane or not: any may hold the card), a lane holding a match whose index.md cannot be read or is outside the written form (the file named; lib.sh fm_lib get), no such lane, the card already in that lane (a reorder rewrites `order` only), a card folder of that id already in the destination, no frontmatter,
@@ -97,7 +97,7 @@ DEST=$(lane_by_title "$BOARD" "$LANE_TITLE") || { echo "move-card.sh: no lane \"
 
 [ "$(head -1 "$CARD/index.md")" = "---" ] || { echo "move-card.sh: $CARD/index.md has no frontmatter; nothing written" >&2; exit 1; }   # before the validator, which would only say the delimiter is missing
 fm_free "$CARD/index.md" || exit 1   # a card outside the written form: never written (lib.sh fm_free)
-VAL="$BOARD/.schema/bin/lanework-validate.py"; BEFORE=""
+VAL=$(board_tool "$BOARD" lanework-validate.py); BEFORE=""
 if [ -f "$VAL" ]; then   # the card as read: invalid already = refused, so a move never half-completes
   BEFORE=$(python3 -I "$VAL" "$CARD/index.md" 2>&1) || { printf '%s\n' "$BEFORE" >&2; echo "move-card.sh: the card fails the board's validator as read: $CARD; nothing moved" >&2; exit 1; }
 fi
@@ -156,7 +156,7 @@ if [ -f "$VAL" ]; then
   if [ "$rc" -ne 0 ] || [ -n "$NEW" ]; then printf '%s\n' "$OUT" >&2; echo "move-card.sh: the card fails the board's validator: $DEST/$CID" >&2; exit 1; fi
   ! grep -q '^DEPRECATED ' <<<"$OUT" || side_note "move-card.sh: note: ${CID:0:8} carries DEPRECATED keys it already had, left as written; heal apart with lanework/scripts/heal-board.py"
 else
-  side_note "move-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated"
+  side_note "move-card.sh: note: no .bin/lanework-validate.py on the board; card not validated"
 fi
 sign_board "$BOARD"
 printf '%s\n' "$DEST/$CID"

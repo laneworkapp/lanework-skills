@@ -6,7 +6,7 @@
 FX=(--model fixture --name fixture)
 
 # install_guide <board>: the app-written files a board carries once the app has opened it: the in-board guide (CLAUDE.md, AGENTS.md
-# twin) and .schema/, copied from this checkout's Skills Pipeline board (read-only). The guide's machine handle becomes `owner`.
+# twin), .schema/, and .bin/ and .agentguide/ when it has them, copied from this checkout's Skills Pipeline board (read-only). The guide's machine handle becomes `owner`.
 install_guide() {
   local src="$ROOT/Boards/Skills Pipeline.lanework" h
   [ -f "$src/CLAUDE.md" ] || { echo "install_guide: no guide at $src" >&2; return 1; }
@@ -16,7 +16,14 @@ install_guide() {
   perl -pe "s/\@\Q$h\E\b/\@owner/gi; s/\[\Q$h\E, /[owner, /g" "$src/CLAUDE.md" > "$1/CLAUDE.md"
   cp "$1/CLAUDE.md" "$1/AGENTS.md"
   cp -R "$src/.schema" "$1/.schema"
-  find "$1/.schema" -name __pycache__ -type d -prune -exec rm -rf {} +
+  [ ! -d "$src/.bin" ] || cp -R "$src/.bin" "$1/.bin"
+  if [ -d "$src/.agentguide" ]; then
+    mkdir -p "$1/.agentguide"
+    local f; for f in "$src/.agentguide"/*.md; do
+      perl -pe "s/\@\Q$h\E\b/\@owner/gi; s/\[\Q$h\E, /[owner, /g" "$f" > "$1/.agentguide/${f##*/}"
+    done
+  fi
+  find "$1" -name __pycache__ -type d -prune -exec rm -rf {} +
 }
 
 # guide_version_line: the version line of the guide install_guide copies

@@ -9,7 +9,7 @@
 #   Repeated --labels accumulate (a kind repeated across flags is written once); a kind twice in one list -> exit 2.
 # Lanes table rows: | order | title | collapsed (yes) | icon (YAML flow mapping, or empty) | body |  (templates/*-lanes.md).
 # --index and --lanes are read once, into the stage (a pipe or /dev/stdin works); every later reader reads the copy, every message names the path as given.
-# Writes nothing else: the app installs CLAUDE.md, .schema and .gitignore on first open.
+# Writes nothing else: the app installs its own files (lanework/references/format.md) on first open.
 # Exit: 0 founded; 1 refused (non-empty folder, a folder that cannot be created, missing label-kinds.md, a brace in the stamp values, a title,
 #   --var, --index or --lanes that is not UTF-8: lib.sh input_free, before any folder is made), nothing written;
 #   2 usage, nothing written (no argument, unknown argument, a flag with no value, an unreadable --index or --lanes, no model (--model, else CLAUDE_MODEL),

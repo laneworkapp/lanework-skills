@@ -4,7 +4,7 @@ One card, one lead-provided worktree with its branch checked out. Team and chann
 
 ## 1. Pick up
 
-- Read the guide, the board sheet, and the card's body and **whole thread**, plus every linked card's (`lanework/references/reading.md`).
+- Read the guide (its `.agentguide/` files too, before a write past an example: `lanework/references/authority.md`), the board sheet, and the card's body and **whole thread**, plus every linked card's (`lanework/references/reading.md`).
 - **An open call in the body with no ruling comment** (a recommended option is none) → stop before coding, tell the lead (`writing.md` § When to ask). Same for any question only the owner can settle.
 - **Post your plan as a record before coding**, never a second START (`writing.md` § START).
 - **A fixer never stakes**: the lead holds the lease; your prompt's Lease lines say what passes and what exit 3 means.

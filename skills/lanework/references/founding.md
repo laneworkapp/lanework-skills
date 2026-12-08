@@ -20,7 +20,7 @@ scripts/found-board.sh "<path>/<Name>.lanework" --index <template> --lanes <lane
 
 Index body: description above the first `##`; instruction sheet below it. The sheet holds whatever an agent would otherwise get wrong: gates and who holds them, the card bar, what verified means, blast radius, repo conduct. Nothing the guide says. Per-board process lives there, never in a file of its own.
 
-Keys and value shapes (board, lane, `config`, `icon`, `group`, `filter`): the guide's § Frontmatter and `.schema/board.json`, `.schema/lane.json`; none restated here. The script writes the board's required keys.
+Keys and value shapes (board, lane, `config`, `icon`, `group`, `filter`): the guide's key table with `.agentguide/lanes.md`, `config.md` and `colors.md` (`authority.md`), and `.schema/board.json`, `.schema/lane.json`; none restated here. The script writes the board's required keys.
 
 ## Don't write
 
@@ -31,7 +31,7 @@ The app-owned files (`format.md`), and `.trash/`: the app heals them in on every
 No `.schema/` yet → borrow another board's:
 
 ```bash
-python3 "<other>.lanework/.schema/bin/lanework-validate.py" "<new>.lanework"
+python3 "<other>.lanework/.bin/lanework-validate.py" "<new>.lanework"   # older app: <other>.lanework/.schema/bin/
 ```
 
 Pass = exit 0 **and** no `DEPRECATED` line (deprecated still exits 0). `FAIL` → exit 1. Exit 2 = usage error or zero documents, never a pass. No other board on the machine → check the YAML parses (`reading.md`) and let the first open report.
@@ -40,6 +40,6 @@ Pass = exit 0 **and** no `DEPRECATED` line (deprecated still exits 0). `FAIL` �
 
 1. `git add "<board>"`, read `git status --short -- "<board>"`, then commit "Found the <Name> board".
 2. Open once in the app (Finder double-click, or File → Open). Lanes appear in order, empty.
-3. Commit what the open healed in: guide, `.schema/`, `.gitignore` (and the `id` if you left it out). `.log/` stays ignored.
+3. Commit what the open healed in: the app-owned files bar `.log/` (`format.md`; and the `id`, if you left it out). `.log/` stays ignored.
 
 File the first cards per `writes.md`, each with a founding comment saying why it exists.

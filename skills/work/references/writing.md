@@ -86,7 +86,7 @@ ask:
 
 **Reading one.** A key that breaks a rule is a **malformed question**: the app draws a marker and no buttons, and never falls back to the body. `scripts/lint-ask.sh <file>` names each fault by the spec's reason code.
 
-**The answer.** A click posts `<label>: <option text>` as the human's comment, `in-reply-to` the ask.
+**The answer.** A click posts `<label>: <option text>` as the human's comment, `in-reply-to` the ask. A `parts` ask (the guide's multi-part form; `post-ask.sh` writes none) is answered with one line per answered part, `- <title>: <label>: <text>`: a part with no line is still open.
 
 **`waiting`** is what marks the card, counts it in the lane header and chimes. Buttons alert nobody. The app clears it when a human comments after `since` or replies to the ask; any one of several handles clears it. An agent's reply never does, and an agent clears it only under § Rulings given off the board.
 

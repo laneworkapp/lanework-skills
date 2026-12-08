@@ -41,7 +41,7 @@ Pipeline boards also get, on the board sheet (`index.md` body):
   insert-permission  the `Agent lanes` bullet (naming only the lanes the board has), after the `Two human gates`
                      bullet and its wrapped lines
 
-Never touched: `.trash/`, cards, comments, the guide, `.schema/`, `collapsed`, `order`, `width`, and any lane
+Never touched: `.trash/`, cards, comments, the app-owned files, `collapsed`, `order`, `width`, and any lane
 whose title is not in the matched set. Never read or written: a lane folder or `index.md` (the board sheet's
 included) that is a symbolic link, or whose real path is outside the board's: a `skip` line each.
 `skip` lines name what was left for the owner, among them a lane or

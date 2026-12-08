@@ -20,7 +20,7 @@ Builds on `lanework` (authority, writes, healing). Read `lanework/references/aut
 
 ## Never
 
-- Rewrite the guide or `.schema/` (the app's).
+- Rewrite the app-owned files, the guide included (`lanework/references/format.md`).
 - Move a card, or edit a card body beyond the data repairs.
 - Rewrite a customised lane body: the actor/trigger sentence is inserted, the owner's prose stays.
 - Heal a board that matches no lane set past its data repairs.

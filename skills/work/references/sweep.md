@@ -52,7 +52,7 @@ Per board, after the authority chain:
   - open call with no ask → ask; answered and unfolded → fold (`writing.md` § Card bodies), the timing unreadable from the stamps → fold, then report, no move;
   - nothing owed → move as the lane body says.
 
-**Shaping in a grouped lane** (Shaping lane `group: {by: label, kind: K}`, K not `priority`; guide § Frontmatter, lanes). Shaping only: filing and moves into other lanes are unchanged. The lane sections on K and a drop assigns it; a file write assigns nothing, so write it with `scripts/label-card.sh`:
+**Shaping in a grouped lane** (Shaping lane `group: {by: label, kind: K}`, K not `priority`; guide `.agentguide/lanes.md`). Shaping only: filing and moves into other lanes are unchanged. The lane sections on K and a drop assigns it; a file write assigns nothing, so write it with `scripts/label-card.sh`:
 
 - Card has an entry of K (kind matched case-insensitively on `kind.type`) → leave it. Never overwrite the owner's value.
 - Else pick one value that fits: closed kind → one listed in `config.labels`; open kind → a value already on a board card, never a new spelling.

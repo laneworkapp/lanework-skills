@@ -6,13 +6,13 @@
 #   reads from another section comes from a `needs fixture_<name>` line at its head. No argument: every section, last line `smoke: <n> passed`.
 #   One run at a time: a run waits for the run lock (/tmp/lanework-smoke.lock, SMOKE_LOCK overrides) after its pid line, naming the
 #   holder's pid and sections. tests/scope.sh <base> names the sections a branch's changes need, as --only takes them.
-# The validator is borrowed from the Skills Pipeline board's app-installed .schema/.
+# The validator is borrowed from the Skills Pipeline board's app-installed files, in either layout (tools in .bin/ or .schema/bin/).
 set -euo pipefail
 # the session running smoke is no session of the cases: the card-writing scripts check a lease only under a session id, set per case
 unset CLAUDE_CODE_SESSION_ID CLAUDE_PID
 unset SMOKE_CANARY   # the runner's scope check (below): a caller's export would fail the first section
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; SK="$ROOT/skills"
-VAL="$ROOT/Boards/Skills Pipeline.lanework/.schema"
+BORROW="$ROOT/Boards/Skills Pipeline.lanework"
 # start_run: the scratch dir, the pid line and the timer pid log; the runner at the end calls it once the arguments are checked
 start_run() {
   T="${SCRATCH:-$(mktemp -d "${TMPDIR:-/tmp}/lanework-smoke.XXXXXX")}"
@@ -20,6 +20,30 @@ start_run() {
   mkdir -p "$T"; TR=$(cd "$T" && pwd -P)
   export LEASE_TEST_PIDLOG="$TR/timers.pids"; : > "$LEASE_TEST_PIDLOG"
   OKF="$T/ok.count"; echo 0 > "$OKF"; STANDINS="$T/standins.pids"; : > "$STANDINS"
+  borrow_schema
+}
+# borrow_schema: VAL, a scratch copy of the borrowed board's .schema/ with the tools in its bin/, whichever layout the board has
+borrow_schema() {
+  VAL="$T/borrowed-schema"; rm -rf "${VAL:?}"; mkdir -p "$VAL"; cp -R "$BORROW/.schema/." "$VAL/"
+  [ -d "$BORROW/.bin" ] || return 0
+  mkdir -p "$VAL/bin"; cp "$BORROW/.bin"/*.py "$VAL/bin/"; [ ! -f "$BORROW/.bin/HEAL.md" ] || cp "$BORROW/.bin/HEAL.md" "$VAL/HEAL.md"
+}
+# new_layout <board>: the layout the current app writes, from the borrowed set: JSON in .schema/, tools in .bin/. The borrowed validator
+# may predate .bin/ and look for its schema beside itself, so .bin/ holds a stand-in that runs it with the board's .schema/
+new_layout() {
+  rm -rf "${1:?}/.schema" "${1:?}/.bin"; cp -R "$VAL" "$1/.schema"; mkdir -p "$1/.bin"
+  mv "$1/.schema/bin"/*.py "$1/.bin/"; rm -rf "${1:?}/.schema/bin"
+  mv "$1/.bin/lanework-validate.py" "$1/.bin/real-validate.py"
+  cat > "$1/.bin/lanework-validate.py" <<'PY'
+#!/usr/bin/env python3
+# lanework-validate v900
+import os, sys
+here = os.path.dirname(os.path.realpath(__file__))
+args = sys.argv[1:]
+if "--schema" not in args:
+    args = ["--schema", os.path.join(os.path.dirname(here), ".schema")] + args
+os.execv(sys.executable, [sys.executable, "-I", os.path.join(here, "real-validate.py")] + args)
+PY
 }
 # ok <text>: the next case number, kept in a file: each section runs in a subshell of its own, so a shell counter would restart in each
 ok() { local n; n=$(( $(cat "$OKF") + 1 )); echo "$n" > "$OKF"; echo "ok $n - $1"; }
@@ -400,7 +424,7 @@ rc=0; SO=$("$ROOT/tests/smoke.sh" --only static,no_such_section "$T/only-scratch
 ok "smoke runner: --list names every section once, in order; --only with an unknown section name exits 2 before anything runs"
 
 # the scope map (tests/scope.sh): clean against the sections and the scripts; a row with one section dropped, or a script's row gone,
-# fails naming it. Then, in a scratch repo of the tracked files (of the boards, only the validator's .schema), one commit per case
+# fails naming it. Then, in a scratch repo of the tracked files (of the boards, only the validator's .schema and .bin), one commit per case
 "$ROOT/tests/scope.sh" --check || { echo "tests/scope.sh --check: the map has gaps, named above"; exit 1; }
 SC="$T/scope"; mkdir -p "$SC"
 sed -E 's#^(skills/work/scripts/move-card\.sh[[:space:]].*) start_card#\1#' "$ROOT/tests/scope.sh" > "$SC/drop.sh"
@@ -419,7 +443,7 @@ SR="$SC/repo"; python3 -B - "$ROOT" "$SR" <<'EOF'
 import os, shutil, subprocess, sys
 src, dst = sys.argv[1:]
 for f in subprocess.check_output(["git", "-C", src, "ls-files", "-z", "--cached", "--others", "--exclude-standard"]).decode().split("\0"):
-    if f and os.path.isfile(os.path.join(src, f)) and (not f.startswith("Boards/") or f.startswith("Boards/Skills Pipeline.lanework/.schema/")):
+    if f and os.path.isfile(os.path.join(src, f)) and (not f.startswith("Boards/") or f.startswith(("Boards/Skills Pipeline.lanework/.schema/", "Boards/Skills Pipeline.lanework/.bin/", "Boards/Skills Pipeline.lanework/CLAUDE.md"))):
         os.makedirs(os.path.dirname(os.path.join(dst, f)), exist_ok=True); shutil.copy2(os.path.join(src, f), os.path.join(dst, f))
 EOF
 sg() { git -C "$SR" -c commit.gpgsign=false -c user.name=smoke -c user.email=smoke@example.invalid "$@"; }
@@ -930,7 +954,7 @@ ok "heal: stack_fit answers all 92 of the app's stack weight fit cases"
 # skipped with a note. Later: the drift note, and skipped. Each case also checks heal-board.py's own result directly, run or not.
 HV=$(sed -n 's/^HEAL_VERSION = \([0-9][0-9]*\)$/\1/p' "$HEAL")
 [ -n "$HV" ] && grep -q "\`lanework-heal v$HV\`" "$ROOT/CLAUDE.md" || hfail "heal-board.py's HEAL_VERSION (${HV:-none}) is not the lanework-heal stamp in CLAUDE.md"
-BHEAL="${SMOKE_BOARD_HEALER:-$ROOT/Boards/Skills Pipeline.lanework/.schema/bin/lanework-heal.py}"
+BHEAL="${SMOKE_BOARD_HEALER:-$VAL/bin/lanework-heal.py}"
 BHV=$(sed -n '2{s/[[:space:]]*$//;s/^# lanework-heal v\([0-9][0-9]*\)$/\1/p;}' "$BHEAL" 2>/dev/null || true); PAIR=""
 if [ -z "$BHV" ]; then echo "note: the board's healer is missing or states no heal version: the side-by-side heal cases are skipped"
 elif [ "$BHV" -lt "$HV" ]; then echo "note: the board's healer is at heal v$BHV, older than heal-board.py's v$HV: the side-by-side heal cases are skipped"
@@ -1047,6 +1071,18 @@ else printf '#!/usr/bin/env python3\n# lanework-heal v%s\n' $((HV + 3)) > "$WC/.
   wrun; chmod 644 "$WC/.schema/bin/lanework-heal.py"; wunread "a mode-000 copy"; fi   # the mode restored before any check can stop the run
 rm -f "$WC/.schema/bin/lanework-heal.py"; mkdir "$WC/.schema/bin/lanework-heal.py"; wrun; wunread "a directory at the path"; rmdir "$WC/.schema/bin/lanework-heal.py"
 ok "which copy: a board heal one version older or stating none heals with heal-board.py (one stderr line); the same or a later version, a CRLF line 2 included, is refused, exit 2, named; a copy that can't be read or a directory at its path heals with heal-board.py, saying it could not read the version; --ignore-board-copy runs regardless"
+# the app's current layout: the board's copy is .bin/, else .schema/bin/; the first present decides
+WN="$T/which-copy-bin"; cp -R "$T/icons-seed" "$WN"; mkdir -p "$WN/.bin" "$WN/.schema/bin"
+hstub() { printf '#!/usr/bin/env python3\n# lanework-heal v%s\n' "$2" > "$1/lanework-heal.py"; }
+wnrun() { rc=0; O=$("$HEAL" "$WN" 2>"$T/wc.err") || rc=$?; }
+for v in "$HV" $((HV + 1)); do hstub "$WN/.bin" "$v"; wnrun
+  [ "$rc" = 2 ] && grep -q "^heal-board: this board ships its own heal at version $v: python3 \".*/which-copy-bin/.bin/lanework-heal.py\" (it wins" "$T/wc.err" && [ -z "$O" ] || hfail "which copy, .bin heal v$v: rc $rc, $(cat "$T/wc.err")"
+done
+hstub "$WN/.schema/bin" $((HV - 1)); wnrun
+[ "$rc" = 2 ] && grep -q '/which-copy-bin/.bin/lanework-heal.py' "$T/wc.err" || hfail "which copy, both layouts, .bin later: rc $rc, $(cat "$T/wc.err")"
+hstub "$WN/.bin" $((HV - 1)); hstub "$WN/.schema/bin" $((HV + 1)); wnrun
+[ "$rc" = 0 ] && grep -q "states version $((HV - 1)), older than this copy's $HV" "$T/wc.err" && grep -q ' H03 bare-icon ' <<<"$O" || hfail "which copy, both layouts, .bin older: rc $rc, $(cat "$T/wc.err")"
+ok "which copy, .bin/: a board heal there at this version or later is refused and named; with both layouts .bin/ decides, either way round"
 AN="$T/anyone-heal"; cp -R "$T/icons-seed" "$AN"; S0=$(sum "$AN")
 for n in anyone Anyone ANYONE " anyone " board healer shortcuts tracker; do rc=0; "$HEAL" "$AN" --apply --name "$n" --model test >/dev/null 2>"$T/an.err" || rc=$?
   [ "$rc" = 64 ] && grep -q 'is reserved for the app; sign as yourself' "$T/an.err" && [ "$S0" = "$(sum "$AN")" ] || hfail "--name '$n': rc $rc, $(cat "$T/an.err")"; done
@@ -5288,6 +5324,7 @@ for m in merge rebase nodriver; do "$ROOT/tests/merge-case.sh" "$T" "$m" >/dev/n
 "$ROOT/tests/merge-case.sh" "$T" lanegone >/dev/null; ok "merge case: a card changed in a lane the other side removed outright lands whole in the trash, restamped and saying why, or in its other live lane, as a merge and as a rebase; no lane folder without an index.md is left"
 "$ROOT/tests/merge-case.sh" "$T" laneadd >/dev/null; ok "merge case: a card git finished into a lane the other side deleted (added, moved in, moved in and edited) goes back to its earlier live lane or into the trash, restamped; a lane trashed whole takes its new card; the deleted lane's folder goes, unless an untracked file keeps it, which the report names; a hand-made file where the pass writes is kept beside; a second run changes nothing; as a merge, a stopped merge, a rebase and a cherry-pick"
 "$ROOT/tests/merge-case.sh" "$T" blocked >/dev/null; ok "merge case: a plain file or a symlink, live or dead, where the pass needs a folder (.trash/<card>/comments, .trash/<card>, .trash, <lane>/<card>/attachments, in a restore's way, in a stopped merge) is kept as it was, never written through, and named with its card and its board-relative path; no Errno, no traceback, no git error; the card stays whole, or placed with only the named files left; a stopped merge resolves the other cards and doesn't say to commit, nor, rerun with only blocked cards left, that nothing was lost; a second run changes nothing; a repo under a symlinked parent merges as through its real path"
+"$ROOT/tests/merge-case.sh" "$T" newlayout >/dev/null; ok "merge case: a conflict in a .bin/ script or an .agentguide/ file keeps the higher version, from either side, with nothing beside it, and the pass validates the board with the validator in .bin/, which wins over one in .schema/bin/"
 "$ROOT/tests/merge-case.sh" "$T" stamps >/dev/null; ok "merge case: a zone-less or loosely written stamp reads as UTC and never aborts the pass"
 "$ROOT/tests/merge-case.sh" "$T" interrupt >/dev/null; ok "merge case: a pass interrupted at its first write loses no uncommitted edit, and a rerun finishes"
 "$ROOT/tests/merge-case.sh" "$T" retired >/dev/null; ok "merge case: retired keys already on both sides (an untouched card, a both-sides-edited one, one moved, one moved by hand, as a rebase) and a union of kindless labels leave the board validating, noted and signed, exit 0; a DEPRECATED line on neither side, or more copies than both sides hold, still fails it; a side that cannot be read is named on stderr"
@@ -6861,6 +6898,29 @@ S13=$(sum "$VB"); rc=0; env -u CLAUDE_CODE_SESSION_ID "$LC" "$VB" "$V2" "x" --mo
 [ "$rc" -eq 1 ] && grep -q "fails the board's validator" "$T/err.txt" && [ "$S13" = "$(sum "$VB")" ] || { echo "label-card, validator: want exit 1, nothing written, got $rc:"; cat "$T/err.txt"; exit 1; }
 perl -pi -e 's/^title: .*$/title: "Invalid"/' "$V2/index.md"
 ok "label-card.sh validates the staged card with the board's validator: a valid result lands (no 'not validated' note), an invalid one exits 1 and writes nothing"
+# the app's current layout (tools in .bin/), then both layouts at once (a .schema/bin/ validator that fails everything: only .bin/ passes)
+MC="$SK/work/scripts/move-card.sh"; NLF=""
+for k in new both; do
+  NL="$T/Layout $k.lanework"; cp -R "$WB" "$NL"; new_layout "$NL"
+  [ $k = new ] || { mkdir -p "$NL/.schema/bin"; printf 'import sys\nprint("the .schema/bin validator ran")\nsys.exit(1)\n' > "$NL/.schema/bin/lanework-validate.py"; }
+  rc=0; "$FC" "$NL" Approved "Valid $k" --body "$T/fc.md" --model smoke >"$T/out.txt" 2>"$T/err.txt" || rc=$?
+  [ "$rc" = 0 ] && ! grep -q 'not validated' "$T/err.txt" || NLF="$NLF$k, file-card: exit $rc: $(cat "$T/err.txt")"$'\n'
+  N1=$(grep -l "^title: \"Valid $k\"$" "$NL"/*/*/index.md); N1=${N1%/index.md}
+  rc=0; env -u CLAUDE_CODE_SESSION_ID "$LC" "$NL" "$N1" "checked" --model smoke >/dev/null 2>"$T/err.txt" || rc=$?
+  [ "$rc" = 0 ] && ! grep -q 'not validated' "$T/err.txt" && grep -q 'checked' "$N1/index.md" || NLF="$NLF$k, label-card: exit $rc: $(cat "$T/err.txt")"$'\n'
+  rc=0; env -u CLAUDE_CODE_SESSION_ID "$MC" "$NL" "$(basename "$N1")" Active --model smoke >/dev/null 2>"$T/err.txt" || rc=$?
+  [ "$rc" = 0 ] && ! grep -q 'not validated' "$T/err.txt" || NLF="$NLF$k, move-card: exit $rc: $(cat "$T/err.txt")"$'\n'
+  N2=$(grep -l "^title: \"Valid $k\"$" "$NL"/*/*/index.md); N2=${N2%/index.md}
+  perl -pi -e 's/^title: .*$/title: [a, b]/' "$N2/index.md"; S14=$(sum "$NL")
+  for w in move label; do
+    rc=0; if [ $w = move ]; then env -u CLAUDE_CODE_SESSION_ID "$MC" "$NL" "$(basename "$N2")" Done --model smoke >/dev/null 2>"$T/err.txt" || rc=$?
+    else env -u CLAUDE_CODE_SESSION_ID "$LC" "$NL" "$N2" "x" --model smoke >/dev/null 2>"$T/err.txt" || rc=$?; fi
+    [ "$rc" = 1 ] && grep -q "fails the board's validator" "$T/err.txt" && ! grep -q 'validator ran' "$T/err.txt" && [ "$S14" = "$(sum "$NL")" ] || NLF="$NLF$k, $w-card on a card the validator rejects: exit $rc: $(cat "$T/err.txt")"$'\n'
+    N2=$(grep -l "^title: \[a, b\]$" "$NL"/*/*/index.md); N2=${N2%/index.md}
+  done
+done
+[ -z "$NLF" ] || { echo "the board's validator in .bin/:"; printf '%s' "$NLF"; exit 1; }
+ok "file-card.sh, move-card.sh and label-card.sh run the validator in .bin/, which wins over one in .schema/bin/: valid writes land with no note, a card it rejects is refused with nothing written"
 
 # a card changed between the read and the rename is not overwritten (LABEL_CARD_TEST_HOLD holds the script just before the compare)
 V3=$("$FC" "$VB" Approved "Raced" --body "$T/fc.md" --model smoke 2>/dev/null); HD="$T/hold"; rm -rf "$HD"; mkdir "$HD"
@@ -7108,7 +7168,7 @@ exec 9>&-
 ok "move-card.sh and label-card.sh with stderr a pipe with no reader (retired-key, no-validator and no-lease.sh notes) or closed (no-validator, no-lease.sh): stdout the path alone, exit 0, the write landed"
 for w in move label; do
   sn_run open $w "$SK" "$SNB" "$(sncard "$SNB" "noval $w open")"; sn_want "$w, no-validator note, open"
-  [ "$(cat "$T/sn-err")" = "$w-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated" ] || SNF="$SNF$w, no-validator note not on stderr: $(cat "$T/sn-err")"$'\n'
+  [ "$(cat "$T/sn-err")" = "$w-card.sh: note: no .bin/lanework-validate.py on the board; card not validated" ] || SNF="$SNF$w, no-validator note not on stderr: $(cat "$T/sn-err")"$'\n'
   sn_run open $w "$SNS" "$RKB" "$(sncard "$RKB" "nolease $w open")"; sn_want "$w, no-lease.sh note, open"
   [ "$(cat "$T/sn-err")" = "$w-card.sh: note: no lanework/scripts/lease.sh beside work; the lease is not checked" ] || SNF="$SNF$w, no-lease.sh note not on stderr: $(cat "$T/sn-err")"$'\n'
 done
@@ -7157,7 +7217,7 @@ done; done
 for m in $SXM; do
   sx_run $m "$SX" "$SK/work/scripts/file-card.sh" "$SXB" Ideas "fc $m" --body "$SX/rec.md" --model smoke
   { [ "$SXRC" = 0 ] && [ -f "$SXO/index.md" ] && grep -qx "title: \"fc $m\"" "$SXO/index.md"; } || sx_fail "file-card no validator, $m"
-  [ $m != open ] || sx_err "file-card" "file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated"
+  [ $m != open ] || sx_err "file-card" "file-card.sh: note: no .bin/lanework-validate.py on the board; card not validated"
 done
 # resolve-ticket.sh (no lease.sh; a stand-in lease.sh whose check passes and release fails): a copy of one plan board per run, so the
 # stdout is the open run's byte for byte; the ticket in Working, a second one Blocked on it
@@ -7814,7 +7874,7 @@ ok "lint-ask.sh: an unreadable file prints 'lint-ask.sh: no such file: <f>' on s
 sec_release_gate() {
 # release gate (advisory): the Skills Pipeline board's guide and schema newer than the stamp is a note, never a failure
 S=$({ grep -o -E 'lanework-agent-guide v[0-9]+' "$ROOT/CLAUDE.md" || true; }); SV=$({ grep -o -E 'lanework-schema v[0-9]+' "$ROOT/CLAUDE.md" || true; })   # the stamp, as the versions section reads it
-BG=$(head -1 "$VAL/../CLAUDE.md" | grep -o -E 'lanework-agent-guide v[0-9]+' | grep -o -E '[0-9]+$' || true)
+BG=$(head -1 "$BORROW/CLAUDE.md" | grep -o -E 'lanework-agent-guide v[0-9]+' | grep -o -E '[0-9]+$' || true)
 BS=$(head -1 "$VAL/VERSION" | tr -d '\r' | grep -o -E 'lanework-schema v[0-9]+ *$' | grep -o -E '[0-9]+' || true)
 if [ -z "$BG" ] || [ -z "$BS" ]; then
   echo "note: can't read the board's guide or schema version; check the stamp ($S, $SV) against the board by hand"
@@ -7847,6 +7907,12 @@ printf '#!/usr/bin/env python3\n# lanework-heal v6\n' > "$RH"; rcommit heal6
 W=$(rw); { ! grep -q warning <<<"$W" && grep -q 'not on main' <<<"$W" && grep -q '^exit 1$' <<<"$W"; } || { echo "release.sh should not warn when the board's healer is at HEAL_VERSION: $W"; exit 1; }
 printf '#!/usr/bin/env python3\r\n# lanework-heal v7\r\n' > "$RH"; rcommit heal7crlf
 W=$(rw); [ "$(grep -c "warning: the board's healer in" <<<"$W" || true)" -eq 2 ] && grep -q "at heal v7, ahead of heal-board.py's v6" <<<"$W" || { echo "release.sh should read a CRLF line 2 and warn for v7: $W"; exit 1; }
+# the app's current layout: the healer in .bin/ is read, and decides over one left in .schema/bin/
+RN="$R/Boards/Skills Pipeline.lanework/.bin/lanework-heal.py"; mkdir -p "$(dirname "$RN")"; rm -f "$RH"
+printf '#!/usr/bin/env python3\n# lanework-heal v7\n' > "$RN"; rcommit bin7
+W=$(rw); [ "$(grep -c "warning: the board's healer in" <<<"$W" || true)" -eq 2 ] && grep -q "at heal v7, ahead of heal-board.py's v6" <<<"$W" && grep -q '^exit 1$' <<<"$W" || { echo "release.sh should warn for a healer in .bin/ ahead of HEAL_VERSION: $W"; exit 1; }
+printf '#!/usr/bin/env python3\n# lanework-heal v6\n' > "$RN"; printf '#!/usr/bin/env python3\n# lanework-heal v7\n' > "$RH"; rcommit bin6
+W=$(rw); { ! grep -q warning <<<"$W" && grep -q 'not on main' <<<"$W"; } || { echo "release.sh should read .bin/ over .schema/bin/: $W"; exit 1; }
 # a missing board folder, or a board CLAUDE.md missing from HEAD, is no reason for the advisory block to stop the script
 git -C "$R" rm -q -r --cached "Boards" >/dev/null && git -C "$R" -c user.name=smoke -c user.email=smoke@example.com commit -q -m unboard && rm -rf "${R:?}/Boards"
 W=$(rw); { ! grep -q -i 'warning\|line [0-9]' <<<"$W" && grep -q 'not on main' <<<"$W" && grep -q '^exit 1$' <<<"$W"; } || { echo "release.sh should reach its own check with no board folder: $W"; exit 1; }

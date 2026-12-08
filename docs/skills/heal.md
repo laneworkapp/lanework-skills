@@ -43,7 +43,7 @@ On a pipeline board it also tidies the instruction sheet. It drops a sentence fr
 
 Lane `index.md` files, the pipeline board's instruction sheet, and whatever data repairs the dry run listed. Each edited file's `modified` stamp is replaced with the agent's. A file that changed on disk after it was read is skipped, not overwritten. Data repairs do not restamp. It commits once per board repo and pushes when there is a remote.
 
-It never rewrites the board's guide or `.schema/`, which belong to the app. It never moves a card, and never edits a card body beyond the data repairs. It never replaces a customized lane body.
+It never rewrites the board's guide, schemas or tools (`CLAUDE.md`, `AGENTS.md`, `.agentguide/`, `.schema/`, `.bin/`), which belong to the app. It never moves a card, and never edits a card body beyond the data repairs. It never replaces a customized lane body.
 
 ## Good to know
 
