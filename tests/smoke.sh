@@ -2485,8 +2485,9 @@ rc=0; "$LA" >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 2 ] || { echo "lint-ask with n
 rc=0; "$LA" "$T/q-good.md" "$T/no-such-board" >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 2 ] || { echo "lint-ask with a board that is no folder: want exit 2, got $rc"; exit 1; }
 rc=0; "$LA" "$T/q-good.md" "$D" x >/dev/null 2>&1 || rc=$?; [ "$rc" -eq 2 ] || { echo "lint-ask with three arguments: want exit 2, got $rc"; exit 1; }
 printf -- '---\nschema: 1\nkind: comment\nask: {for: [kim\n---\nBody.\n' > "$T/q-broken.md"
-o=$("$LA" "$T/q-broken.md") && { echo "lint-ask passed a frontmatter that does not parse"; exit 1; }; grep -q '^unreadable frontmatter (unparseable-yaml)' <<<"$o" || { echo "want the unreadable line: $o"; exit 1; }
-ok "lint-ask exits 2 on no argument, three, or a board that is no folder, and fails a frontmatter that does not parse"
+rc=0; o=$("$LA" "$T/q-broken.md" 2>"$T/la3.err") || rc=$?   # outside the written form: named unread, nothing read from it
+[ "$rc" = 1 ] && [ -z "$o" ] && grep -q '/q-broken.md:[0-9]*: continued-value: .*; unread$' "$T/la3.err" || { echo "lint-ask on a flow left open: want exit 1 and the file named unread (rc $rc): $o $(cat "$T/la3.err")"; exit 1; }
+ok "lint-ask exits 2 on no argument, three, or a board that is no folder, and fails a frontmatter that does not parse (named unread)"
 # --board: the sweep's check, malformed keys and look-alikes on a board
 LB="$T/LintAsk.lanework"; rm -rf "$LB"; mkdir -p "$LB/aaaa0000-0000-4000-8000-0000000000b1/aaaa0000-0000-4000-8000-0000000000c1/comments"
 LC="$LB/aaaa0000-0000-4000-8000-0000000000b1/aaaa0000-0000-4000-8000-0000000000c1/comments"; printf -- '---\nschema: 1\nkind: board\ntitle: "L"\n---\n' > "$LB/index.md"
@@ -2513,18 +2514,20 @@ o=$("$LA" --writing "$T/q-prose.md") && [ -z "$o" ] || { echo "lint-ask --writin
 o=$("$LA" --writing "$T/q-numbered.md") && { echo "lint-ask --writing passed an Options: line over a numbered list"; exit 1; }
 ok "lint-ask --writing refuses a keyed body that opens with a handle or carries an options block (an Options: line over any list, or the Recap line), naming --for and --option; a prose bullet list of Label: text lines passes"
 # the delimiter as the app reads it, a byte-order mark, and the sweep on a key-less comment outside the reader's dialect
-printf -- '--- \nschema: 1\nkind: comment\nask: anyone\n---\t\nWhich?\n' > "$T/q-spaced.md"
-o=$("$LA" "$T/q-spaced.md") && { echo "lint-ask passed a malformed key under a --- line with trailing whitespace"; exit 1; }; grep -q '^ask-not-a-mapping' <<<"$o" || { echo "want ask-not-a-mapping: $o"; exit 1; }
+printf -- '--- \nschema: 1\nkind: comment\nask: anyone\n---\t\nWhich?\n' > "$T/q-spaced.md"   # outside the written form: named unread, nothing read from it
+rc=0; o=$("$LA" "$T/q-spaced.md" 2>"$T/la3.err") || rc=$?
+[ "$rc" = 1 ] && [ -z "$o" ] && grep -q '^lint-ask.sh: .*/q-spaced.md:1: frontmatter-delimiters: .*; unread$' "$T/la3.err" || { echo "lint-ask on a --- line with trailing whitespace: want exit 1, nothing on stdout, the file named unread (rc $rc): $o $(cat "$T/la3.err")"; exit 1; }
 { printf '\xef\xbb\xbf'; cat "$T/q-good.md"; } > "$T/q-bom.md"
 o=$("$LA" "$T/q-bom.md") && { echo "lint-ask passed a file with a byte-order mark"; exit 1; }; grep -q '^byte-order mark' <<<"$o" || { echo "want the byte-order mark line: $o"; exit 1; }
 LD="$T/LintDialect.lanework"; rm -rf "$LD"; mkdir -p "$LD/l/c/comments/x" "$LD/l/c/comments/y"; printf -- '---\nschema: 1\nkind: board\n---\n' > "$LD/index.md"; mkguide "$LD" 130
 printf -- '---\nschema: 1\nkind: comment\nnotes: |\n  a block scalar\n---\nA record.\n' > "$LD/l/c/comments/x/index.md"; cp "$T/q-spaced.md" "$LD/l/c/comments/y/index.md"
-o=$("$LA" --board "$LD") && { echo "lint-ask --board: want exit 1"; exit 1; }
-[ "$o" = "malformed l/c/comments/y/index.md: ask-not-a-mapping at #/ask: \`ask\` is string, not a mapping" ] || { echo "lint-ask --board: want the spaced-delimiter key only, never the key-less block scalar: $o"; exit 1; }
+rc=0; o=$("$LA" --board "$LD" 2>"$T/la3.err") || rc=$?
+[ "$rc" = 1 ] && [ -z "$o" ] && grep -q '/l/c/comments/x/index.md:4: block-scalar: .*; unread$' "$T/la3.err" && grep -q '/l/c/comments/y/index.md:1: frontmatter-delimiters: .*; unread$' "$T/la3.err" \
+  || { echo "lint-ask --board on two comments outside the written form: want exit 1, nothing on stdout, both named unread (rc $rc): $o $(cat "$T/la3.err")"; exit 1; }
 printf '\xef\xbb\xbf@anyone Which lane?\n' > "$T/bom-bare.md"; BB="$T/BomBelow.lanework"; rm -rf "$BB"; mkguide "$BB" 130
 "$LA" "$T/bom-bare.md" >/dev/null && { echo "lint-ask with no board passed a file with a mark"; exit 1; }
 "$LA" "$T/bom-bare.md" "$BB" >/dev/null && { echo "lint-ask with a board passed a file with a mark"; exit 1; }
-ok "lint-ask reads --- with trailing whitespace as the app does (a malformed key there is reported, by --board too), reports a byte-order mark (with a board or none), and --board is silent on a key-less comment outside the reader's dialect"
+ok "lint-ask names a comment outside the written form unread and reads nothing from it (a --- line with trailing whitespace, a block scalar; one file or --board: exit 1), and reports a byte-order mark (with a board or none)"
 # the floor: GUIDE_FLOOR is one bare 130 (the guide that teaches the key); lint-ask with a board below it, or with no guide, exits 2
 AKG=$(sed -n 's/^GUIDE_FLOOR=\([0-9][0-9]*\)$/\1/p' "$SK/lanework/scripts/lib.sh")
 [ "$AKG" = 130 ] && [ "$(grep -c '^GUIDE_FLOOR=' "$SK/lanework/scripts/lib.sh")" = 1 ] || { echo "GUIDE_FLOOR must be one bare 130 (the guide that teaches the key), got '$AKG'"; exit 1; }
@@ -2701,6 +2704,24 @@ done
 tail -c +4 "$BSF" > "$BSF.new" && mv "$BSF.new" "$BSF"; bomify "$(ls "$BS"/*/index.md | head -1)"
 rc=0; out=$("$LS" "$BS" 2>"$T/ls-bom.err") || rc=$?; [ "$rc" = 2 ] && grep -q ':1: byte-order-mark: .*; unread$' "$T/ls-bom.err" || { echo "lint-stamps on a marked lane: want exit 2 and the lane named unread (rc $rc)"; exit 1; }
 ok "lint-stamps names a card or a lane that starts with a byte-order mark unread (outside the written form) and exits 2 (C and UTF-8)"
+# part 3, the work batch: stamps read as the validator reads them. An `at` in a map under a block-form stamp's `by` is no stamp; a file
+# gone between the listing and the read is named, exit 2
+LS3M=$(printf 'modified:\n  at: %s\n  by:\n    name: x\n    kind: agent\n    at: %s' "$(date -u +%FT%TZ)" "$ahead") perl -0pi -e 's/^modified:[^\n]*\n/$ENV{LS3M}\n/m' "$SC2"
+rc=0; out=$("$LS" "$SB2" 2>&1) || rc=$?; [ "$rc" = 0 ] && [ -z "$out" ] || { echo "lint-stamps on an at under a block stamp's by: want silent exit 0 (rc $rc): $out"; exit 1; }
+LS3M="modified: {at: $(date -u +%FT%TZ), $BY}" perl -0pi -e 's/^modified:[^\n]*\n(?: [^\n]*\n)*/$ENV{LS3M}\n/m' "$SC2"
+LS3B=$(mktemp -d "$T/ls3-mover.XXXXXX"); LS3OFF=$(mktemp -d "$T/ls3-off.XXXXXX")
+cat > "$LS3B/python3" <<'LS3MOVER'
+#!/bin/bash
+# fm_lib's arguments: -I -B -c <code> <module> <script> <command> ...: the card folder moves away just before the stamps are read
+if [ "${7:-}" = stamps ] && [ -e "$LS3_ARMED" ]; then rm "$LS3_ARMED"; mv "$LS3_DIR" "$LS3_TO/"; fi
+exec "$LS3_PY" "$@"
+LS3MOVER
+chmod +x "$LS3B/python3"; : > "$LS3B/armed"; rc=0
+out=$(export LS3_PY="$(command -v python3)" LS3_ARMED="$LS3B/armed" LS3_DIR="$(dirname "$SC2")" LS3_TO="$LS3OFF"; PATH="$LS3B:$PATH" "$LS" "$SB2" 2>"$T/ls3.err") || rc=$?
+[ ! -e "$LS3B/armed" ] || { echo "lint-stamps, a card gone mid-read: the card was never moved (rc $rc)"; exit 1; }
+[ "$rc" = 2 ] && grep -q "$(basename "$(dirname "$SC2")")/index.md: cannot be read; unread\$" "$T/ls3.err" || { echo "lint-stamps with a card gone between the listing and the read: want exit 2 and the card named (rc $rc): $out $(cat "$T/ls3.err")"; exit 1; }
+mv "$LS3OFF/$(basename "$(dirname "$SC2")")" "$(dirname "$(dirname "$SC2")")/"
+ok "lint-stamps reads stamps as the validator does (an at under a block stamp's by is no stamp) and names a card gone between the listing and the read (exit 2)"
 }
 
 sec_lint_leases() {
@@ -2950,6 +2971,28 @@ for v in 'spaced flow' 'spaced block' 'quoted flow' 'quoted block'; do
   [ "$LR" = 2 ] && [ "$n" = 5 ] || llfail "lint-leases with claimed and waiting spelled $v: want exit 2 and the five spelled cards named unread (rc $LR, $n named)"
 done
 ok "lint-leases names a card whose claimed or waiting key is spelled with a space or quoted (flow or block) unread and exits 2"
+# part 3, the work batch: no finding for a card one of whose comments cannot be read. Two sessions' STARTs 100 s apart, then a third
+# comment refused, unreadable, or gone between the listing and the read: the comment named, exit 2, no two-STARTs line for the card
+ll3() { llfresh; llcard $LD; llcom $LD c3100000-0000-4000-8000-000000000001 "$(llago 5000)" S-a '**START: d1**'
+  llcom $LD c3100000-0000-4000-8000-000000000002 "$(llago 4900)" S-b '**START: d2**'; llcom $LD c3100000-0000-4000-8000-000000000003 "$(llago 4800)" S-a 'A note.'
+  LL3C="$LLB/$LLN/$LD/comments/c3100000-0000-4000-8000-000000000003"; }
+ll3; lint "$LLB"; [ "$LR" = 1 ] && grep -q "/$LD: two STARTs " <<<"$LO" || llfail "lint-leases, the control: want the two STARTs line"
+ll3; perl -0pi -e 's/^(created: [^\n]*\n)/$1x : 1\n/m' "$LL3C/index.md"; lint "$LLB"
+[ "$LR" = 2 ] && ! grep -q "/$LD:" <<<"$LO" && grep -q "/$LD/comments/c3100000-0000-4000-8000-000000000003/index.md:[0-9]*: blank-before-colon: .*; unread\$" <<<"$LE" || llfail "lint-leases with a refused comment: want exit 2, no finding for the card, the comment named unread"
+ll3; chmod 000 "$LL3C/index.md"; lint "$LLB"; chmod 644 "$LL3C/index.md"
+[ "$LR" = 2 ] && ! grep -q "/$LD:" <<<"$LO" && grep -q "c3100000-0000-4000-8000-000000000003/index.md" <<<"$LE" || llfail "lint-leases with an unreadable comment: want exit 2, no finding for the card, the comment named"
+ll3; LL3B=$(mktemp -d "$T/ll3-mover.XXXXXX"); LL3OFF=$(mktemp -d "$T/ll3-off.XXXXXX")
+cat > "$LL3B/python3" <<'LL3MOVER'
+#!/bin/bash
+# fm_lib's arguments: -I -B -c <code> <module> <script> <command> ...: the comment folder moves away just before the board's files are read
+if [ "${7:-}" = board-facts ] && [ -e "$LL3_ARMED" ]; then rm "$LL3_ARMED"; mv "$LL3_DIR" "$LL3_TO/"; fi
+exec "$LL3_PY" "$@"
+LL3MOVER
+chmod +x "$LL3B/python3"; : > "$LL3B/armed"
+LR=0; LO=$(export LL3_PY="$(command -v python3)" LL3_ARMED="$LL3B/armed" LL3_DIR="$LL3C" LL3_TO="$LL3OFF"; PATH="$LL3B:$PATH" "$LL" "$LLB" 2>"$T/ll.err") || LR=$?; LE=$(cat "$T/ll.err")
+[ ! -e "$LL3B/armed" ] || llfail "lint-leases, a comment gone mid-read: the comment was never moved"
+[ "$LR" = 2 ] && ! grep -q "/$LD:" <<<"$LO" && grep -q "c3100000-0000-4000-8000-000000000003/index.md: cannot be read; unread\$" <<<"$LE" || llfail "lint-leases with a comment gone between the listing and the read: want exit 2, no finding for the card, the comment named"
+ok "lint-leases gives no finding for a card with a refused, unreadable or vanished comment: the comment named, exit 2"
 }
 
 sec_lint_waiting() {
@@ -3172,6 +3215,31 @@ for v in 'spaced flow' 'spaced block' 'quoted flow' 'quoted block'; do
 done
 wl_reset
 ok "lint-waiting-clears: a card whose waiting key is spelled with a space or quoted (flow or block) is outside the written form: named unread, exit 2"
+# part 3, the work batch: cards and comments read as the validator reads them (frontmatter.py), and no verdict for a card one of whose
+# files cannot be read: a refused ask (named unread), an unreadable answer (named), an answer gone between the listing and the read
+wl_reset; wl_card 1; wl_com 1 ${WA}1 10:00:00 agent - "$WASK"; perl -0pi -e 's/^(created: [^\n]*\n)/$1x : 1\n/m' "$WLANE/${WC}1/comments/${WA}1/index.md"
+wl_card 2; wl_com 2 ${WA}1 10:00:00 agent - "$WASK"; wl_com 2 ${WH}1 10:30:00 human ${WA}1 'A: Yes.\n'; chmod 000 "$WLANE/${WC}2/comments/${WH}1/index.md"
+rc=0; out=$("$WL" "$WB" 2>"$T/lw3.err") || rc=$?; chmod 644 "$WLANE/${WC}2/comments/${WH}1/index.md"
+[ "$rc" = 2 ] && [ -z "$out" ] && grep -q "/${WC}1/comments/${WA}1/index.md:[0-9]*: blank-before-colon: .*; unread\$" "$T/lw3.err" && grep -q "/${WC}2/comments/${WH}1/index.md" "$T/lw3.err" \
+  || { echo "lint-waiting-clears with a refused ask and an unreadable answer: want exit 2, no verdict for either card, both named (rc $rc): [$out] $(cat "$T/lw3.err")"; exit 1; }
+wl_reset; wl_card 3; wl_com 3 ${WA}1 10:00:00 agent - "$WASK"; wl_com 3 ${WH}1 10:30:00 human ${WA}1 'A: Yes.\n'
+LW3B=$(mktemp -d "$T/lw3-mover.XXXXXX"); LW3OFF=$(mktemp -d "$T/lw3-off.XXXXXX")
+cat > "$LW3B/python3" <<'LW3MOVER'
+#!/bin/bash
+# fm_lib's arguments: -I -B -c <code> <module> <script> <command> ...: the answer folder moves away just before the board's files are read
+if [ "${7:-}" = board-facts ] && [ -e "$LW3_ARMED" ]; then rm "$LW3_ARMED"; mv "$LW3_DIR" "$LW3_TO/"; fi
+exec "$LW3_PY" "$@"
+LW3MOVER
+chmod +x "$LW3B/python3"; : > "$LW3B/armed"; rc=0
+out=$(export LW3_PY="$(command -v python3)" LW3_ARMED="$LW3B/armed" LW3_DIR="$WLANE/${WC}3/comments/${WH}1" LW3_TO="$LW3OFF"; PATH="$LW3B:$PATH" "$WL" "$WB" 2>"$T/lw3.err") || rc=$?
+[ ! -e "$LW3B/armed" ] || { echo "lint-waiting-clears, an answer gone mid-read: the answer was never moved (rc $rc): [$out] $(cat "$T/lw3.err")"; exit 1; }
+[ "$rc" = 2 ] && [ -z "$out" ] && grep -q "/${WC}3/comments/${WH}1/index.md: cannot be read; unread\$" "$T/lw3.err" \
+  || { echo "lint-waiting-clears, an answer gone between the listing and the read: want exit 2, no verdict, the file named (rc $rc): [$out] $(cat "$T/lw3.err")"; exit 1; }
+# a person's answer whose name holds `, kind: agent` is the person's: the ask is answered
+wl_reset; wl_card 4; wl_com 4 ${WA}1 10:00:00 agent - "$WASK"; d="$WLANE/${WC}4/comments/${WH}1"; mkdir -p "$d"
+printf -- '---\nschema: 1\nkind: comment\ncreated: {at: 2026-11-17T10:30:00Z, by: {name: "x, kind: agent", kind: human}}\nin-reply-to: %s\n---\nA: Yes.\n' "${WA}1" > "$d/index.md"
+wl_silent; wl_reset
+ok "lint-waiting-clears gives no verdict for a card with a refused, unreadable or vanished comment (each named, exit 2), and reads a person's name holding kind: agent as the validator does"
 }
 
 sec_lint_symlinks() {
@@ -9608,9 +9676,9 @@ rm -rf "$(dirname "$(w3f "$c")")"
 [ -z "$W3F" ] || { echo "the work skill's writers on the shared reader:"; printf '%s' "$W3F"; exit 1; }
 ok "work writers on the shared reader: move-card.sh refuses a refused or unreadable lane holding the card (not an unrelated one); post-ask.sh, post-comment.sh and start-card.sh refuse a refused or unreadable comment on the card, post-comment.sh a card moved off under its read, start-card.sh an unreadable source lane: nothing written"
 # no work writer keeps a frontmatter key pattern of its own: the lib.sh key awk and hand key matches are gone from them
-w3hits=$(grep -nE 'FM_KEY_FN|FM_KEY_AWK|fm_key\(|\^created|\[A-Za-z-\]\+:' "$SK"/work/scripts/{move-card,post-ask,label-card,post-comment,start-card,file-card}.sh | grep -vE '^[^:]*:[0-9]+:[[:space:]]*#' || true)
-[ -z "$w3hits" ] || { echo "a work writer matches frontmatter keys by hand:"; echo "$w3hits"; exit 1; }
-ok "move-card.sh, post-ask.sh, label-card.sh, post-comment.sh, start-card.sh and file-card.sh hold no frontmatter key pattern of their own"
+w3hits=$(grep -nE 'FM_KEY_FN|FM_KEY_AWK|BY_KIND_AWK|BY_READ_AWK|fm_key\(|\^created|\[A-Za-z-\]\+:|ask\["\\x27\]|\^---\[' "$SK"/work/scripts/{move-card,post-ask,label-card,post-comment,start-card,file-card,lint-ask,lint-leases,lint-stamps,lint-waiting-clears}.sh | grep -vE '^[^:]*:[0-9]+:[[:space:]]*#' || true)
+[ -z "$w3hits" ] || { echo "a work script matches frontmatter keys by hand:"; echo "$w3hits"; exit 1; }
+ok "no script of the work skill that reads frontmatter holds a key pattern of its own (the lib.sh key awk, the by readers, a hand key or delimiter match)"
 }
 
 # the sections, in run order: one row each. --list prints them; --only runs the named ones in this order, after the prelude
