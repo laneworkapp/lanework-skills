@@ -14,11 +14,10 @@ labels:
   - {text: "merge", kind: {type: "skill", text: "Skill"}}
   - {text: "repo", kind: {type: "skill", text: "Skill"}}
 created:  {at: 2026-12-07T05:41:02Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-waiting: {for: rzen, since: 2026-12-08T16:47:35Z, comment: 530af6b4-572f-42f2-a327-1d60d6bf3166}
-modified: {at: 2026-12-08T17:47:16Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-08T18:02:18Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 claimed:
   by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-08T18:17:16Z
+  until: 2026-12-08T18:32:18Z
 ---
 On a board the current app has opened, the skills' scripts again find the board's validator and healer in `.bin/`, and the skill text matches guide v137.
 
