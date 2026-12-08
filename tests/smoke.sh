@@ -5279,7 +5279,9 @@ for fixture, rule, line in rows:
         r = subprocess.run([sys.executable, "-B", MP, "driver", OUT + "/base", OUT + "/ours", OUT + "/theirs", PATH], cwd=OUT,
                            capture_output=True)
         err, n = r.stderr.decode("utf-8", "replace"), n + 1
-        want = "lanework-merge: %s: %s, line %s: %s: " % (PATH, side, line, rule)
+        # a refused base merges as no base (owner ruling): ours kept, and the driver stops for the pass, which keeps the other side
+        want = "lanework-merge: %s: %s, line %s: %s: " % (PATH, side, line, rule) if side != "base" else \
+            "lanework-merge: %s: merged, but one side's text needs keeping" % PATH
         if r.returncode != 1 or open(OUT + "/ours", "rb").read() != sides["ours"] or want not in err or "Traceback" in err:
             bad.append("%s as %s: rc %d, ours %s, stderr %r" % (fixture, side, r.returncode,
                        "kept" if open(OUT + "/ours", "rb").read() == sides["ours"] else "changed", err[:300]))
@@ -5288,7 +5290,7 @@ for b in bad:
 if bad or n < 90:
     sys.exit("lanework-merge.py driver and a refused side: %d of %d cases failed" % (len(bad), n))
 PY
-ok "lanework-merge.py driver: each refused shape fixture, as base, ours or theirs, is not read: exit 1, ours byte for byte, the path, side, line and rule named"
+ok "lanework-merge.py driver: each refused shape fixture as ours or theirs is not read (exit 1, ours byte for byte, the path, side, line and rule named); as base, the no-base merge (ours kept, stopped for the pass)"
 # the same refusal in process, for the value shapes the old reader misread (77e02bc4, 952c9e79) and the respelled keys it named by its
 # own rule (ed1f335f's merge rows): merge_doc raises RefusedSide naming the side, and nothing is written. Accepted shapes still read as
 # the validator reads them: the app's label and config entries, a single-quoted and a folded title, a quoted session in a stamp
@@ -5320,6 +5322,16 @@ def refused(kind, base, ours, theirs):
         return (r.side, r.rule)
     return "read"
 
+def base_less(kind, base, ours, theirs):   # (win, the other side's whole file kept, the rule the loss line names)
+    o, t = doc(kind, ours, "2026-01-02T00:00:00Z"), doc(kind, theirs, "2026-01-03T00:00:00Z")
+    text, losses, win = m.merge_doc(doc(kind, base), o, t, kind, {"priority"})
+    if kind in ("lane", "board"):
+        kept = t.split("---\n", 1)[1] in text
+    else:
+        kept = text == o and losses[0]["text"] == t
+    rule = losses[0]["line"].split("could not be read (base, line ")[1].split(": ")[1] if "could not be read (base, line " in losses[0]["line"] else None
+    return (win, kept, rule)
+
 for name, key, text, rule in (
         ("a flow item a: b", "labels", "labels: [a: b, x]", "unreadable"),
         ("a quoted flow key", "labels", 'labels: ["a": b, x]', "unreadable"),
@@ -5346,8 +5358,8 @@ for name, key, text, rule in (
           ("theirs", rule))
     check("refused as ours, " + name, lambda: refused("board" if key == "config" else "card", base, text, base.replace("0", "2")),
           ("ours", rule))
-    check("refused as base, " + name, lambda: refused("board" if key == "config" else "card", text, base, base.replace("0", "2")),
-          ("base", rule))
+    check("refused as base, merged as no base, " + name,
+          lambda: base_less("board" if key == "config" else "card", text, base, base.replace("0", "2")), ("ours", True, rule))
 
 # an unquoted flow key colon ({a:b}) is in the written form: read as YAML and the validator read it, one key "a:b", never split
 check("{a:b} reads as one key", lambda: m.Doc(doc("board", "config: {a:b}")).get("config"), {"a:b": None})
@@ -5564,6 +5576,35 @@ rc=0; out=$("$SK/merge/scripts/merge-board.sh" "$RS" 2>&1) || rc=$?
   && [ -n "$(git -C "$RS" ls-files -u -- "$BMP")" ]; } \
   || { echo "a refused trash arrival: want exit 1, the card unmerged, named with a remedy (rc $rc): $out"; exit 1; }
 ok "a refused trash arrival: never restamped, left unmerged, and the report gives its remedy"
+# a refused base, both sides having mended the bad line (owner ruling: merge as if there were no old version). The driver stops for the
+# pass with ours kept and no refusal; the pass resolves the card, keeps the other side's whole file in the merge comment and says the old
+# version could not be read, with its line and rule. A base that is not UTF-8 merges the same way
+RBS="$T/mrf/rbase"; git init -q -b main "$RBS"; git -C "$RBS" config user.email t@t; git -C "$RBS" config user.name t
+mkdir -p "$RBS/$(dirname "$BMP")"; cp "$RFR/B.lanework/index.md" "$RBS/B.lanework/index.md"; cp "$RFR/$TL/index.md" "$RBS/$TL/index.md"
+awk 'NR == 5 { print ""; } { print }' "$BMR/b" > "$RBS/$BMP"; git -C "$RBS" add -A; git -C "$RBS" commit -qm "base, a blank line"
+git -C "$RBS" checkout -qb side; cp "$BMR/t" "$RBS/$BMP"; git -C "$RBS" commit -qam "theirs, mended"
+git -C "$RBS" checkout -q main; cp "$BMR/o" "$RBS/$BMP"; git -C "$RBS" commit -qam "ours, mended"
+awk 'NR == 5 { print ""; } { print }' "$BMR/b" > "$T/mrf/xb"; cp "$BMR/o" "$T/mrf/xo"; cp "$BMR/t" "$T/mrf/xt"
+rc=0; (cd "$RBS" && python3 -B "$MP" driver "$T/mrf/xb" "$T/mrf/xo" "$T/mrf/xt" "$BMP" 2>"$T/mrf/xerr") || rc=$?
+{ [ "$rc" = 1 ] && grep -q 'needs keeping' "$T/mrf/xerr" && ! grep -q 'base, line' "$T/mrf/xerr" && cmp -s "$T/mrf/xo" "$BMR/o"; } \
+  || { echo "driver, a refused base both sides mended: want the no-base merge (ours kept, stopped for the pass), no refusal (rc $rc)"; cat "$T/mrf/xerr"; exit 1; }
+! git -C "$RBS" merge -q side >/dev/null 2>&1 || { echo "refused-base case: git merged without a conflict"; exit 1; }
+rc=0; out=$("$SK/merge/scripts/merge-board.sh" "$RBS" 2>&1) || rc=$?
+mc=$(cat "$RBS/$(dirname "$BMP")"/comments/*/index.md 2>/dev/null || true)
+{ [ "$rc" = 0 ] && [ -z "$(git -C "$RBS" ls-files -u)" ] && cmp -s "$RBS/$BMP" "$BMR/o" && ! grep -q 'Outside the written form' <<<"$out" \
+  && grep -qF 'The old version could not be read (base, line 5: blank-line: ' <<<"$mc" && grep -qx 'Theirs.' <<<"$mc" \
+  && grep -qF 'modified: {at: 2026-01-03T00:00:00Z, by: {name: bob, kind: human}}' <<<"$mc"; } \
+  || { echo "merge-board.sh, a refused base both sides mended: want the card resolved, ours kept, the other side's whole file and the reason in the merge comment (rc $rc)"; echo "$out"; echo "$mc"; exit 1; }
+python3 -B - "$MP" "$BMR" "$BMP" <<'PY' || { echo "a base that is not UTF-8: not merged as no base"; exit 1; }
+import importlib.util, sys
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("lwm", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+b = open(sys.argv[2] + "/b", "rb").read().replace(b"Base.", b"Base \xff."); o, t = (open(sys.argv[2] + "/" + x, "rb").read() for x in "ot")
+data, losses, _, win = m.merge_bytes("/nonexistent", m.classify(sys.argv[3]), b, o, t)
+assert data == o and win == "ours" and "could not be read (base, line" in losses[0]["line"] and "not-utf8" in losses[0]["line"], losses
+assert losses[0]["text"] == t.decode(), losses
+PY
+ok "a refused base, both sides mended (and a base that is not UTF-8): merged as no base, ours kept, the other side's whole file and the reason (line, rule) in the merge comment; no refusal"
 # the install: the driver and frontmatter.py side by side in the clone's git dir. A driver with no module beside it, or one missing a
 # name it calls, refuses with one line and leaves ours; the next merge-board.sh run refreshes both. git runs the driver from a linked
 # worktree too (the git dir is the common one)
