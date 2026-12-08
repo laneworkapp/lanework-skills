@@ -1,5 +1,7 @@
 **December 2026**
 
+Importing a Trello board now writes due and start dates as plain days in your own time zone, the only form the app's CSV import accepts.
+
 A malformed multi-part question, such as one with more than four parts or with both options and parts, is now refused before it is posted.
 
 A card holding a raw control character or a surrogate escape such as `\ud800`, which the app cannot read, is now refused by the scripts with its line named, as the app refuses it.

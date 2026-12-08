@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "Agents build an approved card on its recommended option without asking: the rule sits in a file the build path never opens"
-order: 35840
+order: 237568
 labels:
   - {text: "work", kind: {type: "skill", text: "Skill"}}
   - {text: "lanework", kind: {type: "skill", text: "Skill"}}
@@ -12,10 +12,7 @@ labels:
     icon: {glyph: "exclamationmark"}
     kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-06T12:42:06Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
-modified: {at: 2026-12-07T15:53:54Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-07T16:23:54Z
+modified: {at: 2026-12-08T10:21:58Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 Agents build an approved card on its recommended option without asking; this card puts the one line on the build path that says the opposite right, then measures scenario 08 on a verdict rule that can tell a pass from chance.
 

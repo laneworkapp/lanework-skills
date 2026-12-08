@@ -2,13 +2,10 @@
 schema: 1
 kind: card
 title: "The braces section is most of the full smoke run"
-order: 31744
+order: 238592
 labels: [{text: "repo", kind: {type: "skill", text: "Skill"}}]
 created:  {at: 2026-12-05T19:54:51Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-08T09:06:23Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-08T09:36:23Z
+modified: {at: 2026-12-08T11:50:16Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 The `braces` smoke section should drop from most of a full run to a small part of it once its board snapshot is one hashing process, with the same bytes compared.
 
@@ -67,7 +64,7 @@ Nothing under `skills/`, `docs/` or `CHANGELOG.md`: no script a user runs change
 - The new case passes, and both its red runs are on the thread: one with a constant snapshot, one with the guard taken out of the helpers.
 - `--only static,braces` passes with the 19 existing lines unchanged.
 - `svcheck` and `svrefused` fail a case on the same-second refusal, and no call in `braces` ends in it.
-- The thread holds the per-case seconds with the load. `braces` takes 10 minutes or less with the load average below the core count. Over that goes back to counsel.
+- The thread holds the per-case seconds with the load. `braces` takes 10 minutes or less with the load average below the core count. Over that goes back to counsel. Ruled 2026-12-08: closed without a run under that limit, on 11 min 32 s measured twice. The gain from 64 minutes is large enough.
 
 ## Risks
 

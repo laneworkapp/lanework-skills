@@ -186,8 +186,7 @@ def convert(text, title, vault=None, include_archive=False, max_bytes=DEFAULT_MA
             dm = DATE.search(first + "\n" + rest)
             if dm:
                 try:
-                    datetime.date(*[int(g) for g in dm.groups()])
-                    due = "%s-%s-%s" % dm.groups()
+                    due = datetime.date(*[int(g) for g in dm.groups()]).isoformat()
                 except ValueError:
                     left("dates that are not real dates (kept as text)")
             embeds = []
