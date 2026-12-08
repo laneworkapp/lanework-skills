@@ -8,7 +8,7 @@ The single source for what `scripts/lanework-merge.py` does.
 
 - Content = bodies, comments, labels, attachments: kept from both sides, in place or in a merge comment.
 - State = lane, `order`, a card's priority label, `waiting`, trash: the side with the later `modified.at`. Equal stamps → ours.
-- Every side of a board document is read through `lanework/scripts/frontmatter.py`: the written form, values as the validator reads them. A side outside it (a comment, a quoted or spaced key, a key twice, an anchor, a block scalar, a blank line, not UTF-8…) is refused, never read: the conflict stays, named with the side, line and rule. Remedy: abort the operation, fix the line in the commit that side comes from (in a rebase, ours = upstream, theirs = your replayed commit), commit, run it again.
+- Every side of a board document is read through `lanework/scripts/frontmatter.py`: the written form, values as the validator reads them. A side outside it (a comment, a quoted or spaced key, a key twice, an anchor, a block scalar, a blank line, not UTF-8…) is refused, never read: the conflict stays, named with the side, line and rule. The report prints the remedy per operation and side, as commands: merge (either side), rebase ours, cherry-pick ours → abort, fix the line in a new commit on that branch, run it again; rebase or cherry-pick theirs → that commit is replayed as it is, so abort, `git commit --fixup=<it> -- <file>` with the fix, `git rebase --autosquash <it>~1` on its branch (git ≥ 2.44), then rebase again or pick the rewritten commit.
 - Lines stay as written. A key the merge composes is one side's lines when that side already holds the result, else written by `frontmatter.py`'s `emit_key`; a result the written form cannot hold (an entry key the writer must quote) → the later side's lines, the earlier side's in the merge comment (a lane or board: under its merged-from heading). Frontmatter lines take ours' line end (LF or CRLF); a body keeps its bytes; no line end is added after a closing `---`.
 - No conflict marker survives. The board validates after every merge. A retired key (a `DEPRECATED` line) already on either side's commit is left as written and does not fail it (`lanework/references/writes.md` § Every write).
 - **Stop on loss**: a merge that loses nothing finishes with no stop. One that would lose text stops, so the pass keeps it on the board.
@@ -20,7 +20,7 @@ Every rule is 3-way against the merge base: a key changed on one side only → t
 | what | result |
 |---|---|
 | `modified` | the later stamp, `at` and `by` together. Any form the schema's `timestamp` allows; no zone → UTC (YAML 1.1) |
-| `title` | later wins; the other title in the merge comment (an attachment's: named by its id). A lane or board title: the earlier inline, `Earlier title: "…"` under the body's merged-from heading |
+| `title` | later wins; the other title in the merge comment (an attachment's: named by its id). A lane or board title: the earlier inline, `Earlier title: "…"` under this merge's own merged-from heading, whatever headings earlier merges left in the body |
 | `labels`, board `config.labels` values | union, by `text` within a kind. A removal on one side holds |
 | a comment's `reactions` | union, by `emoji` and `by.name` (no `by` = the owner). A removal on one side holds. No reaction restamps `modified`, so no side is later; an entry both sides changed → the later side's, ties ours. Not a list on a side → later wins |
 | single-valued label kinds: priority, any kind the board marks `single` | state: the later side's entries of that kind, whole. A board `index.md` outside the written form → priority alone |
@@ -77,7 +77,7 @@ The pass matches cards by uuid across base, ours and theirs, not by git's rename
 ## Limits
 
 - A side that never restamped `modified` loses state ties to the side that did.
-- A composed `labels`, `reactions` or `config` is written from its values: a bare `yes` comes back `true`, `0x1F` `31`, `1.10` `1.1` (the same values, respelled).
+- Values are compared type-strictly (`true`, `1` and `1.0` differ). A composed `labels`, `reactions` or `config` is written from its values: a bare `yes` comes back `true`, `0x1F` `31`, `1.10` `1.1` (the same values, respelled).
 - A side that removes its last `labels` key skips the union (the other side's addition is gone, or the removal undone); `config` likewise. A value of the wrong type reads as empty.
 - A clone with no `python3` on `PATH`: the driver can't run, git keeps ours with no markers and stops; the pass resolves it.
 - No merge base (squash, shallow clone) → ours wins every both-changed file, the other side in a merge comment.
