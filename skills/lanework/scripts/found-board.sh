@@ -8,8 +8,10 @@
 #   The board's index.md is written in the compact form (lib.sh compact_fm): config opens into a block once it passes 120 characters.
 #   Repeated --labels accumulate (a kind repeated across flags is written once); a kind twice in one list -> exit 2.
 # Lanes table rows: | order | title | collapsed (yes) | icon (YAML flow mapping, or empty) | body |  (templates/*-lanes.md).
+# --index and --lanes are read once, into the stage (a pipe or /dev/stdin works); every later reader reads the copy, every message names the path as given.
 # Writes nothing else: the app installs CLAUDE.md, .schema and .gitignore on first open.
-# Exit: 0 founded; 1 refused (non-empty folder, a folder that cannot be created, missing label-kinds.md, a brace in the stamp values), nothing written;
+# Exit: 0 founded; 1 refused (non-empty folder, a folder that cannot be created, missing label-kinds.md, a brace in the stamp values, a title,
+#   --var, --index or --lanes that is not UTF-8: lib.sh input_free, before any folder is made), nothing written;
 #   2 usage, nothing written (no argument, unknown argument, a flag with no value, an unreadable --index or --lanes, no model (--model, else CLAUDE_MODEL),
 #   blank flattened --title, reserved --var, a template with {{label_entries}} but no --labels, --labels with no slot, bad label kind, a template that fails to render, e.g. a {{slot}} no --var fills).
 # The folder is created only after the template renders, so a failed run leaves no folder; a lane that fails after that
@@ -41,7 +43,17 @@ require_model found-board.sh "$USAGE"
 stamp_args_ok "$NAME" "$MODEL"
 [ -r "$INDEX" ] || { echo "found-board.sh: --index must name a readable template" >&2; exit 2; }
 [ -r "$LANES" ] || { echo "found-board.sh: --lanes must name a readable table" >&2; exit 2; }
+# the one read of --index and --lanes: a pipe or /dev/stdin is drained by it, so every later reader reads the stage's copy
+STAGE=$(mktemp -d "${TMPDIR:-/tmp}/lanework-found.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
+TPL="$STAGE/index.tpl"; LTAB="$STAGE/lanes.md"
+cat -- "$INDEX" > "$TPL" 2>/dev/null || { echo "found-board.sh: --index must name a readable template" >&2; exit 2; }
+cat -- "$LANES" > "$LTAB" 2>/dev/null || { echo "found-board.sh: --lanes must name a readable table" >&2; exit 2; }
 [ -n "$TITLE" ] || TITLE=$(basename "$BOARD" .lanework)
+# the input gate, before the first reader and before any folder is made (lib.sh input_free): the title (from the folder name when no
+# --title), each --var, the copies of --index and --lanes named as given
+input_free title "$TITLE" || exit 1
+for v_ in ${VARS[@]+"${VARS[@]}"}; do input_free --var "$v_" || exit 1; done
+input_free --file "$TPL" --as "$INDEX" "$LTAB" --as "$LANES" || exit 1
 [ -n "$(flat_str "$TITLE" | tr -d '[:space:]')" ] || { echo "found-board.sh: --title is blank once its line breaks are flattened" >&2; exit 2; }
 # the slot names and the built-in keys are the script's: a --var can't overwrite them
 set -- ${VARS[@]+"${VARS[@]}"}
@@ -49,8 +61,8 @@ while [ $# -gt 0 ]; do
   case "$1" in labels|label_entries|title|title_yaml|id|stamp) echo "found-board.sh: --var $1 is reserved" >&2; exit 2 ;; esac
   shift 2
 done
-HAS_LABELS_SLOT=""; grep -q '{{labels}}\|{{label_entries}}' "$INDEX" && HAS_LABELS_SLOT=1
-if [ -z "$HAVE_LABELS" ] && grep -q '{{label_entries}}' "$INDEX"; then
+HAS_LABELS_SLOT=""; grep -q '{{labels}}\|{{label_entries}}' "$TPL" && HAS_LABELS_SLOT=1
+if [ -z "$HAVE_LABELS" ] && grep -q '{{label_entries}}' "$TPL"; then
   echo "found-board.sh: $INDEX needs --labels (it holds {{label_entries}})" >&2; exit 2
 fi
 LABELS_YAML=""; LABEL_ENTRIES=""
@@ -72,11 +84,11 @@ if [ -d "$BOARD" ] && [ -n "$(ls -A "$BOARD" 2>/dev/null)" ]; then
 fi
 
 NOW=$(now_utc); BY=$(by_of "$NAME" "$MODEL"); BOARD_ID=$(uuid)
-STAGE=$(mktemp -d "${TMPDIR:-/tmp}/lanework-found.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
 
-render "$INDEX" title "$(flat_str "$TITLE")" title_yaml "\"$(title_str "$TITLE")\"" id "$BOARD_ID" \
-  stamp "{at: $NOW, by: $BY}" labels "$LABELS_YAML" label_entries "$LABEL_ENTRIES" ${VARS[@]+"${VARS[@]}"} > "$STAGE/index.md" ||
-  { echo "found-board.sh: the template did not render; nothing written" >&2; exit 2; }
+# render reads the copy; its message names the template as given
+render "$TPL" title "$(flat_str "$TITLE")" title_yaml "\"$(title_str "$TITLE")\"" id "$BOARD_ID" \
+  stamp "{at: $NOW, by: $BY}" labels "$LABELS_YAML" label_entries "$LABEL_ENTRIES" ${VARS[@]+"${VARS[@]}"} > "$STAGE/index.md" 2>"$STAGE/render.err" ||
+  { e_=$(cat "$STAGE/render.err"); printf '%s\n' "${e_//"$TPL"/$INDEX}" >&2; echo "found-board.sh: the template did not render; nothing written" >&2; exit 2; }
 compact_fm "$STAGE/index.md"
 stamp_lines_ok "$STAGE/index.md" created modified || { echo "found-board.sh: a brace in the stamp (--model or --name); nothing written" >&2; exit 1; }
 # CREATED: this run made the folder (mkdir, not -p, so a folder made meanwhile by another is never counted as ours).
@@ -87,7 +99,7 @@ undo() { local l; if [ -n "$CREATED" ]; then rm -rf "$BOARD"; else rm -f "$BOARD
 mv "$STAGE/index.md" "$BOARD/index.md"
 
 MADE=""   # the lane folders made so far (uuids), for undo; the loop runs in one pipeline subshell, so lane_fail undoes and exits there (pipefail + set -e carry the 1 out)
-awk -F'|' '/^\| *[0-9]/ { for (i = 2; i <= 6; i++) { gsub(/^ +| +$/, "", $i) } print $2 "\037" $3 "\037" $4 "\037" $5 "\037" $6 }' "$LANES" |
+awk -F'|' '/^\| *[0-9]/ { for (i = 2; i <= 6; i++) { gsub(/^ +| +$/, "", $i) } print $2 "\037" $3 "\037" $4 "\037" $5 "\037" $6 }' "$LTAB" |
 # \037, not tab: tab is IFS whitespace, so an empty collapsed or icon cell would merge away and shift body.
 while IFS=$'\037' read -r ORDER LANE COLLAPSED ICON LBODY; do
   lane_fail() { undo "$MADE"; echo "found-board.sh: $1; nothing written" >&2; exit 1; }

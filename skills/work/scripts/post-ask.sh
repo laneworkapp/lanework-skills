@@ -18,7 +18,7 @@
 # (also the card gone from the board while the clock wait reads its thread, lease.sh's exit for it).
 # Exit 1, nothing written: not a board, a guide below the floor (lib.sh guide_floor), not a lowercase uuid, a card that starts with a UTF-8 byte-order mark (lib.sh bom_free; a marked comment is read through), a card with a carriage return anywhere,
 # body included (lib.sh cr_free), a card that is not valid UTF-8 anywhere, body included (lib.sh utf8_free), a card whose first line is not exactly `---` (no frontmatter), a card whose closing fence (the first later
-# line that starts with `---`) is missing or not exactly `---`, the key refused (reason codes on stdout) or the comment failing lint-ask.sh,
+# line that starts with `---`) is missing or not exactly `---`, a --body that is not UTF-8 (lib.sh input_free, naming --body as given), the key refused (reason codes on stdout) or the comment failing lint-ask.sh,
 # a comment on the card outside the written form or that cannot be read while the clock wait reads the comments (lib.sh thread_of_card
 # names it; a card that moved lanes meanwhile is found again and read there), the newest comment over 30 s ahead of the clock,
 # post-comment.sh refused. Exit 3, nothing
@@ -80,6 +80,7 @@ for o in ${OPTS[@]+"${OPTS[@]}"}; do KA+=(--option "$o"); done
 STAGE=$(mktemp -d "${TMPDIR:-/tmp}/work-ask.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
 python3 -I -B "$HERE/ask-key.py" emit "${KA[@]}" --recap > "$STAGE/ask.yml" || { cat "$STAGE/ask.yml"; echo "post-ask.sh: the ask key is refused (reason codes above); nothing written" >&2; exit 1; }
 KEYF="$STAGE/ask.yml"; cp "$BODY" "$STAGE/body.md"
+input_free --file "$STAGE/body.md" --as "$BODY" || exit 1   # the input gate on the one copy, named as given, before the lint reads it (lib.sh input_free)
 # the whole comment as it will land, linted before the clock wait: a refusal writes nothing
 comment_file "$STAGE/lint.md" "$(now_utc)" "$(by_of "$NAME" "$MODEL" "$SESSION")" "$REPLY" "$KEYF" < "$STAGE/body.md"
 LO=$("$HERE/lint-ask.sh" --writing "$STAGE/lint.md" "$BOARD") || { printf '%s\n' "$LO"; echo "post-ask.sh: the question fails lint-ask.sh; nothing written" >&2; exit 1; }

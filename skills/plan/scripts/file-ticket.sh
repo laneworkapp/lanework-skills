@@ -11,7 +11,8 @@
 # Prints the card's link, its short id and the lane it landed in.
 # Exit 2, nothing written: usage (a missing positional, flag or flag value, an unknown flag, no model (--model, else CLAUDE_MODEL), a bad --type, an
 # unreadable --body, a --depends that is not this board's link). Exit 1, nothing written: not a board, a guide below the floor (lib.sh guide_floor),
-# no Frontier or Blocked lane, a --depends card not on the board or Out of scope, a card-defaults or config value a comment cuts short, a brace in the stamp values or the frontmatter.
+# no Frontier or Blocked lane, a --depends card not on the board or Out of scope, a card-defaults or config value a comment cuts short, a brace in the stamp values or the frontmatter,
+# a title, --why or --body that is not UTF-8 (lib.sh input_free).
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../lanework/scripts/lib.sh"
 TEMPLATES="$(cd "$(dirname "${BASH_SOURCE[0]}")/../templates" && pwd)"
@@ -48,7 +49,7 @@ esac
 guide_floor "$BOARD" || exit 1
 FRONTIER=$(lane_by_title "$BOARD" Frontier) || { echo "file-ticket.sh: no Frontier lane on $BOARD" >&2; exit 1; }
 BLOCKED=$(lane_by_title "$BOARD" Blocked) || { echo "file-ticket.sh: no Blocked lane on $BOARD" >&2; exit 1; }
-input_free title "$TITLE" || exit 1   # the input gate (lib.sh input_free)
+input_free title "$TITLE" --why "$WHY" || exit 1   # the input gate (lib.sh input_free)
 fm_free "$BOARD/index.md" "$FRONTIER/index.md" "$BLOCKED/index.md" || exit 1   # the files it decides from, outside the written form: nothing written (lib.sh fm_free)
 BOARD_ID=$(fm_text "$BOARD/index.md" id)
 

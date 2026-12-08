@@ -118,7 +118,7 @@ file-ticket.sh <board> "<title>" \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The ticket was filed. | The new card in Frontier or Blocked, with its relations and its founding comment. |
-| `1` | Not a board, a board whose guide is older than version 130 or missing (the guide floor), a missing Frontier or Blocked lane, a dependency that is not on the board, a dependency in Out of scope, a Frontier or Blocked `card-defaults` or a board `config` that a comment cuts short, or a brace in the stamp values or the frontmatter; a file it writes or decides from outside the written form (`frontmatter.py`; see Conventions), or a title that is not UTF-8, or a body that is not UTF-8. | Nothing. |
+| `1` | Not a board, a board whose guide is older than version 130 or missing (the guide floor), a missing Frontier or Blocked lane, a dependency that is not on the board, a dependency in Out of scope, a Frontier or Blocked `card-defaults` or a board `config` that a comment cuts short, or a brace in the stamp values or the frontmatter; a file it writes or decides from outside the written form (`frontmatter.py`; see Conventions), or a title, `--why` or body that is not UTF-8. | Nothing. |
 | `2` | A usage error: a missing positional argument or flag value, an unknown flag, no model, an empty `--name` or `--model`, a control character or a byte that is not UTF-8 in a stamp value, a bad `--type`, an unreadable `--body`, or a `--depends` that is not a link to this board. For an unknown flag, the usage line follows the message on stderr. | Nothing. |
 
 - File dependencies first, since each must already exist.
@@ -208,7 +208,7 @@ resolve-ticket.sh <board> <card-uuid> \
 |---|---|---|---|
 | `<board>` | Yes | | Path to the board folder. |
 | `<card-uuid>` | Yes | | Full lowercase uuid of the ticket. |
-| `--resolution F` | Yes | | Path to a readable file; its text is appended under a `## Resolution` heading, written with LF line ends. |
+| `--resolution F` | Yes | | Path to a readable file; its text is appended under a `## Resolution` heading, written with LF line ends. A pipe or `/dev/stdin` works: it is read once and whole. |
 | `--model m` | Yes | `CLAUDE_MODEL` | Model name for the stamps. |
 | `--to resolved\|out-of-scope` | No | `resolved` | Destination. `resolved` needs the ticket to be in Working. `out-of-scope` accepts a ticket in Frontier, Blocked or Working. |
 | `--name n` | No | `claude` | Author name in stamps. It must not be empty. |

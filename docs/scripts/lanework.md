@@ -22,8 +22,8 @@ found-board.sh <board> \
 | Input | Required | Default | Meaning |
 |---|---|---|---|
 | `<board>` | Yes | | The path of the board folder to create, for example `Boards/Work.lanework`. It must come first. |
-| `--index <template>` | Yes | | A readable template file for the board's `index.md`. Its `{{title}}`, `{{title_yaml}}`, `{{id}}`, `{{stamp}}`, `{{labels}}` and `{{label_entries}}` slots, and one slot per `--var`, are filled in. |
-| `--lanes <lanes.md>` | Yes | | A readable Markdown table with one row per lane: order, title, collapsed (`yes` or empty), icon (a YAML mapping or empty) and body. |
+| `--index <template>` | Yes | | A readable template file for the board's `index.md`. Its `{{title}}`, `{{title_yaml}}`, `{{id}}`, `{{stamp}}`, `{{labels}}` and `{{label_entries}}` slots, and one slot per `--var`, are filled in. A pipe or `/dev/stdin` works: it is read once and whole. |
+| `--lanes <lanes.md>` | Yes | | A readable Markdown table with one row per lane: order, title, collapsed (`yes` or empty), icon (a YAML mapping or empty) and body. A pipe or `/dev/stdin` works: it is read once and whole. |
 | `--model <m>` | Yes, unless `CLAUDE_MODEL` is set | `CLAUDE_MODEL` | The model name recorded in the stamps. An empty model, or one holding a control character such as a tab or line break, is refused. |
 | `--title <T>` | No | The folder name without `.lanework` | The board title. A title that is blank once line breaks are flattened is refused. |
 | `--var key=value` | No | | Fills the template slot `{{key}}`. Repeatable. The names `labels`, `label_entries`, `title`, `title_yaml`, `id` and `stamp` are reserved and refused. |
@@ -40,7 +40,7 @@ found-board.sh <board> \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The board was founded. | The new board folder. |
-| `1` | A refusal about the files: a non-empty target folder, a target folder that cannot be created, a missing `templates/label-kinds.md`, a brace in the `--model` or `--name` value that would break a stamp, or a lane that fails to be written (no uuid, no folder, no file, a brace in its stamp). | Nothing. |
+| `1` | A refusal about the files: a non-empty target folder, a target folder that cannot be created, a missing `templates/label-kinds.md`, a brace in the `--model` or `--name` value that would break a stamp, a lane that fails to be written (no uuid, no folder, no file, a brace in its stamp), or a title, `--var`, `--index` template or `--lanes` table that is not UTF-8 (checked before any folder is made; the line names the argument as given). | Nothing. |
 | `2` | A usage error: no argument, an unknown argument, a flag with no value, no model, an empty or control-character model, an empty, control-character, padded or reserved name, an unreadable `--index` template or `--lanes` table, a blank title, a reserved `--var` name, an unknown, empty or repeated label kind, a template with `{{label_entries}}` but no `--labels`, `--labels` with no slot in the template, or a template that fails to render, for example because a `{{slot}}` has no value. | Nothing. |
 
 - It refuses to run if the target folder exists and has anything in it.

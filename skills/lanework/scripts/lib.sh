@@ -1018,14 +1018,22 @@ frontmatter_of() { LC_ALL=C awk "$BOM_AWK"'NR==1 && $0=="---" {print; fm=1; next
 
 # FM_HB_PY: the head of the Python of compact_fm, union_labels and union_lane_defaults: frontmatter.py as `fm` and heal-board.py as `hb`, both
 # loaded by path (LW_FM, LW_HB), and hb.emit_str replaced by fm.quote (fm.key_text for a key), so every string the heal's emitter writes goes
-# through the one quoting function. refused_line(path, refusal): the writers' refusal line. The file each writes is gated first and written by fm.splice and
-# fm.replace_file: every other line byte for byte, the result back through the gate before the rename.
+# through the one quoting function, and hb.read_double replaced by the validator's double-quoted reader, so every escape the gate accepts
+# (`\x41`, `\U0001F600`, `\e`, ...) reads as the validator reads it, never a `bad escape` on an accepted file. refused_line(path, refusal): the
+# writers' refusal line. The file each writes is gated first and written by fm.splice and fm.replace_file: every other line byte for byte, the
+# result back through the gate before the rename.
 IFS= read -r -d '' FM_HB_PY <<'FM_HB_EOF' || true
 import importlib.util, json, os, sys
 def _load(name, path):
     spec = importlib.util.spec_from_file_location(name, path); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod); return mod
 fm, hb = _load("frontmatter", os.environ["LW_FM"]), _load("heal_board", os.environ["LW_HB"])
 hb.emit_str = lambda s, plain_ok=False: fm.key_text(s) if plain_ok else fm.quote(s)   # the heal's emitter asks plain_ok for keys alone
+def _read_double(text, i):   # (value, index after the closing quote), as hb.read_double answers
+    try:
+        return fm.read_quoted_scalar(text, i)
+    except fm.YAMLError as e:
+        raise hb.ParseError(str(e))
+hb.read_double = _read_double
 def refused_line(path, refusal):
     return "%s: %s; nothing written" % (os.environ.get("LW_SCRIPT", "lib.sh"), fm.refusal_line(path, refusal))
 FM_HB_EOF

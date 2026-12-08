@@ -1,7 +1,7 @@
 #!/bin/bash
 # post-comment.sh: post one comment with a stamp taken from the clock.
 # usage: post-comment.sh <board> <card-uuid> --body F --model m [--name n] [--session s] [--in-reply-to u] [--ahead 0-30] [--release] [--ask K] [--attach FILE]...
-# F = a bare body, no frontmatter; read once, into the stage, so a pipe or /dev/stdin lands whole (a directory is unreadable). K = an `ask` block, the lines `ask-key.py emit` printed (post-ask.sh passes it; a question is posted with post-ask.sh). Writes the comment (created, modified, by from `now_utc <ahead>`),
+# F = a bare body, no frontmatter; read once, into the stage, so a pipe or /dev/stdin lands whole (a directory is unreadable). K = an `ask` block, the lines `ask-key.py emit` printed (post-ask.sh passes it; a question is posted with post-ask.sh), read once into the stage like F. Writes the comment (created, modified, by from `now_utc <ahead>`),
 # staged outside the board, card found by its `<uuid>/index.md` (exactly one) just before the `mv`.
 # Prints the new comment uuid (an ask's `waiting.comment` needs it). An ask goes one second after
 # its record: post-ask.sh waits for the clock; by hand, --ahead 1. --ahead is capped at 30 s (under lint-stamps.sh's 60 s slack).
@@ -65,9 +65,13 @@ guide_floor "$BOARD" || exit 1
 STAGE=$(mktemp -d "${TMPDIR:-/tmp}/work-comment.XXXXXX"); trap 'rm -rf "$STAGE"' EXIT
 IN="$STAGE/body.in"   # the one read of --body: a pipe is drained by it
 cat "$BODY" > "$IN" 2>/dev/null || { echo "post-comment.sh: cannot read --body $BODY" >&2; exit 1; }
-[ -z "$ASKK" ] || { [ -r "$ASKK" ] && [ "$(head -1 "$ASKK")" = "ask:" ]; } || { echo "post-comment.sh: --ask is not an ask block: $ASKK" >&2; exit 1; }
+KIN=""   # the one read of --ask, as of --body: the check and the comment read the copy
+if [ -n "$ASKK" ]; then
+  KIN="$STAGE/ask.in"
+  { [ -r "$ASKK" ] && cat -- "$ASKK" > "$KIN" 2>/dev/null && [ "$(head -1 "$KIN")" = "ask:" ]; } || { echo "post-comment.sh: --ask is not an ask block: $ASKK" >&2; exit 1; }
+fi
 [ "$(head -1 "$IN")" != "---" ] || { echo "post-comment.sh: --body is a bare body: no frontmatter" >&2; exit 1; }
-input_free --file "$IN" --as "$BODY" || exit 1   # the input gate (lib.sh input_free)
+input_free --file "$IN" --as "$BODY" ${KIN:+"$KIN" --as "$ASKK"} || exit 1   # the input gate (lib.sh input_free)
 # attachments: each FILE checked, given a uuid and a blob name; the body's attach: links rewritten into the stage (perl, bytes kept)
 att_refuse() { echo "post-comment.sh: $1; nothing written" >&2; exit 2; }
 [ ${#ATT[@]} -eq 0 ] || [ -z "$ASKK" ] || att_refuse "--attach with --ask: an ask stays short; post the evidence as a record with --attach first, then the ask"
@@ -124,7 +128,7 @@ if LW_NOW="$NOW" awk -F'\t' '{ a = $5; sub(/\.[0-9]+Z$/, "Z", a) } a == ENVIRON[
   echo "post-comment.sh: a comment on this card already has $NOW; one distinct second per comment: pass --ahead 1" >&2; exit 1
 fi
 COID=$(uuid); mkdir -p "$STAGE/$COID"
-comment_file "$STAGE/$COID/index.md" "$NOW" "$BY" "$REPLY" "$ASKK" < "$STAGE/body.md"
+comment_file "$STAGE/$COID/index.md" "$NOW" "$BY" "$REPLY" "$KIN" < "$STAGE/body.md"
 for ((i = 0; i < ${#AU[@]}; i++)); do
   d="$STAGE/$COID/attachments/${AU[$i]}"; mkdir -p "$d"
   cp "${ATT[$i]}" "$d/blob${AE[$i]:+.${AE[$i]}}" || { echo "post-comment.sh: could not copy --attach ${ATT[$i]}; nothing written" >&2; exit 1; }
