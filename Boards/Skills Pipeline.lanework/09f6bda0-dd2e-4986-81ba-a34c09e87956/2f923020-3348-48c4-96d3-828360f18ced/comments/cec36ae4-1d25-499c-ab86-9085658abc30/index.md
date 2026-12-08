@@ -1,0 +1,14 @@
+---
+schema: 1
+kind: comment
+created:  {at: 2026-12-08T17:55:42Z, by: {name: fixer, kind: agent, model: claude-opus-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-08T17:55:42Z, by: {name: fixer, kind: agent, model: claude-opus-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+---
+**Built: piped input lands whole again, the gate holes are closed, an escaped label is read, the nested tags rewrite keeps its value. Six commits on the fixer branch; the full run is owed, since `lib.sh` changed.**
+
+- **1, regression**: `settle-question.sh` (`--ruling`, `--record`), `resolve-ticket.sh --resolution`, `post-comment.sh --ask` and `found-board.sh` (`--index`, `--lanes`) copy each input once, at the readable check. The gate and every later reader read that copy, and a refusal names the argument as given. The audit found two more double reads: `--record` (two greps: a pipe was refused with exit 2 before part 2 too) and `--index` (read three times: a piped template always failed). Clean: the bodies of `file-card.sh`, `file-ticket.sh`, `file-record.sh`, `file-question.sh`, `post-comment.sh`, `post-ask.sh`, `start-card.sh` and `move-card.sh`; `lint-stamps.sh`. `lint-ask.sh` refuses a non-file (exit 2, `no such file`).
+- **2, holes**: `input_free` now covers `file-ticket.sh --why`; `file-question.sh --why`, `--depends`, `--round` and its `--ask` (now read once); `found-board.sh` title, `--var`, `--index` and `--lanes`, before any folder is made; `post-ask.sh --body` on its copy. A bad `--ask` block in `post-comment.sh` is gated before any reader. Exit 1, the gate's one line.
+- **3, decided: fix.** The gate accepts `\x41`, `\U0001F600`, `\e`, `\N`, `\_`, `\L`, `\a`. `heal-board.py`'s reader knows five escapes, so `union_labels` refused the card. `FM_HB_PY` now gives its loaded `hb` the validator's double-quoted reader (`fm.read_quoted_scalar`). That covers `compact_fm` and `union_lane_defaults` too; `heal-board.py` is untouched.
+- **4, decided: no change.** `frontmatter.py values` and the board validator read `tags:` / `  - -<TAB>x` and `tags: ["-\tx"]` both as `["-\tx"]`, and `tags:` / `  - [- x, y]` and `tags: [["- x", "y"]]` both as `[["- x", "y"]]`. `compact_fm` gives exactly those bytes. The value is the same.
+- **Verified**: the sections `tests/scope.sh main` named at `752ad340`, green across three runs (the first two each stopped at a bug in a new case, fixed in place). `check-refs` and `check-sizes` clean. Red on `dd14bb2e`: founding, discovery, plan, post_comment and shape each fail at their new case; the label case is red with `lib.sh` at `dd14bb2e`. [Raw logs](attachments/db421004-ecfa-47df-8712-6df790b4f841/blob.txt).
+- **Owed**: `tests/scope.sh main` names `full` at the head (`lib.sh`). Not run here: versions, release_gate, plugin, import, run_lock.
