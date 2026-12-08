@@ -22,8 +22,8 @@
 # (default: always). --first keeps the n leased cards with the earliest such comment, for the tally and the lost and
 # two-START findings; lapsed and no lease read every card. Several boards are counted together. Skips .trash, .log, .schema,
 # attachments. Every file is read as the validator reads it (lanework/scripts/frontmatter.py, through lib.sh fm_lib board-facts): one
-# outside the written form is named unread (lib.sh board_index_files), one gone or denied since the listing `cannot be read; unread`; a card
-# one of whose files is either gets no finding (nothing is decided from a file it could not read), and the exit is 2. Symlinked boards,
+# outside the written form is named unread (lib.sh board_index_files), one gone or denied since the listing (a card with no
+# comments too) `cannot be read; unread`, one added since it outside the written form named unread (once each); a card one of whose files is either gets no finding (nothing is decided from a file it could not read), and the exit is 2. Symlinked boards,
 # lanes and cards are followed. A board is counted once however it is spelled (by its real folder); paths print as the caller spelled the first one.
 set -u
 . "$(dirname "$0")/../../lanework/scripts/lib.sh"
@@ -149,13 +149,13 @@ END {
 
 nowe=$(date -u +%s); unread=0
 FD=$(mktemp -d "${TMPDIR:-/tmp}/lw-ll.XXXXXX") || exit 2; trap 'rm -rf "$FD"' EXIT
-i=1; while [ "$i" -le "$nb" ]; do eval "b=\$board_$i"; board_index_files "$b" "$FD/$i" || unread=1; i=$((i + 1)); done
+i=1; while [ "$i" -le "$nb" ]; do eval "b=\$board_$i"; board_index_files "$b" "$FD/$i" "$FD/$i.named" || unread=1; i=$((i + 1)); done
 out=$(
   i=1
   while [ "$i" -le "$nb" ]; do
     eval "b=\$board_$i"
     if [ -s "$FD/$i" ]; then
-      fm_lib board-facts "$FD/$i" "$b" "$b" "" || : > "$FD/unread"   # what it could not read: named on stderr, the card left out
+      fm_lib board-facts "$FD/$i" "$b" "$b" "" "$FD/$i.named" || : > "$FD/unread"   # what it could not read: named on stderr (once), the card left out
     fi
     i=$((i + 1))
   done | LL_LOST="$LEASE_LOST_PREFIX" LL_START="$START_ERE" LL_SHAPE="$SHAPE_ERE" LL_WORK="$WORKING_LANES" LC_ALL=C awk "$S1" \

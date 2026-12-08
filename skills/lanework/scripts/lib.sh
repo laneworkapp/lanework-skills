@@ -389,19 +389,20 @@ elif cmd == "get":   # a writer's read of one key: <file> <key or dotted path>, 
         v = v.get(k) if isinstance(v, dict) else None
     if v is not None:
         out(text_of(v).translate(ONE_LINE) + "\n")
-elif cmd == "board-facts":   # <list> <board> <shown as> <click body>: the lints' read of a board (the leases and waiting-clears lints)
-    # From a board_index_files list (each file in it passed the gate when listed). One line per lane and per card and comment it decides,
+elif cmd == "board-facts":   # <list> <board> <shown as> <click body> [<named list>]: the lints' read of a board (the leases and waiting-clears
+    # lints). From a board_index_files list (each file in it passed the gate when listed) and its named list (the files it left out and
+    # named: refused or unreadable when listed). One line per lane and per card and comment it decides,
     # names through show, the lane or card as <shown as>/<lane>[/<card>]:
     #   L <lane> <kind> <title>
     #   K <card> <kind> <claimed 1/0> <claimed.until> <waiting 1/0>
     #   C <card> <comment> <created.at UTC second or ""> <agent|human|other> <in-reply-to> <ask 1/0> <session> <work 1/0> <quoting 1/0>
     #     <Add Context click 1/0> <first body line>
-    # A card is decided whole or not at all: its index.md or any comment folder's index.md it cannot read now (gone or denied since the
-    # listing: named `cannot be read; unread`; refused: named unread), or one the listing left out (named there), and nothing is printed
-    # for the card. Exit 2 when anything was left unread, else 0.
+    # A card is decided whole or not at all: its index.md gone since the listing, or its index.md or any comment folder's index.md it
+    # cannot read now (gone or denied since the listing: named `cannot be read; unread`; refused: named unread; one the listing named is
+    # not named again, one new since it is), and nothing is printed for the card. Exit 2 when anything was left unread, else 0.
     paths, board, shown, click = listed(args[0]), args[1], args[2], args[3]
-    have, bad, done = set(paths), 0, set()
-    def load(p, name_it):   # (text, spans, values), or None: named when name_it (a file the listing passed)
+    have, named, bad, done = set(paths), set(listed(args[4]) if len(args) > 4 and os.path.exists(args[4]) else []), 0, set()
+    def load(p, name_it):   # (text, spans, values), or None: named when name_it (any file but one the listing named)
         data, refusal, spans = read(p)
         if data is None or refusal:
             if name_it:
@@ -437,13 +438,15 @@ elif cmd == "board-facts":   # <list> <board> <shown as> <click body>: the lints
         lines, ok = [], True
         ci = cdir + "/index.md"
         if os.path.lexists(ci):
-            d = load(ci, ci in have)   # not in the listing: named there, unless it is new since, and then it reads
+            d = load(ci, ci not in named)   # one the listing left out was named there; one new since it is read, or named here
             if d is None:
                 bad = 1; continue
             v = d[2]
             c = v.get("claimed")
             lines.append(("K", name, show(text_of(v.get("kind"))), "1" if "claimed" in v else "0",
                           show(text_of(c.get("until")) if isinstance(c, dict) else ""), "1" if "waiting" in v else "0"))
+        elif ci in have:   # listed, then gone before the read (the card moved, or was deleted): named, never a card with nothing to say
+            unread_line(ci); bad = 1; continue
         try:
             names = sorted(os.listdir(cdir + "/comments"))
         except FileNotFoundError:
@@ -458,7 +461,7 @@ elif cmd == "board-facts":   # <list> <board> <shown as> <click body>: the lints
             if not os.path.lexists(f):   # a folder with no index.md, or a stray file: no comment
                 continue
             seen.add(f)
-            d = load(f, f in have)
+            d = load(f, f not in named)
             if d is None:
                 ok = False; break
             rows[n] = facts_of(d[0], d[1], d[2], click)
@@ -494,23 +497,35 @@ elif cmd == "stamps":   # <list> <limit>: the stamps lint's read. For each liste
             if re.fullmatch("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", v) and v > limit:
                 sys.stdout.buffer.write(raw(show(p)) + ("\t%s.%s\t%s\x01" % (key, sub, v)).encode())
     sys.exit(2 if bad else 0)
-elif cmd in ("ask-of", "body"):   # the ask lint's read of one file, through a leading byte-order mark. A file whose line 1 is not `---` (its
-    # blanks aside) has no frontmatter: ask-of prints `none`, body the whole file. Else the gate: refused, named unread and 1; accepted:
-    # ask-of prints `key` for a top-level ask and `none` without one, body the lines after the closing ---. Gone or denied: named, 1
-    data = read(args[0])[0]
-    if data is None:
-        unread_line(args[0]); sys.exit(1)
-    if data.startswith(b"\xef\xbb\xbf"):
-        data = data[3:]
-    if data.split(b"\n", 1)[0].rstrip(b" \t\r") != b"---":
-        sys.stdout.buffer.write(b"none\n" if cmd == "ask-of" else data); sys.exit(0)
-    refusal, spans = fm.gate(data)
-    if refusal:
-        say(args[0], refusal, "unread"); sys.exit(1)
-    if cmd == "ask-of":
-        out("key\n" if "ask" in fm.parse_document(data.decode("utf-8")) else "none\n")
-    else:
-        sys.stdout.buffer.write(b"\n".join(data.split(b"\n")[(spans[-1][2] if spans else 1) + 1:]))
+elif cmd in ("ask-of", "body", "ask-board"):   # the ask lint's read, through a leading byte-order mark. A file whose line 1 is not `---`
+    # (its blanks aside) has no frontmatter: no key, the whole file its body. Else the gate: refused, named unread; accepted: `key` for a
+    # top-level ask, `none` without one, the body the lines after the closing ---. Gone or denied: named. ask-of <file>: `key` or `none`,
+    # 1 when unread. body <file>: the body, 1 when unread. ask-board <list>: lint-ask.sh --board's read of the comments of a
+    # NUL-separated list, one start for the board: per file `<path>\0<key|none|unread>\0<body>\0`, in the list's order, the body only
+    # for `none` and as a shell's $(...) keeps it (NUL bytes and trailing newlines dropped)
+    def ask_read(path):
+        data = read(path)[0]
+        if data is None:
+            unread_line(path); return None
+        if data.startswith(b"\xef\xbb\xbf"):
+            data = data[3:]
+        if data.split(b"\n", 1)[0].rstrip(b" \t\r") != b"---":
+            return "none", data
+        refusal, spans = fm.gate(data)
+        if refusal:
+            say(path, refusal, "unread"); return None
+        return ("key" if "ask" in fm.parse_document(data.decode("utf-8")) else "none",
+                b"\n".join(data.split(b"\n")[(spans[-1][2] if spans else 1) + 1:]))
+    if cmd == "ask-board":
+        for p in listed(args[0]):
+            r = ask_read(p)
+            body = r[1].replace(b"\0", b"").rstrip(b"\n") if r and r[0] == "none" else b""
+            sys.stdout.buffer.write(raw(p) + b"\0" + (r[0] if r else "unread").encode() + b"\0" + body + b"\0")
+        sys.exit(0)
+    r = ask_read(args[0])
+    if r is None:
+        sys.exit(1)
+    sys.stdout.buffer.write((r[0] + "\n").encode() if cmd == "ask-of" else r[1])
 elif cmd == "click":   # <comment index.md> <click body>: 0 when the comment is an Add Context click (click_of), else 1
     def facts(p):
         d = doc(p) if os.path.isfile(p) else None
@@ -535,18 +550,21 @@ elif cmd == "free":
         if refusal:
             say(f, refusal, "nothing written")
             sys.exit(1)
-elif cmd == "index-gate":
+elif cmd == "index-gate":   # <list> [<named list>]: the refused files left out of the list, named, and appended to the named list
     with open(args[0], "rb") as handle:
         paths = [p for p in handle.read().split(b"\0") if p]
-    kept, bad = [], 0
+    kept, left, bad = [], [], 0
     for p in paths:
         data, refusal, _ = read(p)
         if refusal:
-            say(os.fsdecode(p), refusal, "unread"); bad = 1
+            say(os.fsdecode(p), refusal, "unread"); bad = 1; left.append(p)
         else:
             kept.append(p)
     with open(args[0], "wb") as handle:
         handle.write(b"".join(p + b"\0" for p in kept))
+    if len(args) > 1:
+        with open(args[1], "ab") as handle:
+            handle.write(b"".join(p + b"\0" for p in left))
     sys.exit(2 if bad else 0)
 elif cmd == "input":
     # the input gate: --file <path>... (a body file read whole) or <label> <value> pairs (an argument); the first that is not UTF-8 is refused
@@ -580,6 +598,31 @@ FM_LIB_EOF
 fm_lib() {   # no frontmatter.py beside lib.sh (a partial install): one line, 2; a writer refuses on it (fm_free || exit 1)
   [ -f "$LIB_DIR/frontmatter.py" ] || { printf '%s: no frontmatter.py beside lib.sh in %s: install the lanework skills together\n' "$(basename "$0")" "$LIB_DIR" >&2; return 2; }
   python3 -I -B -c "$FM_LIB_PY" "$LIB_DIR/frontmatter.py" "$(basename "$0")" "$@"; }
+
+# thread_of_card <board> <card-uuid>: a writer's read of the card's thread (fm_lib thread), the card found again when it moved lanes while
+# it was read, as lease.sh card_thread does: the card looked up fresh each try (exactly one <lane>/<uuid>/index.md), up to 10 more tries
+# 0.05 s apart. Sets TH_CARD (the card folder read) and TH_ROWS (fm_lib thread's rows); call it as a command, not in $(...). 0 read.
+# 1: a comment outside the written form, or the thread still unreadable after the tries (fm_lib thread's line on stderr). 2: the card
+# gone from the board or on it more than once (`<n> cards <uuid> on the board; need exactly one`), lease.sh's exit for not exactly one card.
+thread_of_card() {
+  local m n=0 rc=0 i=0 err
+  TH_CARD=""; TH_ROWS=""
+  err=$(mktemp "${TMPDIR:-/tmp}/lw-thread.XXXXXX") || return 1
+  while :; do
+    m=$(ls "$1"/*/"$2"/index.md 2>/dev/null || true); n=$(printf '%s' "$m" | grep -c . || true)
+    if [ "$n" -eq 1 ]; then
+      TH_CARD=$(dirname "$m"); rc=0; TH_ROWS=$(fm_lib thread "$TH_CARD" 2>"$err") || rc=$?
+      [ "$rc" = 3 ] || break   # 3: gone or unreadable as read, the card moved meanwhile: find it again
+    fi
+    i=$((i + 1)); [ "$i" -le 10 ] || break
+    sleep 0.05
+  done
+  if [ "$n" -ne 1 ]; then
+    rm -f "$err"; printf '%s: %s cards %s on the board; need exactly one\n' "$(basename "$0")" "$n" "$2" >&2; return 2
+  fi
+  cat "$err" >&2; rm -f "$err"
+  [ "$rc" = 0 ] || return 1
+}
 
 # fm_value <file> <key>: a top-level key's value as written on its line (trailing blanks dropped); a scalar folded onto the lines below
 # it, the validator's reading of it, double-quoted (scalar_text decodes it); '' for a key with no value on its line (a block) or no such
@@ -1332,15 +1375,18 @@ function by_work(   k) {   # the one verdict: this comment is a session s work
 # in sort order; checked only when the board holds a symlink. Anything it could not read (a folder find cannot enter, an index.md that fails [ -r ]) ->
 # "<script>: could not read <path>" on stderr and return 2; the readable paths are still written. A file outside the written form (frontmatter.py)
 # is left out too, named `<script>: <path>:<line>: <rule>: <the written form>; unread`, and is return 2. The lints finish their findings, then exit 2 on that.
+# With <named>, the index.md files left out and named here (unreadable or refused) are written to it, NUL-separated: fm_lib board-facts
+# names a file the list lacks only when it is not one of them (new since the listing).
 board_index_files() {
   local err rc=0 l p pre=""
-  local d=$1 o=$2; case "$d" in -*) d=./$d; pre=./ ;; esac   # find reads a leading - as an option; the prefix is stripped from every path printed
+  local d=$1 o=$2 nf=${3:-}; case "$d" in -*) d=./$d; pre=./ ;; esac   # find reads a leading - as an option; the prefix is stripped from every path printed
   err=$(mktemp "${TMPDIR:-/tmp}/lw-find.XXXXXX") || return 2
-  : > "$o"
+  : > "$o"; [ -z "$nf" ] || : > "$nf"
   find -L "$d" -mindepth 1 \( -name '.*' -o -name attachments \) -prune -o -type f -name index.md -print0 2>"$err" \
     | while IFS= read -r -d '' p; do
         if [ -r "$p" ]; then printf '%s\0' "${p#"$pre"}" >> "$o"
         elif [ -e "$p" ]; then printf '%s: could not read %s\n' "$(basename "$0")" "${p#"$pre"}" >&2; echo x >> "$err.bad"
+          [ -z "$nf" ] || printf '%s\0' "${p#"$pre"}" >> "$nf"
         fi   # else: moved since find listed it
       done
   [ ! -e "$err.bad" ] || { rm -f "$err.bad"; rc=2; }
@@ -1367,7 +1413,7 @@ board_index_files() {
     fi
     mv "$tmp" "$o"; rm -f "$tmp.s" "$tmp.f"
   fi
-  [ ! -s "$o" ] || fm_lib index-gate "$o" || rc=2   # a file outside the written form: left out, named unread
+  [ ! -s "$o" ] || fm_lib index-gate "$o" ${nf:+"$nf"} || rc=2   # a file outside the written form: left out, named unread
   return "$rc"
 }
 

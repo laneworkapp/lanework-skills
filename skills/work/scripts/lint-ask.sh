@@ -9,14 +9,16 @@
 #              One line per finding, the path relative to the board; prose rules are not applied:
 #                malformed <path>: <line>     a comment with a top-level `ask` key that breaks ASK.md, or whose frontmatter cannot be read
 #                look-alike <path>: <why>     no key, a body that reads like a question (below)
-#              A key-less comment is never `malformed`. A comment outside the written form, or one that cannot be read, is named unread
-#              on stderr (lib.sh fm_lib ask-of) and nothing is read from it. Exit 1 when any line printed or any comment was unread, 0 when
-#              none, 2 when <board> is no folder or below the floor.
+#              A key-less comment is never `malformed`. A comment outside the written form, or one that cannot be read (when the board's
+#              comments are read, lib.sh fm_lib ask-board, in one start; or when a keyed one's own run reads it again), is named unread on
+#              stderr and nothing is read from it. Exit 1 when any line printed or any comment was unread, 0 when none, 2 when <board> is
+#              no folder or below the floor.
 #              A comment opening with a UTF-8 byte-order mark is read through it: a keyed one prints its `byte-order mark` line and then the
 #              key's own faults; a key-less one is judged on its body.
 # Which reading applies:
 #   a file whose line 1 is `---` (its blanks aside) is read as the validator reads it (lanework/scripts/frontmatter.py): outside the written
-#   form, it is named unread on stderr (`<path>:<line>: <rule>: <the written form>; unread`), exit 1, nothing else checked. Else
+#   form, or gone or denied at any of its reads, it is named unread on stderr (`<path>:<line>: <rule>: <the written form>; unread`, or
+#   `<path>: cannot be read; unread`), exit 1, nothing else checked. Else
 #   a top-level `ask` key:
 #     a question. ask-key.py check, every rule of the app's Schema/1/ASK.md, `options` and `parts`, one line per fault: `ask-<code> at <locator>: <why>`
 #     (the 23 codes). Then the body's prose by the skills' rules: under 80 words, one `?`, no em-dash or semicolon, no hedging, a blank line after any
@@ -34,8 +36,9 @@
 #     `- Label: text` lines under a `?` on line 1 or an `Options:` line) prints one `warning: look-alike` line (post-comment.sh refuses it).
 # A file opening with a UTF-8 byte-order mark: one `byte-order mark` line, exit 1 (the validator fails the file). A keyed frontmatter that cannot
 # be read: one `unreadable frontmatter` line, exit 1.
-# Exit 0: clean, warnings allowed. Exit 1: a fault or a violation. Exit 2 (message on stderr): no argument, <file> unreadable, a <board> that
-# is no folder or below the floor, or ask-key.py could not run.
+# Exit 0: clean, warnings allowed. Exit 1: a fault or a violation, or the file unread. Exit 2 (message on stderr): no argument, <file>
+# unreadable, a <board> that is no folder or below the floor, or ask-key.py could not run. --board runs each keyed comment through this
+# one-file reading with LW_LINT_ASK_UNREAD=3, so its unread exit is 3, told apart from a fault.
 set -u
 HERE="$(dirname "$0")"
 . "$HERE/../../lanework/scripts/lib.sh"
@@ -44,8 +47,10 @@ USAGE="usage: lint-ask.sh [--writing] <file> [<board>] | lint-ask.sh --board <bo
 # leading byte-order mark as the validator reads it (lib.sh fm_lib ask-of). A file outside the written form, or one that cannot be read:
 # named unread on stderr, nothing on stdout, 1
 ask_of() { fm_lib ask-of "$1"; }
-# body_of <file>: the body, after the closing --- of a file in the written form; a file with no frontmatter is all body (lib.sh fm_lib body)
+# body_of <file>: the body, after the closing --- of a file in the written form; a file with no frontmatter is all body (lib.sh fm_lib body).
+# Unread as ask_of is: named, 1, never an empty body
 body_of() { fm_lib body "$1"; }
+UNREAD=1; [ "${LW_LINT_ASK_UNREAD:-}" != 3 ] || UNREAD=3   # the one-file exit for a file unread (--board's runs: 3)
 optline='^[[:space:]]*- [A-Za-z][^:]*: '
 # lookalike <body>: the look-alike line for a key-less body, or nothing
 lookalike() {
@@ -61,23 +66,29 @@ lookalike() {
 if [ "${1:-}" = --board ]; then
   [ $# -eq 2 ] && [ -d "$2" ] || { echo "$USAGE" >&2; exit 2; }
   guide_floor "$2" || exit 2
-  hit=0; bt=$(mktemp "${TMPDIR:-/tmp}/lw-ask.XXXXXX") || exit 2; trap 'rm -f "$bt"' EXIT
-  for c in "$2"/*/*/comments/*/index.md; do
-    [ -f "$c" ] || continue
+  hit=0; bt=$(mktemp "${TMPDIR:-/tmp}/lw-ask.XXXXXX") || exit 2; trap 'rm -f "$bt" "$bt.list" "$bt.read" "$bt.out"' EXIT
+  for c in "$2"/*/*/comments/*/index.md; do [ ! -f "$c" ] || printf '%s\0' "$c"; done > "$bt.list"
+  # every comment's key and body in one start (lib.sh fm_lib ask-board): outside the written form or unreadable, named unread, nothing read
+  fm_lib ask-board "$bt.list" > "$bt.read" || exit 1
+  # one keyed comment: its own one-file run; a fault line is printed, its unread exit (3) or no verdict (2) counts as unread
+  keyed() { local o rc=0; o=$(LW_LINT_ASK_UNREAD=3 bash "$0" "$1") || rc=$?
+    case $rc in 2|3) hit=1 ;; esac
+    printf '%s\n' "$o"; }
+  while IFS= read -r -d '' c <&3 && IFS= read -r -d '' ak <&3 && IFS= read -r -d '' body <&3; do
     rel=${c#"$2"/}
-    src=$c; if has_bom "$c"; then nobom "$c" > "$bt"; src=$bt; fi   # a comment already on the board: read through its mark (lib.sh nobom)
-    ak=$(ask_of "$c") || { hit=1; continue; }   # outside the written form or unreadable: named unread, nothing read from it
-    if [ "$ak" = key ]; then
-      o=$(bash "$0" "$c") || true
-      [ "$src" = "$c" ] || o="$o"$'\n'"$(bash "$0" "$src" || true)"   # the mark's own line, then the key's faults as if unmarked
-      while IFS= read -r l; do
-        case "$l" in ask-*|"unreadable frontmatter"*|"byte-order mark"*) printf 'malformed %s: %s\n' "$rel" "$l"; hit=1 ;; esac
-      done <<<"$o"
-    else
-      l=$(lookalike "$(body_of "$src")")
-      [ -z "$l" ] || { printf 'look-alike %s: %s\n' "$rel" "${l#warning: look-alike: }"; hit=1; }
-    fi
-  done
+    case $ak in
+      unread) hit=1 ;;
+      key)
+        keyed "$c" > "$bt.out"; o=$(cat "$bt.out")
+        if has_bom "$c"; then nobom "$c" > "$bt"; keyed "$bt" > "$bt.out"; o="$o"$'\n'"$(cat "$bt.out")"; fi   # the mark's own line, then the key's faults as if unmarked (lib.sh nobom)
+        while IFS= read -r l; do
+          case "$l" in ask-*|"unreadable frontmatter"*|"byte-order mark"*) printf 'malformed %s: %s\n' "$rel" "$l"; hit=1 ;; esac
+        done <<<"$o" ;;
+      *)
+        l=$(lookalike "$body")
+        [ -z "$l" ] || { printf 'look-alike %s: %s\n' "$rel" "${l#warning: look-alike: }"; hit=1; } ;;
+    esac
+  done 3< "$bt.read"
   exit $hit
 fi
 writing=0
@@ -91,14 +102,14 @@ if [ "$(head -c 3 "$f" | od -An -tx1 | tr -d ' \n')" = efbbbf ]; then
   echo "byte-order mark: the file opens with a UTF-8 byte-order mark; the validator fails it (byte-order-mark): write it without one"; exit 1
 fi
 krc=3; keyout=""
-ak=$(ask_of "$f") || exit 1   # outside the written form or unreadable: named unread, nothing read from it
+ak=$(ask_of "$f") || exit "$UNREAD"   # outside the written form or unreadable: named unread, nothing read from it
 if [ "$ak" = key ]; then
   keyout=$(python3 -I -B "$HERE/ask-key.py" check "$f"); krc=$?
   case $krc in 0|1|3|4) ;; *) echo "lint-ask.sh: ask-key.py could not run (exit $krc)" >&2; exit 2 ;; esac
   if [ "$krc" = 4 ]; then printf '%s\n' "$keyout" | awk -F'\t' '{ print "unreadable frontmatter (" $2 "): " $3 }'; exit 1; fi
 fi
-[ "$krc" != 3 ] || { lookalike "$(body_of "$f")"; exit 0; }
-body=$(body_of "$f")
+body=$(body_of "$f") || exit "$UNREAD"   # gone or denied since the key was read: named unread, never an empty body
+[ "$krc" != 3 ] || { lookalike "$body"; exit 0; }
 first=$(printf '%s\n' "$body" | grep -v '^[[:space:]]*$' | head -1)
 v=0; say() { echo "$1"; v=1; }
 [ -z "$keyout" ] || while IFS=$'\t' read -r code inst msg; do say "$code at $inst: $msg"; done <<<"$keyout"

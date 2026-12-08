@@ -14,7 +14,7 @@
 # card's folder, then the board's .schema validator on the card (skipped with a note when the board
 # has none), which also runs on the card as read, before anything is written. Prints the card's new path. No git, no commit.
 # Exit 2, nothing written: no model (--model, else CLAUDE_MODEL), a bad flag, fewer than 3 arguments, an id that is not a lowercase uuid or a prefix of 8+ characters, no match or several. Exit 1, nothing written: not a
-# board, a guide below the floor (lib.sh guide_floor), an unreadable --comment, the card's index.md starting with a UTF-8 byte-order mark (lib.sh bom_free, ahead of the lease check), a lane folder that cannot be read, a lane holding a match whose index.md cannot be read or is outside the written form (the file named; lib.sh fm_lib get), no such lane, the card already in that lane (a reorder rewrites `order` only), a card folder of that id already in the destination, no frontmatter,
+# board, a guide below the floor (lib.sh guide_floor), an unreadable --comment, the card's index.md starting with a UTF-8 byte-order mark (lib.sh bom_free, ahead of the lease check), a folder at the board's top level that cannot be read (a lane or not: any may hold the card), a lane holding a match whose index.md cannot be read or is outside the written form (the file named; lib.sh fm_lib get), no such lane, the card already in that lane (a reorder rewrites `order` only), a card folder of that id already in the destination, no frontmatter,
 # a triple brace after the restamp, the comment refused, the validator failing on the card as read. Exit 1 after the `mv`: the validator failed on
 # the card, or printed a DEPRECATED line the move introduced (lib.sh deprecated_new). A DEPRECATED line the card already carried before the move is
 # left as written: one note on stderr naming lanework/scripts/heal-board.py, exit 0.
@@ -56,8 +56,9 @@ if [ -n "$COMMENT" ]; then   # the one read of --comment, gated before the move 
 fi
 
 # find_card: the one card folder whose name starts with the prefix, in any lane; exit 2 unless exactly one
-# A lane holding a match is decided from: its folder or its index.md unreadable, or its index.md outside the written form, refuses the
-# move (exit 1, the file named); a lane with no match is never read
+# Any folder at the board's top level it cannot read (a lane or not: any may hold the card) refuses the move (exit 1, the folder named). A
+# lane holding a match is decided from: its index.md unreadable or outside the written form refuses the move (exit 1, the file named); a
+# lane with no match is never read
 find_card() {
   local lane c hits=() cands n k
   for lane in "$BOARD"/*/; do

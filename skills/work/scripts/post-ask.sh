@@ -14,12 +14,14 @@
 # any earlier `waiting`) and `modified` whole with the caller's `by`, through lanework/scripts/frontmatter.py's splice (every other line byte
 # for byte). Staged outside the board, then `mv`. Prints the ask's uuid.
 # A repeated --for handle counts once (case ignored, the first spelling kept): `--for kim --for Kim` is one handle for the `anyone` rule and the written list.
-# Exit 2, nothing written: no model (--model, else CLAUDE_MODEL), no --body, no --for, a bad flag or handle, `anyone` beside a handle, no card or several.
+# Exit 2, nothing written: no model (--model, else CLAUDE_MODEL), no --body, no --for, a bad flag or handle, `anyone` beside a handle, no card or several
+# (also the card gone from the board while the clock wait reads its thread, lease.sh's exit for it).
 # Exit 1, nothing written: not a board, a guide below the floor (lib.sh guide_floor), not a lowercase uuid, a card that starts with a UTF-8 byte-order mark (lib.sh bom_free; a marked comment is read through), a card with a carriage return anywhere,
 # body included (lib.sh cr_free), a card that is not valid UTF-8 anywhere, body included (lib.sh utf8_free), a card whose first line is not exactly `---` (no frontmatter), a card whose closing fence (the first later
 # line that starts with `---`) is missing or not exactly `---`, the key refused (reason codes on stdout) or the comment failing lint-ask.sh,
-# a comment on the card outside the written form or that cannot be read, or the card gone, while the clock wait reads the comments (lib.sh
-# fm_lib thread names it), the newest comment over 30 s ahead of the clock, post-comment.sh refused. Exit 3, nothing
+# a comment on the card outside the written form or that cannot be read while the clock wait reads the comments (lib.sh thread_of_card
+# names it; a card that moved lanes meanwhile is found again and read there), the newest comment over 30 s ahead of the clock,
+# post-comment.sh refused. Exit 3, nothing
 # written but the Lease lost record: post-comment.sh found this session's lease on the card lost
 # (lanework/references/lease.md); `waiting` untouched. Exit 1 after the ask landed: the card
 # could not be restamped, the restamp program included failing (set `waiting` by hand).
@@ -82,13 +84,13 @@ KEYF="$STAGE/ask.yml"; cp "$BODY" "$STAGE/body.md"
 comment_file "$STAGE/lint.md" "$(now_utc)" "$(by_of "$NAME" "$MODEL" "$SESSION")" "$REPLY" "$KEYF" < "$STAGE/body.md"
 LO=$("$HERE/lint-ask.sh" --writing "$STAGE/lint.md" "$BOARD") || { printf '%s\n' "$LO"; echo "post-ask.sh: the question fails lint-ask.sh; nothing written" >&2; exit 1; }
 
-# newest: the latest created.at second among the card's comments, as epoch; 0 when none. Read as the validator reads them (lib.sh fm_lib
-# thread, fractional seconds dropped): a comment outside the written form or that cannot be read, or the card gone, refuses the ask (exit 1)
+# newest: the latest created.at second among the card's comments, as epoch; 0 when none. Read as the validator reads them (lib.sh
+# thread_of_card, fractional seconds dropped; a card that moved lanes is found again): a comment outside the written form or that cannot be
+# read refuses the ask (exit 1), the card gone from the board too (exit 2)
 newest() {
-  local c rows t
-  c=$(card) || exit 2
-  rows=$(fm_lib thread "$c") || exit 1
-  t=$(awk -F'\t' '{ a = $5; sub(/\.[0-9]+Z$/, "Z", a) } a ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z$/ && a > t { t = a } END { print t }' <<<"$rows")
+  local t
+  thread_of_card "$BOARD" "$CID" || exit $?
+  t=$(awk -F'\t' '{ a = $5; sub(/\.[0-9]+Z$/, "Z", a) } a ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z$/ && a > t { t = a } END { print t }' <<<"$TH_ROWS")
   if [ -n "$t" ]; then date -j -u -f %Y-%m-%dT%H:%M:%SZ "$t" +%s 2>/dev/null || echo 0; else echo 0; fi
 }
 N=$(newest) || exit $?

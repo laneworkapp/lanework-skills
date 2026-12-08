@@ -15,8 +15,8 @@
 # (message on stderr) on a missing path, a file, a guide below the floor (lib.sh guide_floor), a bad flag, no argument or a path it could not read
 # (`lint-waiting-clears.sh: could not read <path>` on stderr, before the listed cards; what was read still lists). Skips .trash, .log, .schema and attachments.
 # Every card and comment is read as the validator reads it (lanework/scripts/frontmatter.py, through lib.sh fm_lib board-facts). A file
-# outside the written form is named unread (lib.sh board_index_files), one gone or denied since the listing `cannot be read; unread`; a card
-# one of whose files is either gets no line (nothing is decided from a file it could not read), and the exit is 2.
+# outside the written form is named unread (lib.sh board_index_files), one gone or denied since the listing (a card with no
+# comments too) `cannot be read; unread`, one added since it outside the written form named unread (once each); a card one of whose files is either gets no line (nothing is decided from a file it could not read), and the exit is 2.
 # The key is a top-level `ask` (lint-ask.sh checks it).
 # A comment with no UTC stamp (none, or an offset) is no ask and orders nothing.
 # Agent = a `created.by` with `kind: agent`; human = no `by`, or `kind: human` (case and surrounding blanks ignored, as the app reads it); any other kind, or a `by` with no kind (a shortcut), is neither an ask nor an answer.
@@ -43,12 +43,12 @@ d=$board; case "$d" in -*) d=./$d ;; esac   # a leading - is no option for test
 [ -d "$d" ] || { echo "lint-waiting-clears.sh: not a board folder: $board" >&2; exit 2; }
 guide_floor "$d" || exit 2
 unread=0
-LIST=$(mktemp "${TMPDIR:-/tmp}/lw-wc.XXXXXX") || exit 2; trap 'rm -f "$LIST" "$LIST.s"' EXIT
-board_index_files "$board" "$LIST" || unread=1   # a file outside the written form or that cannot be read: left out and named
+LIST=$(mktemp "${TMPDIR:-/tmp}/lw-wc.XXXXXX") || exit 2; trap 'rm -f "$LIST" "$LIST.s" "$LIST.named"' EXIT
+board_index_files "$board" "$LIST" "$LIST.named" || unread=1   # a file outside the written form or that cannot be read: left out and named
 sort -z "$LIST" > "$LIST.s"
 # every card and comment as the validator reads it (lib.sh fm_lib board-facts: K and C lines, names escaped by show_name); a card one of
 # whose files cannot be read gets no line there, so no verdict here
-FACTS=$(fm_lib board-facts "$LIST.s" "$board" "$board" "$CONTEXT_CLICK_BODY") || unread=1
+FACTS=$(fm_lib board-facts "$LIST.s" "$board" "$board" "$CONTEXT_CLICK_BODY" "$LIST.named") || unread=1
 # per card (a K line, then its C lines): skip it when it has `waiting`; else its newest ask, the human answers after or to it (an Add
 # Context click is neither human nor agent), the quoting records in reply to it, and the clear time (--since)
 rc=0; LW_SINCE="$since" LC_ALL=C awk -F'\t' '

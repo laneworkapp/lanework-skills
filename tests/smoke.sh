@@ -2578,8 +2578,8 @@ for n in $(seq 10 31); do mkdir -p "$LAN/l/c/comments/e$n"; cp "$T/n-record.md" 
 cp "$T/n-handle.md" "$LAN/l/c/comments/e20/index.md"
 LAC=$(mktemp -d "$T/la-count.XXXXXX"); printf '#!/bin/bash\necho x >> "%s/starts"\nexec "%s" "$@"\n' "$LAC" "$(command -v python3)" > "$LAC/python3"; chmod +x "$LAC/python3"
 rc=0; o=$(PATH="$LAC:$PATH" "$LA" --board "$LAN" 2>"$T/lan.err") || rc=$?; starts=$(grep -c . "$LAC/starts" 2>/dev/null || echo 0)
-[ "$rc" = 1 ] && [ "$o" = "look-alike l/c/comments/e20/index.md: the body opens with a handle but the comment has no ask key; post a question with post-ask.sh" ] && [ ! -s "$T/lan.err" ] && [ "$starts" -le 4 ] \
-  || { echo "lint-ask.sh --board on 22 comments: want the one look-alike line, exit 1, at most 4 python starts (rc $rc, $starts starts): $o $(cat "$T/lan.err")"; exit 1; }
+[ "$rc" = 1 ] && [ "$o" = "look-alike l/c/comments/e20/index.md: the body opens with a handle but the comment has no ask key; post a question with post-ask.sh" ] && [ ! -s "$T/lan.err" ] && [ "$starts" -le 2 ] \
+  || { echo "lint-ask.sh --board on 22 comments: want the one look-alike line, exit 1, at most 2 python starts (rc $rc, $starts starts): $o $(cat "$T/lan.err")"; exit 1; }
 ok "lint-ask.sh --board reads 22 key-less comments in $starts python starts, the look-alike line as before"
 # the floor: GUIDE_FLOOR is one bare 130 (the guide that teaches the key); lint-ask with a board below it, or with no guide, exits 2
 AKG=$(sed -n 's/^GUIDE_FLOOR=\([0-9][0-9]*\)$/\1/p' "$SK/lanework/scripts/lib.sh")
