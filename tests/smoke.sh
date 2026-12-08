@@ -5322,14 +5322,13 @@ def refused(kind, base, ours, theirs):
 
 for name, key, text, rule in (
         ("a flow item a: b", "labels", "labels: [a: b, x]", "unreadable"),
-        ("a quoted flow key", "labels", 'labels: ["a": b, x]', "quoted-key"),
+        ("a quoted flow key", "labels", 'labels: ["a": b, x]', "unreadable"),
         ("text after ]", "labels", "labels: [x, t] junk", "stray-text"),
         ("an anchor, a tag, an alias", "labels", "labels:\n  - &a x\n  - !!str y\n  - *a", "anchor-alias-tag"),
         ("a block scalar", "labels", "labels: |\n  a\n  b", "block-scalar"),
         ("an anchored flow list", "labels", "labels: &l [x, t]", "anchor-alias-tag"),
         ("an anchor in config", "config", "config:\n  a: &x 1\n  t: *x", "anchor-alias-tag"),
         ("text after a closing quote", "title", 'title: "a" b', "stray-text"),
-        ("an unquoted flow key colon", "config", "config: {a:b}", "unreadable"),
         ("an explicit ? key", "labels", "labels: [? a]", "question-key"),
         ("a comment straight after a quoted key's colon", "labels", 'labels: [{"text":#why\n  a}, x]', "quoted-key"),
         ("a comment inside a flow value", "labels", "labels: [{text: a, # why\n  kind: {type: text}}]", "comment"),
@@ -5350,6 +5349,8 @@ for name, key, text, rule in (
     check("refused as base, " + name, lambda: refused("board" if key == "config" else "card", text, base, base.replace("0", "2")),
           ("base", rule))
 
+# an unquoted flow key colon ({a:b}) is in the written form: read as YAML and the validator read it, one key "a:b", never split
+check("{a:b} reads as one key", lambda: m.Doc(doc("board", "config: {a:b}")).get("config"), {"a:b": None})
 def value(text, key):   # the merged file's key as PyYAML reads it
     return yaml.safe_load(text.split("---\n")[1]).get(key, "no key")
 APP = '{text: "merge", kind: {type: "skill", text: "Skill"}}'
