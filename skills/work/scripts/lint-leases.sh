@@ -12,19 +12,19 @@
 #       a START without a session is skipped, and so is one whose plan line begins `shaping` (`START: shaping`, bold or not, any case, or the older `START (shaping)`; a handoff to the lead, not a second builder); the tag = the earlier session posted any comment after the later START)
 #   <card>: claimed until <ts> is <n>s lapsed   (until more than --grace seconds past, default 900; the whole board
 #       counts, flow or block form. A voided claim (until unreadable or over 35 min ahead) is not lapsed: skipped)
-#   <card>: worked without a lease <comment id> <time>   (a card in a working lane, lib.sh WORKING_LANES (Active, Working), with no `claimed` (any spelling the validator passes: `claimed :`, `"claimed":`)
+#   <card>: worked without a lease <comment id> <time>   (a card in a working lane, lib.sh WORKING_LANES (Active, Working), with no `claimed`
 #       and no `waiting` (an ask out), and an agent comment carrying a session: `created.by.kind` agent, a non-empty `created.by.session`,
 #       a name other than the app's board, healer and shortcuts, and a session other than `merge` (the merge skill's comment). Its latest such comment is named, whatever its first line. A human's,
 #       a sessionless agent's and the app's comments count for nothing. The whole board counts, as for lapsed. Fix: work/scripts/start-card.sh)
-#       Session and name: lib.sh by_read, the one reader arm-pass.sh shares (entries of `by` only, as YAML reads them); the verdict: lib.sh
-#       by_work, the same call in both (a garbled stamp: work when it writes a session key and is not human). Two sessions pair as two only
-#       when their values differ.
-#       Read byte-wise (LC_ALL=C), in every caller locale.
+#       Session, name and kind: `created.by`'s entries as the validator reads them; the verdict: lib.sh FM_LIB_PY by_work. Two sessions
+#       pair as two only when their values differ. Matched byte-wise (LC_ALL=C), in every caller locale.
 # A card is leased when it has a START (a session-less one too), or a lease-lost record, created at or after --since
 # (default: always). --first keeps the n leased cards with the earliest such comment, for the tally and the lost and
 # two-START findings; lapsed and no lease read every card. Several boards are counted together. Skips .trash, .log, .schema,
-# attachments; flow and block front matter, CRLF files, a leading UTF-8 byte-order mark (read through: lib.sh BOM_AWK). Symlinked boards, lanes and cards are followed. A board is counted
-# once however it is spelled (by its real folder); paths print as the caller spelled the first one.
+# attachments. Every file is read as the validator reads it (lanework/scripts/frontmatter.py, through lib.sh fm_lib board-facts): one
+# outside the written form is named unread (lib.sh board_index_files), one gone or denied since the listing (a card with no
+# comments too) `cannot be read; unread`, one added since it outside the written form named unread (once each); a card one of whose files is either gets no finding (nothing is decided from a file it could not read), and the exit is 2. Symlinked boards,
+# lanes and cards are followed. A board is counted once however it is spelled (by its real folder); paths print as the caller spelled the first one.
 set -u
 . "$(dirname "$0")/../../lanework/scripts/lib.sh"
 USAGE="usage: lint-leases.sh <board dir>... [--since <ts>] [--first <n>] [--window <s>] [--grace <s>]"
@@ -63,54 +63,20 @@ while [ $# -gt 0 ]; do
 done
 [ "$nb" -ge 1 ] || { echo "lint-leases.sh: no board given" >&2; echo "$USAGE" >&2; exit 2; }
 
-# Stage 1, one pass over each board's index.md files: C <card> <comment id> <created.at> <session> START|SHAPE|LOST|OTHER <1: by an agent, not the app>,
-# K <card> <claimed.until> for a card with `claimed`, N <card> <1 when it has `waiting`, else 0> for every card, A <lane> for a working
-# lane. Fields are tab-separated; a missing value is empty.
+# Stage 1, from each board's files as the validator reads them (lib.sh fm_lib board-facts: L, K and C lines, names escaped by show_name;
+# a card one of whose files cannot be read has none): C <card> <comment id> <created.at> <session> START|SHAPE|LOST|OTHER <1: a session's
+# work, lib.sh by_work>, K <card> <claimed.until> for a card with `claimed`, N <card> <1 when it has `waiting`, else 0> for every card,
+# A <lane> for a working lane. Fields are tab-separated; a missing value is empty.
 S1='
-function emit(   rel, n, p, card, t, s, a, u, k, wk) {
-  if (st < 2) return
-  rel = show_name(substr(cur, length(board) + 2))   # escaped before the split: no name part can then hold a newline, which split() on "/" also splits at
-  n = split(rel, p, "/")
-  card = show_name(show) "/" p[1] "/" p[2]   # printed escaped (lib.sh show_name): a tab or newline would split the records
-  if (n == 3 && p[3] == "index.md" && kind == "card" && ltext != "") {
-    u = ""
-    if (match(ltext, /until:[ \t]*["\x27]?[^",}\x27 \t\n]*/)) { u = substr(ltext, RSTART, RLENGTH); sub(/^until:[ \t]*["\x27]?/, "", u) }
-    printf "K\t%s\t%s\n", card, u
-  }
-  if (n == 3 && p[3] == "index.md" && kind == "card") printf "N\t%s\t%d\n", card, wt
-  else if (n == 2 && p[2] == "index.md" && kind == "lane" && title != "" && index(work, "\n" title "\n")) printf "A\t%s\n", show_name(show) "/" p[1]
-  else if (n == 5 && p[3] == "comments" && p[5] == "index.md") {
-    by_read(ctext); s = show_name(by_ses); t = by_rest; a = ""   # lib.sh: session and name of the by map; t = the block by_kind reads
-    if (match(t, /(^|[ \t{,\n])at:[ \t]*["\x27]?[0-9]+-[0-9]+-[0-9]+T[0-9:]+(\.[0-9]+)?Z/)) {
-      a = substr(t, RSTART, RLENGTH); sub(/^.*at:[ \t]*["\x27]?/, "", a); sub(/\.[0-9]+Z$/, "Z", a)
-    }
-    k = "OTHER"
-    if (first ~ startre) { f2 = tolower(first); k = (f2 ~ shapere) ? "SHAPE" : "START" }
-    if (lost != "" && index(first, lost) == 1) k = "LOST"
-    wk = by_work()   # lib.sh: the one verdict
-    printf "C\t%s\t%s\t%s\t%s\t%s\t%d\n", card, p[4], a, s, k, wk
-  }
-}
-BEGIN { board = ENVIRON["LL_BOARD"]; show = ENVIRON["LL_SHOW"]; lost = ENVIRON["LL_LOST"]; startre = ENVIRON["LL_START"]; shapere = ENVIRON["LL_SHAPE"]
-  work = "\n" ENVIRON["LL_WORK"] "\n" }
-{ sub(/\r$/, "") }
-FNR == 1 { if (cur != "") emit(); cur = FILENAME; st = ($0 == "---") ? 1 : 0; ctext = ""; ltext = ""; first = ""; kind = ""; key = ""; title = ""; wt = 0; wkey = ""; next }
-st == 1 {
-  if ($0 == "---") { st = 2; next }
-  if ($0 ~ /^[^ \t#]/) {
-    key = $0; sub(/:.*/, "", key); wkey = fm_key($0)   # wkey: the shared key rule, for waiting and claimed only
-    if (key == "created") ctext = ""   # a key written twice: the last, as the app reads it
-    if (key == "kind") { kind = $0; sub(/^kind:[ \t]*/, "", kind); gsub(/["\x27 \t]/, "", kind) }
-    if (key == "title") { title = $0; sub(/^title:[ \t]*/, "", title); sub(/[ \t]+$/, "", title)
-      if (title ~ /^".*"$/ || title ~ /^\x27.*\x27$/) title = substr(title, 2, length(title) - 2) }
-    if (wkey == "waiting") wt = 1
-  }
-  if (key == "created") ctext = ctext "\n" $0
-  else if (wkey == "claimed") ltext = ltext "\n" $0
-  next
-}
-st == 2 && $0 ~ /[^ \t]/ { first = $0; st = 3 }
-END { if (cur != "") emit() }'
+BEGIN { FS = "\t"; lost = ENVIRON["LL_LOST"]; startre = ENVIRON["LL_START"]; shapere = ENVIRON["LL_SHAPE"]; work = "\n" ENVIRON["LL_WORK"] "\n" }
+$1 == "L" && $3 == "lane" && $4 != "" && index(work, "\n" $4 "\n") { printf "A\t%s\n", $2 }
+$1 == "K" && $3 == "card" { if ($4 == 1) printf "K\t%s\t%s\n", $2, $5; printf "N\t%s\t%d\n", $2, $6 }
+$1 == "C" {
+  k = "OTHER"; first = $12
+  if (first ~ startre) { f2 = tolower(first); k = (f2 ~ shapere) ? "SHAPE" : "START" }
+  if (lost != "" && index(first, lost) == 1) k = "LOST"
+  printf "C\t%s\t%s\t%s\t%s\t%s\t%d\n", $2, $3, $4, $8, k, $9
+}'
 
 # Stage 2: the four findings from those records, then the tally on stderr.
 S2='
@@ -183,15 +149,19 @@ END {
 
 nowe=$(date -u +%s); unread=0
 FD=$(mktemp -d "${TMPDIR:-/tmp}/lw-ll.XXXXXX") || exit 2; trap 'rm -rf "$FD"' EXIT
-i=1; while [ "$i" -le "$nb" ]; do eval "b=\$board_$i"; board_index_files "$b" "$FD/$i" || unread=1; i=$((i + 1)); done
+i=1; while [ "$i" -le "$nb" ]; do eval "b=\$board_$i"; board_index_files "$b" "$FD/$i" "$FD/$i.named" || unread=1; i=$((i + 1)); done
 out=$(
   i=1
   while [ "$i" -le "$nb" ]; do
     eval "b=\$board_$i"
-    [ ! -s "$FD/$i" ] || LL_BOARD="$b" LL_SHOW="$b" LL_LOST="$LEASE_LOST_PREFIX" LL_START="$START_ERE" LL_SHAPE="$SHAPE_ERE" LL_WORK="$WORKING_LANES" LC_ALL=C xargs -0 awk "$SHOW_NAME_AWK$BOM_AWK$BY_KIND_AWK$BY_READ_AWK$FM_KEY_FN$S1" < "$FD/$i"
+    if [ -s "$FD/$i" ]; then
+      fm_lib board-facts "$FD/$i" "$b" "$b" "" "$FD/$i.named" || : > "$FD/unread"   # what it could not read: named on stderr (once), the card left out
+    fi
     i=$((i + 1))
-  done | awk -v since="$since" -v first="$first" -v window="$window" -v grace="$grace" -v now="$nowe" "$S2" | sort
+  done | LL_LOST="$LEASE_LOST_PREFIX" LL_START="$START_ERE" LL_SHAPE="$SHAPE_ERE" LL_WORK="$WORKING_LANES" LC_ALL=C awk "$S1" \
+    | awk -v since="$since" -v first="$first" -v window="$window" -v grace="$grace" -v now="$nowe" "$S2" | sort
 )
+[ ! -e "$FD/unread" ] || unread=1
 [ -z "$out" ] || printf '%s\n' "$out"
 [ "$unread" -eq 0 ] || exit 2
 [ -z "$out" ] || exit 1

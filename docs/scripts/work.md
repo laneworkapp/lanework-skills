@@ -214,14 +214,15 @@ lint-ask.sh --board <board dir>
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The comment is clean, or it is not a question. Warnings may have been printed. With `--board`, nothing was found. | Nothing. Read-only. |
-| `1` | One or more problems were printed. This includes a file that opens with a byte-order mark or whose frontmatter cannot be read. | Nothing. |
+| `1` | One or more problems were printed. This includes a file that opens with a byte-order mark or whose frontmatter cannot be read, and a file outside the written form or gone between its reads, which is named `unread` on standard error with nothing else checked (see Conventions). | Nothing. |
 | `2` | No argument, a file that is unreadable, a board that is not a folder, a board whose guide is older than version 130 or missing (the guide floor), or the key checker could not run. The message goes to standard error. | Nothing. |
 
 - A comment with a top-level `ask` key is a question. Its key is checked against every rule of the app's ask format (the fault lines read `ask-<code> at <place>: <message>`, such as `ask-for-missing`). Then the body's prose is checked: under 80 words, at most one question mark, no em dash or semicolon, no hedging phrases such as "perhaps" or "if you get a chance", a blank line after any list, and a `lanework://<board-id>/<card-id>` link for every bare eight-character card id. The word limit is strict: exactly 80 words fails.
 - Two body shapes are warnings, and with `--writing` they are refused (a `body-shape:` line): a body that opens with a handle, because who is asked belongs in `--for`, and a body that carries an options block (an `Options:` line followed by a list, or the Recap line), because options belong in `--option`. An ordinary bullet list in the prose is neither. A body that starts with a byte-order mark is the same kind of problem.
 - A warning, not a failure: options that do not end with the standing Recap option.
 - A comment with no `ask` key is an ordinary comment and nothing is checked. If it looks like a question, because it opens with a handle or has two or more `- Label: text` lines under a line with a question mark or an `Options:` line, one `warning: look-alike` line is printed, and `post-comment.sh` refuses it.
-- With `--board`, a comment whose key is broken, or whose frontmatter cannot be read, is `malformed`. A comment with no key whose body reads like a question is a `look-alike`. The prose rules are not applied in the sweep.
+- With `--board`, a comment whose key is broken, or whose frontmatter cannot be read, is `malformed`. A comment with no key whose body reads like a question is a `look-alike`. A comment outside the written form, or one that cannot be read (when the board is read, or when a question is read again for its own check), is named `unread` on standard error and nothing is read from it; the exit is then `1`. The prose rules are not applied in the sweep. The board's comments are read in one pass, not one program per comment.
+- A file whose first line is `---` is read as the board's validator reads it. A file with no frontmatter is a bare body, with no `ask` key.
 
 ## `lint-leases.sh`
 
@@ -245,7 +246,7 @@ lint-leases.sh <board dir>... \
 
 | Behavior | Detail |
 |---|---|
-| Reads | Every card and comment `index.md` on each board (skipping dot folders and `attachments`), following symlinked boards, lanes and cards. A start is a comment whose first line begins `START` or `**START`, except a shaping start (`START: shaping`, bold or not, in any case, or the older `START (shaping)`), which is a handoff to the lead and not a second builder; a lost-lease record begins `**Lease lost**:`. The lapsed check reads each card's `claimed` key for its `until` time. The no-lease check reads each card's `waiting` key (both keys are found in any spelling the validator passes, such as `claimed :` or `"waiting":`), its lane (the working lanes are `Active` and `Working`) and who wrote each comment. |
+| Reads | Every card and comment `index.md` on each board (skipping dot folders and `attachments`), following symlinked boards, lanes and cards. A start is a comment whose first line begins `START` or `**START`, except a shaping start (`START: shaping`, bold or not, in any case, or the older `START (shaping)`), which is a handoff to the lead and not a second builder; a lost-lease record begins `**Lease lost**:`. The lapsed check reads each card's `claimed` key for its `until` time. The no-lease check reads each card's `waiting` key, its lane (the working lanes are `Active` and `Working`) and who wrote each comment. Every file is read as the board's validator reads it. |
 | Writes | Nothing. Read-only. |
 | Output | One sorted line per finding on standard output: `<card>: lease lost <comment id> <time>` (the time is `-` when the comment has none), `<card>: two STARTs <id> <id> <n>s apart` (with ` first session wrote again` when it applies), `<card>: claimed until <ts> is <n>s lapsed`, and `<card>: worked without a lease <comment id> <time>`. A tally line (`leased cards: N, lease lost: a, two STARTs: b, lapsed: c, no lease: d`) always goes to standard error. |
 
@@ -253,14 +254,15 @@ lint-leases.sh <board dir>... \
 |---|---|---|
 | `0` | No findings. | Nothing. Read-only. |
 | `1` | Findings were printed. | Nothing. |
-| `2` | A bad argument or flag value, a missing path, a folder that is not a board, a board whose guide is older than version 130 or missing (the guide floor), no board given, or a file it could not read or that is outside the written form (named `unread`, see Conventions). Findings it did read still print, and `2` wins over `1`. | Nothing. |
+| `2` | A bad argument or flag value, a missing path, a folder that is not a board, a board whose guide is older than version 130 or missing (the guide floor), no board given, or a file it could not read or that is outside the written form (named `unread`, see Conventions), or one that was gone or could not be read by the time it was read (`cannot be read; unread`), a card with no comments among them, or a file added since the listing that is outside the written form (named once). Findings it did read still print, and `2` wins over `1`. | Nothing. |
 
+- A card one of whose files it could not read gets no finding at all, so nothing is reported from part of a thread.
 - Paths in the output are spelled the way you gave the board, and a board given twice by different spellings is counted once.
 - Names are printed escaped, so each finding stays on one line: a backslash is shown as `\\`, a tab as `\t`, a line break as `\n` and a carriage return as `\r`.
 - A start with no session is still a lease but is skipped for the two-STARTs check. A shaping start counts as a lease the same way, but is never one of the pair in that check.
 - A claim whose `until` time is unreadable, in the future, or more than 35 minutes ahead is never reported as lapsed.
 - A card is reported as worked without a lease when it sits in a working lane, has no `claimed` key and no `waiting` key (no question is out), and has an agent comment that carries a session. The latest such comment is named. Comments from a human, from an agent with no session, from the app itself (the board, the healer and shortcuts) and from the `merge` skill do not count. Fix it by starting the card with `start-card.sh`.
-- The session, name and kind of a comment are read as YAML reads the `by` map, by the same reader `arm-pass.sh` uses, so the two scripts always agree on which comments count. A session or name outside the `by` map does not count. A stamp that YAML could not read counts as work when it writes a `session` key and is not a human's. Two sessions are told apart by their exact values, so `a|b` and `a/b` are two sessions.
+- The session, name and kind of a comment are read from the `by` map as the board's validator reads it. A session or name outside the `by` map does not count. Two sessions are told apart by their exact values, so `a|b` and `a/b` are two sessions.
 - Only the first pair of different-session STARTs on a card is reported.
 
 ## `lint-stamps.sh`
@@ -287,10 +289,11 @@ lint-stamps.sh <board dir | index.md> \
 |---|---|---|
 | `0` | No future stamps and no byte-order marks. | Nothing. Read-only. |
 | `1` | At least one future stamp or byte-order mark was found. | Nothing. |
-| `2` | A missing path, a bad flag or `--slack` value, no argument, or a file it could not read or that is outside the written form (named `unread`, see Conventions). Findings it did read still print, and `2` wins over `1`. | Nothing. |
+| `2` | A missing path, a bad flag or `--slack` value, no argument, or a file it could not read or that is outside the written form (named `unread`, see Conventions), or one that was gone by the time it was read (`cannot be read; unread`). Findings it did read still print, and `2` wins over `1`. | Nothing. |
 
+- Stamps are read as the board's validator reads them, so an `at` inside the `by` map is not a stamp.
 - Only stamps ending in `Z` (UTC) are compared, quoted or not, in flow or block form; stamps with a time zone offset are skipped.
-- The fix for a future stamp is to restamp the file from the clock. The validator fails a file with a byte-order mark. The fix is to heal the board, or where the heal leaves the file, to save it as UTF-8 without the mark. Its stamps are still read through the mark.
+- The fix for a future stamp is to restamp the file from the clock. The validator fails a file with a byte-order mark. The fix is to heal the board, or where the heal leaves the file, to save it as UTF-8 without the mark. Its stamps are still read through the mark when the file is named alone; in a board such a file is outside the written form and named `unread`.
 - Stamps in CRLF files are read too.
 
 ## `lint-waiting-clears.sh`
@@ -309,7 +312,7 @@ lint-waiting-clears.sh <board dir> \
 
 | Behavior | Detail |
 |---|---|
-| Reads | Each card's `index.md` and its comments (skipping dot folders and `attachments`, and following symlinked boards, lanes and cards). A card is listed when it has no `waiting` (a key spelled `waiting :` or `"waiting":` counts, as the app reads it), its newest ask has no later human comment and no human reply (an Add Context click, the fixed body `Context: Add the context this record leaves out` in reply to an agent comment with no `ask` key, is neither), and the ask exists. An ask is an agent comment with an `ask` key (on any board, even a malformed one) or, only on a board whose guide is older than version 130, an agent comment whose first non-blank line starts with `@`. An agent is a comment whose `by` has `kind: agent`, and a human is a comment with no `by` or `kind: human`; any other kind is neither an ask nor an answer. The `kind` key, bare or quoted, counts only with a blank (or the end) after its colon, and a bare value ends at the next key written the same way, so `kind:human` is no kind. |
+| Reads | Each card's `index.md` and its comments (skipping dot folders and `attachments`, and following symlinked boards, lanes and cards). Every card and comment is read as the board's validator reads it. A card is listed when it has no `waiting`, its newest ask has no later human comment and no human reply (an Add Context click, the fixed body `Context: Add the context this record leaves out` in reply to an agent comment with no `ask` key, is neither), and the ask exists. An ask is an agent comment with an `ask` key (on any board, even a malformed one) or, only on a board whose guide is older than version 130, an agent comment whose first non-blank line starts with `@`. An agent is a comment whose `by` has `kind: agent`, and a human is a comment with no `by` or `kind: human`; any other kind is neither an ask nor an answer. |
 | Writes | Nothing. Read-only. |
 | Output | One line per listed card: `QUOTED <card> <ask uuid>` when an agent reply to the ask has a `>` quote line and a `**Given**:` line outside code fences, otherwise `NO-QUOTE <card> <ask uuid>`. Card names are printed escaped, so a tab or line break shows as `\t` or `\n`. Then a tally line `QUOTED <n>, NO-QUOTE <m>`. Nothing when no card is listed. |
 
@@ -317,11 +320,11 @@ lint-waiting-clears.sh <board dir> \
 |---|---|---|
 | `0` | Nothing was listed, or only QUOTED cards. | Nothing. Read-only. |
 | `1` | At least one NO-QUOTE. | Nothing. |
-| `2` | A missing path, a path that is not a folder, a board whose guide is older than version 130 or missing (the guide floor), a bad flag, a bad or repeated `--since`, no argument, or a file it could not read or that is outside the written form (named `unread`, see Conventions). Listed cards still print, and `2` wins over `1`. | Nothing. |
+| `2` | A missing path, a path that is not a folder, a board whose guide is older than version 130 or missing (the guide floor), a bad flag, a bad or repeated `--since`, no argument, or a file it could not read or that is outside the written form (named `unread`, see Conventions), including one gone since the listing (`cannot be read; unread`) or added since it outside the written form. Listed cards still print, and `2` wins over `1`. | Nothing. |
 
 - An ask that never received any reply also shows as NO-QUOTE.
-- A comment file it cannot read is reported on standard error and skipped, and the exit code becomes `2`.
-- It is looser than `lint-ask.sh`: it looks only for the `ask` key line, and nothing else about the ask is checked.
+- A card one of whose files it cannot read (outside the written form, denied, or gone between the listing and the read) is named on standard error and gets no line, and the exit code becomes `2`: no verdict is given from part of a thread.
+- It is looser than `lint-ask.sh`: it looks only for the `ask` key, and nothing else about the ask is checked.
 - A comment with no readable UTC stamp, or one with an offset, is not an ask and orders nothing. Dot folders and `attachments` are skipped.
 - Stamps with fractional seconds are read to the whole second; stamps with an offset are treated as unreadable and the comment is ignored.
 
@@ -352,7 +355,7 @@ move-card.sh <board> <card-uuid-or-prefix> <lane-title> \
 
 | Behavior | Detail |
 |---|---|
-| Reads | The board's lanes, the destination lane's `order` values, the card, and the board's validator. |
+| Reads | The board's lanes (the `index.md` of each lane holding a card that matches the prefix, which must be readable and in the written form), the destination lane's `order` values, the card, and the board's validator. |
 | Writes | The card's `modified` stamp and its `order` (bottom: highest in the lane plus 1024; top: half the lowest, or the lowest minus 1024 if that is 0 or less; 1024 in an empty lane; or the number given to `--order`). Other frontmatter lines are kept as they were, except that the indented lines of a block-form `order` or `modified` go with their key. Then it moves the card folder into the destination lane. With `--comment`, a comment is also written. |
 | Git | Not touched. |
 | Output | The card's new path. |
@@ -360,7 +363,7 @@ move-card.sh <board> <card-uuid-or-prefix> <lane-title> \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The card was moved. | The moved card, and the comment if one was given. |
-| `1` | Refused: not a board, a board whose guide is older than version 130 or missing (the guide floor), no such lane, the card is already in that lane (reordering within a lane is not a move), the destination already holds a folder with the card's id, an unreadable `--comment`, a card that starts with a byte-order mark, a card with no frontmatter, a card the board's validator already rejects before the move, a brace in the restamped lines, the lease check failed for another reason, or the comment was refused; a file it writes or decides from outside the written form (`frontmatter.py`; see Conventions), or a `--comment` that is not UTF-8. | Nothing. |
+| `1` | Refused: not a board, a board whose guide is older than version 130 or missing (the guide floor), a folder at the board's top level that it cannot read (a lane or any other folder, since any may hold the card), a lane holding a matching card whose `index.md` cannot be read or is outside the written form (the file named), no such lane, the card is already in that lane (reordering within a lane is not a move), the destination already holds a folder with the card's id, an unreadable `--comment`, a card that starts with a byte-order mark, a card with no frontmatter, a card the board's validator already rejects before the move, a brace in the restamped lines, the lease check failed for another reason, or the comment was refused; a file it writes or decides from outside the written form (`frontmatter.py`; see Conventions), or a `--comment` that is not UTF-8. | Nothing. |
 | `1` | The board's validator rejected the card after the move, or printed a deprecated-key warning that the move introduced. | The moved card, and the comment if one was given. |
 | `2` | Usage error: fewer than three arguments, no model, a bad flag, a flag with no value, more than one of `--top`, `--bottom` and `--order`, an `--order` that is not a number, a bad prefix, no card or several matching, or an empty or control-character or non-UTF-8 value in `--model`, `--name` or `--session`. | Nothing. |
 | `3` | This session's lease on the card was lost, whether found by the check before the move or by `post-comment.sh` for `--comment`. | Only the Lease lost record. The card is not moved. |
@@ -404,16 +407,16 @@ post-ask.sh <board> <card-uuid> \
 | Behavior | Detail |
 |---|---|
 | Reads | The body file, the card, the card's existing comments (to find the newest stamp), and the board's guide. |
-| Writes | One new comment on the card (through `post-comment.sh`) with the `ask` key built by `ask-key.py`, then the card's frontmatter: its `waiting` key is set to `{for: <handle or list>, since: <the ask's time>, comment: <the ask's uuid>}`, replacing any earlier `waiting` (in any spelling the validator passes: `waiting :` and `"waiting":` are replaced too, so the card ends with one `waiting`), and `modified` is restamped. The script waits until the clock is at least one second past the card's newest comment before posting. The key and the whole comment are checked before anything is written. |
+| Writes | One new comment on the card (through `post-comment.sh`) with the `ask` key built by `ask-key.py`, then the card's frontmatter: its `waiting` key is set to `{for: <handle or list>, since: <the ask's time>, comment: <the ask's uuid>}`, replacing any earlier `waiting`, and `modified` is restamped. Every other frontmatter line is kept as it was. The script waits until the clock is at least one second past the card's newest comment before posting. The key and the whole comment are checked before anything is written. |
 | Git | Not touched. |
 | Output | The new comment's UUID. Any warnings from `lint-ask.sh` are printed, and the ask is posted anyway. |
 
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The ask was posted and the card updated. | The new comment, and the card with `waiting` set. |
-| `1` | Refused: not a board, a board whose guide is older than version 130 or missing (the guide floor), a bad UUID, an unreadable body, a card that starts with a byte-order mark, a card with a carriage return anywhere in it (the body included), a card that is not valid UTF-8 (anywhere in it, the body included), a card with no frontmatter (its first line is not exactly `---`), a card whose closing line (the first later line that starts with `---`) is missing or not exactly `---`, the key refused (the reason codes are printed, such as one option or a label that is too long), a body that opens with a handle or holds an options block, a body or comment that fails `lint-ask.sh`, a newest comment more than 30 seconds ahead of the clock, or `post-comment.sh` refused; a file it writes or decides from outside the written form (`frontmatter.py`; see Conventions). | Nothing. |
+| `1` | Refused: not a board, a board whose guide is older than version 130 or missing (the guide floor), a bad UUID, an unreadable body, a card that starts with a byte-order mark, a card with a carriage return anywhere in it (the body included), a card that is not valid UTF-8 (anywhere in it, the body included), a card with no frontmatter (its first line is not exactly `---`), a card whose closing line (the first later line that starts with `---`) is missing or not exactly `---`, the key refused (the reason codes are printed, such as one option or a label that is too long), a body that opens with a handle or holds an options block, a body or comment that fails `lint-ask.sh`, a comment on the card outside the written form or that cannot be read while the comments are read for the newest stamp (the file named; a card that moves to another lane meanwhile is found again and read there), a newest comment more than 30 seconds ahead of the clock, or `post-comment.sh` refused; a file it writes or decides from outside the written form (`frontmatter.py`; see Conventions). | Nothing. |
 | `1` | The ask landed but the card could not be restamped. Set `waiting` by hand. | The new comment. The card is unchanged. |
-| `2` | Usage error: fewer than two arguments, no model, no body, no `--for`, a bad flag, a flag with no value, a bad handle, `anyone` beside a handle, an empty or control-character or non-UTF-8 value in `--model`, `--name` or `--session`, or no card or several with that UUID. | Nothing. |
+| `2` | Usage error: fewer than two arguments, no model, no body, no `--for`, a bad flag, a flag with no value, a bad handle, `anyone` beside a handle, an empty or control-character or non-UTF-8 value in `--model`, `--name` or `--session`, or no card or several with that UUID, including a card that leaves the board while its comments are read. | Nothing. |
 | `3` | This session's lease was lost. | Only the Lease lost record. `waiting` is untouched. |
 
 - `--option` never takes more than the key allows: one option is refused, and so is a label longer than 24 characters or one that does not start with a letter.
@@ -460,10 +463,10 @@ post-comment.sh <board> <card-uuid> \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The comment was posted. | The new comment. |
-| `1` | Refused: not a board, a bad card or `--in-reply-to` UUID, an unreadable body or a body with frontmatter, another comment already has the same second, `--ask` that is not an ask block, a board whose guide is older than version 130 or missing (the guide floor), a body that fails `lint-ask.sh` (with `--ask`, the key and the prose), a body that reads like a question but has no `--ask`, a brace in the stamp values, or the lease check failed for another reason; a card it decides from outside the written form, with a session id or `--release` (`frontmatter.py`; see Conventions), or a body that is not UTF-8. | Nothing. |
+| `1` | Refused: not a board, a bad card or `--in-reply-to` UUID, an unreadable body or a body with frontmatter, another comment already has the same second, a comment on the card outside the written form or that cannot be read while the comments are read for that check (the file named; a card that moves to another lane meanwhile is found again and read there), `--ask` that is not an ask block, a board whose guide is older than version 130 or missing (the guide floor), a body that fails `lint-ask.sh` (with `--ask`, the key and the prose), a body that reads like a question but has no `--ask`, a brace in the stamp values, or the lease check failed for another reason; a card it decides from outside the written form, with a session id or `--release` (`frontmatter.py`; see Conventions), or a body that is not UTF-8. | Nothing. |
 | `1` | `--release` on a card that starts with a byte-order mark, refused before anything is written. | Nothing. |
 | `1` | The comment landed but the release failed. Release the lease by hand. | The new comment. The lease is still held. |
-| `2` | Usage error: fewer than two arguments, no model, no body, a bad flag, a flag with no value, a bad `--ahead` (not whole seconds, or over 30), an empty or control-character or non-UTF-8 value in `--model`, `--name` or `--session`, or no card or several with that UUID. | Nothing. |
+| `2` | Usage error: fewer than two arguments, no model, no body, a bad flag, a flag with no value, a bad `--ahead` (not whole seconds, or over 30), an empty or control-character or non-UTF-8 value in `--model`, `--name` or `--session`, or no card or several with that UUID, including a card that leaves the board while its comments are read. | Nothing. |
 | `2` | An `--attach` refusal: `--attach` with `--ask`, a file that is missing, unreadable, empty or a directory, two files with the same name, or a body link `attach:<name>` that no `--attach` file matches. One line says what to do. | Nothing. |
 | `3` | This session's lease was lost. | Nothing, except the Lease lost record. |
 
@@ -506,7 +509,7 @@ start-card.sh <board> <card-uuid> \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The card was started. | The lease, the card in the working lane, and the START comment. |
-| `1` | Refused before anything was written: not a board, a board whose guide is older than version 130 or missing (the guide floor), not a lowercase card UUID, no such card or several, a card that starts with a byte-order mark, an unreadable `--comment` or one that is not a START record, no working lane, a plan board (one with a `Frontier` lane, whose tickets are claimed with the plan skill), a card that is not in `Approved` (on a board with an `Approved` lane) or already in the working lane, no `CLAUDE_CODE_SESSION_ID` or `CLAUDE_PID`, no `lease.sh`, or the lease refused because another session holds the card; a file it writes or decides from outside the written form (`frontmatter.py`; see Conventions), or a `--comment` that is not UTF-8. | Nothing, except a takeover notice that `lease.sh` may already have posted. |
+| `1` | Refused before anything was written: not a board, a board whose guide is older than version 130 or missing (the guide floor), not a lowercase card UUID, no such card or several, a card that starts with a byte-order mark, the card's lane `index.md` or a comment on the card that cannot be read or is outside the written form (the file named; a card that moves to another lane while they are read is found again and read there), an unreadable `--comment` or one that is not a START record, no working lane, a plan board (one with a `Frontier` lane, whose tickets are claimed with the plan skill), a card that is not in `Approved` (on a board with an `Approved` lane) or already in the working lane, no `CLAUDE_CODE_SESSION_ID` or `CLAUDE_PID`, no `lease.sh`, or the lease refused because another session holds the card; a file it writes or decides from outside the written form (`frontmatter.py`; see Conventions), or a `--comment` that is not UTF-8. | Nothing, except a takeover notice that `lease.sh` may already have posted. |
 | `1` | The lease was taken but the move or the record failed. The script's message names the step. | Undone as far as possible: see the notes. |
 | `2` | Usage error: a missing argument, flag or flag value, no `--comment`, no model, an unknown flag, or an empty or control-character or non-UTF-8 value in `--model`, `--name` or `--session`. | Nothing. |
 | `3` | This session's lease on the card is lost. | Only the Lease lost record. |
@@ -515,5 +518,5 @@ start-card.sh <board> <card-uuid> \
 - A card may also be started again from the working lane (a restart). Then it is not moved, and a lease this session already held is kept.
 - On a board with no `Approved` lane, the card may come from any lane and the source lane is not checked.
 - If the move or the record fails, or a signal arrives, the script undoes what it did, best effort. A card it moved goes back to its old lane and position, and a lease it took is released. A lease this session held before the call is kept. If the card cannot be moved back, the lease is kept so the session that tidies up holds it.
-- If a signal arrives after the START was written, the card counts as started and nothing is undone.
+- If a signal arrives after the START was written, the card counts as started and nothing is undone. If the card's comments cannot be read at that point, whether the START landed is unknown, so nothing is undone and the message says so.
 - Taking over a lapsed lease waits for the takeover notice, about two minutes, so give the call a timeout longer than that.

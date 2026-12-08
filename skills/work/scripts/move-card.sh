@@ -7,13 +7,14 @@
 # the owner filed has none) and `order`: the lane's max + 1024 (--bottom, the default), or half the
 # lane's lowest with --top (lowest - 1024 when that is 0 or less; 1024 in an empty lane), or N with --order (a number: a card put back
 # where it was, as start-card.sh's undo does). `waiting` is never touched. Every other line stays byte for byte, except that the indented
-# continuation lines of a block-form `order` or `modified` go with their key.
+# continuation lines of a block-form `order` or `modified` go with their key; a missing `order` or `modified` goes in above the stamps
+# (lanework/scripts/frontmatter.py's splice).
 # --comment F posts F through post-comment.sh with the same `by`, only once every refusal below has passed
 # (just before the first `mv`); a validator failure after the `mv` leaves it posted. Staged outside the board, then one `mv` of the
 # card's folder, then the board's .schema validator on the card (skipped with a note when the board
 # has none), which also runs on the card as read, before anything is written. Prints the card's new path. No git, no commit.
 # Exit 2, nothing written: no model (--model, else CLAUDE_MODEL), a bad flag, fewer than 3 arguments, an id that is not a lowercase uuid or a prefix of 8+ characters, no match or several. Exit 1, nothing written: not a
-# board, a guide below the floor (lib.sh guide_floor), an unreadable --comment, the card's index.md starting with a UTF-8 byte-order mark (lib.sh bom_free, ahead of the lease check), no such lane, the card already in that lane (a reorder rewrites `order` only), a card folder of that id already in the destination, no frontmatter,
+# board, a guide below the floor (lib.sh guide_floor), an unreadable --comment, the card's index.md starting with a UTF-8 byte-order mark (lib.sh bom_free, ahead of the lease check), a folder at the board's top level that cannot be read (a lane or not: any may hold the card), a lane holding a match whose index.md cannot be read or is outside the written form (the file named; lib.sh fm_lib get), no such lane, the card already in that lane (a reorder rewrites `order` only), a card folder of that id already in the destination, no frontmatter,
 # a triple brace after the restamp, the comment refused, the validator failing on the card as read. Exit 1 after the `mv`: the validator failed on
 # the card, or printed a DEPRECATED line the move introduced (lib.sh deprecated_new). A DEPRECATED line the card already carried before the move is
 # left as written: one note on stderr naming lanework/scripts/heal-board.py, exit 0.
@@ -55,14 +56,22 @@ if [ -n "$COMMENT" ]; then   # the one read of --comment, gated before the move 
 fi
 
 # find_card: the one card folder whose name starts with the prefix, in any lane; exit 2 unless exactly one
+# Any folder at the board's top level it cannot read (a lane or not: any may hold the card) refuses the move (exit 1, the folder named). A
+# lane holding a match is decided from: its index.md unreadable or outside the written form refuses the move (exit 1, the file named); a
+# lane with no match is never read
 find_card() {
-  local lane c hits=() n
+  local lane c hits=() cands n k
   for lane in "$BOARD"/*/; do
     lane="${lane%/}"
-    [ -f "$lane/index.md" ] && [ "$(fm_value "$lane/index.md" kind)" = lane ] || continue
+    [ -r "$lane" ] && [ -x "$lane" ] || { echo "move-card.sh: $lane: cannot be read; nothing written" >&2; exit 1; }
+    [ -f "$lane/index.md" ] || continue
+    cands=()
     for c in "$lane/$PREFIX"*/; do
-      c="${c%/}"; [ -f "$c/index.md" ] && hits+=("$c")
+      c="${c%/}"; [ -f "$c/index.md" ] && cands+=("$c")
     done
+    [ ${#cands[@]} -gt 0 ] || continue
+    k=$(fm_lib get "$lane/index.md" kind) || exit 1   # lib.sh fm_lib get: refused or unreadable, named
+    [ "$k" != lane ] || hits+=("${cands[@]}")
   done
   n=${#hits[@]}
   [ "$n" -eq 1 ] || { echo "move-card.sh: $n cards match '$PREFIX' on the board; need exactly one" >&2; exit 2; }
@@ -122,17 +131,10 @@ STAGE=$(mktemp -d "${TMPDIR:-/tmp}/work-move.XXXXXX"); trap 'rm -rf "$STAGE"; rm
 CARD=$(find_card)   # fresh, in the same command as the write
 bom_free "$CARD/index.md" || exit 1
 fm_free "$CARD/index.md" || exit 1
-# frontmatter only: order and modified rewritten whole (block-form continuation lines dropped);
-# a missing order or modified is added before the closing ---
-LW_O="order: $ORDER" LW_M="modified: {at: $NOW, by: $BY}" awk "$FM_KEY_FN"'   # ENVIRON, not -v: awk -v interprets backslash escapes in a stamp value
-  BEGIN { o = ENVIRON["LW_O"]; m = ENVIRON["LW_M"] }
-  NR == 1 && $0 == "---" { fm = 1; print; next }
-  fm && drop && /^[ \t]/ { next }
-  fm { drop = 0 }
-  fm && $0 == "---" { if (!so) print o; if (!sm) print m; fm = 0; print; next }
-  fm && fm_key($0) == "order" { print o; so = 1; drop = 1; next }
-  fm && fm_key($0) == "modified" { print m; sm = 1; drop = 1; next }
-  { print }' "$CARD/index.md" > "$STAGE/index.md"
+# frontmatter only, through the splice (lib.sh fm_lib splice): order and modified rewritten whole (a block form's lines go with the key),
+# a missing one added above the stamps; every other line byte for byte, the card's line end kept
+cat "$CARD/index.md" > "$STAGE/index.md"   # not cp: a card's mode stays off the staged copy
+fm_lib splice "$STAGE/index.md" order "order: $ORDER" modified "modified: {at: $NOW, by: $BY}" || exit 1
 if ! stamp_lines_ok "$STAGE/index.md" order modified; then echo "move-card.sh: triple brace after the restamp; nothing written" >&2; exit 1; fi
 [ "$(head -1 "$STAGE/index.md")" = "---" ] || { echo "move-card.sh: $CARD/index.md has no frontmatter; nothing written" >&2; exit 1; }
 
