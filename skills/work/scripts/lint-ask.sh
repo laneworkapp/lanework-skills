@@ -9,11 +9,15 @@
 #              One line per finding, the path relative to the board; prose rules are not applied:
 #                malformed <path>: <line>     a comment with a top-level `ask` key that breaks ASK.md, or whose frontmatter cannot be read
 #                look-alike <path>: <why>     no key, a body that reads like a question (below)
-#              A key-less comment is never `malformed`. Exit 1 when any line printed, 0 when none, 2 when <board> is no folder or below the floor.
+#              A key-less comment is never `malformed`. A comment outside the written form, or one that cannot be read, is named unread
+#              on stderr (lib.sh fm_lib ask-of) and nothing is read from it. Exit 1 when any line printed or any comment was unread, 0 when
+#              none, 2 when <board> is no folder or below the floor.
 #              A comment opening with a UTF-8 byte-order mark is read through it: a keyed one prints its `byte-order mark` line and then the
 #              key's own faults; a key-less one is judged on its body.
 # Which reading applies:
-#   a top-level `ask` key (frontmatter opened and closed by a line that is `---` once trailing whitespace is dropped, as the app reads it):
+#   a file whose line 1 is `---` (its blanks aside) is read as the validator reads it (lanework/scripts/frontmatter.py): outside the written
+#   form, it is named unread on stderr (`<path>:<line>: <rule>: <the written form>; unread`), exit 1, nothing else checked. Else
+#   a top-level `ask` key:
 #     a question. ask-key.py check, every rule of the app's Schema/1/ASK.md, one line per fault: `ask-<code> at <locator>: <why>` (the 14
 #     codes). Then the body's prose by the skills' rules: under 80 words, one `?`, no em-dash or semicolon, no hedging, a blank line after any
 #     list, every bare eight-hex card id linked. Body shapes (warnings; refused under --writing):
@@ -36,11 +40,12 @@ set -u
 HERE="$(dirname "$0")"
 . "$HERE/../../lanework/scripts/lib.sh"
 USAGE="usage: lint-ask.sh [--writing] <file> [<board>] | lint-ask.sh --board <board>"
-# has_ask_line <file>: a top-level `ask` key line inside the frontmatter (line 1 `---` once trailing whitespace is dropped), any quoting
-has_ask_line() { LC_ALL=C awk 'NR == 1 { sub(/^\xEF\xBB\xBF/, ""); if ($0 !~ /^---[ \t\r]*$/) exit 1; fm = 1; next }
-  fm && /^---[ \t\r]*$/ { exit !f } fm && /^["\x27]?ask["\x27]?[ \t]*:/ { f = 1 } END { exit !f }' "$1"; }
-# body_of <file>: the body as the app splits it (the frontmatter delimiters read with trailing whitespace dropped); a file with none is all body
-body_of() { awk 'NR==1 && $0 ~ /^---[ \t\r]*$/ {fm=1; next} fm && $0 ~ /^---[ \t\r]*$/ {fm=0; next} !fm' "$1"; }
+# ask_of <file>: `key` (a top-level `ask`) or `none` (no key, or no frontmatter: line 1 is not `---`, its blanks aside), read through a
+# leading byte-order mark as the validator reads it (lib.sh fm_lib ask-of). A file outside the written form, or one that cannot be read:
+# named unread on stderr, nothing on stdout, 1
+ask_of() { fm_lib ask-of "$1"; }
+# body_of <file>: the body, after the closing --- of a file in the written form; a file with no frontmatter is all body (lib.sh fm_lib body)
+body_of() { fm_lib body "$1"; }
 optline='^[[:space:]]*- [A-Za-z][^:]*: '
 # lookalike <body>: the look-alike line for a key-less body, or nothing
 lookalike() {
@@ -61,7 +66,8 @@ if [ "${1:-}" = --board ]; then
     [ -f "$c" ] || continue
     rel=${c#"$2"/}
     src=$c; if has_bom "$c"; then nobom "$c" > "$bt"; src=$bt; fi   # a comment already on the board: read through its mark (lib.sh nobom)
-    if has_ask_line "$c"; then
+    ak=$(ask_of "$c") || { hit=1; continue; }   # outside the written form or unreadable: named unread, nothing read from it
+    if [ "$ak" = key ]; then
       o=$(bash "$0" "$c") || true
       [ "$src" = "$c" ] || o="$o"$'\n'"$(bash "$0" "$src" || true)"   # the mark's own line, then the key's faults as if unmarked
       while IFS= read -r l; do
@@ -85,7 +91,8 @@ if [ "$(head -c 3 "$f" | od -An -tx1 | tr -d ' \n')" = efbbbf ]; then
   echo "byte-order mark: the file opens with a UTF-8 byte-order mark; the validator fails it (byte-order-mark): write it without one"; exit 1
 fi
 krc=3; keyout=""
-if has_ask_line "$f"; then   # the reader decides; a line the awk test took for the key that the reader does not (a continuation line) is no key
+ak=$(ask_of "$f") || exit 1   # outside the written form or unreadable: named unread, nothing read from it
+if [ "$ak" = key ]; then
   keyout=$(python3 -I -B "$HERE/ask-key.py" check "$f"); krc=$?
   case $krc in 0|1|3|4) ;; *) echo "lint-ask.sh: ask-key.py could not run (exit $krc)" >&2; exit 2 ;; esac
   if [ "$krc" = 4 ]; then printf '%s\n' "$keyout" | awk -F'\t' '{ print "unreadable frontmatter (" $2 "): " $3 }'; exit 1; fi

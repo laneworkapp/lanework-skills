@@ -99,7 +99,8 @@ FM_KEY_AWK='{ sub(/\r$/, "") }
 # `<script>: <path>:<line>: <rule>: <the written form>; unread`, and returns as it would for a file without the key; a writer's guard
 # (fm_free) and a scan whose answer is written as a name (next_cite) refuse with `...; nothing written` and 1. A file that cannot be read
 # is read as empty, silently, as before, by the scan readers (fm_value, next_order, lane_by_title); the writers' reads (get, waiting,
-# thread, claim) refuse on one, `<script>: <path>: cannot be read; nothing written`.
+# thread, claim) refuse on one, `<script>: <path>: cannot be read; nothing written`, and the lints' (board-facts, stamps, ask-of) name it
+# `...; unread` and decide nothing from it.
 IFS= read -r -d '' FM_LIB_PY <<'FM_LIB_EOF' || true
 import glob, importlib.util, math, os, re, sys
 spec = importlib.util.spec_from_file_location("frontmatter", sys.argv[1]); fm = importlib.util.module_from_spec(spec); spec.loader.exec_module(fm)
@@ -176,6 +177,48 @@ def text_of(v):   # a value as text: a string as read, a number or boolean as th
 def first_line(text, spans):   # the first body line holding more than blanks, its line end and a leading byte-order mark dropped
     body = text.split("\n")[(spans[-1][2] if spans else 1) + 1:]
     return next((l for l in (l.rstrip("\r").lstrip("﻿") for l in body) if l.strip(" \t")), "")
+STAMP_Z = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\.[0-9]+)?Z")
+def facts_of(text, spans, values, click):
+    """What the lints and is_context_click read from a comment, as the validator reads it: created.at as a UTC second (fractional seconds
+    dropped; anything else ""), the author's kind (kind_of), in-reply-to, the ask key, created.by's session and name, quoting (a `>` line
+    with text and a `**Given**:` line, outside a code fence), the body exactly the click body, the first body line."""
+    created = values.get("created")
+    created = created if isinstance(created, dict) else {}
+    by = created.get("by") if isinstance(created.get("by"), dict) else {}
+    m = STAMP_Z.fullmatch(text_of(created.get("at")))
+    lines = [l[:-1] if l.endswith("\r") else l for l in text.split("\n")[(spans[-1][2] if spans else 1) + 1:]]
+    quote = given = fence = False
+    for l in lines:
+        if re.match(r"[ \t]*(```|~~~)", l):
+            fence = not fence
+        elif not fence:
+            quote = quote or bool(re.match(r">[ \t]*[^ \t]", l))
+            given = given or l.startswith("**Given**:")
+    return {"at": m.group(1) + "Z" if m else "", "kind": kind_of(values), "irt": text_of(values.get("in-reply-to")), "ask": "ask" in values,
+            "session": text_of(by.get("session")), "name": text_of(by.get("name")), "quote": quote and given,
+            "click": "\n".join(lines).replace("﻿", "").strip(" \t\n") == click, "first": first_line(text, spans)}
+def click_of(f, sibling):
+    """lib.sh is_context_click: a person's comment whose body is exactly the click body, in reply to a sibling comment (sibling(name): its
+    facts, or None) by an agent that carries no ask key."""
+    irt = f["irt"]
+    if f["kind"] != "human" or not f["click"] or not irt or "/" in irt or irt.startswith("."):
+        return False
+    s = sibling(irt)
+    return bool(s) and s["kind"] == "agent" and not s["ask"]
+def by_work(f):   # a session's work: an agent's comment with a session, not the app's (board, healer, shortcuts) nor the merge skill's
+    return f["kind"] == "agent" and f["session"] != "" and f["name"].lower() not in ("board", "healer", "shortcuts") and f["session"] != "merge"
+def unread_line(path):   # a file a read-only script could not read (gone or denied): named, never read as absent
+    sys.stderr.buffer.write(("%s: %s: cannot be read; unread\n" % (script, path)).encode("utf-8", "surrogateescape"))
+def listed(path):   # the NUL-separated paths of a lib.sh board_index_files list
+    with open(path, "rb") as handle:
+        return [os.fsdecode(p) for p in handle.read().split(b"\0") if p]
+def raw(s):   # a name's bytes as on disk (surrogateescape); a surrogate no byte stands for, as its escape
+    try:
+        return s.encode("utf-8", "surrogateescape")
+    except UnicodeEncodeError:
+        return s.encode("utf-8", "backslashreplace")
+def record(*fields):   # one tab-separated line of fields already through show
+    sys.stdout.buffer.write(b"\t".join(raw(str(f)) for f in fields) + b"\n")
 if cmd in ("value", "last"):   # fm_value: a line when the key is there; fm_last: always a line (the old awk's print and END print)
     d = doc(args[0])
     if d and any(s[0] == args[1] for s in d[1]):
@@ -346,6 +389,134 @@ elif cmd == "get":   # a writer's read of one key: <file> <key or dotted path>, 
         v = v.get(k) if isinstance(v, dict) else None
     if v is not None:
         out(text_of(v).translate(ONE_LINE) + "\n")
+elif cmd == "board-facts":   # <list> <board> <shown as> <click body>: the lints' read of a board (the leases and waiting-clears lints)
+    # From a board_index_files list (each file in it passed the gate when listed). One line per lane and per card and comment it decides,
+    # names through show, the lane or card as <shown as>/<lane>[/<card>]:
+    #   L <lane> <kind> <title>
+    #   K <card> <kind> <claimed 1/0> <claimed.until> <waiting 1/0>
+    #   C <card> <comment> <created.at UTC second or ""> <agent|human|other> <in-reply-to> <ask 1/0> <session> <work 1/0> <quoting 1/0>
+    #     <Add Context click 1/0> <first body line>
+    # A card is decided whole or not at all: its index.md or any comment folder's index.md it cannot read now (gone or denied since the
+    # listing: named `cannot be read; unread`; refused: named unread), or one the listing left out (named there), and nothing is printed
+    # for the card. Exit 2 when anything was left unread, else 0.
+    paths, board, shown, click = listed(args[0]), args[1], args[2], args[3]
+    have, bad, done = set(paths), 0, set()
+    def load(p, name_it):   # (text, spans, values), or None: named when name_it (a file the listing passed)
+        data, refusal, spans = read(p)
+        if data is None or refusal:
+            if name_it:
+                (say(p, refusal, "unread") if refusal else unread_line(p))
+            return None
+        text = data.decode("utf-8")
+        return text, spans, fm.parse_document(text)
+    def parts(p):
+        return p[len(board):].lstrip("/").split("/") if p.startswith(board) else []
+    listed_comments = {}   # card folder -> the comment index.md files the listing holds for it
+    for p in paths:
+        r = parts(p)
+        if len(r) == 5 and r[2] == "comments" and r[4] == "index.md":
+            listed_comments.setdefault(os.path.dirname(os.path.dirname(os.path.dirname(p))), []).append(p)
+    for p in paths:
+        r = parts(p)
+        if len(r) == 2 and r[1] == "index.md":   # a lane
+            d = load(p, True)
+            if d is None:
+                bad = 1
+            else:
+                record("L", show(shown) + "/" + show(r[0]), show(text_of(d[2].get("kind"))), show(title_of(d)))
+            continue
+        if not ((len(r) == 3 and r[2] == "index.md") or (len(r) == 5 and r[2] == "comments" and r[4] == "index.md")):
+            continue
+        cdir = p
+        for _ in range(len(r) - 2):
+            cdir = os.path.dirname(cdir)
+        if cdir in done:
+            continue
+        done.add(cdir)
+        name = show(shown) + "/" + show(r[0]) + "/" + show(r[1])
+        lines, ok = [], True
+        ci = cdir + "/index.md"
+        if os.path.lexists(ci):
+            d = load(ci, ci in have)   # not in the listing: named there, unless it is new since, and then it reads
+            if d is None:
+                bad = 1; continue
+            v = d[2]
+            c = v.get("claimed")
+            lines.append(("K", name, show(text_of(v.get("kind"))), "1" if "claimed" in v else "0",
+                          show(text_of(c.get("until")) if isinstance(c, dict) else ""), "1" if "waiting" in v else "0"))
+        try:
+            names = sorted(os.listdir(cdir + "/comments"))
+        except FileNotFoundError:
+            names = []
+        except OSError:   # a comments folder that cannot be listed: named by the listing
+            bad = 1; continue
+        rows, seen = {}, set()
+        for n in names:
+            if n.startswith(".") or n == "attachments":
+                continue
+            f = cdir + "/comments/" + n + "/index.md"
+            if not os.path.lexists(f):   # a folder with no index.md, or a stray file: no comment
+                continue
+            seen.add(f)
+            d = load(f, f in have)
+            if d is None:
+                ok = False; break
+            rows[n] = facts_of(d[0], d[1], d[2], click)
+        gone = [q for q in listed_comments.get(cdir, []) if q not in seen] if ok else []
+        for q in gone:   # listed, then gone before the read: the card moved, or the comment did
+            unread_line(q)
+        if not ok or gone:
+            bad = 1; continue
+        for n, f in rows.items():
+            lines.append(("C", name, show(n), f["at"], f["kind"], show(f["irt"]), "1" if f["ask"] else "0", show(f["session"]),
+                          "1" if by_work(f) else "0", "1" if f["quote"] else "0", "1" if click_of(f, rows.get) else "0", show(f["first"])))
+        for l in lines:
+            record(*l)
+    sys.exit(2 if bad else 0)
+elif cmd == "stamps":   # <list> <limit>: the stamps lint's read. For each listed file, `<path>\t<field>\t<value>\001` for each of created.at,
+    # modified.at and waiting.since that is a UTC second after <limit>, as the validator reads it; `<path>\tmark\t\001` first for a file
+    # that starts with a byte-order mark (its stamps read through it). Refused: named unread; gone or denied: `cannot be read; unread`. Exit 2
+    # when any was, else 0
+    limit, bad = args[1], 0
+    for p in listed(args[0]):
+        data = read(p)[0]
+        if data is None:
+            unread_line(p); bad = 1; continue
+        if data.startswith(b"\xef\xbb\xbf"):
+            sys.stdout.buffer.write(raw(show(p)) + b"\tmark\t\x01"); data = data[3:]
+        refusal, spans = fm.gate(data)
+        if refusal:
+            say(p, refusal, "unread"); bad = 1; continue
+        values = fm.parse_document(data.decode("utf-8"))
+        for key, sub in (("created", "at"), ("modified", "at"), ("waiting", "since")):
+            m = values.get(key)
+            v = text_of(m.get(sub)) if isinstance(m, dict) else ""
+            if re.fullmatch("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", v) and v > limit:
+                sys.stdout.buffer.write(raw(show(p)) + ("\t%s.%s\t%s\x01" % (key, sub, v)).encode())
+    sys.exit(2 if bad else 0)
+elif cmd in ("ask-of", "body"):   # the ask lint's read of one file, through a leading byte-order mark. A file whose line 1 is not `---` (its
+    # blanks aside) has no frontmatter: ask-of prints `none`, body the whole file. Else the gate: refused, named unread and 1; accepted:
+    # ask-of prints `key` for a top-level ask and `none` without one, body the lines after the closing ---. Gone or denied: named, 1
+    data = read(args[0])[0]
+    if data is None:
+        unread_line(args[0]); sys.exit(1)
+    if data.startswith(b"\xef\xbb\xbf"):
+        data = data[3:]
+    if data.split(b"\n", 1)[0].rstrip(b" \t\r") != b"---":
+        sys.stdout.buffer.write(b"none\n" if cmd == "ask-of" else data); sys.exit(0)
+    refusal, spans = fm.gate(data)
+    if refusal:
+        say(args[0], refusal, "unread"); sys.exit(1)
+    if cmd == "ask-of":
+        out("key\n" if "ask" in fm.parse_document(data.decode("utf-8")) else "none\n")
+    else:
+        sys.stdout.buffer.write(b"\n".join(data.split(b"\n")[(spans[-1][2] if spans else 1) + 1:]))
+elif cmd == "click":   # <comment index.md> <click body>: 0 when the comment is an Add Context click (click_of), else 1
+    def facts(p):
+        d = doc(p) if os.path.isfile(p) else None
+        return facts_of(d[0], d[1], d[2], args[1]) if d else None
+    f = facts(args[0])
+    sys.exit(0 if f and click_of(f, lambda n: facts(os.path.dirname(os.path.dirname(args[0])) + "/" + n + "/index.md")) else 1)
 elif cmd == "has":   # 0 when the key holds something: a value on its line, or lines below it
     d = unmarked(args[0], "unread")
     if d is None:
@@ -930,18 +1101,13 @@ comment_facts() { fm_lib facts "$1" "$CONTEXT_CLICK_BODY" || true; }
 
 # is_context_click <comment index.md>: exit 0 when the comment is an Add Context click: `created.by` human or absent, the body exactly
 # CONTEXT_CLICK_BODY, and `in-reply-to` a sibling comment by an agent that carries no `ask` key. Anything else (the same body in reply to
-# an ask, to a human comment, to nothing, or a comment that is not there) is an ordinary comment. The one reader: arm-pass.sh,
-# lint-waiting-clears.sh and settle-question.sh call it.
+# an ask, to a human comment, to nothing, or a comment that is not there) is an ordinary comment. The one rule: FM_LIB_PY click_of, read as
+# the validator reads both comments (a refused one is named unread and is no click). arm-pass.sh and settle-question.sh call this;
+# lint-waiting-clears.sh reads the same rule through fm_lib board-facts.
 is_context_click() {
-  local f=$1 kind hk irt ex t
-  [ -f "$f" ] || return 1
-  grep -qF -- "$CONTEXT_CLICK_BODY" "$f" 2>/dev/null || return 1   # cheap pre-filter: most comments end here
-  IFS=$'\t' read -r kind hk irt ex < <(comment_facts "$f")
-  [ "$ex" = 1 ] && [ "$kind" = human ] || return 1
-  case "$irt" in -|*/*|.*) return 1 ;; esac
-  t="${f%/*}/../$irt/index.md"; [ -f "$t" ] || return 1
-  IFS=$'\t' read -r kind hk _ _ < <(comment_facts "$t")
-  [ "$kind" = agent ] && [ "$hk" = 0 ]
+  [ -f "$1" ] || return 1
+  grep -qF -- "$CONTEXT_CLICK_BODY" "$1" 2>/dev/null || return 1   # cheap pre-filter: most comments end here
+  fm_lib click "$1" "$CONTEXT_CLICK_BODY"
 }
 
 # unreadable_files: paths on stdin, one per line. Each that passes [ -r ] prints on stdout; each that fails -> "<script>: could not read <path>"
@@ -992,8 +1158,10 @@ BY_KIND_AWK='function by_kind(blk,   k, ws) {
 }
 '
 
+# BY_KIND_AWK and BY_READ_AWK are arm-pass.sh's until the watch batch of the frontmatter-reader card moves it onto FM_LIB_PY (facts_of,
+# by_work), which the work skill's lints read already.
 # BY_READ_AWK: function by_read(blk), spliced like BY_KIND_AWK (after it, LC_ALL=C). blk = a comment's `created` block, its lines joined
-# by line ends (the `created:` line first; a leading line end allowed). The one reader of `created.by.session` and `created.by.name`,
+# by line ends (the `created:` line first; a leading line end allowed). The awk reader of `created.by.session` and `created.by.name`,
 # as YAML reads the map: it walks `created`, then `by`, entry by entry, flow and block form, finding keys by KEY_TOK, KEY_END. Only
 # entries of `by` count: a `session` beside `by`, in a map under `by`, or under a `by` written as a bare name is no value. Limits, not a
 # YAML parser: an anchor or tag before a map reads as a scalar (`created: &a {...}`: no `by` map, no session; `by: &b {...}`: a bare

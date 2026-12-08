@@ -214,14 +214,15 @@ lint-ask.sh --board <board dir>
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The comment is clean, or it is not a question. Warnings may have been printed. With `--board`, nothing was found. | Nothing. Read-only. |
-| `1` | One or more problems were printed. This includes a file that opens with a byte-order mark or whose frontmatter cannot be read. | Nothing. |
+| `1` | One or more problems were printed. This includes a file that opens with a byte-order mark or whose frontmatter cannot be read, and a file outside the written form, which is named `unread` on standard error with nothing else checked (see Conventions). | Nothing. |
 | `2` | No argument, a file that is unreadable, a board that is not a folder, a board whose guide is older than version 130 or missing (the guide floor), or the key checker could not run. The message goes to standard error. | Nothing. |
 
 - A comment with a top-level `ask` key is a question. Its key is checked against every rule of the app's ask format (the fault lines read `ask-<code> at <place>: <message>`, such as `ask-for-missing`). Then the body's prose is checked: under 80 words, at most one question mark, no em dash or semicolon, no hedging phrases such as "perhaps" or "if you get a chance", a blank line after any list, and a `lanework://<board-id>/<card-id>` link for every bare eight-character card id. The word limit is strict: exactly 80 words fails.
 - Two body shapes are warnings, and with `--writing` they are refused (a `body-shape:` line): a body that opens with a handle, because who is asked belongs in `--for`, and a body that carries an options block (an `Options:` line followed by a list, or the Recap line), because options belong in `--option`. An ordinary bullet list in the prose is neither. A body that starts with a byte-order mark is the same kind of problem.
 - A warning, not a failure: options that do not end with the standing Recap option.
 - A comment with no `ask` key is an ordinary comment and nothing is checked. If it looks like a question, because it opens with a handle or has two or more `- Label: text` lines under a line with a question mark or an `Options:` line, one `warning: look-alike` line is printed, and `post-comment.sh` refuses it.
-- With `--board`, a comment whose key is broken, or whose frontmatter cannot be read, is `malformed`. A comment with no key whose body reads like a question is a `look-alike`. The prose rules are not applied in the sweep.
+- With `--board`, a comment whose key is broken, or whose frontmatter cannot be read, is `malformed`. A comment with no key whose body reads like a question is a `look-alike`. A comment outside the written form is named `unread` on standard error and nothing is read from it; the exit is then `1`. The prose rules are not applied in the sweep.
+- A file whose first line is `---` is read as the board's validator reads it. A file with no frontmatter is a bare body, with no `ask` key.
 
 ## `lint-leases.sh`
 
@@ -245,7 +246,7 @@ lint-leases.sh <board dir>... \
 
 | Behavior | Detail |
 |---|---|
-| Reads | Every card and comment `index.md` on each board (skipping dot folders and `attachments`), following symlinked boards, lanes and cards. A start is a comment whose first line begins `START` or `**START`, except a shaping start (`START: shaping`, bold or not, in any case, or the older `START (shaping)`), which is a handoff to the lead and not a second builder; a lost-lease record begins `**Lease lost**:`. The lapsed check reads each card's `claimed` key for its `until` time. The no-lease check reads each card's `waiting` key (both keys are found in any spelling the validator passes, such as `claimed :` or `"waiting":`), its lane (the working lanes are `Active` and `Working`) and who wrote each comment. |
+| Reads | Every card and comment `index.md` on each board (skipping dot folders and `attachments`), following symlinked boards, lanes and cards. A start is a comment whose first line begins `START` or `**START`, except a shaping start (`START: shaping`, bold or not, in any case, or the older `START (shaping)`), which is a handoff to the lead and not a second builder; a lost-lease record begins `**Lease lost**:`. The lapsed check reads each card's `claimed` key for its `until` time. The no-lease check reads each card's `waiting` key, its lane (the working lanes are `Active` and `Working`) and who wrote each comment. Every file is read as the board's validator reads it. |
 | Writes | Nothing. Read-only. |
 | Output | One sorted line per finding on standard output: `<card>: lease lost <comment id> <time>` (the time is `-` when the comment has none), `<card>: two STARTs <id> <id> <n>s apart` (with ` first session wrote again` when it applies), `<card>: claimed until <ts> is <n>s lapsed`, and `<card>: worked without a lease <comment id> <time>`. A tally line (`leased cards: N, lease lost: a, two STARTs: b, lapsed: c, no lease: d`) always goes to standard error. |
 
@@ -253,14 +254,15 @@ lint-leases.sh <board dir>... \
 |---|---|---|
 | `0` | No findings. | Nothing. Read-only. |
 | `1` | Findings were printed. | Nothing. |
-| `2` | A bad argument or flag value, a missing path, a folder that is not a board, a board whose guide is older than version 130 or missing (the guide floor), no board given, or a file it could not read or that is outside the written form (named `unread`, see Conventions). Findings it did read still print, and `2` wins over `1`. | Nothing. |
+| `2` | A bad argument or flag value, a missing path, a folder that is not a board, a board whose guide is older than version 130 or missing (the guide floor), no board given, or a file it could not read or that is outside the written form (named `unread`, see Conventions), or one that was gone or could not be read by the time it was read (`cannot be read; unread`). Findings it did read still print, and `2` wins over `1`. | Nothing. |
 
+- A card one of whose files it could not read gets no finding at all, so nothing is reported from part of a thread.
 - Paths in the output are spelled the way you gave the board, and a board given twice by different spellings is counted once.
 - Names are printed escaped, so each finding stays on one line: a backslash is shown as `\\`, a tab as `\t`, a line break as `\n` and a carriage return as `\r`.
 - A start with no session is still a lease but is skipped for the two-STARTs check. A shaping start counts as a lease the same way, but is never one of the pair in that check.
 - A claim whose `until` time is unreadable, in the future, or more than 35 minutes ahead is never reported as lapsed.
 - A card is reported as worked without a lease when it sits in a working lane, has no `claimed` key and no `waiting` key (no question is out), and has an agent comment that carries a session. The latest such comment is named. Comments from a human, from an agent with no session, from the app itself (the board, the healer and shortcuts) and from the `merge` skill do not count. Fix it by starting the card with `start-card.sh`.
-- The session, name and kind of a comment are read as YAML reads the `by` map, by the same reader `arm-pass.sh` uses, so the two scripts always agree on which comments count. A session or name outside the `by` map does not count. A stamp that YAML could not read counts as work when it writes a `session` key and is not a human's. Two sessions are told apart by their exact values, so `a|b` and `a/b` are two sessions.
+- The session, name and kind of a comment are read from the `by` map as the board's validator reads it. A session or name outside the `by` map does not count. Two sessions are told apart by their exact values, so `a|b` and `a/b` are two sessions.
 - Only the first pair of different-session STARTs on a card is reported.
 
 ## `lint-stamps.sh`
@@ -287,10 +289,11 @@ lint-stamps.sh <board dir | index.md> \
 |---|---|---|
 | `0` | No future stamps and no byte-order marks. | Nothing. Read-only. |
 | `1` | At least one future stamp or byte-order mark was found. | Nothing. |
-| `2` | A missing path, a bad flag or `--slack` value, no argument, or a file it could not read or that is outside the written form (named `unread`, see Conventions). Findings it did read still print, and `2` wins over `1`. | Nothing. |
+| `2` | A missing path, a bad flag or `--slack` value, no argument, or a file it could not read or that is outside the written form (named `unread`, see Conventions), or one that was gone by the time it was read (`cannot be read; unread`). Findings it did read still print, and `2` wins over `1`. | Nothing. |
 
+- Stamps are read as the board's validator reads them, so an `at` inside the `by` map is not a stamp.
 - Only stamps ending in `Z` (UTC) are compared, quoted or not, in flow or block form; stamps with a time zone offset are skipped.
-- The fix for a future stamp is to restamp the file from the clock. The validator fails a file with a byte-order mark. The fix is to heal the board, or where the heal leaves the file, to save it as UTF-8 without the mark. Its stamps are still read through the mark.
+- The fix for a future stamp is to restamp the file from the clock. The validator fails a file with a byte-order mark. The fix is to heal the board, or where the heal leaves the file, to save it as UTF-8 without the mark. Its stamps are still read through the mark when the file is named alone; in a board such a file is outside the written form and named `unread`.
 - Stamps in CRLF files are read too.
 
 ## `lint-waiting-clears.sh`
@@ -309,7 +312,7 @@ lint-waiting-clears.sh <board dir> \
 
 | Behavior | Detail |
 |---|---|
-| Reads | Each card's `index.md` and its comments (skipping dot folders and `attachments`, and following symlinked boards, lanes and cards). A card is listed when it has no `waiting` (a key spelled `waiting :` or `"waiting":` counts, as the app reads it), its newest ask has no later human comment and no human reply (an Add Context click, the fixed body `Context: Add the context this record leaves out` in reply to an agent comment with no `ask` key, is neither), and the ask exists. An ask is an agent comment with an `ask` key (on any board, even a malformed one) or, only on a board whose guide is older than version 130, an agent comment whose first non-blank line starts with `@`. An agent is a comment whose `by` has `kind: agent`, and a human is a comment with no `by` or `kind: human`; any other kind is neither an ask nor an answer. The `kind` key, bare or quoted, counts only with a blank (or the end) after its colon, and a bare value ends at the next key written the same way, so `kind:human` is no kind. |
+| Reads | Each card's `index.md` and its comments (skipping dot folders and `attachments`, and following symlinked boards, lanes and cards). Every card and comment is read as the board's validator reads it. A card is listed when it has no `waiting`, its newest ask has no later human comment and no human reply (an Add Context click, the fixed body `Context: Add the context this record leaves out` in reply to an agent comment with no `ask` key, is neither), and the ask exists. An ask is an agent comment with an `ask` key (on any board, even a malformed one) or, only on a board whose guide is older than version 130, an agent comment whose first non-blank line starts with `@`. An agent is a comment whose `by` has `kind: agent`, and a human is a comment with no `by` or `kind: human`; any other kind is neither an ask nor an answer. |
 | Writes | Nothing. Read-only. |
 | Output | One line per listed card: `QUOTED <card> <ask uuid>` when an agent reply to the ask has a `>` quote line and a `**Given**:` line outside code fences, otherwise `NO-QUOTE <card> <ask uuid>`. Card names are printed escaped, so a tab or line break shows as `\t` or `\n`. Then a tally line `QUOTED <n>, NO-QUOTE <m>`. Nothing when no card is listed. |
 
@@ -320,8 +323,8 @@ lint-waiting-clears.sh <board dir> \
 | `2` | A missing path, a path that is not a folder, a board whose guide is older than version 130 or missing (the guide floor), a bad flag, a bad or repeated `--since`, no argument, or a file it could not read or that is outside the written form (named `unread`, see Conventions). Listed cards still print, and `2` wins over `1`. | Nothing. |
 
 - An ask that never received any reply also shows as NO-QUOTE.
-- A comment file it cannot read is reported on standard error and skipped, and the exit code becomes `2`.
-- It is looser than `lint-ask.sh`: it looks only for the `ask` key line, and nothing else about the ask is checked.
+- A card one of whose files it cannot read (outside the written form, denied, or gone between the listing and the read) is named on standard error and gets no line, and the exit code becomes `2`: no verdict is given from part of a thread.
+- It is looser than `lint-ask.sh`: it looks only for the `ask` key, and nothing else about the ask is checked.
 - A comment with no readable UTC stamp, or one with an offset, is not an ask and orders nothing. Dot folders and `attachments` are skipped.
 - Stamps with fractional seconds are read to the whole second; stamps with an offset are treated as unreadable and the comment is ignored.
 
