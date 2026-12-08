@@ -6605,12 +6605,14 @@ for L in $BOM_LOCALES; do
 done
 ok "move-card.sh and label-card.sh refuse a card that starts with a byte-order mark, naming the mark, nothing written (C and UTF-8; no traceback); unmarked, both land"
 # the refusal's remedy works: a writer refuses a marked card and names the heal, heal-board.py --apply removes the mark, the same call then lands
+lib_has_bom() { ( . "$SK/lanework/scripts/lib.sh"; has_bom "$1" ); }   # lib.sh's own test, which the suite does not source
 for L in $BOM_LOCALES; do
   BHW="$(mktemp -d "$T/bom-heal-write.XXXXXX")/B.lanework"; bom_pipeline "$BHW"; BHI=$(basename "$BC"); bomify "$BC/index.md"
   s0=$(sum "$BHW"); rc=0; LC_ALL=$L "$SK/work/scripts/move-card.sh" "$BHW" "$BHI" Shaping --model smoke >/dev/null 2>"$T/bom-err" || rc=$?
   bom_refused "move-card.sh before the heal ($L)" "$rc" "$T/bom-err" "$BHI" "$BHW" "$s0"
+  lib_has_bom "$(ls "$BHW"/*/"$BHI"/index.md)" || { echo "the marked card has no mark before the heal ($L)"; exit 1; }
   LC_ALL=$L python3 -B "$HEAL" "$BHW" --apply --name smoke --model smoke >/dev/null || { echo "heal-board.py --apply on a marked card ($L) failed"; exit 1; }
-  has_bom "$(ls "$BHW"/*/"$BHI"/index.md)" && { echo "heal-board.py --apply left the mark on the card ($L)"; exit 1; }
+  ! lib_has_bom "$(ls "$BHW"/*/"$BHI"/index.md)" || { echo "heal-board.py --apply left the mark on the card ($L)"; exit 1; }
   LC_ALL=$L "$SK/work/scripts/move-card.sh" "$BHW" "$BHI" Shaping --model smoke >/dev/null 2>"$T/bom-err" || { echo "move-card.sh after the heal ($L): want it to land"; cat "$T/bom-err"; exit 1; }
 done
 ok "a marked card is refused with the heal as the remedy, heal-board.py --apply removes the mark, and the same move-card.sh call then lands (C and UTF-8)"
