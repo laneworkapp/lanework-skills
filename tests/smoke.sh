@@ -442,6 +442,10 @@ for c in "section|static,versions" "helper|full" "script|$mcw" "doc|static" "new
   sg checkout -q base
 done
 ok "scope.sh: a hunk inside one section names it, a helper line goes full, a script takes its row, a doc static alone, a script with no row full"
+# move-card.sh refuses on any folder at the board's top level it cannot read (sec_shape): its header and page say so, not a lane folder
+grep -q 'a folder at the board.s top level that cannot be read' "$SK/work/scripts/move-card.sh" && grep -q 'a folder at the board.s top level that it cannot read' "$ROOT/docs/scripts/work.md" \
+  || { echo "move-card.sh: its header and docs/scripts/work.md must name any top-level folder it cannot read, not a lane folder"; exit 1; }
+ok "move-card.sh's header and page name any top-level folder it cannot read as a refusal"
 }
 
 sec_founding() {
@@ -9770,14 +9774,12 @@ for w in post-comment post-ask start-card; do
   [ "$w" != start-card ] || GAS "$SK/lanework/scripts/lease.sh" release "$W3" "$c" --model smoke >/dev/null 2>&1 || true
   rm -rf "$to/$c"
 done
-# move-card.sh refuses on any folder at the board's top level it cannot read (one with no index.md too: it may hold the card), and its
-# header and page say so (before: they said a lane folder)
+# move-card.sh refuses on any folder at the board's top level it cannot read (one with no index.md too: it may hold the card; its header
+# and page say so, sec_static)
 c=$(w3card Ideas "Stray folder"); mkdir "$W3/stray"; chmod 000 "$W3/stray"; rc=0
 "$SK/work/scripts/move-card.sh" "$W3" "$c" Shaping --model smoke >/dev/null 2>"$GW/w3.err" || rc=$?; chmod 755 "$W3/stray"; rmdir "$W3/stray"
 { [ "$rc" = 1 ] && grep -qF "$W3/stray: cannot be read; nothing written" "$GW/w3.err" && [ -f "$(dirname "$(lane_of "$W3" Ideas)")/$c/index.md" ]; } \
   || W3F="${W3F}move-card.sh beside an unreadable top-level folder that is no lane: want exit 1 naming it, the card unmoved (rc $rc): $(tr '\n' ' ' < "$GW/w3.err")"$'\n'
-grep -q 'a folder at the board.s top level that cannot be read' "$SK/work/scripts/move-card.sh" && grep -q 'a folder at the board.s top level that it cannot read' "$ROOT/docs/scripts/work.md" \
-  || W3F="${W3F}move-card.sh: its header and docs/scripts/work.md must name any top-level folder it cannot read, not a lane folder"$'\n'
 rm -rf "$(dirname "$(w3f "$c")")"
 # start-card.sh decides from its card's thread (post-comment.sh posts the START on it) and from its source lane's title: either one
 # refused or unreadable refuses the start before the stake
