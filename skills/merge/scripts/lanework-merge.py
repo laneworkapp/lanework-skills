@@ -194,6 +194,10 @@ class RefusedSide(Exception):
         return '%s, line %d: %s: %s' % (self.side, self.line, self.rule, FM.WRITTEN[self.rule])
 
 
+class Unwritable(Exception):
+    """A merge whose result the gate would refuse: never written. The driver keeps ours; the pass leaves the path and names it."""
+
+
 def drop_bom(text):
     """A board document's text with a leading UTF-8 byte-order mark dropped: base and theirs are read through the mark."""
     return text[len(BOM):] if text.startswith(BOM) else text
@@ -438,12 +442,13 @@ def merge_doc(base, ours, theirs, kind, singles):
                        'label': 'The other side\'s copy', 'text': dt.body}], 'ours'
     db = Doc(base, 'base')
     win = later(do, dt)
-    losses, out, lost_title = [], [], None
+    losses, out, inline = [], [], []   # inline: what a lane or board (no thread) keeps under its merged-from heading
     keys = [k for k, _ in do.entries] + [k for k, _ in dt.entries if do.lines(k) is None]
     for k in keys:
         lb, lo, lt = db.lines(k), do.lines(k), dt.lines(k)
         vb, vo, vt = db.get(k), do.get(k), dt.get(k)
         rb, ro, rt = ('\n'.join(x) if x else None for x in (lb, lo, lt))
+        v = Ellipsis   # a value the merge composes, written below
         if ro == rt or rt == rb:
             pick = lo
         elif ro == rb:
@@ -452,25 +457,21 @@ def merge_doc(base, ours, theirs, kind, singles):
             pick = lo
         elif k == 'labels' and lo and lt:
             v = no_empty(merge_labels(vb if lb else [], vo, vt, win, singles))
-            pick = FM.emit_key('labels', v) if v else None
         elif k == 'reactions' and kind == 'comment':
             # a reaction never restamps `modified`, so no side is later: a 3-way union, a removal on one side held
             v = merge_reactions(*[y if x else [] for y, x in ((vb, lb), (vo, lo), (vt, lt))], win)
             if v is None:
-                pick = lt if win == 'theirs' else lo
+                v, pick = Ellipsis, lt if win == 'theirs' else lo
             else:
                 v = no_empty(v)
-                same = [x for x, y in ((lo, vo), (lt, vt)) if x and y == v]   # one side's bytes when they already say it
-                pick = same[0] if same else FM.emit_key('reactions', v) if v else None
         elif k == 'config' and kind == 'board' and lo and lt:
             v = no_empty(merge_config(vb if lb else {}, vo, vt, win))
-            pick = FM.emit_key('config', v) if v else None
         else:
             pick = lt if win == 'theirs' else lo
             if k == 'title' and lo and lt:
                 lost, kept = (vo, vt) if win == 'theirs' else (vt, vo)
                 if kind in ('lane', 'board'):  # no thread: inline, with the earlier body (ruling A)
-                    lost_title = lost
+                    inline.append('Earlier title: "%s"' % lost)
                 else:
                     losses.append({'line': 'Title: kept "%s"; the other side\'s was "%s".' % (kept, lost)})
             elif k == 'ask' and kind == 'comment':
@@ -487,6 +488,19 @@ def merge_doc(base, ours, theirs, kind, singles):
                 # what a relation states: the earlier value goes in the merge comment, as a title does
                 lost, kept = (vo, vt) if win == 'theirs' else (vt, vo)
                 losses.append({'line': '%s: kept "%s"; the other side\'s was "%s".' % (k, kept, lost)})
+        if v is not Ellipsis:
+            pick = composed(k, v, ((lo, vo), (lt, vt)))
+            if pick is False:   # the union cannot be written in the written form: the later side's lines, the earlier side's kept
+                pick, lost = (lt, lo) if win == 'theirs' else (lo, lt)
+                kept_e, lost_e = (dt, do) if win == 'theirs' else (do, dt)
+                if not lost:
+                    pass   # the earlier side had no such key: nothing of it to keep
+                elif kind in ('lane', 'board'):
+                    inline.append('Earlier `%s` (it could not be merged into the later one):%s%s' % (k, nl + nl, fence('\n'.join(lost))))
+                else:
+                    losses.append({'line': '`%s`: both sides changed it and the two cannot be written together; kept the later (%s), '
+                                           'the earlier (%s) is below.' % (k, stamp_desc(kept_e), stamp_desc(lost_e)),
+                                   'label': 'The earlier `%s`' % k, 'text': '\n'.join(lost)})
         if pick:
             out.append((k, pick))
     bb, bo, bt = db.body, do.body, dt.body
@@ -496,10 +510,10 @@ def merge_doc(base, ours, theirs, kind, singles):
         # No thread to hold a loser: git's clean 3-way merge, else both inline, the earlier under a heading.
         body, conflicts = merge_text(bb, bo, bt)
         lost_e, lost_b = (do, bo) if win == 'theirs' else (dt, bt)
-        if conflicts or lost_title is not None:
+        if conflicts or inline:
             if conflicts:
                 body = bt if win == 'theirs' else bo
-            extra = ['Earlier title: "%s"' % lost_title] if lost_title is not None else []
+            extra = list(inline)
             if conflicts:
                 extra.append(lost_b.strip('\r\n'))
             body = body.rstrip('\r\n') + heading % stamp_desc(lost_e) + (nl + nl).join(extra) + nl
@@ -516,14 +530,27 @@ def merge_doc(base, ours, theirs, kind, singles):
         losses.append({'line': 'The %s: kept the later edit (%s); the earlier (%s) is below.' % (
             noun, stamp_desc(kept_e), stamp_desc(lost_e)),
             'label': 'The earlier %s' % noun, 'text': lost_b})
-    if lost_title is not None and '## Merged from the earlier edit' not in body:
+    if inline and '## Merged from the earlier edit' not in body:
         lost_e = do if win == 'theirs' else dt
-        body = body.rstrip('\r\n') + heading % stamp_desc(lost_e) + 'Earlier title: "%s"' % lost_title + nl
+        body = body.rstrip('\r\n') + heading % stamp_desc(lost_e) + (nl + nl).join(inline) + nl
     text = render(out, nl if end else '', body, nl)
     refusal, _ = FM.gate(text.encode('utf-8', 'surrogateescape'))
-    if refusal:   # never written: the driver keeps ours, the pass leaves the path
-        raise RuntimeError('the merged file would be outside the written form (line %d: %s)' % (refusal[1], refusal[0]))
+    if refusal:   # never written: the driver keeps ours, the pass leaves the path and names it
+        raise Unwritable('the merged file would be outside the written form, line %d: %s' % (refusal[1], refusal[0]))
     return text, losses, win
+
+
+def composed(key, v, sides):
+    """The lines of a key the merge composes: None for an empty value; one side's lines when that side already says v (its bytes
+    kept as written); else frontmatter.py's emit_key. False when those lines would be outside the written form (a mapping key
+    emit_key must quote, which the gate refuses): the caller keeps one side's lines and the other's as a loss."""
+    if not v:
+        return None
+    same = [ls for ls, y in sides if ls and y == v]
+    if same:
+        return same[0]
+    lines = FM.emit_key(key, v)
+    return False if gate(('---\n' + '\n'.join(lines) + '\n---\n').encode('utf-8', 'surrogateescape'))[0] else lines
 
 
 def merge_text(b, o, t):
@@ -1075,7 +1102,7 @@ def merge_named(w, *args):
     """merge_bytes for the card file w; a refused side carries w as its path, for the report."""
     try:
         return merge_bytes(*args)
-    except RefusedSide as r:
+    except (RefusedSide, Unwritable) as r:
         r.path = w
         raise
 
@@ -1552,7 +1579,7 @@ def cmd_resolve(argv):
     how, base, theirs = op_state(repo)
     revs = (base, 'HEAD', theirs)
     trees = Trees(repo)
-    notes = {'placed': [], 'lanegone': [], 'comments': [], 'leftover': [], 'beside': [], 'carried': [], 'rehomed': [], 'skipped': [], 'restored': [], 'unrestored': [], 'kept': [], 'blocked': [], 'unmerged': [], 'marked': [], 'refused': [], 'paths': 0}
+    notes = {'placed': [], 'lanegone': [], 'comments': [], 'leftover': [], 'beside': [], 'carried': [], 'rehomed': [], 'skipped': [], 'restored': [], 'unrestored': [], 'kept': [], 'blocked': [], 'unmerged': [], 'marked': [], 'refused': [], 'unwritable': [], 'paths': 0}
     um = {p: s for p, s in unmerged(repo).items() if classify(p)} if how else {}
     boards = {classify(p)['board'] for p in um}
     cards, others = {}, []
@@ -1586,8 +1613,8 @@ def cmd_resolve(argv):
                 data, ls, ex, _ = merge_bytes(repo, c, b, trees.blob(s[2][1]), trees.blob(s[3][1]))
             except MarkedOurs:
                 notes['marked'].append(p); continue
-            except RefusedSide as r:
-                notes['refused'].append('`%s` (%s)' % (p, r)); continue
+            except (RefusedSide, Unwritable) as r:
+                notes['refused' if isinstance(r, RefusedSide) else 'unwritable'].append('`%s` (%s)' % (p, r)); continue
             write_atomic(repo, p, data)
             for q, d in ex.items():
                 write_atomic(repo, q, d)
@@ -1605,9 +1632,11 @@ def cmd_resolve(argv):
             process_card(repo, trees, revs, board, card, model, notes, um)
         except MarkedOurs:   # raised by merge_bytes, before process_card writes anything: the card's paths stay unmerged
             notes['marked'].append('%s/%s' % (board, card))
-        except RefusedSide as r:   # raised before process_card writes anything, too: the card's paths stay unmerged, untouched
+        except (RefusedSide, Unwritable) as r:   # raised before process_card writes anything, too: the card's paths stay unmerged, untouched
+            r.path = getattr(r, 'path', None)
             hit = next((p for p in sorted(cards[(board, card)]) if r.path and p.endswith('/' + r.path)), None)
-            notes['refused'].append('`%s` (%s)' % (hit or '%s/%s/%s' % (board, card, r.path or 'index.md'), r))
+            notes['refused' if isinstance(r, RefusedSide) else 'unwritable'].append(
+                '`%s` (%s)' % (hit or '%s/%s/%s' % (board, card, r.path or 'index.md'), r))
     # stage this operation's merge artifacts left untracked by an earlier run of the pass
     for board in sorted(boards):
         out = git(repo, 'status', '--porcelain=v1', '-z', '-uall', '--', board).decode()
@@ -1688,8 +1717,13 @@ def cmd_resolve(argv):
         s.append('Left unmerged, untouched: %s; our side starts with a UTF-8 byte-order mark, which the validator fails: '
                  'save our copy as UTF-8 without the mark and commit it, then merge again.' % '; '.join(notes['marked']))
     if notes['refused']:
-        s.append('Outside the written form, so not read and left as it is: %s; edit the named line on '
-                 'that side and commit it, then run merge-board.sh again.' % '; '.join(notes['refused']))
+        fix = ('To go on, abort the %s, fix the named line in the commit that side comes from (ours is the branch you are on, theirs '
+               'the one coming in; in a rebase ours is the upstream and theirs your own commit being replayed), commit the fix, and '
+               'run the %s again.' % (how, how)) if how else 'Edit the named line in that file, then run merge-board.sh again.'
+        s.append('Outside the written form, so not read and left as it is: %s. %s' % ('; '.join(notes['refused']), fix))
+    if notes['unwritable']:
+        s.append('Left unmerged, untouched, because its merge would be outside the written form: %s; merge that file by hand.'
+                 % '; '.join(notes['unwritable']))
     if notes['unrestored']:
         s.append('Not restored against a delete: %s.' % '; '.join(notes['unrestored']))
     if notes['kept']:
