@@ -87,18 +87,6 @@ sys.exit(1)' "$1"; }
 utf8_note() { printf '%s: %s is not valid UTF-8, which the app and the validator refuse: save it as UTF-8, then run again; nothing written\n' "$(basename "$0")" "$1" >&2; }
 utf8_free() { local f; for f in "$@"; do if has_non_utf8 "$f"; then utf8_note "$f"; return 1; fi; done; }
 
-# FM_KEY_FN: the key rule of the scripts that still match keys by hand (part 3 of the frontmatter-reader card moves them onto
-# frontmatter.py; the lib.sh readers below no longer use it). fm_key(line): the text before the first colon, blanks before the colon and
-# one pair of quotes round it dropped, so `title : x` and `"title": x` are `title`; "" with no colon.
-# A writer that restamps `order` or `modified` splices this function alone: with FM_KEY_AWK's line rule it would rewrite a CRLF file as LF.
-FM_KEY_FN='function fm_key(l,   n, k) { n = index(l, ":"); if (!n) return ""; k = substr(l, 1, n - 1); sub(/[ \t]+$/, "", k)
-  if (k ~ /^"[^"]*"$/ || k ~ /^\x27[^\x27]*\x27$/) k = substr(k, 2, length(k) - 2); return k }
-'
-# FM_KEY_AWK: FM_KEY_FN with its line rule (the CR before each LF dropped, the `---` fences included), spliced after BOM_AWK by the
-# scripts that read keys by hand (read-board.sh's Python fm_value mirrors it). Goes with part 3.
-FM_KEY_AWK='{ sub(/\r$/, "") }
-'"$FM_KEY_FN"
-
 # PY_FD3: a Python program's head that runs the program on fd 3 (a here-document at the call: `python3 -I -B -c "$PY_FD3" <arg>... 3<<'EOF'`),
 # in __main__'s globals and as `<string>`, as -c runs it. The long programs are here-documents at their call, never read into a variable when
 # lib.sh is sourced: bash reads `read -d ''` one byte at a time, which cost every script that sources lib.sh ~12 ms of CPU.
@@ -112,11 +100,12 @@ exec(compile(_src, "<string>", "exec"))
 # (fm_free) and a scan whose answer is written as a name (next_cite) refuse with `...; nothing written` and 1. A file that cannot be read
 # is read as empty, silently, as before, by the scan readers (fm_value, next_order, lane_by_title); the writers' reads (get, waiting,
 # thread, claim) refuse on one, `<script>: <path>: cannot be read; nothing written`, and the lints' (board-facts, stamps, ask-of) name it
-# `...; unread` and decide nothing from it.
+# `...; unread` and decide nothing from it. A sweep with its own logic (read-board.sh, watch/scripts/arm-pass.sh) gives its program to the
+# `script` command on fd 4, so the whole board is read in one start by these readers.
 fm_lib() {   # no frontmatter.py beside lib.sh (a partial install): one line, 2; a writer refuses on it (fm_free || exit 1)
   [ -f "$LIB_DIR/frontmatter.py" ] || { printf '%s: no frontmatter.py beside lib.sh in %s: install the lanework skills together\n' "$(basename "$0")" "$LIB_DIR" >&2; return 2; }
   python3 -I -B -c "$PY_FD3" "$LIB_DIR/frontmatter.py" "$(basename "$0")" "$@" 3<<'FM_LIB_EOF'
-import importlib.util, math, os, re, sys
+import importlib.util, math, os, re, stat, sys
 spec = importlib.util.spec_from_file_location("frontmatter", sys.argv[1]); fm = importlib.util.module_from_spec(spec); spec.loader.exec_module(fm)
 script, cmd, args = sys.argv[2], sys.argv[3], sys.argv[4:]
 ONE_LINE = str.maketrans({"\t": " ", "\n": " ", "\r": " ", "\x85": " ", " ": " ", " ": " "})   # scalar_text's: a title stays one line
@@ -221,6 +210,8 @@ def click_of(f, sibling):
     return bool(s) and s["kind"] == "agent" and not s["ask"]
 def by_work(f):   # a session's work: an agent's comment with a session, not the app's (board, healer, shortcuts) nor the merge skill's
     return f["kind"] == "agent" and f["session"] != "" and f["name"].lower() not in ("board", "healer", "shortcuts") and f["session"] != "merge"
+def author_of(f):   # owner (no by, or kind human), the app (name exactly board), else an agent
+    return "owner" if f["kind"] == "human" else "board" if f["name"] == "board" else "agent"
 def unread_line(path):   # a file a read-only script could not read (gone or denied): named, never read as absent
     sys.stderr.buffer.write(("%s: %s: cannot be read; unread\n" % (script, path)).encode("utf-8", "surrogateescape"))
 def listed(path):   # the NUL-separated paths of a lib.sh board_index_files list
@@ -233,6 +224,93 @@ def raw(s):   # a name's bytes as on disk (surrogateescape); a surrogate no byte
         return s.encode("utf-8", "backslashreplace")
 def record(*fields):   # one tab-separated line of fields already through show
     sys.stdout.buffer.write(b"\t".join(raw(str(f)) for f in fields) + b"\n")
+# for the sweeps (the `script` command): read-board.sh and watch/scripts/arm-pass.sh
+def looked(path):
+    """((text, spans, values), "") of a file a read-only sweep can read; else (None, why), the file named on stderr: why is
+    `<line>: <rule>` for one outside the written form, "" for one that cannot be read. Never raises: one odd file stops no sweep."""
+    try:
+        data, refusal, spans = read(path)
+        if data is not None and not refusal:
+            text = data.decode("utf-8")
+            return (text, spans, fm.parse_document(text)), ""
+        if refusal:
+            say(path, refusal, "unread")
+            return None, "%d: %s" % (refusal[1], refusal[0])
+    except Exception:
+        pass
+    unread_line(path)
+    return None, ""
+def members(parent):
+    """([(name, folder)], [paths]) of parent: its non-dot folders holding an index.md file, by name; and what could not be looked into
+    (parent itself, or a child's index.md), each named unread here: never read as absent."""
+    found, blocked = [], []
+    try:
+        names = sorted(os.listdir(parent))
+    except (FileNotFoundError, NotADirectoryError):
+        names = []
+    except OSError:
+        names, blocked = [], [parent]
+    for name in names:
+        if name.startswith("."):
+            continue
+        folder = os.path.join(parent, name)
+        try:
+            if stat.S_ISREG(os.stat(os.path.join(folder, "index.md")).st_mode):
+                found.append((name, folder))
+        except (FileNotFoundError, NotADirectoryError):
+            pass
+        except OSError:
+            blocked.append(os.path.join(folder, "index.md"))
+    for path in blocked:
+        unread_line(path)
+    return found, blocked
+def order_key(values):   # a numeric `order` first, by value; anything else last
+    try:
+        v = number(values.get("order"))
+        if v is not None:
+            return (0, float(v))
+    except OverflowError:
+        pass
+    return (1, 0.0)
+def flat_value(d, key):   # a key as a sweep prints it: one line, every whitespace run one space; "" for none
+    v = d[2].get(key)
+    return " ".join((v if isinstance(v, str) else raw_value(d, key)).split())
+HEAL = None
+def priority(path, values):
+    """(text, rank or None) of a card's priority: its `labels` entry of kind priority with the lowest rank, else (no readable rank) the
+    first; None for a card with none or with unreadable labels. Entries by heal-board.py's parser and entry rule, loaded on need."""
+    global HEAL
+    if "labels" not in values:
+        return None
+    try:
+        if HEAL is None:
+            hs = importlib.util.spec_from_file_location("heal_board", os.path.join(os.path.dirname(sys.argv[1]), "heal-board.py"))
+            module = importlib.util.module_from_spec(hs)
+            hs.loader.exec_module(module)
+            HEAL = module
+        d = HEAL.Doc(path)
+        items = d.get("labels") if d.has("labels") else None
+        if isinstance(items, (str, dict)):
+            items = [items]
+        best = first = None
+        for item in items if isinstance(items, list) else []:
+            try:
+                e = HEAL.normalize_entry(item)[0]
+            except Exception:
+                continue
+            if not HEAL.entry_of(e) or HEAL.canon(e["kind"]["type"]) != "priority":
+                continue
+            r = HEAL.numeric_rank(e.get("rank"))
+            if r is not None and not math.isfinite(r):
+                r = None   # "1e400" overflows to inf: no readable rank
+            first = e if first is None else first
+            if r is not None and (best is None or r < best[0]):
+                best = (r, e)
+        if first is None:
+            return None
+        return " ".join(str((best[1] if best else first)["text"]).split()), best[0] if best else None
+    except Exception:
+        return None   # one bad card never stops the others
 COMMANDS = None
 def call(c, a):
     """One command of this program run in this start as a start of its own runs it: (exit code, stdout as a shell's $(...) keeps it,
@@ -257,12 +335,13 @@ def call(c, a):
         sys.stdout.flush(); text = buf.getvalue().replace(b"\0", b"").rstrip(b"\n"); cmd, args, sys.stdout = saved
     return code, text
 # the commands
-if cmd in ("value", "last"):   # fm_value: a line when the key is there; fm_last: always a line (the old awk's print and END print)
+if cmd == "script":   # fm_lib script <arg>... 4<<'EOF': a caller's own program, in this start, with every reader above
+    with open(4, "rb") as handle:
+        exec(compile(handle.read(), script, "exec"), globals())
+elif cmd == "value":   # fm_value: a line when the key is there
     d = doc(args[0])
     if d and any(s[0] == args[1] for s in d[1]):
         out(raw_value(d, args[1]) + "\n")
-    elif cmd == "last":
-        out("\n")
 elif cmd == "text":
     s = args[0]
     if s[:1] in "\"'":
@@ -705,10 +784,6 @@ fm_value() { fm_lib value "$1" "$2" || true; }
 # fm_text <file> <key>: a top-level key's value as the validator reads it, on one line (a line break or tab a space): quotes and escapes
 # decoded. For ids, citations and relation targets, which a script compares as written text. A refused file: as fm_value.
 fm_text() { fm_lib textof "$1" "$2" || true; }
-
-# fm_last <file> <key>: fm_value. A key written twice is refused (repeated-key), so the first line is the last; kept for its callers
-# (arm-pass.sh's `order`, cite_of, next_cite).
-fm_last() { fm_lib last "$1" "$2" || true; }
 
 # scalar_text <raw>: the text of a scalar as fm_value returns it, decoded by the validator's reader (frontmatter.py read_quoted_scalar):
 # double-quoted escapes and single-quoted '' decoded, a quoted scalar folded across lines read as YAML folds it. Plain: trailing blanks
@@ -1238,8 +1313,8 @@ comment_facts() { fm_lib facts "$1" "$CONTEXT_CLICK_BODY" || true; }
 # is_context_click <comment index.md>: exit 0 when the comment is an Add Context click: `created.by` human or absent, the body exactly
 # CONTEXT_CLICK_BODY, and `in-reply-to` a sibling comment by an agent that carries no `ask` key. Anything else (the same body in reply to
 # an ask, to a human comment, to nothing, or a comment that is not there) is an ordinary comment. The one rule: FM_LIB_PY click_of, read as
-# the validator reads both comments (a refused one is named unread and is no click). arm-pass.sh and settle-question.sh call this;
-# lint-waiting-clears.sh reads the same rule through fm_lib board-facts.
+# the validator reads both comments (a refused one is named unread and is no click). settle-question.sh calls this;
+# lint-waiting-clears.sh (fm_lib board-facts) and arm-pass.sh read the same rule through click_of.
 is_context_click() {
   [ -f "$1" ] || return 1
   grep -qF -- "$CONTEXT_CLICK_BODY" "$1" 2>/dev/null || return 1   # cheap pre-filter: most comments end here
@@ -1259,207 +1334,12 @@ unreadable_files() {
 
 # show_name <text>: prints a path, card name or comment id for a one-line finding: tab -> \t, newline -> \n, carriage return -> \r, byte \001 -> \001,
 # backslash -> \\ (so a name holding the two characters \t is not read as a tab). Any other name prints as it is. The lints use it on
-# everything they print; SHOW_NAME_AWK is the same rule as an awk function (show_name(s)) to splice in front of an awk program.
+# everything they print.
 show_name() {
   local s=$1 b='\'
   s=${s//"$b"/"$b$b"}; s=${s//$'\t'/"${b}t"}; s=${s//$'\n'/"${b}n"}; s=${s//$'\r'/"${b}r"}; s=${s//$'\001'/"${b}001"}
   printf '%s' "$s"
 }
-SHOW_NAME_AWK='function show_name(s,   o, i, c) {
-  o = ""
-  for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); o = o (c == "\\" ? "\\\\" : c == "\t" ? "\\t" : c == "\n" ? "\\n" : c == "\r" ? "\\r" : c == "\001" ? "\\001" : c) }
-  return o
-}
-'
-# KEY_TOK, KEY_END: the key rule, written once and spliced as regex text into by_kind and by_read: a key is a quoted string or a run of
-# non-blank characters (KEY_TOK), then a colon, then a blank or the end (KEY_END). So `kind:human` holds no key and `x:y` stays in a value.
-KEY_TOK='("[^"]*"|\x27[^\x27]*\x27|[^ \t]+)'
-KEY_END=':([ \t]|$)'
-# BY_KIND_AWK: function by_kind(blk), spliced in front of an awk program run under LC_ALL=C (bytes, alike in every caller locale). blk = a
-# `created` block, its lines joined by blanks (by_read's by_rest). The key rule (KEY_TOK, KEY_END) finds `kind` and ends a bare value.
-# Prints the value of the first `kind` key (bare or in either quote; at the start, or after a blank, `{` or `,`: not `subkind`), "" with
-# none: quoted -> up to the closing quote; bare -> cut at `,` or `}`, then at a blank before `#` (a YAML comment; `human#me` stays), then
-# at a blank before the next key. Two `kind` keys in one map: the first is read; the app does not load such a file, and the validator
-# fails it. Trimmed of space, tab and Unicode White_Space (U+0085 U+00A0 U+1680 U+2000-200A U+2028 U+2029 U+202F U+205F U+3000) as whole UTF-8
-# sequences (a lead byte never continues another: half a space is never cut), then lowercased. The app's isHuman reading; one list, here.
-BY_KIND_AWK='function by_kind(blk,   k, ws) {
-  if (!match(blk, /(^|[ \t{,])("kind"|\x27kind\x27|kind)'"$KEY_END"'/)) return ""
-  k = substr(blk, RSTART + index(substr(blk, RSTART, RLENGTH), ":"))   # from the blank after the colon
-  if (k ~ /^[ \t]*"/) { sub(/^[ \t]*"/, "", k); sub(/".*/, "", k) }
-  else if (k ~ /^[ \t]*\x27/) { sub(/^[ \t]*\x27/, "", k); sub(/\x27.*/, "", k) }
-  else { sub(/[,}].*/, "", k); sub(/[ \t]#.*/, "", k); sub(/[ \t]+'"$KEY_TOK$KEY_END"'.*/, "", k) }
-  ws = "([ \t]|\302\205|\302\240|\341\232\200|\342\200\200|\342\200\201|\342\200\202|\342\200\203|\342\200\204|\342\200\205|\342\200\206|\342\200\207|\342\200\210|\342\200\211|\342\200\212|\342\200\250|\342\200\251|\342\200\257|\342\201\237|\343\200\200)"
-  sub("^" ws "+", "", k); sub(ws "+$", "", k)
-  return tolower(k)
-}
-'
-
-# BY_KIND_AWK and BY_READ_AWK are arm-pass.sh's until the watch batch of the frontmatter-reader card moves it onto FM_LIB_PY (facts_of,
-# by_work), which the work skill's lints read already.
-# BY_READ_AWK: function by_read(blk), spliced like BY_KIND_AWK (after it, LC_ALL=C). blk = a comment's `created` block, its lines joined
-# by line ends (the `created:` line first; a leading line end allowed). The awk reader of `created.by.session` and `created.by.name`,
-# as YAML reads the map: it walks `created`, then `by`, entry by entry, flow and block form, finding keys by KEY_TOK, KEY_END. Only
-# entries of `by` count: a `session` beside `by`, in a map under `by`, or under a `by` written as a bare name is no value. Limits, not a
-# YAML parser: an anchor or tag before a map reads as a scalar (`created: &a {...}`: no `by` map, no session; `by: &b {...}`: a bare
-# value holding a key end, garbled); a block scalar's indicator is its value (`session: >-` then `merge` reads `>-`). No writer makes
-# either. Sets:
-#   by_ses, by_nm  the value; "" = no value (no entry, `~`, `null`, `""`, a list, a map). Quoted: to the closing quote, `\\` `\"` (double)
-#                  and `''` (single) decoded, any other escape as written, a line end folded to a blank (a blank line to a line end). Bare:
-#                  trimmed, cut at a blank then `#`, in flow form at `,` or `}`, and at the line end (a bare value over two lines: its first).
-#   by_bad         1 = garbled, judged on every entry of `created` and of `by`: a bare value holding a key end (`fix: a`), a bare block
-#                  value followed by a deeper line that starts with a key, a quote never closed, a key written twice, text after a closing
-#                  quote other than a blank, a comment, `,`, `}` or the line end. Then the walk is not trusted: by_ses and by_nm hold the
-#                  text as written (a key written twice: each, joined by a line end); a session the walk lost is the line of the first
-#                  `session` key (the key rule) from the key on, never empty; by_rest is the whole block, nothing cut.
-#   by_rest        blk without by's session and name entries, line ends turned to blanks: what by_kind reads.
-# by_app(): 1 when the comment is the app's (name board, healer or shortcuts, any case) or the merge skill's (session exactly `merge`),
-# from clean values only: a garbled map is never either. Callers escape by_ses for their own records.
-# by_work(): the one verdict, a session's work. Clean: by_kind agent, a session, not by_app. Garbled: a session key written, and by_kind
-# of the whole block not human.
-BY_READ_AWK='
-function br_ln(   e) { e = index(substr(br_s, br_p), "\n"); return e ? substr(br_s, br_p, e - 1) : substr(br_s, br_p) }
-function br_nl(   e) { e = index(substr(br_s, br_p), "\n"); br_p = e ? br_p + e : br_n + 1 }   # the start of the next line
-function br_ind(q,   i) { i = q; while (i <= br_n && substr(br_s, i, 1) ~ /[ \t]/) i++; return i - q }
-function br_sp(   c) {   # flow form: blanks, line ends and comments
-  while (br_p <= br_n) { c = substr(br_s, br_p, 1)
-    if (c == " " || c == "\t" || c == "\n") br_p++
-    else if (c == "#" && (br_p == 1 || substr(br_s, br_p - 1, 1) ~ /[ \t\n]/)) br_nl()
-    else break }
-}
-function br_key(   l, k) {   # a key at br_p (the key rule): its text, one pair of quotes dropped, br_p past the colon; "\001" = none
-  l = br_ln(); if (!match(l, /^'"$KEY_TOK$KEY_END"'/)) return "\001"
-  k = substr(l, 1, RLENGTH); sub(/[ \t]$/, "", k); k = substr(k, 1, length(k) - 1); br_p += length(k) + 1
-  if (k ~ /^".*"$/ || k ~ /^\x27.*\x27$/) k = substr(k, 2, length(k) - 2)
-  return k
-}
-function br_skip(stop,   d, c, q) {   # past a flow collection (stop 0, at its opening bracket), or to the next , or } of this map (stop 1)
-  d = 0
-  while (br_p <= br_n) { c = substr(br_s, br_p, 1)
-    if (c == "\"" || c == "\x27") { q = c; br_p++
-      while (br_p <= br_n && substr(br_s, br_p, 1) != q) { if (q == "\"" && substr(br_s, br_p, 1) == "\\") br_p++; br_p++ } }
-    else if (c == "{" || c == "[") d++
-    else if (c == "}" || c == "]") { if (stop && !d) return; d--; if (!stop && !d) { br_p++; return } }
-    else if (c == "," && stop && !d) return
-    br_p++ }
-}
-function br_scalar(flow,   st, c, q, v, i, k, e) {   # sets br_v (the value), br_raw (as written), br_g (garbled)
-  st = br_p; c = substr(br_s, br_p, 1)
-  if (c == "\"" || c == "\x27") {
-    br_q = 1; q = c; v = ""; i = br_p + 1
-    while (i <= br_n) { c = substr(br_s, i, 1)
-      if (q == "\"" && c == "\\" && i < br_n) { c = substr(br_s, i + 1, 1); v = v ((c == "\\" || c == "\"") ? c : "\\" c); i += 2; continue }
-      if (c == q) { if (q == "\x27" && substr(br_s, i + 1, 1) == q) { v = v q; i += 2; continue } break }
-      if (c == "\n") { sub(/[ \t]+$/, "", v); k = 0
-        while (i <= br_n && substr(br_s, i, 1) == "\n") { k++; i++; while (i <= br_n && substr(br_s, i, 1) ~ /[ \t]/) i++ }
-        if (k == 1) v = v " "; else while (--k) v = v "\n"
-        continue }
-      v = v c; i++ }
-    if (i > br_n) { br_raw = br_ln(); sub(/[ \t]+$/, "", br_raw); br_v = br_raw; br_g = 1; br_nl(); br_p--; return }   # never closed
-    br_p = i + 1; br_v = v; e = br_p
-    while (e <= br_n && substr(br_s, e, 1) ~ /[ \t]/) e++
-    c = substr(br_s, e, 1)
-    if (c == "" || c == "\n" || c == "," || c == "}" || (c == "#" && e > br_p)) { br_raw = substr(br_s, st, br_p - st); return }
-    while (e <= br_n && substr(br_s, e, 1) !~ (flow ? "[,}\n]" : "\n")) e++   # text after the closing quote: garbled
-    br_raw = substr(br_s, st, e - st); sub(/[ \t]+$/, "", br_raw); br_v = br_raw; br_g = 1; br_p = e; return
-  }
-  br_q = 0; e = br_p
-  while (e <= br_n) { c = substr(br_s, e, 1)
-    if (c == "\n" || (flow && (c == "," || c == "}")) || (c == "#" && e > br_p && substr(br_s, e - 1, 1) ~ /[ \t]/)) break
-    e++ }
-  v = substr(br_s, br_p, e - br_p); sub(/[ \t]+$/, "", v); br_p = e
-  if (v ~ /'"$KEY_END"'/) br_g = 1
-  if (v ~ /^(~|null|Null|NULL)$/) v = ""
-  br_v = br_raw = v
-}
-function br_val(nl, flow, ind,   c, q, s) {   # the value at br_p, after a colon: "scalar", "fmap", "bmap", "seq" or "none"
-  br_v = br_raw = ""; br_g = 0
-  while (br_p <= br_n && substr(br_s, br_p, 1) ~ /[ \t]/) br_p++
-  if (flow) br_sp()
-  c = substr(br_s, br_p, 1)
-  if (!flow && (c == "" || c == "\n" || c == "#")) {   # on the lines below, deeper than the key
-    br_nl(); q = br_p
-    while (q <= br_n) { s = q + br_ind(q); c = substr(br_s, s, 1)
-      if (c == "\n") { q = s + 1; continue }
-      if (c == "#") { br_p = s; br_nl(); q = br_p; continue }
-      break }
-    br_p = q
-    if (q > br_n || s - q <= ind) return "none"
-    br_p = s; if (br_key() == "\001" && c != "-") { br_scalar(0); return "scalar" }
-    br_p = q; br_bmap(nl, s - q); return "bmap"
-  }
-  if (flow && (c == "" || c == "," || c == "}")) return "none"
-  if (c == "{") { br_p++; br_fmap(nl); return "fmap" }
-  if (c == "[") { br_skip(0); return "seq" }
-  br_scalar(flow); return "scalar"
-}
-function br_entry(k, t, es, ee) {   # an entry of by
-  if (t == "scalar" && br_g) by_bad = 1
-  if (k != "session" && k != "name") return
-  br_cut = br_cut es " " ee " "
-  if (t != "scalar") br_v = br_raw = ""
-  if (k == "session") { if (br_ns++) { by_bad = 1; br_sr = br_sr "\n" br_raw } else { br_sv = br_v; br_sr = br_raw } }
-  else { if (br_nn++) { by_bad = 1; br_nr = br_nr "\n" br_raw } else { br_nv = br_v; br_nr = br_raw } }
-}
-function br_judge(lvl, k, t) {   # the garbled list, on every entry of created and by: a garbled value, a key written twice
-  if (lvl < 0 || lvl > 1) return
-  if (t == "scalar" && br_g) by_bad = 1
-  if ((br_id, lvl, k) in br_seen) by_bad = 1
-  br_seen[br_id, lvl, k] = 1
-}
-function br_lvl(lvl, k) { return (lvl < 0 && k == "created") ? 0 : (lvl == 0 && k == "by") ? 1 : 9 }
-function br_fmap(lvl,   c, k, es, t) {   # a flow map, br_p past its {
-  while (1) {
-    br_sp(); if (br_p > br_n) return
-    c = substr(br_s, br_p, 1)
-    if (c == "}") { br_p++; return }
-    if (c == ",") { br_p++; continue }
-    es = br_p; k = br_key()
-    if (k == "\001") { br_skip(1); continue }
-    t = br_val(br_lvl(lvl, k), 1, 0)
-    br_judge(lvl, k, t); if (lvl == 1) br_entry(k, t, es, br_p)
-    br_sp(); c = substr(br_s, br_p, 1); if (br_p <= br_n && c != "," && c != "}") br_skip(1)
-  }
-}
-function br_bmap(lvl, ind,   ls, i, c, k, nl, t, sc, e) {   # a block map whose entries sit at indent ind, br_p at a line start
-  while (br_p <= br_n) {
-    ls = br_p; i = br_ind(ls); c = substr(br_s, ls + i, 1)
-    if (c == "\n" || c == "#" || c == "") { br_nl(); continue }
-    if (i < ind) return
-    if (i > ind) { br_nl(); continue }
-    br_p = ls + i; k = br_key()
-    if (k == "\001") { br_nl(); continue }
-    nl = br_lvl(lvl, k); t = br_val(nl, 0, ind)
-    if (t != "bmap" && t != "none") br_nl()
-    br_judge(lvl, k, t); sc = (t == "scalar" && !br_q)
-    while (br_p <= br_n) { i = br_ind(br_p); c = substr(br_s, br_p + i, 1); if (c != "\n" && c != "" && i <= ind) break   # deeper lines belong to the entry
-      if (sc && c != "\n" && c != "#" && lvl >= 0 && lvl <= 1) { e = br_p; br_p += i; if (br_key() != "\001") by_bad = 1; br_p = e }   # a bare value, then a deeper key
-      br_nl() }
-    if (lvl == 1) br_entry(k, t, ls, br_p)
-    if (nl == 0) return   # the created entry read: done
-  }
-}
-function by_read(blk,   a, n, i, p, o) {
-  br_id++
-  br_s = blk; br_n = length(blk); br_p = 1; br_cut = ""; br_ns = br_nn = 0; br_sv = br_sr = br_nv = br_nr = ""; by_bad = 0
-  while (br_p <= br_n && substr(br_s, br_p, 1) == "\n") br_p++
-  br_bmap(-1, 0)
-  by_ses = by_bad ? br_sr : br_sv; by_nm = by_bad ? br_nr : br_nv
-  if (by_bad) {   # garbled: the block as written decides; nothing cut, the session never empty when a session key is written
-    by_rest = blk; gsub(/\n/, " ", by_rest)
-    if (by_ses == "" && match(blk, /(^|[ \t{,\n])("session"|\x27session\x27|session)'"$KEY_END"'/)) {
-      o = substr(blk, RSTART); sub(/^[ \t{,\n]/, "", o); sub(/\n.*/, "", o); sub(/[ \t]+$/, "", o); by_ses = o }
-    return }
-  n = split(br_cut, a, " "); o = ""; p = 1
-  for (i = 1; i < n; i += 2) { o = o substr(blk, p, a[i] - p); p = a[i + 1] }
-  o = o substr(blk, p); gsub(/\n/, " ", o); by_rest = o
-}
-function by_app() { return !by_bad && (tolower(by_nm) ~ /^(board|healer|shortcuts)$/ || by_ses == "merge") }
-function by_work(   k) {   # the one verdict: this comment is a session s work
-  k = by_kind(by_rest)
-  if (by_bad) return by_ses != "" && k != "human"
-  return k == "agent" && by_ses != "" && !by_app()
-}
-'
 
 # board_index_files <dir> <outfile>: writes every readable index.md under <dir> (not .dot or attachments folders), NUL-separated, to <outfile>
 # (a shell variable cannot hold NULs, and a name may hold a newline). Symlinked folders, lanes and cards included, are followed (find -L; a symlink loop is skipped by find without a message, exit 0), spelled as
@@ -1508,71 +1388,6 @@ board_index_files() {
   [ ! -s "$o" ] || fm_lib index-gate "$o" ${nf:+"$nf"} || rc=2   # a file outside the written form: left out, named unread
   return "$rc"
 }
-
-# priorities_of <card index.md>...: one Python start for any number of cards. For each card with a `priority` label entry prints
-# `<path>\t<text>\t<rank>`: the entry of the lowest rank (guide § Frontmatter, labels); `-` as the rank when no priority entry has a
-# readable rank (the first entry's text). A card with no priority entry, or unreadable labels, prints nothing; a card outside the written form
-# (frontmatter.py) prints nothing and is named `<script>: <path>:<line>: <rule>: <the written form>; unread` on stderr. Reads the block form
-# scripts write and the one-line flow form the app writes, through heal-board.py's parser (loaded by path). Read-only.
-priorities_of() {
-  [ $# -gt 0 ] || return 0
-  LW_FM="$LIB_DIR/frontmatter.py" LW_SCRIPT="$(basename "$0")" python3 -I -B - "$LIB_DIR/heal-board.py" "$@" <<'EOF2'   # -B: no __pycache__ in the skill tree
-import importlib.util, math, os, sys
-spec = importlib.util.spec_from_file_location("heal_board", sys.argv[1]); hb = importlib.util.module_from_spec(spec); spec.loader.exec_module(hb)
-spec = importlib.util.spec_from_file_location("frontmatter", os.environ["LW_FM"]); fm = importlib.util.module_from_spec(spec); spec.loader.exec_module(fm)
-def one(path):
-    try:
-        with open(path, "rb") as handle:
-            refusal, _ = fm.gate(handle.read())
-    except OSError:
-        return
-    if refusal:   # outside the written form: never read, named unread
-        sys.stderr.buffer.write(("%s: %s; unread\n" % (os.environ["LW_SCRIPT"], fm.refusal_line(path, refusal))).encode("utf-8", "surrogateescape"))
-        return
-    try:
-        doc = hb.Doc(path)
-        items = doc.get("labels") if doc.has("labels") else None
-    except Exception:
-        return
-    if isinstance(items, (str, dict)):
-        items = [items]
-    if not isinstance(items, list):
-        return
-    best = None
-    first = None
-    for item in items:
-        try:
-            e = hb.normalize_entry(item)[0]
-        except Exception:
-            continue
-        if not hb.entry_of(e) or hb.canon(e["kind"]["type"]) != "priority":
-            continue
-        r = hb.numeric_rank(e.get("rank"))
-        if r is not None and not math.isfinite(r):
-            r = None   # "1e400" overflows to inf: no readable rank
-        if first is None:
-            first = e
-        if r is not None and (best is None or r < best[0]):
-            best = (r, e)
-    if first is None:
-        return
-    text = " ".join(str(first["text"] if best is None else best[1]["text"]).split()).replace("\t", " ")
-    if best is None:
-        print("%s\t%s\t-" % (path, text))
-    else:
-        r = best[0]
-        print("%s\t%s\t%s" % (path, text, int(r) if r == int(r) and abs(r) < 1e15 else repr(r)))
-for path in sys.argv[2:]:
-    try:
-        one(path)
-    except Exception:
-        pass   # one bad card never stops the others
-EOF2
-}
-
-# priority_of <card index.md>: `<text>\t<rank>` for the card's priority (see priorities_of); nothing when it has none. One card at a time:
-# for a board, call priorities_of once with every card.
-priority_of() { priorities_of "$1" | cut -f2-; }
 
 # The frontmatter gate, frontmatter.py beside this file: the written form, or one refusal `<path>:<line>: <rule>: <the written form>`.
 # fm_gate <file>...: nothing and 0 when every file is in the written
