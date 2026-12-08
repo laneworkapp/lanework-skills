@@ -37,6 +37,7 @@ refused/question-key.md	question-key	4
 refused/repeated-key.md	repeated-key	6
 refused/repeated-key-in-flow.md	repeated-key	4
 refused/bad-escape.md	bad-escape	4
+refused/bad-escape-surrogate.md	bad-escape	4
 refused/not-utf8.md	not-utf8	4
 refused/blank-line.md	blank-line	5
 refused/indent-odd.md	indent	5
@@ -47,3 +48,4 @@ refused/frontmatter-delimiters.md	frontmatter-delimiters	1
 refused/mixed-line-ends.md	mixed-line-ends	2
 refused/stray-text.md	stray-text	4
 refused/unreadable.md	unreadable	4
+refused/raw-character.md	raw-character	4

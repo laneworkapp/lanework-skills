@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "codes": [
     "ask-for-empty",
     "ask-for-invalid",
@@ -12,6 +12,15 @@
     "ask-option-not-a-mapping",
     "ask-options-not-a-list",
     "ask-options-one",
+    "ask-part-not-a-mapping",
+    "ask-part-options-missing",
+    "ask-part-title-duplicate",
+    "ask-part-title-invalid",
+    "ask-part-title-missing",
+    "ask-parts-empty",
+    "ask-parts-not-a-list",
+    "ask-parts-too-many",
+    "ask-parts-with-options",
     "ask-text-invalid",
     "ask-text-missing",
     "ask-text-not-a-string"
@@ -138,7 +147,7 @@
       "codes": [
         "ask-for-invalid"
       ],
-      "schema-fails": true,
+      "schema-fails": false,
       "note": "for is blank"
     },
     {
@@ -246,7 +255,7 @@
       "codes": [
         "ask-label-invalid"
       ],
-      "schema-fails": true,
+      "schema-fails": false,
       "note": "a label starts with an ASCII letter"
     },
     {
@@ -255,7 +264,7 @@
       "codes": [
         "ask-label-invalid"
       ],
-      "schema-fails": true,
+      "schema-fails": false,
       "note": "a label holds no colon"
     },
     {
@@ -264,7 +273,7 @@
       "codes": [
         "ask-label-invalid"
       ],
-      "schema-fails": true,
+      "schema-fails": false,
       "note": "a label has no leading padding"
     },
     {
@@ -273,7 +282,7 @@
       "codes": [
         "ask-label-invalid"
       ],
-      "schema-fails": true,
+      "schema-fails": false,
       "note": "a label has no trailing padding"
     },
     {
@@ -282,7 +291,7 @@
       "codes": [
         "ask-label-invalid"
       ],
-      "schema-fails": true,
+      "schema-fails": false,
       "note": "25 characters is one too many"
     },
     {
@@ -291,7 +300,7 @@
       "codes": [
         "ask-label-invalid"
       ],
-      "schema-fails": true,
+      "schema-fails": false,
       "note": "an empty label"
     },
     {
@@ -300,7 +309,7 @@
       "codes": [
         "ask-label-invalid"
       ],
-      "schema-fails": true,
+      "schema-fails": false,
       "note": "the first character is an ASCII letter, not any letter"
     },
     {
@@ -363,7 +372,7 @@
       "codes": [
         "ask-text-invalid"
       ],
-      "schema-fails": true,
+      "schema-fails": false,
       "note": "empty text"
     },
     {
@@ -372,7 +381,7 @@
       "codes": [
         "ask-text-invalid"
       ],
-      "schema-fails": true,
+      "schema-fails": false,
       "note": "blank text"
     },
     {
@@ -381,7 +390,7 @@
       "codes": [
         "ask-text-invalid"
       ],
-      "schema-fails": true,
+      "schema-fails": false,
       "note": "text is one line"
     },
     {
@@ -403,6 +412,336 @@
       ],
       "schema-fails": false,
       "note": "a body that spells two good options does not rescue a malformed key"
+    },
+    {
+      "file": "accept/parts-one-part.md",
+      "verdict": "accept",
+      "note": "a multi-part question with one part"
+    },
+    {
+      "file": "accept/parts-two-writer-block-form.md",
+      "verdict": "accept",
+      "note": "two parts in the writer's block form, as ASK.md shows it"
+    },
+    {
+      "file": "accept/parts-four.md",
+      "verdict": "accept",
+      "note": "four parts, the most; a title may hold a colon"
+    },
+    {
+      "file": "accept/parts-fully-flow-form.md",
+      "verdict": "accept",
+      "note": "the whole key in flow form; a reader accepts any YAML with the same value"
+    },
+    {
+      "file": "accept/parts-same-labels-in-two-parts.md",
+      "verdict": "accept",
+      "note": "labels are unique within one part only, so two parts may both offer A and B"
+    },
+    {
+      "file": "accept/parts-unknown-keys-in-a-part.md",
+      "verdict": "accept",
+      "note": "unknown keys inside ask, a part and an option are legal"
+    },
+    {
+      "file": "reject/parts-with-options.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-parts-with-options"
+      ],
+      "schema-fails": false,
+      "note": "a question carries options or parts, never both"
+    },
+    {
+      "file": "reject/parts-with-empty-options.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-parts-with-options"
+      ],
+      "schema-fails": false,
+      "note": "the key's presence counts: options: [] beside parts is still both"
+    },
+    {
+      "file": "reject/parts-a-string.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-parts-not-a-list"
+      ],
+      "schema-fails": true,
+      "note": "parts is a list"
+    },
+    {
+      "file": "reject/parts-empty.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-parts-empty"
+      ],
+      "schema-fails": false,
+      "note": "one to four parts: an empty list asks nothing"
+    },
+    {
+      "file": "reject/parts-five.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-parts-too-many"
+      ],
+      "schema-fails": false,
+      "note": "four parts at most: more is a document, not a question"
+    },
+    {
+      "file": "reject/part-a-string.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-part-not-a-mapping"
+      ],
+      "schema-fails": true,
+      "note": "a part is a mapping"
+    },
+    {
+      "file": "reject/part-title-missing.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-part-title-missing"
+      ],
+      "schema-fails": true,
+      "note": "a part needs a title"
+    },
+    {
+      "file": "reject/part-title-blank.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-part-title-invalid"
+      ],
+      "schema-fails": false,
+      "note": "a title is one non-empty line"
+    },
+    {
+      "file": "reject/part-title-a-number.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-part-title-invalid"
+      ],
+      "schema-fails": true,
+      "note": "a title is a string; a bare 3 reads as a number"
+    },
+    {
+      "file": "reject/part-options-missing.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-part-options-missing"
+      ],
+      "schema-fails": false,
+      "note": "a part with no options asks nothing"
+    },
+    {
+      "file": "reject/part-options-empty.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-part-options-missing"
+      ],
+      "schema-fails": false,
+      "note": "unlike a whole question, a part's options: [] is no options"
+    },
+    {
+      "file": "reject/part-titles-duplicate.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-part-title-duplicate"
+      ],
+      "schema-fails": false,
+      "note": "titles are unique after trim and case folding, so two lines of a reply can be told apart"
+    },
+    {
+      "file": "reject/part-one-option.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-options-one"
+      ],
+      "schema-fails": false,
+      "note": "a part's options follow the option rules, under their own code"
+    },
+    {
+      "file": "reject/part-labels-duplicate.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-label-duplicate"
+      ],
+      "schema-fails": false,
+      "note": "labels are unique within one part, under the option code"
+    },
+    {
+      "file": "reject/part-titles-composed-and-decomposed.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-part-title-duplicate"
+      ],
+      "schema-fails": false,
+      "note": "titles compare by canonical equivalence: a composed \u00e9 and e with a combining acute are one title"
+    },
+    {
+      "file": "reject/part-titles-date-and-quoted-date.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-part-title-duplicate"
+      ],
+      "schema-fails": false,
+      "note": "a title is read from its source text: a bare date and the same date quoted are one title"
+    },
+    {
+      "file": "accept/parts-date-like-title.md",
+      "verdict": "accept",
+      "note": "a bare date title reads as written, never as an instant, so it differs from that instant spelled out"
+    },
+    {
+      "file": "reject/part-titles-zero-width-space.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-part-title-duplicate"
+      ],
+      "schema-fails": false,
+      "note": "a title is trimmed of the app's whitespace set, which holds U+200B, so a trailing zero-width space leaves the same title"
+    },
+    {
+      "file": "reject/for-zero-width-space.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-for-invalid"
+      ],
+      "schema-fails": false,
+      "note": "for holding only a zero-width space is blank by the app's whitespace set, which holds U+200B; Python's strip() keeps it"
+    },
+    {
+      "file": "reject/text-zero-width-space.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-text-invalid"
+      ],
+      "schema-fails": false,
+      "note": "text holding only a zero-width space is blank by the app's whitespace set"
+    },
+    {
+      "file": "reject/label-trailing-zero-width-space.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-label-invalid"
+      ],
+      "schema-fails": false,
+      "note": "a label ending in a zero-width space has trailing padding by the app's whitespace set"
+    },
+    {
+      "file": "accept/info-separator-is-not-blank.md",
+      "verdict": "accept",
+      "note": "U+001C is not whitespace in the app's set, though Python's str.isspace counts it: for, a label's last character and text may hold it"
+    },
+    {
+      "file": "reject/labels-composed-and-decomposed.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-label-duplicate"
+      ],
+      "schema-fails": false,
+      "note": "Caf\u00e9 written with a composed and a decomposed e-acute: labels compare by canonical equivalence, as titles do"
+    },
+    {
+      "file": "reject/labels-capital-and-small-sigma.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-label-duplicate"
+      ],
+      "schema-fails": false,
+      "note": "a capital sigma lowers to a small sigma, one character at a time, with no final-sigma rule"
+    },
+    {
+      "file": "reject/labels-unicode-14-case.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-label-duplicate"
+      ],
+      "schema-fails": false,
+      "note": "two labels that differ only in the case of a letter Unicode 14 added (U+2C2F, U+2C5F) are one label"
+    },
+    {
+      "file": "accept/labels-final-sigma-and-capital-sigma.md",
+      "verdict": "accept",
+      "note": "a final sigma and a capital sigma are two labels: the capital lowers to a small sigma, not to the final form"
+    },
+    {
+      "file": "accept/labels-combining-mark-inside.md",
+      "verdict": "accept",
+      "note": "a combining acute after the first letter, and after a space at the end, is a label character like any other: the grammar counts code points, never characters as a reader sees them"
+    },
+    {
+      "file": "reject/label-twenty-five-scalars.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-label-invalid"
+      ],
+      "schema-fails": false,
+      "note": "25 code points are over the limit though they draw as 24 characters: the limit counts code points"
+    },
+    {
+      "file": "reject/label-trailing-nbsp-unquoted.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-label-invalid"
+      ],
+      "schema-fails": false,
+      "note": "an unquoted block label ending in a non-breaking space keeps it: YAML trims only space and tab"
+    },
+    {
+      "file": "reject/label-trailing-nbsp-unquoted-flow.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-label-invalid"
+      ],
+      "schema-fails": false,
+      "note": "the same in flow form"
+    },
+    {
+      "file": "reject/label-trailing-ideographic-space-unquoted.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-label-invalid"
+      ],
+      "schema-fails": false,
+      "note": "an unquoted label ending in U+3000 keeps it"
+    },
+    {
+      "file": "reject/text-nbsp-unquoted.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-text-invalid"
+      ],
+      "schema-fails": false,
+      "note": "an unquoted non-breaking space is a blank string, not a null"
+    },
+    {
+      "file": "reject/text-em-space-unquoted-flow.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-text-invalid"
+      ],
+      "schema-fails": false,
+      "note": "an unquoted U+2003 in a flow mapping is a blank string"
+    },
+    {
+      "file": "reject/for-nbsp-unquoted.md",
+      "verdict": "reject",
+      "codes": [
+        "ask-for-invalid"
+      ],
+      "schema-fails": false,
+      "note": "an unquoted non-breaking space as the handle is a blank string"
+    },
+    {
+      "file": "accept/flow-text-on-its-own-line.md",
+      "verdict": "accept",
+      "note": "a flow plain scalar on its own line, the brace on the next, carries no newline"
+    },
+    {
+      "file": "accept/flow-text-crlf.md",
+      "verdict": "accept",
+      "note": "the same with CRLF line endings"
     }
   ]
 }
