@@ -9883,7 +9883,7 @@ gh_row() { local label=$1 want=$2 loc s0 rc; shift 2
   for loc in en_US.UTF-8 C; do s0=$(sum "$GWB"); rc=0
     LC_ALL=$loc "$@" >/dev/null 2>"$GW/hole.err" || rc=$?
     [ "$rc" = 1 ] && [ "$(cat "$GW/hole.err")" = "$want" ] && [ "$s0" = "$(sum "$GWB")" ] && [ ! -e "$FBX" ] \
-      || GWBAD="$GWBAD"$'\n'"  $label ($loc): rc $rc, tree $([ "$s0" = "$(sum "$GWB")" ] && echo unchanged || echo WRITTEN), folder $([ -e "$FBX" ] && echo FOUNDED || echo none), stderr: $(head -3 "$GW/hole.err" | tr '\n' ' ')"
+      || GWBAD="$GWBAD"$'\n'"  $label ($loc): rc $rc, tree $([ "$s0" = "$(sum "$GWB")" ] && echo unchanged || echo WRITTEN), folder $([ -e "$FBX" ] && echo FOUNDED || echo none), stderr: $(head -3 "$GW/hole.err" | LC_ALL=C tr '\n' ' ')"
     rm -rf "$FBX"
   done; }
 GWBAD=""; U="every byte UTF-8; nothing written"
