@@ -5462,6 +5462,43 @@ h0=$(shasum < "$RFR/$BMP"); rc=0; out=$("$SK/merge/scripts/merge-board.sh" "$RFR
   && [ "$(shasum < "$RFR/$BMP")" = "$h0" ] && [ -n "$(git -C "$RFR" ls-files -u -- "$BMP")" ]; } \
   || { echo "merge-board.sh, a refused theirs: want exit 1, the path, side, line and rule named, the card unmerged and untouched (rc $rc): $out"; exit 1; }
 ok "merge-board.sh: a card whose theirs is outside the written form is left unmerged and untouched, named with its side, line and rule; exit 1"
+# a union the written form cannot hold: both sides pass the gate, but a label entry's key (`my note`) would have to be quoted when the
+# merge writes the union, and the gate refuses a quoted key. The later side's lines are kept and the earlier side's go in the merge
+# comment; the driver stops for the pass with no traceback, and the pass resolves that card and an unrelated conflicted one beside it
+TWO="$T/mrf/two"; git init -q -b main "$TWO"; git -C "$TWO" config user.email t@t; git -C "$TWO" config user.name t
+TL="B.lanework/aaaa0000-0000-4000-8000-0000000000b1"; TA="$TL/c0000000-0000-4000-8000-0000000000a1/index.md"; TB="$TL/c0000000-0000-4000-8000-0000000000a2/index.md"
+mkdir -p "$TWO/$(dirname "$TA")" "$TWO/$(dirname "$TB")"; cp "$RFR/B.lanework/index.md" "$TWO/B.lanework/index.md"; cp "$RFR/$TL/index.md" "$TWO/$TL/index.md"
+tcard() { printf -- '---\nschema: 1\nkind: card\ntitle: "%s"\norder: 1024\nlabels: [{text: "a", my note: 1}%s]\ncreated:  {at: 2026-01-01T00:00:00Z, by: {name: owner, kind: human}}\nmodified: {at: %s, by: {name: owner, kind: human}}\n---\n%s\n' "$@"; }
+tcard A "" 2026-01-01T00:00:00Z Base. > "$TWO/$TA"; tcard B "" 2026-01-01T00:00:00Z Base. > "$TWO/$TB"; git -C "$TWO" add -A; git -C "$TWO" commit -qm base
+git -C "$TWO" checkout -qb side; tcard A ', {text: "c"}' 2026-01-03T00:00:00Z Base. > "$TWO/$TA"; tcard B "" 2026-01-03T00:00:00Z Theirs. > "$TWO/$TB"; git -C "$TWO" commit -qam theirs
+git -C "$TWO" checkout -q main; tcard A ', {text: "b"}' 2026-01-02T00:00:00Z Base. > "$TWO/$TA"; tcard B "" 2026-01-02T00:00:00Z Ours. > "$TWO/$TB"; git -C "$TWO" commit -qam ours
+tcard A "" 2026-01-01T00:00:00Z Base. > "$T/mrf/tb"; tcard A ', {text: "b"}' 2026-01-02T00:00:00Z Base. > "$T/mrf/to"; tcard A ', {text: "c"}' 2026-01-03T00:00:00Z Base. > "$T/mrf/tt"
+rc=0; (cd "$TWO" && python3 -B "$MP" driver "$T/mrf/tb" "$T/mrf/to" "$T/mrf/tt" "$TA" 2>"$T/mrf/terr") || rc=$?
+{ [ "$rc" = 1 ] && ! grep -q Traceback "$T/mrf/terr" && grep -q 'needs keeping' "$T/mrf/terr" && grep -qxF 'labels: [{text: "a", my note: 1}, {text: "c"}]' "$T/mrf/to"; } \
+  || { echo "driver, a union the written form cannot hold: want exit 1 for the pass, the later labels kept, no traceback (rc $rc)"; cat "$T/mrf/terr" "$T/mrf/to"; exit 1; }
+! git -C "$TWO" merge -q side >/dev/null 2>&1 || { echo "unwritable-union case: git merged without a conflict"; exit 1; }
+cp -R "$TWO" "$TWO.net"
+# the safety net: a merged file the gate would refuse anyway (forced here) is never written; that path is left unmerged and named,
+# and the other card still resolves
+python3 -B - "$MP" "$TWO.net" "$TA" "$TB" > "$T/mrf/net.out" 2>&1 <<'PY' || { echo "the pass's safety net for an unwritable merge:"; cat "$T/mrf/net.out"; exit 1; }
+import importlib.util, subprocess, sys
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("lwm", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+repo, ta, tb = sys.argv[2:5]
+m.composed = lambda key, v, sides: ['%s: [{"quoted key": 1}]' % key]   # lines the gate refuses, past the guard in composed
+rc = m.cmd_resolve([repo])
+left = subprocess.run(["git", "-C", repo, "ls-files", "-u"], capture_output=True, text=True).stdout
+assert rc == 1 and ta in left and tb not in left, (rc, left)
+assert open(repo + "/" + tb).read().endswith("Theirs.\n")
+PY
+grep -qF "merge would be outside the written form: \`$TA\`" "$T/mrf/net.out" \
+  || { echo "the pass's safety net: the unwritable path is not named"; cat "$T/mrf/net.out"; exit 1; }
+out=$("$SK/merge/scripts/merge-board.sh" "$TWO" 2>&1) || true
+{ ! grep -q Traceback <<<"$out" && [ -z "$(git -C "$TWO" ls-files -u)" ] && grep -qxF 'labels: [{text: "a", my note: 1}, {text: "c"}]' "$TWO/$TA" \
+  && grep -qx 'Theirs.' "$TWO/$TB" && grep -rqF 'labels: [{text: "a", my note: 1}, {text: "b"}]' "$TWO/$(dirname "$TA")/comments" \
+  && python3 -I -B "$SK/lanework/scripts/frontmatter.py" check "$TWO/$TA" "$TWO/$TB"; } \
+  || { echo "merge-board.sh, a union the written form cannot hold beside an unrelated conflict: want both cards resolved, the earlier labels in the merge comment, no traceback"; echo "$out"; exit 1; }
+ok "a labels union the written form cannot hold (a key the writer must quote): the later side's lines kept, the earlier in the merge comment; the driver stops for the pass and the pass resolves it and an unrelated card, no traceback; a merged file the gate would refuse is never written, its path left unmerged and named, the other card resolved"
 # the install: the driver and frontmatter.py side by side in the clone's git dir. A driver with no module beside it, or one missing a
 # name it calls, refuses with one line and leaves ours; the next merge-board.sh run refreshes both. git runs the driver from a linked
 # worktree too (the git dir is the common one)
