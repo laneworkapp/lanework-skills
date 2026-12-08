@@ -11,8 +11,7 @@ labels:
     icon: {glyph: "arrow.down"}
     kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-07T11:58:49Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-waiting: {for: rzen, since: 2026-12-08T12:06:02Z, comment: 5dfc42c6-a348-4f6f-97a8-5e3f2e3b9de6}
-modified: {at: 2026-12-08T12:06:03Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
+modified: {at: 2026-12-08T12:06:58Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 An agent can post one question in several parts with `post-ask.sh`, and knows how to read a reply that answers some or all of the parts.
 
@@ -32,7 +31,7 @@ An agent can post one question in several parts with `post-ask.sh`, and knows ho
   - Each answered part rules its open call. A part with no line stays open. Fold the answered parts, then set `waiting` again on the same ask. Do not post it again.
   - A later reply may answer a part again. The newest line for a part wins.
   - A Recap click posts `Recap: <text>` on its own, as it does today.
-- **When to ask in parts**: open call 2.
+- **When to ask in parts** (open call 2, ruled A): `writing.md` § When to ask says that two to four open calls on one card go out as one question in parts.
 - **Wording**: the wrong "second open ask" clause in `writing.md` is corrected to the same-second refusal.
 
 ## Files
@@ -42,7 +41,7 @@ An agent can post one question in several parts with `post-ask.sh`, and knows ho
 | `skills/work/scripts/ask-key.py` | `emit --part`; with `--recap`, Recap last in the last part; `recap` checks the last part; header |
 | `skills/work/scripts/post-ask.sh` | `--part` passed to `emit`; the gate; header |
 | `skills/lanework/scripts/lib.sh` | the gate's number, bare, beside `GUIDE_FLOOR`, and a check beside `guide_floor`. Text elsewhere cites `lib.sh`, not the number |
-| `skills/work/references/writing.md` | § The ask: the flag, the reply's shape, a part left open, the corrected clause. § When to ask: as open call 2 rules |
+| `skills/work/references/writing.md` | § The ask: the flag, the reply's shape, a part left open, the corrected clause. § When to ask: two to four open calls on one card go out as one question in parts |
 | `skills/watch/references/responding.md` | "a button click arrives as" also names the reply in parts, linking `writing.md` |
 | `tests/smoke.sh` | the cases under Verification |
 | `docs/scripts/work.md` | `post-ask.sh` and `ask-key.py emit` flags |
@@ -75,8 +74,8 @@ An agent can post one question in several parts with `post-ask.sh`, and knows ho
 ## Open calls
 
 1. **The gate.** Ruled A on 2026-12-08: refuse `--part` on a board whose guide reads below v132.
-2. **When to ask in parts.** The guide allows both. A: two to four open calls on one card go out as one question in parts, one comment and one Send, sharing one body of eighty words (recommended). B: one question per call, each with its own body and default, and parts only for calls that make sense only together.
+2. **When to ask in parts.** Ruled A on 2026-12-08: two to four open calls on one card go out as one question in parts, one comment and one Send, sharing one body of eighty words.
 
 ## Recommendation
 
-Build, sonnet, once open call 2 is ruled and after [the .bin move](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/0f1f231e-f445-4022-b1f8-22d9f7e8f4bb) has moved the skills' stamp past v132, since the skills carry no rule above their stamp. It ships after the shared reader's last step.
+Build, sonnet, after [the .bin move](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/0f1f231e-f445-4022-b1f8-22d9f7e8f4bb) has moved the skills' stamp past v132, since the skills carry no rule above their stamp. It ships after the shared reader's last step.
