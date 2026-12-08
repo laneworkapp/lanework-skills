@@ -9899,6 +9899,19 @@ gh_row "found-board.sh --title" "found-board.sh: title: not-utf8: $U" "$SK/lanew
 gh_row "found-board.sh --var" "found-board.sh: --var: not-utf8: $U" "$SK/lanework/scripts/found-board.sh" "$FBX" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var $'project=Caf\xe9' --var verified=x --model smoke
 [ -z "$GWBAD" ] || { echo "the input gate's holes, rows failing:$GWBAD"; exit 1; }
 ok "the input gate: file-ticket.sh --why, file-question.sh --why, --depends, --round and --ask (a file and a pipe), post-ask.sh --body, found-board.sh --lanes, --index, --title and --var that are not UTF-8 are refused with the gate's one line naming the argument, exit 1, nothing written, no folder founded, under UTF-8 and C"
+# a label the gate accepts with any escape the validator reads (`\U0001F600`, `\x41`, `\e`, `\N`, `\_`) is read, not refused: label-card.sh adds
+# its label, exit 0, every label reading as the validator read it before plus the new one. Before: `unreadable card: bad escape`, exit 1
+for esc in '\U0001F600' '\x41' '\e' '\N' '\_'; do
+  lc=$(gwcard Ideas "Escape"); lf=$(gwf "$WP" "$lc")
+  LW_ESC="$esc" perl -pi -e 'print "labels: [{text: \"a$ENV{LW_ESC}b\", kind: {type: \"text\"}}]\n" if /^created:/' "$lf"
+  PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" check "$lf" >/dev/null || { echo "label escape $esc: the fixture is refused by the gate"; exit 1; }
+  want=$(PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" values "$lf" | python3 -c 'import json, sys; print(json.dumps([l["text"] for l in json.load(sys.stdin)["labels"]] + ["Extra"]))')
+  rc=0; "$SK/work/scripts/label-card.sh" "$WP" "$lf" Extra --model smoke >/dev/null 2>"$GW/lc.err" || rc=$?
+  got=$(PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" values "$lf" | python3 -c 'import json, sys; print(json.dumps([l["text"] for l in json.load(sys.stdin)["labels"]]))')
+  [ "$rc" = 0 ] && [ "$got" = "$want" ] && validate "$lf" >/dev/null || { echo "label-card.sh on a label holding $esc: want exit 0 and $want (rc $rc): $got"; cat "$GW/lc.err"; exit 1; }
+  rm -rf "$(dirname "$lf")"
+done
+ok "label-card.sh reads a label holding an escape the gate accepts (\\U0001F600, \\x41, \\e, \\N, \\_) as the validator reads it and adds its label, exit 0"
 
 # review of part 2. 1: a write decided from a refused file refuses (call 2): a dependency's relation file, the Resolved lane a dependency sits
 # in. Each: exit 1, the refused file's line and `nothing written`, the board byte-identical
