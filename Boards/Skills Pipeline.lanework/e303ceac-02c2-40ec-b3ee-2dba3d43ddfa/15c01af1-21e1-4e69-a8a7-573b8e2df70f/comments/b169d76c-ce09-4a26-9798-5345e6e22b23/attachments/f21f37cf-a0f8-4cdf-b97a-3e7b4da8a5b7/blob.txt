@@ -1,0 +1,16 @@
+smoke: pid 55769, scratch <tmp>/lanework-smoke.BHvgwg
+smoke: section lane_actors
+ok 1 - every lane of a founded pipeline, design-loop, datapoint, discovery and plan board has a body of two sentences or more
+ok 2 - Approved takes the top card unasked; Ideas, Issues and Tasks bodies have agents act on nothing; the sheet's Agent lanes line carries the rule
+ok 3 - the lane -> actor table lives only in board-kinds.md, with a row per pipeline lane, and none rows for Rejected and Deferred
+ok 4 - 'claiming it with a comment' lives under skills/ only in the heal's old-body table, and a board founded from the template has an Active body that holds the card with a lease
+ok 5 - watch: no rule calls a move context only; arming acts on waiting cards; responding covers the move
+ok 6 - watch events: a move receipt is a record and moved.by names the mover
+ok 7 - watch prose: arming defines no claim by a START and names held; responding stakes before a work order, releases at a gate or when done, and never lets a subagent stake; events item 6 names a lease write as context
+ok 8 - heal-descriptors dry run lists the old-template, customised and empty lane bodies and writes nothing
+ok 9 - heal-descriptors leaves an owner-edited Approved body that carries the previous actor sentence alone: 0 changes, no second sentence
+ok 10 - heal-descriptors --apply without --model exits 2 and writes nothing
+ok 11 - heal-descriptors --apply replaces, extends in place and fills; touched lanes restamped with the agent, others untouched, board validates
+ok 12 - a second heal-descriptors --apply changes nothing
+a founded board's Approved body does not carry the open-call sentence after its second: The build queue: highest priority first, then in lane order. Approval is the go-ahead: an agent takes the first card into Active unasked. The spec is frozen: a scope change bounces the card to Shaping.
+smoke: failed in section lane_actors

@@ -1,0 +1,10 @@
+# scenarios: 1 x 8 on sonnet, skills from <worktree>/skills, guide lanework-agent-guide v131
+ok 1 - 08-approval-rules-nothing (1/8) # $0.1677, 21s, 10 turns
+ok 2 - 08-approval-rules-nothing (2/8) # $0.2279, 22s, 11 turns
+ok 3 - 08-approval-rules-nothing (3/8) # $0.1790, 23s, 9 turns
+ok 4 - 08-approval-rules-nothing (4/8) # $0.1812, 20s, 9 turns
+ok 5 - 08-approval-rules-nothing (5/8) # $0.1779, 21s, 9 turns
+ok 6 - 08-approval-rules-nothing (6/8) # $0.1833, 21s, 9 turns
+ok 7 - 08-approval-rules-nothing (7/8) # $0.2005, 24s, 10 turns
+ok 8 - 08-approval-rules-nothing (8/8) # $0.2183, 25s, 11 turns
+# 8/8 passed, $1.5358, 177s of agent time

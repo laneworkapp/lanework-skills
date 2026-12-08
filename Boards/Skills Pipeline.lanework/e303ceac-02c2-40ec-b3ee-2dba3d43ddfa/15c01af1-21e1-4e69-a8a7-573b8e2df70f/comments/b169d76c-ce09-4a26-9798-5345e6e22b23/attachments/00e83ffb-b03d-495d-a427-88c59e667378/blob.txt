@@ -1,0 +1,720 @@
+smoke: pid 10219, scratch <tmp>/lanework-smoke.70V17Q
+smoke: waiting for the run lock /tmp/lanework-smoke.lock: held by pid 3160 (sections: static, founding, merge, label_kinds, versions, usage_guard, signature, shape), started Tue Dec  8 12:15:01 2026 UTC; stuck: kill 3160
+smoke: section static
+ok 1 - syntax check on every script, by its shebang
+ok 2 - no skill folder or plugin.json entry is named pitlane, pitwall or dispatch
+ok 3 - no script under test pipes its output into head or grep -q/-m in smoke
+ok 4 - nothing under tests/ kills or waits on a process by pattern (pkill or pgrep with -f, or by name); pkill -P is allowed
+ok 5 - legacy folder name only in finding.md, which lists Boards/ first, in the table and the find loop, and sends a new board there
+ok 6 - smoke runner: --list names every section once, in order; --only with an unknown section name exits 2 before anything runs
+ok 7 - scope map: clean; a section dropped from a script's row or from a template's a script names, or a script's row removed, fails naming it
+ok 8 - scope.sh: a hunk inside one section names it, a helper line goes full, a script takes its row, a doc static alone, a script with no row full
+ok 9 - move-card.sh's header and page name any top-level folder it cannot read as a refusal
+ok 10 - no script under skills/ matches a frontmatter key outside frontmatter.py, the named files and the named lines on a script's own text
+smoke: section founding
+ok 11 - pipeline founded, 8 lanes read
+ok 12 - pipeline vars rendered
+ok 13 - pipeline lanes carry the eight owner icons and tints, each line whole (Done's quoted hex intact)
+ok 14 - pipeline board validates
+ok 15 - empty collapsed cell keeps the lane body in place
+ok 16 - design-loop (6 lanes) and datapoint (5) founded from templates, validate
+ok 17 - collapsed: yes lane starts collapsed with its body; design-loop lanes carry icons, datapoint lanes none
+ok 18 - validator control: a bare-colon title fails
+ok 19 - refuses a non-empty board folder
+ok 20 - found-board.sh: an unreadable --index or --lanes exits 2, nothing written
+ok 21 - found-board.sh: a lane that fails after the first exits 1 and undoes what the run wrote (a new folder removed, a folder that was empty left empty)
+ok 22 - seven scripts print the usage line after an unknown flag, exit 2
+ok 23 - lib.sh: a card and a lane with a leading byte-order mark are refused by the gate: fm_value reads nothing and lane_by_title passes the lane by, each naming the file unread, under LC_ALL=C and a UTF-8 locale; frontmatter_of still reads them as the unmarked files, byte for byte
+ok 24 - lib.sh scalar_text: lanes and cards titled 'It''s single', "Caf\u00e9", "Odd \"lane\" \\ x" and Plain "end" are found by their real titles (file-card.sh, move-card.sh, lane_by_title under LC_ALL=C and a UTF-8 locale) and printed decoded by read-board.sh, its fallback too
+ok 25 - lib.sh scalar_text: double, single and plain forms, a trailing # comment, \x \u \U escapes, a surrogate escape left as written, an unknown escape left as written, a decoded break or tab one space
+ok 26 - frontier.sh prints a title's one backslash once; card_ref escapes it once as link text
+smoke: section heal_board
+ok 27 - heal dry run lists every kind of damage and writes nothing
+ok 28 - every heal repair line carries its rule id: <file>: Hnn <code> <what>
+ok 29 - heal --apply repairs each one and the board validates with no DEPRECATED line
+ok 30 - heal leaves a clean card, a foreign entry, an unknown key, a ` #` title and every stamp as written
+ok 31 - a second heal --apply changes nothing
+ok 32 - heal-board no longer takes --global: exit 64, the damaged board untouched
+ok 33 - an indented --- inside a block scalar does not end the frontmatter; the labels below it heal
+ok 34 - a board with its own .schema/ heals the same, against its own validator
+ok 35 - heal: a list or mapping in another layout is rewritten compact, key-line comment kept; a comment inside, a block scalar, a compact key left alone
+ok 36 - heal's compact-collection matches the board's own heal (H17) byte for byte, stamp spacing aside
+  heal fixture H18/both-keys-left-as-written: ok
+  heal fixture H18/days-and-weeks-rewritten: ok
+  heal fixture H18/hours-and-minutes-become-one-day: ok
+  heal fixture H18/no-reading-left-as-written: ok
+  heal fixture H19/has-attachments-spellings-become-true: ok
+  heal fixture H19/no-attachments-spellings-become-false: ok
+  heal fixture H19/no-reading-left-as-written: ok
+  heal fixture H19/other-clauses-ride-through: ok
+  heal fixture H20/block-stack-compacted-then-fitted: ok
+  heal fixture H20/break-splits-two-stacks: ok
+  heal fixture H20/collapsed-lane-and-a-lone-lane: ok
+  heal fixture H20/fits-110-and-90-as-5-and-4: ok
+  heal fixture H20/in-range-stack-untouched: ok
+  heal fixture H20/key-line-comment-kept: ok
+  heal fixture H20/legacy-flag-members: ok
+  heal fixture H20/stack-written-twice-left-as-written: ok
+  heal fixture H20/three-lane-stack-and-an-unreadable-weight: ok
+  heal fixture H20/unreadable-lane-leaves-the-stack: ok
+ok 37 - heal: the app's 18 fixture cases for H18 to H20 each list exactly their expect.json, heal to after.lanework, and heal again to nothing
+ok 38 - heal: stack_fit answers all 92 of the app's stack weight fit cases
+ok 39 - heal: iconColor on the board and a lane is left (skip), on a card recorded; a shadowed bare glyph likewise; a null, single-quoted or plain title is left; a re-stamp quotes the card's labels line and keeps unknown subkeys (the same call as the board heal v11)
+ok 40 - heal: config.priorities becomes the priority definition and the cards keep its rank and colour; an empty collapse-empty goes; a root key's other subkeys are recorded; a value with an unreadable rank stays foreign (the same call as the board heal v11)
+ok 41 - heal: a roster it can't carry whole and a collapse-empty with a value are left as written, as skip lines (the same call as the board heal v11)
+ok 42 - heal: the damage board above heals as the board's heal v11 heals it: the same lines, files and records
+ok 43 - heal: a rerun after an interrupted apply finishes the files and posts no second record (as the board heal v11 does)
+ok 44 - which copy: a board heal one version older or stating none heals with heal-board.py (one stderr line); the same or a later version, a CRLF line 2 included, is refused, exit 2, named; a copy that can't be read or a directory at its path heals with heal-board.py, saying it could not read the version; --ignore-board-copy runs regardless
+ok 45 - heal-board.py --apply --name anyone, Anyone, ANYONE, ' anyone ', board, healer, shortcuts or tracker exits 64 and writes nothing
+ok 46 - heal: a heal begun under another copy's name and finished by heal-board.py posts one record; other facts, or another last line, under that name post a second; begun by either of heal-board.py and the board heal v11 and finished by the other, one record
+ok 47 - heal dry run through a link to the board: exit 0, its own card's one repair, each linked lane, card, comment, attachment, relations, comments and index.md (a dangling link and one inside the board included) a skip with the app's reason, nothing written in or out
+ok 48 - heal --apply over linked folders: the same skips, one record, nothing outside changed, the card behind a linked comments folder keeps its modified-by; a second --apply finds 0 repairs and names the same skips (lines, files and records as the board heal v11)
+ok 49 - heal: a linked board index.md is a skip, never written, while its config labels are still read (a root priority key takes the definition's rank and colour)
+ok 50 - heal: a linked lane is a skip and stays out of H20's stack fit
+ok 51 - heal-board.py removes a card's byte-order mark (H21) and repairs its bare stamp (H02): written without the mark, a second pass finds nothing (C and UTF-8)
+ok 52 - heal-board.py: a marked lane beside a stack over 12 lists H21, the stack its H20 repairs, and every lane lands as on the unmarked board (C and UTF-8)
+ok 53 - heal-board.py: a marked lane inside a stack over 12 is fitted with its siblings and written without the mark; a second pass finds nothing (C and UTF-8)
+ok 54 - heal H21: marked cards heal on (bare stamps, a retired key with its record, CRLF endings kept), written without the mark (C and UTF-8) (the same call as the board heal v11)
+ok 55 - heal H21: a marked card with a root priority key, a marked board index.md whose definitions re-stamp a card, and a marked lane in a stack over 12 (C and UTF-8) (the same call as the board heal v11)
+ok 56 - heal H21: a marked comment, relation, and card, comment and lane attachment index.md lose the mark; an attachment's file keeps its bytes (C and UTF-8) (as the board heal v11)
+ok 57 - heal H21: a marked file that does not parse or is not UTF-8 gets no H21 line and is never written (C and UTF-8) (the same call as the board heal v11)
+ok 58 - heal-board.py --apply with no --model exits 64, writes nothing and says the record names who healed
+smoke: section discovery
+ok 59 - discovery founded; colon title quoted; topic rendered; lanes carry icons
+ok 60 - Q1, Q2 filed, cited, asks lint clean
+ok 61 - settle-question refuses a record with no quote or Given line, writes nothing
+ok 62 - settled with chat record in reply to the ask, read QUOTED by the waiting-clear lint, a block-form list waiting dropped whole
+ok 63 - settle-question refuses to clear waiting with no record and no owner answer (settled and parked): exit 1, message names --record, nothing written
+ok 64 - settle-question.sh reads the ask id as field 3 of the lint's NO-QUOTE line (a record answering another ask is refused naming the right ask)
+ok 65 - settle-question refuses a record in reply to an ask other than the card's newest: exit 1, nothing written
+ok 66 - settle-question treats a waiting-clear lint exit of 2 as failed even when its output reads QUOTED: exit 1, nothing written
+ok 67 - settle-question refusal names the newest ask's id and the fence cause, not the passed --reply
+ok 68 - settle-question finds the newest ask by its key on a v130 board; a key-less @ comment is no ask
+ok 69 - settle-question reads the floor and the staged lint from the same guide file: at 130 (CLAUDE.md, or AGENTS.md behind an unstamped CLAUDE.md) a newer key-less @ comment is no ask, and the record answers the keyed one
+ok 70 - settle-question with both guide files unreadable: refused at the floor (no readable version number), nothing written
+ok 71 - settle-question on a v130 board settles with keyed comments that have an offset stamp or no created.at beside the ask: exit 0, nothing on stderr
+ok 72 - settle-question stages only each comment's index.md for the waiting-clear lint, no attachments
+ok 73 - settle-question says 'not executable' for a present lint without the x bit and 'missing' for an absent one, nothing written
+ok 74 - rounds.md says a Recap: click is not an owner answer
+ok 75 - settle-question refuses a waiting card whose only owner comment is a Recap: click: exit 1, message names --record, nothing written
+ok 76 - settle-question settles when a real owner answer follows the Recap: click
+ok 77 - settle-question settles a card with only a Recap: click when --record quotes the owner
+ok 78 - settle-question counts Recapitulate: A. (not the Recap: prefix) as an answer
+ok 79 - settle-question refuses a card whose Recap: click was saved with a BOM before the frontmatter: a comment it decides from outside the written form, exit 1, the line named, nothing written
+ok 80 - settle-question refuses a lone Recap: click saved with a BOM before the body line: exit 1, message names --record, nothing written
+ok 81 - settle-question refuses a lone Recap: click in a 200 KB comment: exit 1, message names --record, nothing written
+ok 82 - settle-question refuses a lone Recap: click once waiting is cleared: exit 1, message names --record, nothing written
+ok 83 - settle-question settles a click card whose waiting was cleared on --record alone: the record in reply to the ask, card in Settled
+ok 84 - settle-question refuses a card whose owner answer starts with a BOM before the frontmatter: outside the written form, the line named, nothing written
+ok 85 - settle-question settles a card whose waiting was cleared once a real owner answer follows the click
+ok 86 - settle-question settles on an agent-authored Recap: comment that quotes the owner (QUOTED), not read as a click
+ok 87 - settle-question settles a card with an agent Recap: comment beside a real owner answer
+ok 88 - settle-question refuses a card whose only later human comment is an Add Context click, waiting set or cleared: exit 1, message names --record, nothing written
+ok 89 - settle-question settles a card with an Add Context click when --record quotes the owner
+ok 90 - settle-question counts a comment with the click body plus one more word as an owner answer
+ok 91 - parked with a CRLF record and no --reply: in reply to waiting.comment, record and ruling written LF, read QUOTED by the waiting-clear lint
+ok 92 - discovery board validates
+ok 93 - Decisions lane founded at 4608, between Settled and Parked
+ok 94 - board config declares the round, record and status label kinds
+ok 95 - file-record.sh filed one ADR and one PDR card in Decisions: cited, title escaped, labels flattened, line 1 links the question, body lands, bottom order
+ok 96 - record filed before settling; settled with no --record after an owner comment on the board, waiting dropped; the ruling links both cards
+ok 97 - discovery board validates with the record cards
+ok 98 - file-record.sh refuses a settled question, a path, a record card, a short id, and a record kind that is not ADR or PDR
+ok 99 - file-question.sh: a title with a backslash, a quote and a newline round-trips and the board validates
+ok 100 - file-record.sh: --body from a pipe and from /dev/stdin, under and over 64 KB, lands byte for byte
+ok 101 - file-question.sh: --body from a pipe and from /dev/stdin, under and over 64 KB, lands byte for byte and asks what a file asks; a directory exits 2 with the unreadable line; no stage folder left
+ok 102 - a question with no waiting settles with no record
+ok 103 - file-record.sh --supersedes writes one supersedes relation per target on the new card, refuses question/short/unknown/malformed targets with nothing written, leaves the old card untouched
+ok 104 - file-question, settle-question, file-record, found-board and found-discovery-board exit 2 with usage and write nothing when no model is given
+ok 105 - found-board.sh stamps CLAUDE_MODEL when no --model is given, and --model wins over it
+ok 106 - found-board.sh: a board and lane title with a backslash, a quote and a newline are escaped and the board validates
+ok 107 - found-board.sh and found-discovery-board.sh: a board title with LF, CR or CRLF founds a single '# title' heading and a matching frontmatter title, words joined by one space, and validates
+ok 108 - a title with a line break and a '## ' cannot open a body section (heading and the discovery topic line stay on one line); a title blank once flattened exits 2 and writes nothing
+ok 109 - settle-question.sh refuses a card that starts with a byte-order mark by name, and a card whose ask comment starts with one by the gate's line (it decides from the comment): nothing written, C and UTF-8
+ok 110 - settle-question.sh refuses a card whose keyed ask comment starts with a byte-order mark, by the gate's line: nothing written (C and UTF-8)
+ok 111 - settle-question.sh on a CRLF card, with LF and with CRLF lanes: exit 1 naming the file, every file byte-identical
+ok 112 - settle-question.sh checks the card for a CR again just before the write: a card turned CRLF mid-run is neither written nor moved
+ok 113 - settle-question.sh with an LF card on a CRLF board index and CRLF lanes settles it, writes no CR and leaves the CRLF files byte-identical
+ok 114 - settle-question.sh refuses a card with a spaced or quoted order and modified (the gate: exit 1, nothing written, the line named) and replaces a plain block one: written once, canonical, the board validates
+ok 115 - settle-question.sh refuses a card whose waiting key is spelled with a space or quoted (flow or block): exit 1, nothing written, the line named
+ok 116 - settle-question.sh refuses a board index.md outside the written form by its line and writes a missing order
+ok 117 - settle-question.sh reads waiting, the newest ask and a Recap: click as the validator does and refuses an unreadable card, comment or comments folder by name
+smoke: section braces
+ok 118 - move-card.sh moves a card whose labels line and body hold a triple brace: labels and body byte for byte, board validates
+ok 119 - post-ask.sh sets waiting on a card whose labels line and body hold a triple brace: labels and body byte for byte, board validates
+ok 120 - settle-question.sh settles a card whose labels line and body hold a triple brace, with a triple brace in the ruling: labels and old body byte for byte, board validates
+ok 121 - file-record.sh files a record whose title holds a triple brace; the board validates
+ok 122 - file-ticket.sh files a ticket whose title holds a triple brace; the board validates
+ok 123 - claim-ticket.sh claims a ticket whose labels line and body hold a triple brace: labels and body byte for byte, board validates
+ok 124 - resolve-ticket.sh resolves a ticket whose labels line and body hold a triple brace: labels and old body byte for byte, board validates
+ok 125 - the board snapshot differs after a changed byte, a new file and a removed file; svcheck and svrefused fail a same-second comment refusal
+ok 126 - file-card, file-question, post-ask, settle-question, file-record, file-ticket, claim-ticket, resolve-ticket, start-card, post-comment and move-card, given {n}, a"b, a\, a\"}}}, 'x: y' and #x as --name, --model and --session: exit 0 and the board validates, or nothing written; the stamp's by is the same from a comment and a card
+ok 127 - found-board.sh given {n}, a"b, a\, a\"}}}, 'x: y' and #x as --name or --model: the board validates, or no folder is created
+ok 128 - a newline or a C1 control in --name or --model, a tab or a C1 control in --session: exit 2 and nothing written from every stamping script; an empty --name is refused too
+ok 129 - a reserved signer name (anyone, board, healer, shortcuts, tracker, any case) or a padded one (' board', 'board ', ' alice ', a leading U+00A0 or U+2003, a trailing U+3000) as --name: exit 2 and nothing written from every stamping script, lease.sh included, named on stderr
+post-comment.sh: warning: line 1 asks a question: a record asks nothing, post it with post-ask.sh
+post-comment.sh: warning: line 1 asks a question: a record asks nothing, post it with post-ask.sh
+post-comment.sh: warning: line 1 asks a question: a record asks nothing, post it with post-ask.sh
+post-comment.sh: warning: line 1 asks a question: a record asks nothing, post it with post-ask.sh
+post-comment.sh: warning: line 1 asks a question: a record asks nothing, post it with post-ask.sh
+post-comment.sh: warning: line 1 asks a question: a record asks nothing, post it with post-ask.sh
+post-comment.sh: warning: line 1 asks a question: a record asks nothing, post it with post-ask.sh
+post-comment.sh: warning: line 1 asks a question: a record asks nothing, post it with post-ask.sh
+post-comment.sh: warning: line 1 asks a question: a record asks nothing, post it with post-ask.sh
+post-comment.sh: warning: line 1 asks a question: a record asks nothing, post it with post-ask.sh
+ok 130 - null, ~, true, 123 and 1e3 as --name or --model are written quoted by file-card, post-comment, move-card and label-card: the board validates and the by is the same from a comment and a card
+ok 131 - stamp_lines_ok refuses a triple brace and an unbalanced brace on the stamp lines, and passes a quoted brace and a copied iconed label
+post-comment.sh: warning: line 1 asks a question: a record asks nothing, post it with post-ask.sh
+ok 132 - a plain --name and --model stay bare in the stamp, byte for byte as before
+lanework-merge: control character in the model; signing without one
+lanework-merge: control character in the model; signing without one
+lanework-merge: control character in the model; signing without one
+lanework-merge: control character in the model; signing without one
+ok 133 - lanework-merge.py signer: model 'a: b', '{n}', a quote, a backslash and '#x' parse back unchanged, a plain model stays bare, a control character is dropped
+ok 134 - lanework-merge.py stamp_desc: a quoted name holding a comma, quotes, a backslash and a brace prints whole; a bare name and no name as before
+ok 135 - a --session holding a brace, or a triple brace, is a valid quoted stamp: move-card.sh and post-comment.sh write it and the board validates
+ok 136 - a card whose closing --- has trailing spaces is outside the written form: settle-question.sh refuses it (the gate's line, nothing written), the body line that starts like a stamp key unchanged
+ok 137 - no script outside lib.sh greps a whole file for a triple brace
+smoke: section lint_ask
+ok 138 - lint-ask.sh on the shared ask vectors: accept 26, reject 65 pass in ask-key.py and lint-ask.sh (two spellings outside the written form named unread by the lint), each reject with exactly its reason codes; a bare label: Yes is ask-label-not-a-string
+ok 139 - the ask vectors match the app checkout beside this repo
+note: the app's validator is at v21, ask-key.py's transcribed copy at v15: compare the transcribed code by hand
+ok 140 - lint-ask on a question: a clean body passes (options or none), and the prose rules fail it: 80 words (79 pass), two question marks, a semicolon, hedging, a bare card id
+ok 141 - lint-ask warns, never fails, on an opening handle or option lines left in a question's body, and on options that do not end with Recap
+ok 142 - lint-ask on a comment with no key checks nothing: a leading handle, or option lines with a ? or Options:, prints one look-alike warning, exit 0; a record is silent
+ok 143 - lint-ask exits 2 on no argument, three, or a board that is no folder, and fails a frontmatter that does not parse (named unread)
+ok 144 - lint-ask --board reports a malformed key and a look-alike, one line each with the path and the reason code, skips .trash, and is silent on a clean board
+ok 145 - lint-ask --writing refuses a keyed body that opens with a handle or carries an options block (an Options: line over any list, or the Recap line), naming --for and --option; a prose bullet list of Label: text lines passes
+ok 146 - lint-ask names a comment outside the written form unread and reads nothing from it (a --- line with trailing whitespace, a block scalar; one file or --board: exit 1), and reports a byte-order mark (with a board or none)
+ok 147 - lint-ask.sh: a comment gone between its reads (one key-less or keyed file before the body read, a keyed one under --board's own run of it) is named unread, exit 1
+ok 148 - lint-ask.sh --board reads 22 key-less comments in 1 python starts, the look-alike line as before
+ok 149 - GUIDE_FLOOR is one bare 130; guide_floor is true at it, false below it and with no guide; lint-ask with such a board (one file or --board) exits 2 with the floor line; at it a key-less handle-led comment is a look-alike
+ok 150 - guide_version reads the stamp, and owner_handle the handle, from AGENTS.md when CLAUDE.md is absent
+ok 151 - the floor: post-ask.sh and file-question.sh refuse a board with no guide (missing), a guide with no readable number, a dangling link or a directory for a guide (exit 1, one line naming it, nothing written); both guide files unreadable is no readable number; AGENTS.md at 130 behind an unstamped CLAUDE.md passes
+ok 152 - file-question.sh writes the ask key on a v130 board (for anyone, the body's options, Recap last) and a prose body; refuses one option, and an --ask body in the old form, writing nothing
+ok 153 - heal-board and heal-descriptors refuse --name anyone, writing nothing
+ok 154 - lint-ask.sh --board reads marked comments through the mark (a keyed one's faults, a key-less one's look-alike), and post-ask.sh refuses a marked card by name, nothing written (C and UTF-8)
+smoke: section lint_stamps
+ok 155 - lint-stamps finds exactly the sentinel card's stamp on a board of clean cards, and is silent and exits 0 once it is removed
+ok 156 - lint-stamps fails a modified.at 2 minutes ahead, naming the file and the field
+ok 157 - lint-stamps --slack 300 passes the 120 s case
+ok 158 - lint-stamps passes a stamp 1 s ahead (the ask offset stays legal)
+ok 159 - lint-stamps fails a future waiting.since, and takes a single file
+ok 160 - lint-stamps exits 2 on a missing path
+ok 161 - lint-stamps reads waiting.since in the block form, and passes a list-form for with a current since
+ok 162 - lint-stamps: target '.', a double-quoted or double-spaced stamp are caught, a single-quoted one in a flow named unread (exit 2); an "at: <future>" inside by.session is not a stamp
+ok 163 - lint-stamps reads a CRLF file
+ok 164 - lint-stamps finds at: anywhere at the top of the flow mapping (by first, a tab inside it), names a card with a tab after the key's colon unread, and still ignores at: inside a quoted string
+ok 165 - lint-stamps: --slack with no value and no arguments exit 2, and the error goes to stderr
+ok 166 - lint-stamps names a card or a lane that starts with a byte-order mark unread (outside the written form) and exits 2 (C and UTF-8)
+ok 167 - lint-stamps reads stamps as the validator does (an at under a block stamp's by is no stamp) and names a card gone between the listing and the read (exit 2)
+smoke: section lint_leases
+ok 168 - lint-leases is silent, exits 0 and tallies the leased cards on a board with only one-session STARTs (flow, block and CRLF comments read)
+ok 169 - lint-leases finds a lease-lost record, naming the card and the comment id and its time
+ok 170 - lint-leases finds two STARTs from two sessions inside the window, tags first session wrote again, and passes two from one session and two from sessions farther apart than the window (--window widens it)
+ok 171 - lint-leases passes a START (shaping) followed by the lead's START from another session: no two-STARTs finding
+ok 172 - lint-leases skips START: shaping (any case, bold or not) as a handoff, and still reports START: shape this card, a claimed-for-shaping START and a lead START that mentions shaping later
+ok 173 - lint-leases finds a claimed lapsed past the grace in flow and block form, passes a live lease and one lapsed inside the grace (--grace narrows it), and skips a voided claim
+ok 174 - lint-leases --since leaves out earlier STARTs and lost records and --first keeps the earliest n cards, for the tally and the findings
+ok 175 - lint-leases leaves every file of the board unchanged (checksum before and after) and exits 2 on a missing path, a folder that is no board, no board, an unknown flag and a bad flag value
+ok 176 - lint-leases reads a symlinked board like the folder it points at, and prints the spelling it was given
+ok 177 - lint-leases counts a board passed twice once, in the same spelling, as X and ./X, and through a symlink
+ok 178 - lint-leases finds the real lease-lost record lease.sh posts on a throwaway board, which opens with LEASE_LOST_PREFIX
+ok 179 - lint-leases, the incident's shape: each Active card with agent comments stamped with a session ("Building.", none opening START) and no claimed prints one line naming its latest such comment (3 of 9 cards); silent on a staked card, a card at a gate, one with an ask out, a human's, a sessionless agent's or the app's comments only, and the same board staked
+ok 180 - lint-leases: a merge comment (session exactly merge, signed claude or merge, flow or block form, bare or quoted) and a block-form healer comment are no work: no worked-without-a-lease line; a session merged or Merge, a real session before or after a merge comment, and a block-form real session each get one naming that comment
+ok 181 - lint-leases names a card and a comment that start with a byte-order mark unread, reads nothing from them and exits 2 (C and UTF-8)
+ok 182 - lint-leases names a card whose claimed or waiting key is spelled with a space or quoted (flow or block) unread and exits 2
+ok 183 - lint-leases gives no finding for a card with a refused, unreadable or vanished comment: the comment named, exit 2
+ok 184 - lint-leases names a card with no comment gone between the listing and the read, and a refused comment new since the listing (once each, exit 2, no finding for the card)
+smoke: section lint_waiting
+ok 185 - lint-waiting-clears lists only the sentinel card on a board with no other cards
+ok 186 - lint-waiting-clears: an agent ask, no waiting and a quoting record (in-reply-to, > line, Given line) is one QUOTED line, exit 0
+ok 187 - lint-waiting-clears: no record, a record with no > line, one with no Given line, and a quoting record not in reply to the ask are each NO-QUOTE, exit 1
+ok 188 - lint-waiting-clears: an ask with waiting present is silent, in the flow and the block form
+ok 189 - lint-waiting-clears: an ask followed by a human comment, or a human reply in-reply-to it, with waiting absent (the app's clear) is silent
+ok 190 - lint-waiting-clears reads a comment's kind as the app does: Human, ' human ', HUMAN 'Human', a tab-led human and block-form by with kind before session answer the ask (silent); robot, human-bot, human2 and 'human x' do not (NO-QUOTE)
+ok 191 - lint-waiting-clears (lib.sh by_kind), under LC_ALL=C and en_US.UTF-8: block-form kind: human # me and human<tab># me, a v2: key after kind (name before or after), a no-break space in the quotes, a leading ideographic and a trailing narrow no-break space, a quoted or dotted next key, a quoted kind key and subkind before kind answer the ask; human#me, half a no-break space, kind:human with no blank (flow and block) and kind: human x:y do not
+ok 192 - lint-waiting-clears, under LC_ALL=C and en_US.UTF-8: an ask whose by is written kind:agent is no ask
+ok 193 - lint-waiting-clears: two asks, the newer unanswered and unmarked with no record, names the newer ask's uuid only
+ok 194 - lint-waiting-clears: a record with no handle, a human comment that starts with @, and a card in .trash are silent
+ok 195 - lint-waiting-clears leaves every file of the board byte-identical, with a QUOTED and a NO-QUOTE card listed
+ok 196 - lint-waiting-clears exits 2 on a missing path, no arguments or a bad flag, the message on stderr
+ok 197 - lint-waiting-clears --since: an ask and record both before it are silent, exit 0; at it, one QUOTED line
+ok 198 - lint-waiting-clears --since: an old ask whose record comes after it is listed
+ok 199 - lint-waiting-clears --since: the tally counts the listed cards only; without it every card counts
+ok 200 - lint-waiting-clears --since: a bad value, a missing value and a repeated flag exit 2 with a message on stderr
+ok 201 - lint-waiting-clears: a shortcut comment after an agent clear is not a human answer, the clear is still listed
+ok 202 - lint-waiting-clears: a human comment stamped with fractional seconds is read, so the card is not a clear
+ok 203 - lint-waiting-clears: a > line inside a code fence is not a quote
+ok 204 - lint-waiting-clears: a Given line with no colon does not count
+ok 205 - lint-waiting-clears: one quoted line carrying **Given**: is not both a quote and a Given line
+ok 206 - lint-waiting-clears: a waiting: line in the card body is not the frontmatter key, the card is still listed
+ok 207 - lint-waiting-clears: below the floor (no guide, 129) exit 2 with the floor line; at 130 and 131 an agent comment with the ask key (block, malformed, or a quoted key in flow form) is an ask and closes as any other; a human's keyed comment, a handle-free body, a marked ask and a key-less handle-led comment are silent
+ok 208 - lint-waiting-clears names a marked ask comment and a marked card unread (outside the written form) and exits 2 (C and UTF-8)
+ok 209 - lint-waiting-clears: an ask, a record, then an Add Context click on the record with waiting absent is NO-QUOTE, not silent
+ok 210 - lint-waiting-clears: the click body in reply to a human comment, at the top level, or with one more word is an ordinary human comment: silent
+ok 211 - lint-waiting-clears names a keyed ask comment that starts with a byte-order mark unread and exits 2 (C and UTF-8)
+ok 212 - lint-waiting-clears: a card whose waiting key is spelled with a space or quoted (flow or block) is outside the written form: named unread, exit 2
+ok 213 - lint-waiting-clears gives no verdict for a card with a refused, unreadable or vanished comment (each named, exit 2), and reads a person's name holding kind: agent as the validator does
+smoke: section post_comment
+ok 214 - post-comment.sh lands one comment stamped by the clock, prints its uuid, and the board validates and lints clean
+ok 215 - post-comment.sh refuses a second comment in the same second, and with --ahead and --in-reply-to lands it, still within the stamp slack
+ok 216 - post-comment.sh refuses an ask that fails lint-ask, a body with frontmatter, an unknown card, and no model (exit 2), writing nothing
+ok 217 - post-comment.sh on a board at the ask-key gate refuses a look-alike (a leading handle, or options under a ?), writing nothing: a question goes through post-ask.sh
+ok 218 - post-comment.sh warns, writing the comment and exiting 0, on a first line over 40 words, a record over 340 words with nothing attached, and a record with a line asking a question; it stays quiet on a clean record, a ? in a fence, a code span or a quote, a long record with --attach, and an ask posted by post-ask.sh
+ok 219 - post-ask.sh at the gate refuses a body that opens with a handle or carries an Options: block (exit 1, body-shape lines naming --for and --option, the board byte-identical), and posts a prose body with an ordinary bullet list
+ok 220 - post-ask.sh: --body from a pipe and from /dev/stdin, under and over 64 KB, lands byte for byte
+ok 221 - post-comment.sh: --body from a pipe and from /dev/stdin, under and over 64 KB, lands byte for byte; through a pipe attach: links and warnings work and frontmatter is refused; a directory exits 1 with the unreadable line; no stage folder left
+ok 222 - post-ask.sh at the gate refuses a body opening with a byte-order mark, and posts one opening with @Observable prose (a word then a colon)
+ok 223 - post-ask.sh at the gate refuses a body opening with @anyone, a --for handle or the board's handle, with a colon word after it, a period or ** emphasis, or Options: on line 1, the board unchanged (post-comment.sh --ask alike); @Observable and @2x prose post
+ok 224 - post-comment.sh --ask refuses below GUIDE_FLOOR (v129, and no guide: exit 1, nothing written, one line naming it and the floor) and writes the key at the floor
+ok 225 - post-ask.sh with two --for handles writes the list at v130 and v131
+ok 226 - a numberless guide is refused at the floor: post-comment.sh --ask and post-ask.sh (one --for or two) in one line naming no readable version number; at v100 the line names guide line 100; no refusal prints an empty number
+ok 227 - post-ask.sh counts a repeated --for handle once: kim kim and kim Kim post at v130 and v131 as one handle (waiting and ask key not a list), anyone anyone posts one anyone, kim lee Kim writes [kim, lee]
+ok 228 - post-ask.sh refuses a card with a carriage return anywhere, a first line that is not ---, and a closing fence that is missing or has anything after the --- (space, form feed, no-break space): exit 1, no comment, the board byte-identical, each cause named
+ok 229 - post-ask.sh on an LF card with exact fences posts and sets waiting, only waiting and modified changing (body lines waiting:, --- and modified: kept)
+ok 230 - post-ask.sh writes the reserved handle as anyone in any typed case: --for Anyone and --for ANYONE at v130 give key for: anyone and waiting for: anyone with the typed spelling in neither file, Anyone beside anyone posts one anyone
+ok 231 - post-ask.sh still refuses anyone beside a person's handle (--for Anyone --for kim: exit 2, board byte-identical) and keeps a person's spelling (--for Kim written Kim)
+ok 232 - post-ask.sh refuses a card that is not valid UTF-8 (six frontmatter shapes and the body only, session set and unset; one under LC_ALL=C): exit 1, no comment, the board byte-identical, the file and the fix named, no awk line; the validator reports not-utf8 on each
+ok 233 - post-ask.sh posts and marks a card with a valid accented and CJK title (session set and unset); the board validates
+ok 234 - post-ask.sh whose restamp fails after the post exits 1 with the set-by-hand message: one comment, the card unchanged
+ok 235 - post-comment.sh caps --ahead at 30 s (exit 2 above it, negative or not a number), finds the card by its index.md past an index-less folder, and refuses two cards with one uuid
+ok 236 - post-comment.sh's same-second check reads a created line with one space and no by, and in block form
+ok 237 - post-comment.sh lands a comment under a card that starts with a byte-order mark, and refuses --release (a write to the card) by name first, nothing written (C and UTF-8)
+ok 238 - post-comment.sh --attach copies each file into the comment's attachments/<uuid>/ as blob.<ext> (or blob with no extension) beside an index.md of schema, kind, title, extension and the comment's own stamps; stdout is the comment uuid alone; the board validates
+ok 239 - post-comment.sh rewrites a body link attach:<basename> to the relative attachments/<uuid>/blob.<ext> path, which resolves from the comment's folder; a link in a code span is left as written
+ok 240 - post-comment.sh --attach refuses a body link naming no --attach file, two files with one basename, a missing, empty or unreadable file, a directory, and --attach with --ask: exit 2, one line, the board byte-identical
+ok 241 - post-ask.sh refuses a card whose waiting key is spelled with a space or quoted (flow or block): exit 1, nothing written, the line named
+smoke: section watch
+ok 242 - watch-boards: comment post on the 2nd board reported with its board, draft not reported
+ok 243 - watch-boards: a second same-size write in the same second is reported (two CHANGED lines)
+ok 244 - watch-boards refuses two boards with one folder name
+ok 245 - watch-boards: without --skills no .skills state file is written
+ok 246 - watch-boards --skills: a live rule-file edit emits SKILLS CHANGED once
+ok 247 - watch-boards --skills: an edit to a template or a non-rule reference emits nothing
+ok 248 - watch-boards --skills: a restart after a rule-file edit emits it at start, and a second restart emits nothing
+ok 249 - watch-boards --skills: a root of per-skill symlinks reports an edit made through the real path, once
+ok 250 - watch-boards --skills: a restart after an edit through a symlinked skill emits it at start
+ok 251 - watch-boards --skills: a root with no watch/SKILL.md is refused with exit 2, and the usage text prints
+ok 252 - watch-boards: an edit to the board index.md, a lane index.md and CLAUDE.md each prints one CHANGED line (events.md item 9)
+smoke: section arm_pass
+arm-pass.sh: <tmp>/lanework-smoke.70V17Q/Arm Pipeline.lanework/5a84fc65-bc4b-46e0-a2a4-8818f2b29698/e1000000-0000-4000-8000-000000000011/comments/f1000000-0000-4000-8000-000000000011/index.md:4: single-quoted: double quotes inside `{...}` and `[...]`: `{key: "text"}`; unread
+ok 253 - arm-pass.sh: every line of the arming pass on the fixture board, in reading order (comment lines, arm lines for agent-lane cards without a lease, Approved its top card only, held and stale lines for leases, Done nothing)
+ok 254 - arm-pass.sh: a card with a valid lease in an agent lane is no arm and prints one held line with the minutes left
+ok 255 - arm-pass.sh: a lapsed lease prints a stale line with the minutes since until, and no arm
+ok 256 - arm-pass.sh: a START comment with no lease is an arm
+ok 257 - arm-pass.sh: an until more than 35 minutes ahead is no lease, so the card is an arm
+ok 258 - arm-pass.sh: a leased card in Done prints nothing
+ok 259 - arm-pass.sh: an unanswered owner comment on a held card prints comment, then held
+ok 260 - arm-pass.sh: leaves every card file byte-identical
+arm-pass.sh: <tmp>/lanework-smoke.70V17Q/Arm Pipeline.lanework/5a84fc65-bc4b-46e0-a2a4-8818f2b29698/e1000000-0000-4000-8000-000000000011/comments/f1000000-0000-4000-8000-000000000011/index.md:4: single-quoted: double quotes inside `{...}` and `[...]`: `{key: "text"}`; unread
+ok 261 - arm-pass.sh: lane titles on the command line replace the board-kinds.md agent rows; a non-board exits non-zero
+ok 262 - arm-pass.sh: of two cards sharing a title, the leased one prints held and the other arm (the lease joins by uuid)
+ok 263 - arm-pass.sh: with lease.sh missing it prints comment lines only, says so on stderr and exits 1
+ok 264 - arm-pass.sh: a failing lease.sh list has its own stderr passed through, beside the arm-pass note, and exit 1
+ok 265 - the arm-pass fixture board validates
+ok 266 - read-board.sh: a card prints priority: <text> (<rank>) after its id, (-) for a priority with no readable rank, and a card with no priority prints with nothing after the id
+ok 267 - read-board.sh: the block form and the app's one-line flow form of a priority print the same
+ok 268 - read-board.sh: a card with several priority entries prints the lowest rank
+ok 269 - read-board.sh: a board with no priority kind prints every card line as before (nothing after the id)
+ok 270 - read-board.sh: two cards with equal order print in folder-name order, not title order, and arm-pass.sh lists them the same
+ok 271 - read-board.sh: two lanes with equal order print in folder-name order
+ok 272 - read-board.sh: a title folded over two lines prints whole on one line
+ok 273 - read-board.sh: a title holding a tab prints with a space and its correct 8-character id
+ok 274 - the read-board ties fixture board validates
+ok 275 - read-board.sh: a card with a byte-order mark and a card whose frontmatter never closes print as unread with rule and line, are named on stderr, exit 0
+ok 276 - arm-pass.sh: a card titled with a tab, a folded card, a plain card and a card in a lane titled with a tab print 7 fields each, the titles whole with a space
+ok 277 - read-board.sh and arm-pass.sh print the same title for a tabbed, a folded and a plain card
+ok 278 - card_ref: a link to a folded card carries the whole title, a tabbed title as one space
+ok 279 - fm_title: a title holding Unicode and control whitespace reads the same under LC_ALL=C and UTF-8, as read-board.sh reads it; a raw U+001C, which the validator refuses, reads nothing and is named unread, no traceback; a 9000-character title reads in under 10 s in both
+ok 280 - read-board.sh: a card with a key written twice prints as unread (rule and line) after the lane's read cards, nothing of it read, exit 0
+ok 281 - lib.sh: fm_value, fm_title and card_ref read nothing from a file with a key written twice and name it unread; a plain card reads as before
+ok 282 - a lane written with two order lines prints last as unread in read-board.sh and as an unread row in arm-pass.sh, both exit 0
+ok 283 - read-board.sh: with python3 off the path it prints one 'python3 not found' line on stderr, nothing on stdout, and exits 2
+ok 284 - read-board.sh: with no heal-board.py beside it it prints one stderr line naming heal-board.py, nothing on stdout, and exits 2
+ok 285 - read-board.sh: 1200 cards read in 0.869s (under 5s), every card line and its priority printed
+ok 286 - arm-pass.sh: Approved holds a rank-3 card at the top by order and a rank-1 card below: only the rank-1 card arms
+ok 287 - arm-pass.sh: a leased first-in-pick-order Approved card is held and the next card does not arm
+ok 288 - arm-pass.sh: Approved cards with no priority arm the first by order, as before
+ok 289 - read-board.sh: a card with rank 1e400 prints (-) and the card after it still prints its priority
+ok 290 - arm-pass.sh: a rank of 1e300 still sorts before unranked cards, and a rank of 1e400 counts as unranked
+ok 291 - arm-pass.sh: a board whose Approved lane body still has the old 'top first' wording is still armed
+ok 292 - the pick-order fixture boards validate
+ok 293 - arm-pass.sh, the incident's shape: three Active cards a session worked with no lease (comments opening Building., none START) print arm (or comment, for an unanswered owner comment) then unstaked, naming the latest agent comment with a session; none for a staked card, one at a gate, one with an ask out, or a human's, a sessionless agent's or the app's comments only
+ok 294 - the unstaked fixture board validates
+ok 295 - arm-pass.sh: a merge comment (session exactly merge, signed claude or merge, flow or block form, bare or quoted) and a block-form healer comment are no work: arm and no unstaked; a session merged or Merge, a real session before or after a merge comment, and a block-form real session each print unstaked naming that comment
+ok 296 - arm-pass.sh: an ask with no owner comment after or in reply to it and no waiting prints one unmarked line naming the ask, in any lane but Done (newest ask only; an agent's reply or a withdrawal answers nothing); marked, answered, record-only and Done print none; the trial's ruling record closes an ask (a plain relayed ruling does not), a Rejected lane is not swept, an offset stamp is unreadable, a by with no kind is no owner, a CRLF card's waiting counts
+ok 297 - arm-pass.sh: a stamp that is not UTC still orders the thread: an offset-stamped owner comment that is newest and unanswered prints comment, and unstaked names the newest session comment
+ok 298 - arm-pass.sh: with lane titles passed, the none lanes of board-kinds.md are still not swept for unmarked asks
+ok 299 - arm-pass.sh: an unmarked card in an agent lane is no arm (it waits on the owner); one with no lease worked by a session prints unmarked then unstaked
+ok 300 - lint-waiting-clears.sh and arm-pass.sh name the same cards on one fixture (the lint also lists Done and Rejected; the trial record is QUOTED there and no unmarked line here)
+ok 301 - the unmarked fixture board validates
+ok 302 - arm-pass.sh: below the floor (no guide, 129) exit 2 with the floor line; at 130 and 131 an agent comment with the ask key, malformed or not, with no waiting and no answer is unmarked, as the clear lint lists it; a key-less handle-led ask is not; a handle-free body, an answered ask and an offset stamp are not; nothing on stderr
+ok 303 - arm-pass.sh: a file starting with a byte-order mark is an unread row, named on stderr, exit 0: an ask or an owner comment so marked prints no unmarked and no comment, a card index.md so marked prints its unread row alone
+ok 304 - arm-pass.sh reads a comment's kind as the app does: Human, ' human ', HUMAN and a tab-led human, block-form by with kind before session are the owner's (comment, no unmarked); robot, agent, human-bot, human2 and 'human x' are not (unmarked); a single-quoted kind inside {...} is unread
+ok 305 - arm-pass.sh, under LC_ALL=C and en_US.UTF-8: a v2: or dotted key beside kind, a no-break space in the quotes, a leading ideographic and a trailing narrow no-break space and subkind before kind are the owner's (comment, no unmarked); human#me, kind:human in a flow map and kind: human x:y are not (unmarked); a trailing comment, a quoted key, bytes that are not UTF-8 and a block kind:human are unread (no comment, no unmarked, no arm); a non-UTF-8 byte in an earlier lane stops nothing (exit 0, the later unmarked row)
+arm-pass.sh: <tmp>/lanework-smoke.70V17Q/Context Pipeline.lanework/ff7aceda-6b41-4a27-b745-14285e42c44c/e5000000-0000-4000-8000-000000000005/comments/f5000005-0000-4000-8000-000000000003/index.md:1: byte-order-mark: the file opens with `---`, no byte-order mark; unread
+ok 306 - arm-pass.sh: an Add Context click on a record (no by, blank space round it, a mark before the body) prints comment and unmarked; one with a mark before its frontmatter is unread, nothing decided;the same body in reply to the ask or to a human comment, at the top level, or with an extra word covers the ask (no unmarked)
+ok 307 - lint-waiting-clears.sh and arm-pass.sh name the same three click cards on the Add Context board
+ok 308 - arm-pass.sh: a plain waiting key marks its ask and its worked card; a card whose waiting key is spelled with a space or quoted (flow or block) is named unread, exit 0
+ok 309 - arm-pass.sh: an unread card, comment or lane index.md is one unread row each, named on stderr, exit 0: an unread comment leaves its card only held (no comment line), an unread card in Approved arms nothing there, an unread lane's cards are not swept, other lanes sweep as before
+ok 310 - read-board.sh: an unread card prints as unread with rule and line, an unread lane likewise with its cards still listed, both named on stderr, exit 0
+ok 311 - read-board.sh reads each card's own priority: a folder name found in two lanes takes it from its own file
+smoke: section by_read
+ok 312 - arm-pass.sh (unstaked) and lint-leases.sh (worked without a lease) give each of the 71 shapes in the written form the YAML verdict, the same from both, under LC_ALL=C and en_US.UTF-8; a stamp outside it both name unread and decide nothing from (arm-pass.sh an unread row, lint-leases.sh exit 2)
+ok 313 - lint-leases.sh pairs a START from session a|b and one from a/b as two STARTs
+ok 314 - arm-pass.sh and lint-leases.sh hold no pattern of their own for session, name or kind: agent: both read them through lib.sh
+smoke: section start_card
+ok 315 - move-card.sh into Active, never-held with a session id (free, or another session's): one note on stderr, the move as ever (exit 0, the new path on stdout); no note when held, with no session id, or into Shaping; lost: exit 3, unmoved, no note
+ok 316 - start-card.sh on a free Approved card, in one call: the lease is this session's (timer live), the card is in Active, one START posted with the --session label; prints started and the link; the board validates
+ok 317 - start-card.sh on a card another session holds: exit 1, the holder named on stderr, the board byte for byte (unmoved, no START)
+ok 318 - start-card.sh: a move that fails after its own stake exits 1 and leaves no lease (no claimed, memory or timer) and no START; a lease held before the call is kept on the same failure, and the card starts once the way is clear
+ok 319 - start-card.sh on a card already in Active that this session holds: exit 0, no move, a second START, still held
+ok 320 - start-card.sh on a card this session lost: exit 3, unmoved, no START, the other session still holds it, one Lease lost record
+ok 321 - start-card.sh writes nothing and exits 1 with no session id, no CLAUDE_PID, a --comment that is no START or a shaping one, no such card, or on a plan board (naming claim-ticket.sh); exit 2 with no --comment
+ok 322 - lint-leases.sh and arm-pass.sh on the same board: the two cards worked with no lease are reported (one line each), none of the held, lost or comment-less ones (the lost ones are the lint's lease lost lines); the board validates
+ok 323 - start-card.sh on a board with Approved refuses a card in Proposed, Ideas or Done (exit 1, the board byte for byte, the lane named); on a board with no Approved lane a card starts from any lane
+ok 324 - start-card.sh: a move failing at its mv (Active read-only) exits 1 with the card in Approved, no START and no lease, and says so on stderr
+ok 325 - start-card.sh: a record failing after the move (comments read-only) puts the card back in Approved, releases the stake, posts no START, exits 1 and names the state; the board validates
+ok 326 - move-card.sh with stderr closed: a never-held move into Active exits 0 with its new path on stdout, as a held move does
+ok 327 - move-card.sh with stderr a pipe with no reader: a never-held move into Active exits 0 with its new path alone on stdout
+ok 328 - start-card.sh: a TERM to it alone while post-comment.sh runs: the record lands, the trap reads it from the board and keeps the start (Active, this session's lease, one START), and its stderr line names each from the board; exit 143
+ok 329 - start-card.sh: a TERM to it alone while move-card.sh runs: the move lands, the trap finds no START and undoes it (back in Approved at its old order, no lease, no START), says so; exit 143
+ok 330 - start-card.sh: a second TERM while the undo's move back runs: the undo finishes (back in Approved at its old order, no lease, no START) and says so; exit 143
+ok 331 - start-card.sh: a start of the top Approved card that fails at the record puts it back at its old order: arm-pass.sh still arms it first, not the card below
+ok 332 - start-card.sh: a move back that fails leaves the card in Active under this call's lease (the session that tidies it holds it), no START, and says so on stderr
+ok 333 - start-card.sh refuses a card that starts with a byte-order mark by name, before the stake, nothing written (C and UTF-8)
+ok 334 - start-card.sh reads --comment once: a pipe, /dev/stdin from a file and /dev/stdin from a pipe, under and over 64 KB, land a START byte-identical to a file's (card in Active, lease this session's); a directory is the unreadable refusal naming the path; a piped body that is no START writes nothing; its copy is gone after a success, a refusal, a failed stake and a TERM during the stake or the record (the record still lands whole)
+smoke: section merge
+ok 335 - merge case: every row resolves with no prompt, as a merge
+ok 336 - merge case: every row resolves with no prompt, as a rebase
+ok 337 - merge case: every row resolves with no prompt, as a nodriver
+ok 338 - merge case: git finishes a lossless merge alone, stops on a loss, and a comment left by a move is re-homed
+ok 339 - merge case: a rebase with a later move leaves no orphaned folder
+ok 340 - merge case: uncommitted edits in a conflicted card are carried as ours, never erased
+ok 341 - merge case: bytes the app wrote (tests/fixtures/app-writes) collide with scripted edits and resolve with no prompt
+ok 342 - merge case: a card kept against a whole-card delete keeps the survivor's whole tree, both ways, a bare move included
+ok 343 - merge case: a comment, attachment or relation added against a whole-card delete brings the whole card back, after a merge, a rebase or a stop elsewhere; one whose lane is gone lands in the trash, restamped
+ok 344 - merge case: a card changed in a lane the other side removed outright lands whole in the trash, restamped and saying why, or in its other live lane, as a merge and as a rebase; no lane folder without an index.md is left
+FAIL Acme Pipeline.lanework/.trash/c7ad5348-5c02-4bb2-892a-fbe309824ac3, Acme Pipeline.lanework/ee16020b-dab6-443e-863c-7ba581d5a79e/c7ad5348-5c02-4bb2-892a-fbe309824ac3: duplicate-identity at #/ (instance c7ad5348-5c02-4bb2-892a-fbe309824ac3) — 2 folders on this board claim the identity c7ad5348-5c02-4bb2-892a-fbe309824ac3
+FAIL Acme Pipeline.lanework/d7c61616-512f-4ad3-9f0b-6ddb0904b190/4f120940-5d87-4dce-9936-043bda2fcff9, Acme Pipeline.lanework/ee16020b-dab6-443e-863c-7ba581d5a79e/4f120940-5d87-4dce-9936-043bda2fcff9: duplicate-identity at #/ (instance 4f120940-5d87-4dce-9936-043bda2fcff9) — 2 folders on this board claim the identity 4f120940-5d87-4dce-9936-043bda2fcff9
+FAIL Acme Pipeline.lanework/d7c61616-512f-4ad3-9f0b-6ddb0904b190/6b04f369-8a7c-45dd-9b92-30e9558df974, Acme Pipeline.lanework/ee16020b-dab6-443e-863c-7ba581d5a79e/6b04f369-8a7c-45dd-9b92-30e9558df974: duplicate-identity at #/ (instance 6b04f369-8a7c-45dd-9b92-30e9558df974) — 2 folders on this board claim the identity 6b04f369-8a7c-45dd-9b92-30e9558df974
+
+schema      <tmp>/lanework-smoke.70V17Q/merge-laneadd/collide/Lanework/Acme Pipeline.lanework/.schema (lenient)
+boards      1
+documents   48  —  board 1, lane 6, card 24, comment 13, attachment 1, config 0, relation 3
+skipped     strays 0, index-less identity folders 5, symlinks 0, retired flat attachments 0
+warnings    0
+deprecated  0
+failures    3 over 3 of 48 documents
+FAIL Acme Pipeline.lanework/.trash/c7ad5348-5c02-4bb2-892a-fbe309824ac3, Acme Pipeline.lanework/ee16020b-dab6-443e-863c-7ba581d5a79e/c7ad5348-5c02-4bb2-892a-fbe309824ac3: duplicate-identity at #/ (instance c7ad5348-5c02-4bb2-892a-fbe309824ac3) — 2 folders on this board claim the identity c7ad5348-5c02-4bb2-892a-fbe309824ac3
+FAIL Acme Pipeline.lanework/d7c61616-512f-4ad3-9f0b-6ddb0904b190/4f120940-5d87-4dce-9936-043bda2fcff9, Acme Pipeline.lanework/ee16020b-dab6-443e-863c-7ba581d5a79e/4f120940-5d87-4dce-9936-043bda2fcff9: duplicate-identity at #/ (instance 4f120940-5d87-4dce-9936-043bda2fcff9) — 2 folders on this board claim the identity 4f120940-5d87-4dce-9936-043bda2fcff9
+FAIL Acme Pipeline.lanework/d7c61616-512f-4ad3-9f0b-6ddb0904b190/6b04f369-8a7c-45dd-9b92-30e9558df974, Acme Pipeline.lanework/ee16020b-dab6-443e-863c-7ba581d5a79e/6b04f369-8a7c-45dd-9b92-30e9558df974: duplicate-identity at #/ (instance 6b04f369-8a7c-45dd-9b92-30e9558df974) — 2 folders on this board claim the identity 6b04f369-8a7c-45dd-9b92-30e9558df974
+
+schema      <tmp>/lanework-smoke.70V17Q/merge-laneadd/collide/Lanework/Acme Pipeline.lanework/.schema (lenient)
+boards      1
+documents   48  —  board 1, lane 6, card 24, comment 13, attachment 1, config 0, relation 3
+skipped     strays 0, index-less identity folders 5, symlinks 0, retired flat attachments 0
+warnings    0
+deprecated  0
+failures    3 over 3 of 48 documents
+ok 345 - merge case: a card git finished into a lane the other side deleted (added, moved in, moved in and edited) goes back to its earlier live lane or into the trash, restamped; a lane trashed whole takes its new card; the deleted lane's folder goes, unless an untracked file keeps it, which the report names; a hand-made file where the pass writes is kept beside; a second run changes nothing; as a merge, a stopped merge, a rebase and a cherry-pick
+ok 346 - merge case: a plain file or a symlink, live or dead, where the pass needs a folder (.trash/<card>/comments, .trash/<card>, .trash, <lane>/<card>/attachments, in a restore's way, in a stopped merge) is kept as it was, never written through, and named with its card and its board-relative path; no Errno, no traceback, no git error; the card stays whole, or placed with only the named files left; a stopped merge resolves the other cards and doesn't say to commit, nor, rerun with only blocked cards left, that nothing was lost; a second run changes nothing; a repo under a symlinked parent merges as through its real path
+ok 347 - merge case: a zone-less or loosely written stamp reads as UTC and never aborts the pass
+ok 348 - merge case: a pass interrupted at its first write loses no uncommitted edit, and a rerun finishes
+ok 349 - merge case: retired keys already on both sides (an untouched card, a both-sides-edited one, one moved, one moved by hand, as a rebase) and a union of kindless labels leave the board validating, noted and signed, exit 0; a DEPRECATED line on neither side, or more copies than both sides hold, still fails it; a side that cannot be read is named on stderr
+ok 350 - merge case: reactions changed on both sides (both add; one removes while the other adds; both add beside two identical no-emoji entries) merge 3-way: every reaction neither side removed is kept, both no-emoji copies too, git finishes alone
+ok 351 - lanework-merge.py: driver with fewer than 4 paths, resolve with --model last, and resolve or install on a non-repo exit 2 with no traceback
+ok 352 - merge-board.sh: no argument, an unknown argument and --model with no value exit 2; a path that is not a repo stays exit 1
+ok 353 - watch-boards.sh: with no fswatch on PATH it prints 'needs fswatch' and exits 2 before the first snapshot
+ok 354 - watch-boards.sh --check: no fswatch, a non-board and two boards with one folder name exit 2 with the usual message, otherwise exit 0 and silent; no state or .skills file, fswatch never run
+ok 355 - lanework-merge.py reads a marked base or theirs through the mark, never merges over a marked ours (driver: exit 1, ours kept; pass: left unmerged, the mark named), C and UTF-8
+ok 356 - lanework-merge.py reads a comment in a value as a comment: no key or item holds a # or is empty, both sides' labels, reactions and kinds survive, an unreadable value keeps the later side's lines
+ok 357 - lanework-merge.py names a key by one rule (quotes and blanks before the colon dropped): a quoted or spaced modified is judged, replaced by a restamp and never written twice, a repeated key reads from its last entry, a quoted labels merges, and a leading comment and a "#": key survive
+smoke: section migrate
+ok 358 - migrate-asks.py --dry-run prints its lines and a would-convert count, exits 0 and writes nothing
+ok 359 - migrate-asks.py: every case under tests/fixtures/migrate becomes its after.md byte for byte (CRLF read as the app did, leading blanks, escaping, no-option rows, tails kept, a code span or email is no handle), no modified stamp changes, and the dry run printed the same lines
+ok 360 - migrate-asks.py: every skip case prints a skip line naming its comment and the reason, a comment it leaves alone prints nothing, the board is named once first, and the count line counts the skips
+ok 361 - migrate-asks.py: the migrated board passes the board validator (block-form ask: for, options as flow maps with quoted text)
+ok 362 - migrate-asks.py: ask-key.py check passes on every one of the 29 comments it converted
+ok 363 - migrate-asks.py: a second run changes nothing and prints only the skip lines and the count
+ok 364 - migrate-asks.py: a folder with no index.md and a missing folder exit 1 (not a board); a bad flag or a second board exits 2
+ok 365 - migrate-asks.py: a symlinked lane, card, comments or comment folder, or a symlinked index.md, pointing outside the board or inside it, is never followed: a skip line each (a broken link to a lane, card or comment folder too), the files outside the board byte for byte as they were
+ok 366 - migrate-asks.py: a board in a git repo with uncommitted changes to a file it would rewrite is refused (exit 1, nothing written, the file named); --dry-run only notes it; --force applies
+ok 367 - migrate-asks.py: a clean committed board in a git repo is migrated; the files left behind are one clean diff
+ok 368 - migrate-asks.py reads a card's waiting through a byte-order mark: every waiting case still becomes its after.md, the marked card untouched (C and UTF-8)
+ok 369 - mg_check: a case that is not its after.md prints the case line and a diff with $ line ends and ^I tabs (cat -vet, BSD and GNU), no cat usage text
+ok 370 - migrate-asks.py refuses a board whose guide is below GUIDE_FLOOR (v129: exit 1, nothing written, one stderr line naming 129; --dry-run exits 0 with its plan and a note) and converts at the gate (v130)
+ok 371 - migrate-asks.py tells the gate's faults apart: no lib.sh and a lib.sh lacking a function refuse naming lib.sh and no app remedy; a noisy lib.sh changes no verdict; a guide with no number and a guide stamped twice say no readable number without a '?'; a refusal and --dry-run leave the board untouched
+smoke: section lane_actors
+ok 372 - every lane of a founded pipeline, design-loop, datapoint, discovery and plan board has a body of two sentences or more
+ok 373 - Approved takes the top card unasked; Ideas, Issues and Tasks bodies have agents act on nothing; the sheet's Agent lanes line carries the rule
+ok 374 - the lane -> actor table lives only in board-kinds.md, with a row per pipeline lane, and none rows for Rejected and Deferred
+ok 375 - 'claiming it with a comment' lives under skills/ only in the heal's old-body table, and a board founded from the template has an Active body that holds the card with a lease
+ok 376 - watch: no rule calls a move context only; arming acts on waiting cards; responding covers the move
+ok 377 - watch events: a move receipt is a record and moved.by names the mover
+ok 378 - watch prose: arming defines no claim by a START and names held; responding stakes before a work order, releases at a gate or when done, and never lets a subagent stake; events item 6 names a lease write as context
+ok 379 - heal-descriptors dry run lists the old-template, customised and empty lane bodies and writes nothing
+ok 380 - heal-descriptors leaves an owner-edited Approved body that carries the previous actor sentence alone: 0 changes, no second sentence
+ok 381 - heal-descriptors --apply without --model exits 2 and writes nothing
+ok 382 - heal-descriptors --apply replaces, extends in place and fills; touched lanes restamped with the agent, others untouched, board validates
+ok 383 - a second heal-descriptors --apply changes nothing
+ok 384 - heal-descriptors replaces the released v0.15.0 Approved body with the one carrying the open-call sentence
+ok 385 - a second heal-descriptors --apply over the healed Approved body changes nothing
+ok 386 - heal-descriptors leaves an owner-edited Approved body that carries the current actor sentence alone: 0 changes
+ok 387 - heal-descriptors inserts the permission line into a board sheet that lacks it, restamps the board, then finds nothing
+ok 388 - a board matching no lane set gets no descriptor changes
+ok 389 - heal-descriptors puts the sentence above a heading, list or quote that opens a body, and leaves the markup as written
+ok 390 - heal-descriptors dry run says 'above the body' for a lane body that opens with markup and 'after its first sentence' for a prose one
+ok 391 - heal-descriptors reads a lane title and order through a trailing YAML comment (title kept byte-identical), and names lanes outside the set on one info line
+ok 392 - heal-descriptors says once what it read from a plain title with a # comment (title line kept), and reads a title that is only a comment as null
+ok 393 - heal-descriptors reads a plain ~, null, Null or NULL title as null (comment or not), and keeps a quoted null, Nullable and nULL as text
+ok 394 - heal-descriptors inserts the Agent lanes bullet after a wrapped Two human gates bullet's continuation lines
+ok 395 - the Agent lanes line names only the agent lanes the board has (no Tasks, or no Shaping either: the lane is left out)
+ok 396 - a depth-1 folder with no kind: lane is still a lane
+ok 397 - --skip leaves a lane out of the list, the digest and the apply
+ok 398 - --apply --expect refuses with exit 3 and writes nothing when the change list drifted; the fresh digest applies
+ok 399 - an empty --name is refused with a plain message
+ok 400 - heal-descriptors removes the released Tasks-passed-both sentence, swaps the released Flow bullet (a customised Flow keeps its prose), validates, and finds nothing the second time
+ok 401 - heal-descriptors drop-stale: removes an own bullet whole and an inline hit alone, never edits a fence or a quote, and a later real hit still goes
+ok 402 - heal-descriptors.py reads a lane through a byte-order mark for the lane set, skips it with a line naming the mark, and --apply writes nothing (C and UTF-8)
+smoke: section label_kinds
+ok 403 - found-board.sh without --labels founds an index byte-identical to the pre-catalog founding (pipeline and plain templates)
+ok 404 - found-board.sh --labels naming all eight kinds founds a board whose config.labels holds exactly those eight, in order, and it validates
+ok 405 - found-board.sh --labels takes any subset, in the order given, on the plain index template too
+ok 406 - found-board.sh --labels type stamps icon: {glyph: cube} on the type kind, leaves its five values' glyphs alone, and the board validates
+ok 407 - found-board.sh --labels with an unknown, empty or blank kind exits 2 with a message and writes nothing
+ok 408 - a card carrying one flattened entry of each of the eight kinds validates with no DEPRECATED line
+ok 409 - a founded discovery board takes round from the catalog: config the same as the pre-catalog founding except round gains single: true (compact layout aside), and it validates
+ok 410 - found-discovery-board.sh --labels adds kinds to round (round first, deduped) and never loses it
+ok 411 - found-board.sh and found-discovery-board.sh: repeated --labels accumulate in order, and a kind repeated across flags is written once
+ok 412 - found-board.sh and found-discovery-board.sh: an empty --labels list, alone or among others, exits 2 and writes nothing
+ok 413 - found-board.sh with the discovery template and no --labels exits 2 and writes nothing (round cannot be lost)
+ok 414 - found-board.sh --labels with an index that has neither {{labels}} nor {{label_entries}} exits 2 and writes nothing; without --labels such an index still founds
+ok 415 - found-board.sh --labels naming a kind twice exits 2 and writes nothing
+ok 416 - found-board.sh --var naming a slot or built-in key (labels, label_entries, title, title_yaml, id, stamp) exits 2 and writes nothing
+ok 417 - heal-board.py's embedded SUGGESTED priority equals the label-kinds.md row
+ok 418 - heal-board.py run from a copy outside the skill tree (no catalog beside it) uses the embedded copy and heals a missing priority definition
+ok 419 - lint-ask passes a question for two people (for: [owner, bob]) and one with an @ inside a code span, a link target or option text
+ok 420 - heal-board leaves a root component: as written and adds no component definition, repairs a live relation, never walks relations/.trash
+ok 421 - heal-board and heal-descriptors refuse --name board (app-reserved, move receipts), writing nothing
+ok 422 - heal-descriptors --apply refuses a padded --name (' board', 'board ', ' claude'), writing nothing; a dry run ignores the padding
+ok 423 - lanework-merge.py treats component as single only where the board marks it single; priority always
+ok 424 - every cited skill file exists
+check-sizes: 70 rows, 0 wrong
+ok 425 - README sizes match wc -w, rows, totals and summary
+ok 426 - check-sizes: a § Sizes row or table for a skill with no folder fails, naming it; a clean copy passes
+ok 427 - watch arming runs scripts/arm-pass.sh (its own section, a row in SKILL.md) and carries the compaction rule, the answer-then-arm clause, the full lane-title list and where a stale report goes
+smoke: section guide_floor
+ok 428 - the guide floor: file-card.sh and read-board.sh refuse a board whose guide line is 129, or that has no guide (exit 1, one line naming it, 130, heal and migrate; nothing written)
+ok 429 - the guide floor: file-card.sh files and read-board.sh reads on a board whose guide line is 130 or 131
+ok 430 - the guide floor: heal-board.py, heal-descriptors.py and migrate-asks.py --dry-run still run on a board whose guide line is 129
+smoke: section compact_form
+ok 431 - founded boards, tickets and records are written in the compact form: the board's heal finds no H17 (control: the layout seed), and no __pycache__ in skills/
+smoke: section filing_defaults
+ok 432 - file-record.sh: the Decisions lane's free label is added, its Proposed status is left out for the card's own accepted; validates, heal finds nothing
+ok 433 - file-question.sh: 'urgent' is added, 'ROUND 1' of the same kind is not repeated; the ask lints clean and waiting stays; validates, heal finds nothing
+ok 434 - file-ticket.sh: Frontier's 'urgent' is stamped from the board's priority kind (rank, colour, glyph), 'extra' is a free label, the single-kind ticket default yields to the card's own; Blocked adds nothing
+ok 435 - single kind: of High and Urgent the lower rank (Urgent) is kept; the card's own accepted beats superseded and deprecated; heal finds nothing
+ok 436 - no card-defaults, none with labels, or an empty list; labels: <name> is one free label: the card is the template's own; a card-defaults that is a scalar or a list, or labels that is a mapping, exits non-zero naming card-defaults, in all three scripts, and writes nothing
+ok 437 - card-defaults.labels: a bare 2026, 1.10 or true is the label as typed, in a list and as the lone name; each validates and heal finds nothing
+ok 438 - union_lane_defaults: 'extra', 'EXTRA' and 'Extra' in the lane make one label; a default equal to the card's own free label, case aside, is not added
+ok 439 - card-defaults: a kinded entry's rank stays an integer on the card (listed-kind and undefined-kind alike), while bare 2026 and {text: 1.10} still read as typed names
+ok 440 - a comment or a block scalar in a lane's card-defaults or the board's config: file-card.sh and file-ticket.sh refuse the lane or the board (the frontmatter gate), exit 1, nothing written
+smoke: section board_writes
+ok 441 - file-card.sh into an empty lane: order 1024 within 10 s with stdin held open, caller's by on created and modified from the clock, no temp file beside it, no other file changed; the next lands at max + 1024
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+ok 442 - file-card.sh unions the lane's card-defaults (a single kind's lowest rank kept, a free label stamped as text), in the compact form; heal finds nothing
+ok 443 - file-card.sh: a missing lane and a malformed card-defaults exit 1, no --body and no --model exit 2, a body with frontmatter exits 1; nothing written
+ok 444 - file-card.sh: an unreadable --body exits 2 (as in the other scripts that read one), nothing written
+ok 445 - file-card.sh: --body from a pipe and from /dev/stdin, under and over 64 KB, lands byte for byte; piped frontmatter is refused; a directory exits 2 with the unreadable line; no stage folder left
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+ok 446 - label-card.sh: a card with no labels gets one stamped label on one compact line, modified from the clock with the caller's by, no other file changed, validates, heal finds nothing
+label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+ok 447 - label-card.sh: a second label makes the block form (past 120 characters, measured: key line and one line per entry) with the first entry byte for byte; a kinded label is stamped from the board; heal finds nothing
+ok 448 - label-card.sh: a different value of a single kind the card holds exits 1; the same labels, case aside, are a no-op (exit 0); nothing written either way
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+ok 449 - label-card.sh: an undefined kind, a value a closed kind does not list and a path that is not a card exit 1, no label and no model exit 2; nothing written
+ok 450 - label-card.sh refuses an index.md under attachments/ at the board or lane level and under a dot folder (exit 1, nothing written), while a real card on the same board is labelled
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+ok 451 - file-card.sh --label: the labels, then the lane's default, on one compact line; heal finds nothing; two values of one single kind exit 1
+ok 452 - label-card.sh re-stamps the card's list: the stale bug and Bug fold into one Bug at the definition's rank 1 with its ladybug icon and kind (own colour kept), then the new label; block waiting byte for byte; the board validates
+ok 453 - label-card.sh: a label already on the card is a no-op (exit 0, byte-identical), and a no-op re-stamps nothing, even on stale entries
+ok 454 - label-card.sh keeps an entry with no kind as written, at the tail: its DEPRECATED line moves from labels/0 to labels/2 and is still the card's own (exit 0, the note)
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+ok 455 - label-card.sh leaves a block icon it did not touch as written; labels on one compact line
+ok 456 - label-card.sh validates the staged card with the board's validator: a valid result lands (no 'not validated' note), an invalid one exits 1 and writes nothing
+ok 457 - label-card.sh: a card changed between the read and the rename is not overwritten: exit 1, the other writer's edit kept, no label added
+ok 458 - move-card.sh from Approved (by prefix) and from Issues: order max + 1024 (1024 into an empty lane), --top half the lowest, modified rewritten whole with the caller's by and the clock; nothing else changed; validates, lint-stamps clean
+ok 459 - move-card.sh: no match, two prefix matches, an uppercase, empty or glob prefix exit 2; a missing lane or its own lane exit 1; --top with --bottom, --order with either or with no number, and no model exit 2; nothing written
+ok 460 - move-card.sh: an owner-filed card (no by) comes out stamped by the caller, created untouched; waiting kept byte for byte, --clear-waiting refused (exit 2, nothing written); --comment posts with the same by; validates, lint-stamps clean
+ok 461 - move-card.sh: --comment from a pipe, under and over 64 KB, posts the comment byte for byte
+ok 462 - move-card.sh in a git repo: the move is on disk only, nothing staged, nothing committed
+ok 463 - post-ask.sh: the ask lands after a record stamped a second ahead, waiting.comment is its uuid and since its created.at, modified restamped by the caller; --for anyone and --for kim both lint clean
+ok 464 - post-ask.sh: a body failing lint-ask (for a person, and for anyone), a body opening with a handle, a prefix uuid exit 1; no --for and no model exit 2; nothing written, waiting unset
+ok 465 - post-ask.sh at the gate refuses, before writing anything, every reject case it can be fed, with the spec's reason code: one option, a label with a digit first, padding, 25 characters, a non-ASCII first letter, empty, a duplicate ignoring case (Recap included), no text, an empty, blank or two-line text; and anyone beside a handle, an @ or a comma in --for (exit 2)
+ok 466 - post-ask.sh at the gate writes the ask key (awkward text double-quoted, a Yes label quoted, Recap last), a prose body, and waiting for anyone; several --for give a list in both; the comment lints clean and the board validates
+ok 467 - move-card.sh and label-card.sh refuse a card that starts with a byte-order mark, naming the mark, nothing written (C and UTF-8; no traceback); unmarked, both land
+ok 468 - a marked card is refused with the heal as the remedy, heal-board.py --apply removes the mark, and the same move-card.sh call then lands (C and UTF-8)
+ok 469 - move-card.sh and label-card.sh on a card carrying author, iconColor, a bare icon and a kindless label entry: exit 0, one note naming heal-board.py, the move and the label landed, every retired key byte for byte
+ok 470 - move-card.sh exits 1 with the card left in its lane, and label-card.sh exits 1 with it unchanged, for a card that fails the validator as read; the board is byte-identical
+ok 471 - a write that introduces a DEPRECATED line still exits 1 from label-card.sh (nothing written) and move-card.sh, the new line shown (stand-in validator, after-run only)
+ok 472 - move-card.sh and label-card.sh on a retired-key card with stderr closed: exit 0, the new path on stdout, the move and the label landed (the note never changes the exit)
+ok 473 - move-card.sh and label-card.sh with stderr a pipe with no reader (retired-key, no-validator and no-lease.sh notes) or closed (no-validator, no-lease.sh): stdout the path alone, exit 0, the write landed
+ok 474 - move-card.sh and label-card.sh with stderr open: the no-validator and no-lease.sh notes on stderr, text unchanged
+ok 475 - post-comment.sh, file-card.sh, resolve-ticket.sh and file-question.sh: each carry-on line with stderr closed or a reader-less pipe keeps the exit, stdout and the write; with stderr open the text is unchanged
+ok 476 - commit-board.sh on throwaway repos: each carry-on line (the EXIT trap's too) with stderr closed or a reader-less pipe keeps the exit, stdout and the commit and leaves no lock or save file; with stderr open the text is unchanged
+ok 477 - label-card.sh refuses a card whose labels list holds a comment (a block list, a flow list over lines, a comment on the line): the gate's line, exit 1, nothing written
+ok 478 - label-card.sh refuses an add matching only an entry the app cannot read (kindless, bare string, string kind, value:), the whole call, naming it and heal-board.py; a readable match, a lane default and the healed card stay silent no-ops
+ok 479 - label-card.sh on 14 cards outside the written form, a lone surrogate escape among them: the gate's one line, exit 1, the card byte for byte; labels not a list: union_labels' line
+ok 480 - label-card.sh still labels a readable card on the same board
+ok 481 - move-card.sh into a CRLF lane moves the card, writes no CR into it and leaves the lane file byte-identical
+ok 482 - move-card.sh, label-card.sh and post-ask.sh on a CRLF card: refused, every file byte-identical
+ok 483 - move-card.sh, label-card.sh and post-ask.sh refuse a card with a spaced or quoted key, or a key written twice (the gate: exit 1, nothing written, the line named), and replace a plain block one, written once
+ok 484 - label-card.sh refuses a card with a comment in its labels (cut short, after the closing bracket, after a comma, a commented block list): the gate's line, exit 1, nothing written, with a validator and without
+smoke: section headers
+ok 485 - move-card.sh --comment: a card with no frontmatter is refused with the comment not posted (before the fix, one comment was left)
+ok 486 - move-card.sh --comment: a lease lost between the move's check and the comment's exits 3 with its own line, the card unmoved (before the fix, exit 1 'the comment was refused')
+ok 487 - lint-ask.sh: an unreadable file prints 'lint-ask.sh: no such file: <f>' on stderr only, exit 2; an ask of exactly 80 words fails, 79 passes (before the fix: stdout message, 80 passed)
+smoke: section heal_descriptors
+ok 488 - heal-descriptors replaces the v0.8.0 discovery Brief and Decisions bodies word for word and keeps an edited body's own text
+ok 489 - heal-descriptors never goes through a link: a linked lane and a linked board sheet are skips, nothing outside written
+ok 490 - heal-descriptors --apply replaces a modified key however it is spelled (spaced, quoted, single-quoted, block): one canonical key, the validator passes
+smoke: section lease
+ok 491 - lease: stake writes claimed with by.session and until 30 minutes ahead; the board validates and the heal dry run lists nothing
+ok 492 - lease: no session id or no CLAUDE_PID is exit 2 and writes nothing
+ok 493 - lease: two racing stakes leave one holder
+ok 494 - lease: a stake held through another session's stake backs off (exit 1), writes nothing over it, and keeps no memory or timer
+ok 495 - lease: a release held while claimed changes clears only its holder's claim: own release over another session exits 1 and the next check records the loss once; --force over a new holder exits 1 with no record; --force on a card released meanwhile exits 0 with no record
+ok 496 - lease: stake over another session's live lease is refused
+ok 497 - lease: renew moves until forward and restamps modified, and leaves the body byte for byte
+ok 498 - lease: a card with }}} in its body is staked, renewed, checked and released, the body byte for byte
+ok 499 - lease: {n}, a"b, a\, a\"}}}, 'x: y' and #x as --name or --model stake a valid card or are refused untouched; as a session id they are refused untouched; a newline name exits 2
+ok 500 - lease: a card whose iconed label ends in }}} is staked, renewed, checked and released and validates; a model ending in }}} is written quoted and validates
+ok 501 - lease: a changed by yields one Lease lost record naming branch, directory and files, and no further write; staking a remembered card whose claimed is gone, or held by another, live or lapsed, is the same loss
+ok 502 - lease: the timer and six concurrent checks racing on one loss post exactly one Lease lost record
+ok 503 - lease: a loss record that fails to land is not marked; the next check posts exactly one
+ok 504 - lease: an until over 35 minutes ahead, or none, is no lease; stake posts Lease ignored
+ok 505 - lease: takeover posts the notice and waits; the holder renewing makes the taker back off; no change makes it stake
+ok 506 - lease: check prints held, lost or never-held; renews a lapsed lease of its own and restarts a dead timer; compares the session id, not by.name; and writes nothing for a card this session never staked, free or held by another
+ok 507 - lease: the loss record opens with LEASE_LOST_PREFIX
+ok 508 - lease: one session holds three leases at once: three files, three timers, and releasing one leaves the other two held, even through a stale pid
+ok 509 - lease: release removes claimed and stops the timer; another session's release is refused; --force releases and records it
+ok 510 - lease: the timer renews by elapsed time, answers a notice within one poll, and exits when its CLAUDE_PID is gone or the lease is lost
+ok 511 - lease: a renewal held through another script's in-place write keeps that write (no waiting, the new order); over another session's claimed it writes nothing and the next poll posts one Lease lost record
+ok 512 - lease: a timer whose memory holds an empty pid keeps running, and still exits on release
+ok 513 - lease: with TMPDIR on another volume than the board, stake, the timer's renewal and release all write; a write landing while the temp file waits survives; no temp file is left
+ok 514 - lease: a session id with a comma, closing brace or backslash is refused (exit 2) with no claim written; another session's release names lease.sh list; a write sweeps the temp file of a dead pid and leaves a live one
+ok 515 - lease: find_card looks again for a card in transit between lanes, or in two for a moment, and finds it; no card is still 1, a card in two lanes 2
+ok 516 - lease: the timer outlives its card's moves between lanes, a second out of the board, one failed read of the card and one of a comment, and exits once the card is deleted
+ok 517 - lease: the timer outlives a read-only memory folder and saves the notice once it is writable; an unreadable memory file ends it with exit 0
+ok 518 - lease: list prints held cards with holder, time left, lapsed and voided, the title last
+ok 519 - lease: list prints a stake name holding a comma, quotes, a backslash and a brace whole, and names a card whose claimed holds an unclosed quote unread
+ok 520 - lease: list prints a leased folded card and a leased tabbed card in 5 fields, the title whole with a space
+ok 521 - post-comment.sh on a card this session holds writes the comment and leaves the card, claimed with it, as it was
+ok 522 - post-comment.sh on a lapsed lease still this session's renews it, restarts its timer, and writes
+ok 523 - post-comment.sh on a lost lease exits 3 with the reason on stderr; only the Lease lost record lands, and a second call writes nothing at all
+ok 524 - post-comment.sh writes as today on a free card, on another session's lease this session never held, and with no session id
+ok 525 - post-comment.sh as a subagent (the session's id, --name fixer) writes under its session's lease
+ok 526 - post-comment.sh checks the environment's session id: --session neither rescues a lost lease nor blocks a held one
+ok 527 - post-comment.sh --release lands the comment, then claimed is gone and the timer has exited; a comment that does not land releases nothing; on a lost lease, a free card and another's lease it releases nothing
+ok 528 - post-comment.sh stays a no-op on every existing refusal (bad ask, frontmatter, a taken second, two cards with one uuid), the lease untouched
+ok 529 - move-card.sh checks the lease before it moves: held moves; lost exits 3, nothing moved or posted; another's lease, a free card and no session id move as today
+ok 530 - post-ask.sh on a lost lease writes neither the ask nor waiting (exit 3, the Lease lost record only); on a held one both land
+ok 531 - label-card.sh checks the lease before it writes: lost exits 3 and the card is untouched; held labels it and keeps the claim; no session id writes as today
+ok 532 - lease: the memory is keyed by board too: a write to a copy of the board passes as never held, and the lease on the board itself stays held, its timer alive, through a symlink and a trailing slash
+ok 533 - post-comment.sh and move-card.sh with no lanework/scripts/lease.sh beside work skip the check with one note on stderr and write as today
+ok 534 - found-board.sh: a template that fails to render exits 2 with its message and creates no folder; an existing empty folder is left as it was
+ok 535 - heal-board.py: the usage line printed for a non-board names --ignore-board-copy
+ok 536 - lease.sh: a wrong _timer argument count prints that it is internal and exits 2; the usage lists [--force] once, under release
+ok 537 - found-board.sh and read-board.sh: an unknown argument, a flag with no value or no argument exits 2 and writes nothing; read-board.sh on a non-board stays 1
+ok 538 - work prose: no START read as a claim; START defined once, in writing.md, and linked from companions, fixer and lead; the farmed prompt names the lease; a fixer never stakes
+ok 539 - plan claim stakes a lease and moves to Working: claimed.by.session is the session, until 30 minutes ahead, one Claimed comment, the board validates
+ok 540 - plan claim backs off a Frontier ticket another session holds: exit 1, the holder on stderr, the board byte for byte
+ok 541 - plan claim ended during its stake releases what the stake left: Frontier, no claimed, no timer, no memory, no Claimed comment
+ok 542 - plan claim ended during or after its own move into Working keeps its lease: claimed, the timer and the memory stay
+ok 543 - plan claim on a card moved into Working by someone else during the stake exits 1 and releases its stake
+ok 544 - plan claim refused by a stake exit 2 writes nothing and prints no release by hand
+ok 545 - plan claim race leaves one holder: one exit 0, one exit 1, one Claimed comment, the lease naming the winner
+ok 546 - plan claim without a session id (--session given or not) or a CLAUDE_PID exits 1 and writes nothing
+ok 547 - plan resolve releases the lease: no claimed in flow or block form, waiting kept, the timer stopped, no Lease lost record
+ok 548 - plan resolve refuses another session's lease: lost here (one Lease lost record) or never held here, live or lapsed: exit 1, nothing written; a Working ticket with no lease resolves
+ok 549 - plan out-of-scope from Working releases the lease
+ok 550 - plan resume stakes a Working ticket without moving it: refused while the lease is live, staked after a release, and a dead session's lapsed lease taken after the notice
+ok 551 - plan cases leave no lease and no timer on their board
+ok 552 - lease timers by pid: a stake through each wrapper (L, L1, LW, LWP, LRP, PLS) logs exactly its memory's timer pid, and the release ends it
+ok 553 - lease: no timer process is left after the run
+ok 554 - lease.sh reads a claim through a byte-order mark (check held, list) and refuses stake, renew and release by name, nothing written (C and UTF-8)
+ok 555 - lease.sh stake over another session's lapsed claim on a card that starts with a byte-order mark is refused up front: no Takeover notice, nothing written (C and UTF-8)
+ok 556 - lease.sh stake on a CRLF card: refused, the card byte-identical
+ok 557 - lease.sh stake refuses a card with a spaced or quoted modified (the gate: exit 1, nothing written, the line named); stake and release replace a plain block one: written once, canonical
+ok 558 - lease.sh stake refuses a card holding a comment inside a value, a short or long indent, a stray line, a key twice, a tab, a quoted key, a wrapped flow, a blank line or a value the validator cannot read: exit 1, the board byte-identical, the line named; the controls and pins in the written form are compacted as before
+ok 559 - lease.sh: a claimed key spelled with a space or quoted (flow or block) is outside the written form: stake, renew and release are refused (exit 1, the file byte-identical, the line named)
+ok 560 - lease.sh reads the claim as the validator does (single-quoted until, a quoted name holding until: text, a CRLF card: held, writes refused); check on a refused card is exit 1 with no record, and the timer polls on
+ok 561 - lease.sh: a card moved between the find and the read is found again (check, renew, stake, release: exit 0, no loss record); gone from the board is exit 2 with nothing decided
+smoke: section usage_guard
+ok 562 - usage guard: every script with no arguments exits 2 (64 for heal), and its header says so
+smoke: section signature
+ok 563 - signature: the first write on a board with the seeded .gitignore writes schema, kind, name, version "0.15.0" and written from the clock; git ignores it
+ok 564 - signature: a second write with nothing changed leaves the file's bytes, inode and mtime alone
+ok 565 - signature: a changed plugin version rewrites the file, a symlinked skill folder reads its target's version, no plugin.json writes nothing
+ok 566 - signature: a fake install record gives installed, updated, commit (7 hex) and scope in UTC, agent from CLAUDECODE=1; a path-shaped value is left out, never written
+ok 567 - signature: a folder at its path (os.replace fails, temp removed) or a read-only board folder (no temp file): card and comment land, same exit code and output as a signed run
+ok 568 - signature: a FIFO at its path is left alone, a symlink there to a FIFO is replaced, a FIFO as the record or the .gitignore is never opened: no run blocks, each exits as a signed run does
+ok 569 - signature: a board with no .gitignore, or one without .*.lanework-*, gets no file; seeded, the next write signs it
+ok 570 - signature: a failed founding leaves its folder empty; a founding refuses a folder holding the seed, so it never signs
+ok 571 - signature: every writer signs a seeded board (17: file-card.sh move-card.sh post-comment.sh post-ask.sh label-card.sh lease.sh stake lease.sh release start-card.sh heal-board.py heal-descriptors.py file-question.sh file-record.sh settle-question.sh file-ticket.sh claim-ticket.sh resolve-ticket.sh merge-board.sh); found-board.sh never can (case 7); the lease timer's renewals do not sign; merge-board.sh leaves a board it did not write unsigned
+ok 572 - signature: all 14 stamping writers, merge-board.sh and both heal scripts call the signer; readers, lints, commit-board.sh, import, watch and the merge driver never do
+ok 573 - signature: a deleted or junk written line is rewritten to one UTC stamp; a well-formed one with nothing else changed is left alone
+ok 574 - signature: an overflowing stamp, an offset of +99:99, +14:30 or minutes 60 leave out that key alone; a NUL in another entry's installPath is skipped; -14:00 converts
+ok 575 - signature: the seed's .*.lanework-* line counts with trailing blanks or CRLF, not with leading blanks
+smoke: section shape
+ok 576 - frontmatter.py check: each of the 49 fixtures in shape.tsv gets its verdict (accepted, or its one rule at its line); every rule has a fixture
+ok 577 - frontmatter.py: the accepted fixtures, app-written fixtures, founded fixtures and 11 filled templates (37 files) pass the gate and read as the board validator reads them; a refused one is named
+ok 578 - frontmatter.py's TRANSCRIBED block (the validator's reader) is ask-key.py's, byte for byte
+ok 579 - fm_spans gives each top-level key's first and last line, fm_json the validator's values, fm_gate one line per refused file and exit 1; spans and values refuse a refused file; a missing file or no command is exit 2
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+ok 580 - each writing script refuses a file outside the written form before it writes (file-card, label-card, move-card, post-ask, lease stake, renew and release, post-comment, start-card, file-question, file-record, settle-question, file-ticket, claim-ticket, resolve-ticket): exit 1, one line naming the file, line, rule and written form, nothing written
+ok 581 - lease.sh stake refuses the lossy shapes and the bad escapes of the absorbed cards (? item, tab, blank line, flow over lines, \uZZZZ, \u+041, \u12, a quoted key at column 0, a lone and a paired surrogate escape), nothing written
+ok 582 - label-card.sh refuses the labels-write shapes (a block scalar, an anchor, a short, long or level indent, a bad escape), nothing written
+ok 583 - every file the writing scripts left on the three gate boards passes the gate
+ok 584 - compact_fm writes every character libyaml will not read back raw (U+0000, U+0001, U+007F, U+0085, U+2028, U+FEFF) as an escape: the file parses and reads the same; e acute stays raw
+ok 585 - frontmatter.py set and drop: one key's lines changed, every other line byte for byte, a new key above the stamps, CRLF kept; a refused file refused, nothing written; quote writes bare only what reads back as itself
+ok 586 - frontmatter.py splice_file: the spliced bytes go back through the gate before the rename; refused there (a comment at line 6), the file is unchanged
+ok 587 - fm_value names a refused file unread and prints nothing; fm_value, scalar_text and fm_title read a folded title as the validator does; comment_facts reads no author from a respelled created or by, and kind : in a flow as agent
+ok 588 - next_order and lane_by_title skip a refused file and name it unread; next_cite refuses on one (its answer is written as a name), and reads Q3 without it
+ok 589 - board_index_files leaves a refused file out of the list, names it unread and returns 2 (the lints exit unclean)
+ok 590 - the input gate: a body file, a title and a --name that are not UTF-8 are refused with one line in the gate's shape, nothing written
+ok 591 - a write decided from a refused file refuses: resolve-ticket.sh on a refused board index.md, a refused depends-on relation or a refused Resolved lane, file-ticket.sh --depends into a refused lane: exit 1, the line named, nothing written
+ok 592 - file-record.sh from a question titled "x\u0001y": the record is in the written form (no raw byte from the escape); titled "x\udc80y": refused, the question named, nothing written
+ok 593 - a quoted board id, an escaped cite-as, rel and to read as the validator reads them (file-ticket.sh --depends, cite_of, relation_targets)
+ok 594 - union_labels adds a label beside one holding an on: key and writes the key bare: the file passes the gate
+ok 595 - frontmatter.py set on a symlinked index.md writes the target through the link; the link stays
+lease.sh: <tmp>/lanework-smoke.70V17Q/gate-writes/boards/Review2 Plan.lanework/1ac9d418-d88e-4032-ad2c-b22fbeb1a943/95c61cc9-1ad8-4c33-8bee-77a06cac95c2/index.md:10: comment: no `#` comment in the frontmatter: a `#` in text goes inside double quotes; unread
+lease.sh: <tmp>/lanework-smoke.70V17Q/gate-writes/boards/Review2 Plan.lanework/a30a21a0-bd64-4fbb-a870-60b6fc1ff910/dc3fa9ad-651d-48b4-b779-32a8f60e5895/index.md:10: comment: no `#` comment in the frontmatter: a `#` in text goes inside double quotes; unread
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+ok 596 - an unrelated refused card stops no claim-ticket.sh or start-card.sh; a refused card read only to sort stops no resolve-ticket.sh; nothing is left in TMPDIR
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated
+ok 597 - work writers on the shared reader: move-card.sh refuses a refused or unreadable lane holding the card (not an unrelated one); post-ask.sh, post-comment.sh and start-card.sh refuse a refused or unreadable comment on the card, post-comment.sh a card moved off under its read (exit 2), start-card.sh an unreadable source lane: nothing written; a card that moves lanes under the read is found again by post-comment.sh, post-ask.sh and start-card.sh; move-card.sh refuses any unreadable top-level folder
+ok 598 - no script of the work skill that reads frontmatter holds a key pattern of its own (the lib.sh key awk, the by readers, a hand key or delimiter match)
+smoke: 598 passed (sections: static, founding, heal_board, discovery, braces, lint_ask, lint_stamps, lint_leases, lint_waiting, post_comment, watch, arm_pass, by_read, start_card, merge, migrate, lane_actors, label_kinds, guide_floor, compact_form, filing_defaults, board_writes, headers, heal_descriptors, lease, usage_guard, signature, shape)
+smoke rc 0
