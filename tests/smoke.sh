@@ -1599,9 +1599,10 @@ PIPE_RULING
   [ "$rc" = 0 ] && ruling_of "$q" | cmp -s - "$src" || { echo "settle-question --ruling from $how ($n): rc $rc, the Ruling is $(ruling_of "$q" | wc -c | tr -d ' ') bytes, the source $(wc -c < "$src" | tr -d ' ')"; cat "$T/pipe-err"; exit 1; }
 done; done
 q=$(psq record); rc=0
-o=$(TMPDIR="$PQT" "$SK/discovery/scripts/settle-question.sh" "$PQB" "$q" --ruling <(cat "$T/pipe-small.md") --record /dev/stdin --model smoke 2>"$T/pipe-err" <<PIPE_RECORD) || rc=$?
+TMPDIR="$PQT" "$SK/discovery/scripts/settle-question.sh" "$PQB" "$q" --ruling <(cat "$T/pipe-small.md") --record /dev/stdin --model smoke >"$T/pipe-out" 2>"$T/pipe-err" <<PIPE_RECORD || rc=$?
 $(cat "$T/pipe-rec.md")
 PIPE_RECORD
+o=$(cat "$T/pipe-out")
 rf="$(dirname "$(ls "$PQB"/*/"$q"/index.md)")/comments/$(sed -n 's/^record comment //p' <<<"$o")/index.md"
 [ "$rc" = 0 ] && [ -f "$rf" ] && sed '1,/^---$/d' "$rf" | cmp -s - "$T/pipe-rec.md" \
   || { echo "settle-question --record from a here-document: rc $rc, want the record landed byte for byte: $(cat "$T/pipe-err")"; exit 1; }
@@ -9908,7 +9909,7 @@ for esc in '\U0001F600' '\x41' '\e' '\N' '\_'; do
   want=$(PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" values "$lf" | python3 -c 'import json, sys; print(json.dumps([l["text"] for l in json.load(sys.stdin)["labels"]] + ["Extra"]))')
   rc=0; "$SK/work/scripts/label-card.sh" "$WP" "$lf" Extra --model smoke >/dev/null 2>"$GW/lc.err" || rc=$?
   got=$(PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" values "$lf" | python3 -c 'import json, sys; print(json.dumps([l["text"] for l in json.load(sys.stdin)["labels"]]))')
-  [ "$rc" = 0 ] && [ "$got" = "$want" ] && validate "$lf" >/dev/null || { echo "label-card.sh on a label holding $esc: want exit 0 and $want (rc $rc): $got"; cat "$GW/lc.err"; exit 1; }
+  [ "$rc" = 0 ] && [ "$got" = "$want" ] && [ -z "$(python3 "$VAL/bin/lanework-validate.py" --schema "$VAL" "$lf")" ] || { echo "label-card.sh on a label holding $esc: want exit 0 and $want (rc $rc): $got"; cat "$GW/lc.err"; exit 1; }
   rm -rf "$(dirname "$lf")"
 done
 ok "label-card.sh reads a label holding an escape the gate accepts (\\U0001F600, \\x41, \\e, \\N, \\_) as the validator reads it and adds its label, exit 0"
