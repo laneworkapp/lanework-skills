@@ -27,7 +27,7 @@ file-question.sh <board> "<title>" \
 | `--round N` | Yes | | Round number, shown as a `Round N` label on the card. |
 | `--body F` | Yes | | Path to a readable file holding the card body. The bullets of its `## Options` section (`- Label: text`) become the ask's options. A pipe or `/dev/stdin` works: it is read once and whole. |
 | `--model m` | Yes | `CLAUDE_MODEL` | Model name for the stamps. |
-| `--ask F` | No | Built from the body: its first paragraph (everything above the first `##`), the first sentence of Recommended, an "If no answer" line, and a `Context: body.` line. | Path to a file holding the text of the ask comment, written as given. It must be plain prose, with no leading `@handle` and no options list, because the options always come from the body. |
+| `--ask F` | No | Built from the body: its first paragraph (everything above the first `##`), the first sentence of Recommended, an "If no answer" line, and a `Context: body.` line. | Path to a file holding the text of the ask comment, written as given. It must be plain prose, with no leading `@handle` and no options list, because the options always come from the body. A pipe or `/dev/stdin` works: it is read once and whole. |
 | `--depends <link>` | No | | A link added to a `## Depends on` list at the end of the body. It is written as given and not checked. Repeatable. |
 | `--why T` | No | `**On the frontier now.**` | Text of the founding comment. |
 | `--name n` | No | `claude` | Author name in stamps. It must not be empty. |
@@ -43,7 +43,7 @@ file-question.sh <board> "<title>" \
 | Exit code | Meaning | Left on disk |
 |---|---|---|
 | `0` | The card was filed. | The new card in Asked, with its two comments. |
-| `1` | Not a board, a board whose guide is older than version 130 or missing (the guide floor), no Asked lane, an Asked `card-defaults` or a board `config` that a comment cuts short, or a brace in the stamp values; a file it writes or decides from outside the written form (`frontmatter.py`; see Conventions), or a title or body that is not UTF-8. | Nothing. |
+| `1` | Not a board, a board whose guide is older than version 130 or missing (the guide floor), no Asked lane, an Asked `card-defaults` or a board `config` that a comment cuts short, or a brace in the stamp values; a file it writes or decides from outside the written form (`frontmatter.py`; see Conventions), or a title, `--round`, `--why`, `--depends`, body or `--ask` text that is not UTF-8 (the line names the argument as given). | Nothing. |
 | `1` | The body's options make a malformed ask (a single option, a bad or repeated label, or an empty option text; the reason codes are printed to stdout), the `--ask` text opens with a handle or carries an options list, or the work skill's `ask-key.py` is missing. | Nothing. |
 | `2` | A usage error: a missing positional argument or flag value, an unknown flag, no `--round`, an unreadable `--body` or `--ask`, no model, an empty `--name` or `--model`, or a control character or a byte that is not UTF-8 in a stamp value. For an unknown flag, the usage line follows the message on stderr. | Nothing. |
 

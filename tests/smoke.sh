@@ -9871,6 +9871,34 @@ rc=0; "$SK/work/scripts/post-comment.sh" "$WP" "$WC5" --body "$GW/b.md" --model 
 [ "$rc" = 2 ] && [ "$s0" = "$(sum "$GWB")" ] && grep -qx "post-comment.sh: --name: not-utf8: every byte UTF-8; nothing written" "$GW/row.err" \
   || { echo "post-comment.sh with a --name that is not UTF-8: want rc 2, one line, nothing written (rc $rc): $(cat "$GW/row.err")"; exit 1; }
 ok "the input gate: a body file, a title and a --name that are not UTF-8 are refused with one line in the gate's shape, nothing written"
+# the input gate's holes (cards 8bec7514, fc347644): each value or file that is not UTF-8 is refused with the gate's one line naming the
+# argument as given, exit 1, under a UTF-8 locale and C: the three boards byte-identical, no board folder founded. Before: --why, --depends
+# and --ask landed with exit 0, --lanes left a half board (UTF-8) or founded one (C), post-ask.sh named its staged copy
+printf 'Pick caf\351.\n\nRecommended: A.\nIf no answer: A stands.\nContext: body.\n' > "$GW/bad-ask.md"; printf 'Which caf\351?\n' > "$GW/bad-body.md"
+{ cat "$SK/lanework/templates/pipeline-lanes.md"; printf '| 9999 | Caf\351 | | | x |\n'; } > "$GW/bad-lanes.md"; BLL=$(grep -c '' "$GW/bad-lanes.md")
+{ cat "$SK/lanework/templates/pipeline-index.md"; printf 'Caf\351.\n'; } > "$GW/bad-index.md"; BIL=$(grep -c '' "$GW/bad-index.md")
+FBX="$GW/Holes.lanework"; FBA=(--var project=x --var verified=x --model smoke)
+gh_row() { local label=$1 want=$2 loc s0 rc; shift 2
+  for loc in en_US.UTF-8 C; do s0=$(sum "$GWB"); rc=0
+    LC_ALL=$loc "$@" >/dev/null 2>"$GW/hole.err" || rc=$?
+    [ "$rc" = 1 ] && [ "$(cat "$GW/hole.err")" = "$want" ] && [ "$s0" = "$(sum "$GWB")" ] && [ ! -e "$FBX" ] \
+      || GWBAD="$GWBAD"$'\n'"  $label ($loc): rc $rc, tree $([ "$s0" = "$(sum "$GWB")" ] && echo unchanged || echo WRITTEN), folder $([ -e "$FBX" ] && echo FOUNDED || echo none), stderr: $(head -3 "$GW/hole.err" | tr '\n' ' ')"
+    rm -rf "$FBX"
+  done; }
+GWBAD=""; U="every byte UTF-8; nothing written"
+gh_row "file-ticket.sh --why" "file-ticket.sh: --why: not-utf8: $U" "$PS/file-ticket.sh" "$WL" "Why" --type task --body "$T/t.md" --why $'caf\xe9' --model smoke
+gh_row "file-question.sh --why" "file-question.sh: --why: not-utf8: $U" "$SK/discovery/scripts/file-question.sh" "$WD" "Why" --round 1 --body "$T/q5.md" --why $'caf\xe9' --model smoke
+gh_row "file-question.sh --depends" "file-question.sh: --depends: not-utf8: $U" "$SK/discovery/scripts/file-question.sh" "$WD" "Depends" --round 1 --body "$T/q5.md" --depends $'caf\xe9' --model smoke
+gh_row "file-question.sh --round" "file-question.sh: --round: not-utf8: $U" "$SK/discovery/scripts/file-question.sh" "$WD" "Round" --round $'1\xe9' --body "$T/q5.md" --model smoke
+gh_row "file-question.sh --ask" "file-question.sh: $GW/bad-ask.md:1: not-utf8: $U" "$SK/discovery/scripts/file-question.sh" "$WD" "Ask" --round 1 --body "$T/q5.md" --ask "$GW/bad-ask.md" --model smoke
+gh_row "file-question.sh --ask from a pipe" "file-question.sh: /dev/stdin:1: not-utf8: $U" bash -c '"$@" < "$0"' "$GW/bad-ask.md" "$SK/discovery/scripts/file-question.sh" "$WD" "Ask" --round 1 --body "$T/q5.md" --ask /dev/stdin --model smoke
+gh_row "post-ask.sh --body" "post-ask.sh: $GW/bad-body.md:1: not-utf8: $U" "$SK/work/scripts/post-ask.sh" "$WP" "$WC3" --body "$GW/bad-body.md" --for anyone --option "A: one" --option "B: two" --model smoke
+gh_row "found-board.sh --lanes" "found-board.sh: $GW/bad-lanes.md:$BLL: not-utf8: $U" "$SK/lanework/scripts/found-board.sh" "$FBX" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$GW/bad-lanes.md" "${FBA[@]}"
+gh_row "found-board.sh --index" "found-board.sh: $GW/bad-index.md:$BIL: not-utf8: $U" "$SK/lanework/scripts/found-board.sh" "$FBX" --index "$GW/bad-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" "${FBA[@]}"
+gh_row "found-board.sh --title" "found-board.sh: title: not-utf8: $U" "$SK/lanework/scripts/found-board.sh" "$FBX" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --title $'Caf\xe9' "${FBA[@]}"
+gh_row "found-board.sh --var" "found-board.sh: --var: not-utf8: $U" "$SK/lanework/scripts/found-board.sh" "$FBX" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var $'project=Caf\xe9' --var verified=x --model smoke
+[ -z "$GWBAD" ] || { echo "the input gate's holes, rows failing:$GWBAD"; exit 1; }
+ok "the input gate: file-ticket.sh --why, file-question.sh --why, --depends, --round and --ask (a file and a pipe), post-ask.sh --body, found-board.sh --lanes, --index, --title and --var that are not UTF-8 are refused with the gate's one line naming the argument, exit 1, nothing written, no folder founded, under UTF-8 and C"
 
 # review of part 2. 1: a write decided from a refused file refuses (call 2): a dependency's relation file, the Resolved lane a dependency sits
 # in. Each: exit 1, the refused file's line and `nothing written`, the board byte-identical

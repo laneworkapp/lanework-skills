@@ -10,7 +10,8 @@
 # Lanes table rows: | order | title | collapsed (yes) | icon (YAML flow mapping, or empty) | body |  (templates/*-lanes.md).
 # --index and --lanes are read once, into the stage (a pipe or /dev/stdin works); every later reader reads the copy, every message names the path as given.
 # Writes nothing else: the app installs CLAUDE.md, .schema and .gitignore on first open.
-# Exit: 0 founded; 1 refused (non-empty folder, a folder that cannot be created, missing label-kinds.md, a brace in the stamp values), nothing written;
+# Exit: 0 founded; 1 refused (non-empty folder, a folder that cannot be created, missing label-kinds.md, a brace in the stamp values, a title,
+#   --var, --index or --lanes that is not UTF-8: lib.sh input_free, before any folder is made), nothing written;
 #   2 usage, nothing written (no argument, unknown argument, a flag with no value, an unreadable --index or --lanes, no model (--model, else CLAUDE_MODEL),
 #   blank flattened --title, reserved --var, a template with {{label_entries}} but no --labels, --labels with no slot, bad label kind, a template that fails to render, e.g. a {{slot}} no --var fills).
 # The folder is created only after the template renders, so a failed run leaves no folder; a lane that fails after that
@@ -48,6 +49,11 @@ TPL="$STAGE/index.tpl"; LTAB="$STAGE/lanes.md"
 cat -- "$INDEX" > "$TPL" 2>/dev/null || { echo "found-board.sh: --index must name a readable template" >&2; exit 2; }
 cat -- "$LANES" > "$LTAB" 2>/dev/null || { echo "found-board.sh: --lanes must name a readable table" >&2; exit 2; }
 [ -n "$TITLE" ] || TITLE=$(basename "$BOARD" .lanework)
+# the input gate, before the first reader and before any folder is made (lib.sh input_free): the title (from the folder name when no
+# --title), each --var, the copies of --index and --lanes named as given
+input_free title "$TITLE" || exit 1
+for v_ in ${VARS[@]+"${VARS[@]}"}; do input_free --var "$v_" || exit 1; done
+input_free --file "$TPL" --as "$INDEX" "$LTAB" --as "$LANES" || exit 1
 [ -n "$(flat_str "$TITLE" | tr -d '[:space:]')" ] || { echo "found-board.sh: --title is blank once its line breaks are flattened" >&2; exit 2; }
 # the slot names and the built-in keys are the script's: a --var can't overwrite them
 set -- ${VARS[@]+"${VARS[@]}"}
