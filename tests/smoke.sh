@@ -5519,30 +5519,51 @@ out=$("$SK/merge/scripts/merge-board.sh" "$TWO" 2>&1) || true
   && python3 -I -B "$SK/lanework/scripts/frontmatter.py" check "$TWO/$TA" "$TWO/$TB"; } \
   || { echo "merge-board.sh, a union the written form cannot hold beside an unrelated conflict: want both cards resolved, the earlier labels in the merge comment, no traceback"; echo "$out"; exit 1; }
 ok "a labels union the written form cannot hold (a key the writer must quote): the later side's lines kept, the earlier in the merge comment; the driver stops for the pass and the pass resolves it and an unrelated card, no traceback; a merged file the gate would refuse is never written, its path left unmerged and named, the other card resolved"
-# the remedy for a refused theirs in a rebase, followed as printed: the commit being replayed holds the bad line, so a plain fix commit
-# replays it again; the printed commands fold the fix into that commit first. Each backticked command of the remedy is run as written,
-# the line fixed after the abort; the rebase then goes through (the pass resolves its ordinary conflict) with no refusal
+# the remedy for a refused theirs in a rebase, followed as printed, with a later commit on the branch touching the same card: no
+# command rewrites history. The rebase is aborted, the line fixed in a new commit on the branch, and the upstream merged instead
+# (rebasing again would replay the bad commit as it is). Each backticked command is run as written, the fix committed after the
+# abort; the merge then goes through (the pass resolves its ordinary conflict) with no refusal, and every commit stays as it was
 RB="$T/mrf/rb"; git init -q -b main "$RB"; git -C "$RB" config user.email t@t; git -C "$RB" config user.name t
 mkdir -p "$RB/$(dirname "$BMP")"; cp "$RFR/B.lanework/index.md" "$RB/B.lanework/index.md"; cp "$RFR/$TL/index.md" "$RB/$TL/index.md"
 cp "$BMR/b" "$RB/$BMP"; git -C "$RB" add -A; git -C "$RB" commit -qm base
 git -C "$RB" checkout -qb topic; awk 'NR == 5 { print ""; } { print }' "$BMR/t" > "$RB/$BMP"; git -C "$RB" commit -qam bad
-printf 'x\n' > "$RB/extra.txt"; git -C "$RB" add extra.txt; git -C "$RB" commit -qm later
+sed 's/^Theirs\.$/Theirs, later./' "$RB/$BMP" > "$RB/later.tmp"; mv "$RB/later.tmp" "$RB/$BMP"; git -C "$RB" commit -qam later
 git -C "$RB" checkout -q main; cp "$BMR/o" "$RB/$BMP"; git -C "$RB" commit -qam ours; git -C "$RB" checkout -q topic
+before=$(git -C "$RB" log --format=%H topic)
 ! git -C "$RB" rebase main >/dev/null 2>&1 || { echo "rebase remedy case: the rebase went through"; exit 1; }
 rc=0; out=$("$SK/merge/scripts/merge-board.sh" "$RB" 2>&1) || rc=$?
-cmds=$(sed -n 's/.*\(Theirs (your own commit.*\) again\..*/\1/p' <<<"$out" | grep -o '`git [^`]*`' | tr -d '`')
-{ [ "$rc" = 1 ] && [ "$(grep -c . <<<"$cmds")" = 4 ] && grep -q '^git rebase --abort$' <<<"$cmds"; } \
-  || { echo "rebase, a refused theirs: want exit 1 and four commands in the remedy (rc $rc): $out"; exit 1; }
+cmds=$(sed -n 's/.*\(Theirs (your own commit.*instead of rebasing\).*/\1/p' <<<"$out" | grep -o '`git [^`]*`' | tr -d '`' || true)
+{ [ "$rc" = 1 ] && [ "$(grep -c . <<<"$cmds")" = 2 ] && grep -q '^git rebase --abort$' <<<"$cmds" && grep -q '^git merge [0-9a-f]*$' <<<"$cmds" \
+  && ! grep -qE -- '--fixup|--autosquash|--amend|git rebase [^-]' <<<"$out"; } \
+  || { echo "rebase, a refused theirs: want exit 1, the abort and a merge of the upstream, no history-rewriting command (rc $rc): $out"; exit 1; }
 while IFS= read -r c; do
   ( cd "$RB" && eval "$c" ) >/dev/null 2>&1 || true
-  [ "$c" = "git rebase --abort" ] && cp "$BMR/t" "$RB/$BMP"   # fix the named line (the blank line goes)
+  if [ "$c" = "git rebase --abort" ]; then   # fix the named line (the blank line goes) in a new commit on the branch
+    awk 'NR != 5' "$RB/$BMP" > "$RB/fix.tmp"; mv "$RB/fix.tmp" "$RB/$BMP"; git -C "$RB" commit -qam fix
+  fi
 done <<<"$cmds"
+kept_all() { local h; for h in $before; do git -C "$RB" merge-base --is-ancestor "$h" HEAD || return 1; done; }
 rc=0; out2=$("$SK/merge/scripts/merge-board.sh" "$RB" 2>&1) || rc=$?
-git -C "$RB" -c core.editor=true rebase --continue >/dev/null 2>&1 || true
-{ [ "$rc" = 0 ] && ! grep -q 'Outside the written form' <<<"$out2" && [ ! -d "$RB/.git/rebase-merge" ] && [ ! -d "$RB/.git/rebase-apply" ] \
-  && git -C "$RB" log --format=%s main..topic | grep -qx bad && python3 -I -B "$SK/lanework/scripts/frontmatter.py" check "$RB/$BMP"; } \
-  || { echo "rebase, the printed remedy followed: want the rebase through, no refusal (rc $rc)"; echo "$cmds"; echo "$out2"; exit 1; }
-ok "a refused theirs in a rebase: the remedy's commands, run as printed (abort, fixup, autosquash in place, rebase again), take the rebase through with no refusal"
+git -C "$RB" -c core.editor=true commit -q --no-edit >/dev/null 2>&1 || true
+{ [ "$rc" = 0 ] && ! grep -q 'Outside the written form' <<<"$out2" && [ -z "$(git -C "$RB" ls-files -u)" ] \
+  && [ "$(git -C "$RB" rev-list --parents -n 1 HEAD | wc -w | tr -d ' ')" = 3 ] && grep -qx 'Theirs, later.' "$RB/$BMP" \
+  && kept_all \
+  && python3 -I -B "$SK/lanework/scripts/frontmatter.py" check "$RB/$BMP"; } \
+  || { echo "rebase, the printed remedy followed: want the upstream merged, no refusal, every old commit kept (rc $rc)"; echo "$cmds"; echo "$out2"; exit 1; }
+ok "a refused theirs in a rebase, a later commit on the card too: the remedy (abort, a fix commit, merge the upstream instead) run as printed goes through with no refusal and rewrites no commit; no fixup, autosquash or amend is printed"
+# a trash arrival whose index.md is refused (ours deleted the lane, theirs edited the card into a refused shape): never restamped, the
+# card left unmerged, and the report gives the remedy for it as for a side
+RS="$T/mrf/rs"; git init -q -b main "$RS"; git -C "$RS" config user.email t@t; git -C "$RS" config user.name t
+mkdir -p "$RS/$(dirname "$BMP")"; cp "$RFR/B.lanework/index.md" "$RS/B.lanework/index.md"; cp "$RFR/$TL/index.md" "$RS/$TL/index.md"
+cp "$BMR/b" "$RS/$BMP"; git -C "$RS" add -A; git -C "$RS" commit -qm base
+git -C "$RS" checkout -qb side; awk 'NR == 5 { print ""; } { print }' "$BMR/t" > "$RS/$BMP"; git -C "$RS" commit -qam theirs
+git -C "$RS" checkout -q main; git -C "$RS" rm -rq "$TL"; git -C "$RS" commit -qm "lane gone"
+! git -C "$RS" merge -q side >/dev/null 2>&1 || { echo "restamp remedy case: git merged without a conflict"; exit 1; }
+rc=0; out=$("$SK/merge/scripts/merge-board.sh" "$RS" 2>&1) || rc=$?
+{ [ "$rc" = 1 ] && grep -qF "(to restamp, line 5: blank-line: " <<<"$out" && grep -qF 'To restamp (a card placed into the trash): `git merge --abort`' <<<"$out" \
+  && [ -n "$(git -C "$RS" ls-files -u -- "$BMP")" ]; } \
+  || { echo "a refused trash arrival: want exit 1, the card unmerged, named with a remedy (rc $rc): $out"; exit 1; }
+ok "a refused trash arrival: never restamped, left unmerged, and the report gives its remedy"
 # the install: the driver and frontmatter.py side by side in the clone's git dir. A driver with no module beside it, or one missing a
 # name it calls, refuses with one line and leaves ours; the next merge-board.sh run refreshes both. git runs the driver from a linked
 # worktree too (the git dir is the common one)
