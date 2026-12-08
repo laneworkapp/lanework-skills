@@ -37,7 +37,7 @@ python3 trello-to-lanework-csv.py <export.json> \
 | `2` | A usage or input problem: no arguments or an unknown flag (usage goes to stderr), a file that cannot be read as JSON, a JSON file with no `lists` and `cards`, `--max-attachment-bytes` below 1, or an `--out` that exists and is not an empty folder. | Nothing. |
 | `1` | Any other failure. A message goes to stderr. | Nothing from this run. |
 
-- Lists and cards keep Trello's order. Dates carry over as UTC timestamps. A comment with a date but no time is written without a stamp.
+- Lists and cards keep Trello's order. `due` and `start` are written as plain days (`YYYY-MM-DD`): a Trello timestamp becomes the day it falls on in the time zone of the machine running the script, and a bare date stays. A value that is not a real date is left out and counted. Comment stamps are UTC timestamps in whole seconds; a comment with a date but no time is written without a stamp.
 - Trello's own upload addresses usually need a login, so expect them in the list of attachments that could not be fetched.
 - Always left out: members, votes, stickers, covers, custom fields, Power-Up data, and activity other than comments.
 - The field-by-field mapping is in `skills/import/references/mapping.md`.
@@ -75,7 +75,7 @@ python3 obsidian-kanban-to-lanework-csv.py <board.md> \
 | `1` | Any other failure. A message goes to stderr. | Nothing from this run. |
 
 - Each `## ` heading is a lane. Each `- ` or `* ` item is a card; its first line is the title and its indented lines are the body.
-- `#tags` become labels and are removed from the title. The first `@{YYYY-MM-DD}` becomes the due date. `@{...}` dates and `@@{...}` times are removed from the title.
+- `#tags` become labels and are removed from the title. The first `@{YYYY-MM-DD}` becomes the due date, written as that plain day. `@{...}` dates and `@@{...}` times are removed from the title.
 - Without `--vault`, note links and embeds stay as text and are counted.
 - A note link is matched by file name in the vault, exact case first. No match or several matches leaves the link as text and counts it. A note embed (`![[Note.md]]`) is dropped from the text, not attached.
 - Checked cards keep their place, but the checked state is not carried. The plugin's settings block and the frontmatter are ignored. Items before the first lane are left out and counted.

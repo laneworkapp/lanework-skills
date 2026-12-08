@@ -10,8 +10,8 @@ Both scripts: Python 3 standard library, no prompts, write only the columns used
 | list, by `pos` | lane |
 | card, by `pos` | card; `desc` → body |
 | label | `labels`, a JSON list of plain text labels: its name, colour when unnamed |
-| `due`, `start` | `due`, `start` (UTC timestamp) |
-| `commentCard` actions, oldest first | comment rows; body first line `**Name**`; `created` and `modified` = `{"at": its date}` |
+| `due`, `start` | `due`, `start`: a day, `YYYY-MM-DD`; a timestamp → its day in this machine's time zone; unreadable → left out, counted |
+| `commentCard` actions, oldest first | comment rows; body first line `**Name**`; `created` and `modified` = `{"at": its date}`, a UTC `...Z` timestamp, whole seconds |
 | checklists | task list at the end of the body, checked items checked |
 | attachment that is a link | `**Links**` list in the body |
 | uploaded attachment | with `--attachments`: file in `assets/`, attachment row; else (or on failure) a link in the body |

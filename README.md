@@ -42,7 +42,7 @@ Every script that writes to a board also leaves a small signature file in it, so
 | `merge` | 2 | 379 | 2,736 |
 | `migrate` | 2 | 526 | 1,895 |
 | `heal` | 2 | 309 | 903 |
-| `import` | 2 | 406 | 880 |
+| `import` | 2 | 406 | 902 |
 
 Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, and the templates it fills in. `tests/check-sizes.sh` checks every row against the files on each smoke run. Scripts, and the templates only a script reads (the lane sets and board bodies passed to `found-board.sh`), are left out: they never enter context.
 
@@ -167,8 +167,8 @@ Counted with `wc -w` over the Markdown an agent reads: `SKILL.md`, references, a
 | file | words |
 |---|---|
 | `SKILL.md` | 406 |
-| `references/mapping.md` | 474 |
-| **total** | **880** |
+| `references/mapping.md` | 496 |
+| **total** | **902** |
 
 ## Install
 

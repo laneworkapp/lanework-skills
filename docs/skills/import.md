@@ -33,7 +33,7 @@ A Trello CSV, or a board from any other tool, has no script. The agent tells you
 
 ### What comes across
 
-Trello lists become lanes and cards keep their order. Descriptions become card bodies, labels become text labels, due and start dates carry over, comments become comments, checklists become a task list at the end of the body, and link attachments become a Links list in the body. With `--attachments`, uploaded files become attachments.
+Trello lists become lanes and cards keep their order. Descriptions become card bodies, labels become text labels, due and start dates carry over as plain days (in your machine's time zone), comments become comments, checklists become a task list at the end of the body, and link attachments become a Links list in the body. With `--attachments`, uploaded files become attachments.
 
 For Obsidian, each `##` heading becomes a lane and each task item becomes a card. Tags become labels, the first `@{date}` becomes the due date, and with `--vault` a card that is only a `[[Note]]` link takes that note's text as its body.
 

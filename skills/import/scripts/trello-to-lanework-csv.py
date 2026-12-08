@@ -57,6 +57,19 @@ def norm_ts(s):
         return None
 
 
+def norm_day(s):
+    """A `due` or `start` cell: YYYY-MM-DD. A timestamp gives the day it falls on in this machine's
+    time zone, a bare date stays; None when not a real date."""
+    ts = norm_ts(s)
+    if ts is None or "T" not in ts:
+        return ts
+    try:
+        moment = datetime.datetime.fromisoformat(ts[:-1]).replace(tzinfo=datetime.timezone.utc)
+        return moment.astimezone().date().isoformat()
+    except (OverflowError, ValueError, OSError):  # the local day falls outside years 1 to 9999
+        return None
+
+
 def label_text(lab):
     name = one_line(lab.get("name"))
     value = name or one_line(lab.get("color"))
@@ -190,8 +203,8 @@ def convert(export, include_archived=False, attachments=False, max_bytes=DEFAULT
                     if t and t not in seen:
                         seen.add(t)
                         labs.append(t)
-            due = norm_ts(card.get("due"))
-            start = norm_ts(card.get("start"))
+            due = norm_day(card.get("due"))
+            start = norm_day(card.get("start"))
             if card.get("due") and not due:
                 left("unreadable due dates")
             if card.get("start") and not start:

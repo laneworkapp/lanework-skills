@@ -17,6 +17,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import time
 
 sys.dont_write_bytecode = True  # importing the scripts must leave no __pycache__ in the repo
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -66,6 +67,16 @@ def real_date(s):
         return True
     except ValueError:
         return False
+
+
+def plain_day(s):
+    """What the app's import takes in `due` and `start`: a real day, zero-padded, nothing else."""
+    return bool(re.match(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}\Z", s)) and real_date(s)
+
+
+def set_tz(name):
+    os.environ["TZ"] = name  # subprocesses inherit it
+    time.tzset()
 
 
 def check_csv(folder):
@@ -125,9 +136,11 @@ def check_csv(folder):
                 bad.append("row %d: %s filled on a %s" % (n, c, k))
             if r[c] and c in ONE_LINE and "\n" in r[c]:
                 bad.append("row %d: %s spans lines" % (n, c))
-        for c in ("due", "start", "end"):
-            if r.get(c) and not real_date(r[c]):
-                bad.append("row %d: %s %r is not a real date" % (n, c, r[c]))
+        for c in ("due", "start"):
+            if r.get(c) and not plain_day(r[c]):
+                bad.append("row %d: %s %r is not a plain day" % (n, c, r[c]))
+        if r.get("end") and not real_date(r["end"]):
+            bad.append("row %d: end %r is not a real date" % (n, r["end"]))
         for c in ("created", "modified"):
             if r.get(c) and not zoned_stamp(r[c]):
                 bad.append("row %d: %s %r is not a map with a zoned at" % (n, c, r[c]))
@@ -193,6 +206,8 @@ def checker_self_test():
         "due-on-lane": "kind,uuid,parent,due\nboard,b,,\nlane,l,b,2026-01-01\n",
         "title-on-comment": "kind,uuid,parent,title\nboard,b,,B\nlane,l,b,L\ncard,c,l,C\ncomment,m,c,x\n",
         "fake-date": "kind,uuid,parent,due\nboard,b,,\nlane,l,b,\ncard,c,l,2026-02-30\n",
+        "timestamp-due": "kind,uuid,parent,due\nboard,b,,\nlane,l,b,\ncard,c,l,2026-12-01T17:00:00Z\n",
+        "timestamp-start": "kind,uuid,parent,start\nboard,b,,\nlane,l,b,\ncard,c,l,2026-12-01T17:00:00Z\n",
         "no-uuid-col": "kind,parent\nboard,\n",
         "label-short-form": "kind,uuid,parent,labels\nboard,b,,\nlane,l,b,\ncard,c,l,Priority: High\n",
         "bare-stamp": "kind,uuid,parent,created\nboard,b,,\nlane,l,b,\ncard,c,l,2026-11-09T10:00:00Z\n",
@@ -210,7 +225,7 @@ def checker_self_test():
         "kind,uuid,parent,title,body,labels,due\nboard,b1,,R,,,\nlane,l1,b1,T,,,\ncard,c1,l1,F,\"B, md\",\"[{\"\"text\"\": \"\"High\"\", \"\"kind\"\": {\"\"type\"\": \"\"priority\"\"}}, {\"\"text\"\": \"\"urgent\"\", \"\"kind\"\": {\"\"type\"\": \"\"text\"\"}}]\",2026-12-01\ncomment,m1,c1,,Ok,,\n")
     if check_csv(d):
         die("checker self-test: the docs example was refused: %s" % check_csv(d))
-    print("ok - checker: refuses 7 broken files, accepts the docs example")
+    print("ok - checker: refuses %d broken files, accepts the docs example" % len(cases))
 
 
 # ---- helpers -----------------------------------------------------------------------------------
@@ -277,6 +292,7 @@ def main():
     socket.create_connection = no_net
     socket.getaddrinfo = no_net
 
+    set_tz("UTC")  # the expected files hold the days of this zone
     checker_self_test()
 
     trello = load("trello-to-lanework-csv")
@@ -314,6 +330,40 @@ def main():
     need(dated and all(r.get("modified") and r["modified"] == r["created"] for r in dated),
          "a dated Trello comment row must carry modified equal to created (else the app shows it as edited): %s" % dated)
     print("ok - every dated Trello comment row carries modified equal to created")
+
+    # due and start: the local day of the moment; comment stamps stay UTC, whole seconds
+    def card(n, due, start):
+        return {"id": "c%d" % n, "idList": "l1", "name": "C%d" % n, "closed": False, "pos": n, "due": due, "start": start}
+    days = os.path.join(SCRATCH, "days.json")
+    json.dump({"id": "b1", "name": "Days", "lists": [{"id": "l1", "name": "L", "closed": False, "pos": 1}],
+               "cards": [card(1, "2026-12-01T02:30:00.000Z", "2026-11-30T23:30:00Z"),
+                         card(2, "2026-07-01", "2026-06-30T12:00:00.000Z"),
+                         card(3, "2026-02-30T10:00:00.000Z", "next week")],
+               "actions": [{"id": "a1", "type": "commentCard", "date": "2026-12-01T02:30:15.987Z",
+                            "memberCreator": {"fullName": "Ada"}, "data": {"text": "x", "card": {"id": "c1"}}}]},
+              open(days, "w"))
+    zones = {"UTC": [("2026-12-01", "2026-11-30"), ("2026-07-01", "2026-06-30"), ("", "")],
+             "America/New_York": [("2026-11-30", "2026-11-30"), ("2026-07-01", "2026-06-30"), ("", "")],
+             "Pacific/Auckland": [("2026-12-01", "2026-12-01"), ("2026-07-01", "2026-07-01"), ("", "")]}
+    for i, (zone, want) in enumerate(sorted(zones.items())):
+        o = os.path.join(SCRATCH, "tdays%d" % i)
+        r = subprocess.run([sys.executable, os.path.join(SCRIPTS, "trello-to-lanework-csv.py"), days, "--out", o],
+                           env=dict(os.environ, TZ=zone, PYTHONDONTWRITEBYTECODE="1"), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        need(r.returncode == 0, "trello days run in %s failed: %s" % (zone, r.stderr.decode()))
+        need(b"1 unreadable due dates" in r.stdout and b"1 unreadable start dates" in r.stdout,
+             "unreadable dates not counted in %s:\n%s" % (zone, r.stdout.decode()))
+        recs = list(csv.DictReader(io.StringIO(open(os.path.join(o, "board.csv"), newline="").read(), newline="")))
+        got = [(x["due"], x["start"]) for x in recs if x["kind"] == "card"]
+        need(got == want, "days in %s: got %s, want %s" % (zone, got, want))
+        stamps = [(x["created"], x["modified"]) for x in recs if x["kind"] == "comment"]
+        stamp = json.dumps({"at": "2026-12-01T02:30:15Z"})
+        need(stamps == [(stamp, stamp)], "comment stamps in %s: %s" % (zone, stamps))
+        must_be_valid(o, "trello days in " + zone)
+    set_tz("Pacific/Auckland")
+    last = trello.norm_day("9999-12-31T23:00:00Z")
+    need(last is None, "a moment whose local day is past year 9999 gave %r" % last)
+    set_tz("UTC")
+    print("ok - due and start are the local day of the moment; comment stamps stay UTC in whole seconds")
 
     # line endings in cells: a lone \r or \r\n becomes \n, so every Python quotes the cell and the app reads one cell
     cr = os.path.join(SCRATCH, "cr.json")
@@ -403,6 +453,11 @@ def main():
     need(rc == 0 and tree(o) == ["board.csv"] and "(no --vault)" in out, "obsidian without vault:\n" + out + err)
     compare(o, "obsidian-novault.csv", update)
     must_be_valid(o, "obsidian without vault")
+
+    # a due date typed in other digits is still written as a plain ASCII day
+    rows = obs.convert("## L\n\n- [ ] A @{\u0662\u0660\u0662\u0666-12-01}\n", "D")[0]
+    need([r["due"] for r in rows if r["kind"] == "card"] == ["2026-12-01"], "obsidian due: %s" % rows)
+    print("ok - an Obsidian due date is written as a plain day")
 
     # the archive
     o = os.path.join(SCRATCH, "o3")
