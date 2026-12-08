@@ -59,22 +59,13 @@ fm_free() { fm_lib free "$@"; }
 # its arguments (--as: the name the message gives a staged copy). The first body file or value that is not UTF-8 -> `<script>: <path>:<line>:
 # not-utf8: every byte UTF-8; nothing written`
 # (a value: `<script>: <label>: not-utf8: ...`) on stderr and 1. stamp_args_ok runs it on the stamp values; a script runs it on its
-# body files and titles before it writes. Bytes below 0x80 alone are UTF-8: values and regular files with no other byte are passed here
-# (ascii_args, ascii_files), with no Python start; any other byte, or a file that is not regular or that grep cannot read, goes to fm_lib input.
+# body files and titles before it writes. Bytes below 0x80 alone are UTF-8: values with no other byte are passed here (ascii_args), with
+# no Python start. A file always goes to fm_lib input: a shell tool may not open the path, or read it, as Python does.
 input_free() {
-  if [ "${1:-}" = --file ]; then ascii_files "${@:2}" || fm_lib input "$@"
-  else ascii_args "$@" || fm_lib input "$@"; fi
+  if [ "${1:-}" != --file ] && ascii_args "$@"; then return 0; fi
+  fm_lib input "$@"
 }
 ascii_args() { local LC_ALL=C a; for a in "$@"; do case $a in *[$'\x80'-$'\xff']*) return 1 ;; esac; done; }
-ascii_files() {   # the files of fm_lib input --file's arguments (a `--as <name>` after a file is its name), each regular and grep-read
-  local hi seen="" rc; hi=$(printf '[\200-\377]')
-  while [ $# -gt 0 ]; do
-    if [ "$1" = --as ] && [ -n "$seen" ] && [ $# -gt 1 ]; then shift 2; continue; fi
-    seen=1; [ -f "$1" ] || return 1
-    rc=0; LC_ALL=C grep -q -e "$hi" -- "$1" 2>/dev/null || rc=$?; [ "$rc" = 1 ] || return 1
-    shift
-  done
-}
 
 # A CR anywhere in a file a script would restamp and append LF text to (resolve-ticket.sh, settle-question.sh) refuses it: the readers read a
 # CRLF file, but such a write would mix line ends. label-card.sh keeps its own check. has_cr, cr_note, cr_free: has_bom, bom_note, bom_free's
