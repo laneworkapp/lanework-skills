@@ -136,12 +136,13 @@ def render(found, written):
 
 
 def current(old, new):
-    """True when old is new apart from its stamp line: exactly one line of the whole shape WRITTEN, a whole-second UTC stamp. A second
-    or malformed line of that kind stays in the comparison and makes old differ."""
+    """True when old is new apart from a well-formed `written` line: exactly one, a whole-second UTC stamp."""
     lines = old.split("\n")
-    if sum(1 for line in lines if WRITTEN.fullmatch(line)) != 1:
+    w = [i for i, l in enumerate(lines) if l.startswith("written:")]
+    if len(w) != 1 or not WRITTEN.fullmatch(lines[w[0]]):
         return False
-    return [line for line in lines if not WRITTEN.fullmatch(line)] == [line for line in new.split("\n") if not WRITTEN.fullmatch(line)]
+    del lines[w[0]]
+    return "\n".join(lines) == re.sub(r"(?m)^written: .*\n", "", new)
 
 
 def main(argv):

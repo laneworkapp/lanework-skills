@@ -450,8 +450,9 @@ ok "move-card.sh's header and page name any top-level folder it cannot read as a
 # frontmatter keys: only frontmatter.py, and the readers built on it (which take a key by name from its spans or values), reads one.
 # A line under skills/*/scripts that matches a key in file text fails, comment lines aside. Whole files outside the check: heal-board.py,
 # heal-descriptors.py, migrate-asks.py and the two import scripts (the exceptions the shared reader's design names), and
-# lanework-merge.py, TEMPORARY until the merge driver is converted. Two single lines outside it, each a write-side step on text the
-# script itself rendered: stamp_cite fills its own placeholder line, stamp_lines_ok counts braces on the staged stamp lines.
+# lanework-merge.py, TEMPORARY until the merge driver is converted. Single lines outside it, each on text a script itself rendered:
+# stamp_cite fills its own placeholder line, stamp_lines_ok counts braces on the staged stamp lines, and sign-board.py compares its own
+# signature file with the one it would write, less the stamp line.
 # An allowance whose line is gone fails too
 KY='(schema|kind|title|order|id|created|modified|labels|waiting|claimed|ask|in-reply-to|cite-as|rel|to|session|name|by|at|until|due|config|moved|written)'
 KW='([][()"'"'"'?\\]|x27)*'
@@ -482,6 +483,8 @@ EOS
 cat > "$T/fmk.allow" <<'EOS'
 lanework/scripts/lib.sh:  perl -pi -e "s/^cite-as: CITEPENDING\$/cite-as: $c/" "$1"
 lanework/scripts/lib.sh:    /^[^ \t]/ { w = ($0 ~ ("^(" k "):")) }
+lanework/scripts/sign-board.py:    w = [i for i, l in enumerate(lines) if l.startswith("written:")]
+lanework/scripts/sign-board.py:    return "\n".join(lines) == re.sub(r"(?m)^written: .*\n", "", new)
 EOS
 : > "$T/fmk.hits"
 for s in "$SK"/*/scripts/*; do
@@ -494,7 +497,7 @@ hits=$(grep -n . "$T/fmk.bare" | while IFS= read -r l; do n=${l%%:*}; grep -qxF 
 gone=$(grep -vxF -f "$T/fmk.bare" "$T/fmk.allow" || true)
 [ -z "$hits" ] || { echo "a frontmatter key matched outside frontmatter.py:"; cut -c1-200 <<<"$hits"; exit 1; }
 [ -z "$gone" ] || { echo "an allowance of the frontmatter-key check matches no line any more:"; echo "$gone"; exit 1; }
-ok "no script under skills/ matches a frontmatter key outside frontmatter.py, the named files and two write-side lines"
+ok "no script under skills/ matches a frontmatter key outside frontmatter.py, the named files and the named lines on a script's own text"
 }
 
 sec_founding() {

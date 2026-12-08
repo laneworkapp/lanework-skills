@@ -277,7 +277,7 @@ def flat_value(d, key):   # a key as a sweep prints it: one line, every whitespa
     return " ".join((v if isinstance(v, str) else raw_value(d, key)).split())
 HEAL = None
 def priority(path, values):
-    """(text, rank or None) of a card's priority: its `labels` entry of kind priority with the lowest rank, else (no readable rank) the
+    """(text, rank or None) of a card's priority, from its `labels` entry of kind priority with the lowest rank, else (no readable rank) the
     first; None for a card with none or with unreadable labels. Entries by heal-board.py's parser and entry rule, loaded on need."""
     global HEAL
     if "labels" not in values:

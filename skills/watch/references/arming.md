@@ -37,7 +37,7 @@ Once per board, after the reads. No event fires for what is already sitting, so 
 | `unstaked` | report only: a card in a working lane worked by a session with no lease on it (an agent comment carrying a session, whatever it says, except a merge comment, session `merge`: no work; no `claimed`, no `waiting`). Any `arm` line before it stands (a comment is no claim); an unmarked card has none. Lane and title in the arming message; working it = starting it again (`work/references/lead.md` § Dispatch) |
 | `unread` | report only: a file the sweep did not read (outside the written form, or unopenable; stderr names rule and line). Path in the arming message. Decide nothing from it, never fix it unasked. Card file → no other line for the card; comment → only `held`/`stale` for its card; lane file → its cards not swept; card file in Approved → nothing armed there |
 
-Done is never swept. A card in a non-agent lane: no work order, report. The script reads leases once through `lanework/scripts/lease.sh list` and writes nothing. That call failing = exit 1 with `comment` lines only and a stderr note: report it, arm nothing that pass.
+Done is never swept. A card in a non-agent lane: no work order, report. The script reads leases once through `lanework/scripts/lease.sh list` and writes nothing. That call failing = exit 1 with `comment` lines only and a stderr note: report it, arm nothing that pass. Exit 2 = the sweep did not run or stopped part way (stderr says why): lines already printed are partial; report it, arm nothing that pass.
 
 ## Monitor
 
