@@ -14,8 +14,8 @@
 #              key's own faults; a key-less one is judged on its body.
 # Which reading applies:
 #   a top-level `ask` key (frontmatter opened and closed by a line that is `---` once trailing whitespace is dropped, as the app reads it):
-#     a question. ask-key.py check, every rule of the app's Schema/1/ASK.md, one line per fault: `ask-<code> at <locator>: <why>` (the 14
-#     codes). Then the body's prose by the skills' rules: under 80 words, one `?`, no em-dash or semicolon, no hedging, a blank line after any
+#     a question. ask-key.py check, every rule of the app's Schema/1/ASK.md, `options` and `parts`, one line per fault: `ask-<code> at <locator>: <why>`
+#     (the 23 codes). Then the body's prose by the skills' rules: under 80 words, one `?`, no em-dash or semicolon, no hedging, a blank line after any
 #     list, every bare eight-hex card id linked. Body shapes (warnings; refused under --writing):
 #       an opening handle: the first non-blank body line starts (after spaces and `*`/`_` emphasis) with `@anyone`, a handle the key's
 #       own ask.for names, or the board's owner handle, case-insensitive, then any non-handle character; or with any other

@@ -404,7 +404,7 @@ fm_last() { fm_lib last "$1" "$2" || true; }
 # scalar_text <raw>: the text of a scalar as fm_value returns it, decoded by the validator's reader (frontmatter.py read_quoted_scalar):
 # double-quoted escapes and single-quoted '' decoded, a quoted scalar folded across lines read as YAML folds it. Plain: trailing blanks
 # (and a ` # comment`, which the gate refuses in a file anyway) dropped. A decoded line break or tab -> one space: a title stays one line.
-# A quote never closed: as written, less trailing blanks and one " at each end. A lone surrogate escape stays as written.
+# A quote never closed: as written, less trailing blanks and one " at each end. A surrogate escape, paired or not, is refused by the reader and stays as written.
 # Fast path, no process: "<text with no \ or ">", or a plain value with no quote, no # and no trailing blank. Else one Python run.
 scalar_text() {
   local s="$1" in
@@ -501,7 +501,8 @@ relation_targets() {
 
 # fm_title <file>: a title as one line, for a listing or link text: the validator's reading of `title`, every whitespace run one space
 # (Python's str.split set: tab, LF, VT, FF, CR, U+001C..U+001F, space, U+0085, U+00A0, U+1680, U+2000..U+200A, U+2028, U+2029, U+202F,
-# U+205F, U+3000), ends trimmed. No title: nothing. A refused file: nothing, named unread (fm_lib).
+# U+205F, U+3000), ends trimmed; the controls among them only as escapes, a raw one being refused (raw-character). No title: nothing.
+# A refused file: nothing, named unread (fm_lib).
 fm_title() { fm_lib title "$1" || true; }
 
 # cite_of <index.md>: the card's `cite-as` as the validator reads it (fm_text); empty when it has none.
