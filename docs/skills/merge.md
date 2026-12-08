@@ -46,6 +46,7 @@ Board files in the working tree, and the staging area for what it resolved. It n
 - The driver keeps a copy of the shared frontmatter reader beside it in the git folder. An older install without it refuses with one line until the pass runs, which refreshes both.
 - The driver needs `python3` on the `PATH` git runs with. A graphical git client may lack it. Without it, git stops with plain markers and the pass resolves them.
 - With no merge base (a squash or shallow clone), your side wins every file both changed, with the other side in a merge comment.
+- If the old version of a file both sides changed is not in the form the scripts accept, the file is merged as if there were none: your side is kept, the other side's whole file goes in the merge comment, and the comment says why. A label the other side removed is then still there.
 - In a rebase, "ours" is the upstream, so ties go to it.
 - A side that never restamped `modified` loses state ties to the side that did.
 - Untracked files in an orphan folder, such as an unposted draft, stay where they are.
