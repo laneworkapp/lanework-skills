@@ -5377,6 +5377,26 @@ open(OUT + "/singles/B.lanework/index.md", "w").write(doc("board", "config: {lab
 open(OUT + "/refused/B.lanework/index.md", "w").write(doc("board", "config: {labels: [{type: prio, single: true}]} # note"))
 check("board_singles, an accepted board", lambda: sorted(m.board_singles(OUT + "/singles", "B.lanework")), ["prio", "priority"])
 check("board_singles, a refused board", lambda: sorted(m.board_singles(OUT + "/refused", "B.lanework")), ["priority"])
+# a lane or board body that already holds a merged-from heading (an earlier merge's): what this merge keeps inline still gets a section
+# of its own, dated, under the old one: a config union the written form cannot hold, and an earlier title (51892f02), bodies equal or
+# one side's changed
+OLD = "B\n\n## Merged from the earlier edit (old)\n\nx\n"
+def bodied(kind, keys, at, body):
+    return doc(kind, keys, at).replace("Body.\n", body)
+for name, kind, b, o, t, want in (
+        ("an unwritable config", "board", "config: {a:b, due-soon: 1}", "config: {a:b, due-soon: 2}", "config: {a:b, due-soon: 1, show-trash: true}",
+         "config: {a:b, due-soon: 2}"),
+        ("an earlier lane title", "lane", 'title: "L"', 'title: "M"', 'title: "N"', 'Earlier title: "M"'),
+        ("an earlier board title", "board", 'title: "L"', 'title: "M"', 'title: "N"', 'Earlier title: "M"')):
+    for bodies, (bb, bo, bt) in (("bodies equal", (OLD, OLD, OLD)), ("ours' body changed", (OLD, OLD + "y\n", OLD))):
+        check("a body with an old heading, %s, %s" % (name, bodies),
+              lambda: (lambda text: (text.count("## Merged from the earlier edit"), want in text.split("(old)")[1], "\n\nx\n" in text))(
+                  m.merge_doc(bodied(kind, b, "2026-01-01T00:00:00Z", bb), bodied(kind, o, "2026-01-02T00:00:00Z", bo),
+                              bodied(kind, t, "2026-01-03T00:00:00Z", bt), kind, set())[0]), (2, True, True))
+# values compared type-strictly: a side holding rank: true keeps it against a base and a later side holding rank: 1 (true == 1 in Python)
+check("rank: true against rank: 1, the union keeps true",
+      lambda: repr(value(merged("card", 'labels: [{text: "a", rank: 1}]', 'labels: [{text: "a", rank: true}]',
+                                'labels: [{text: "a", rank: 1}, {text: "t"}]'), "labels")), repr([{"text": "a", "rank": True}, {"text": "t"}]))
 # a merged file passes the gate and the validator: written for the shell below
 open(OUT + "/card.md", "w").write(m.merge_doc(
     doc("card", 'title: "X"\norder: 1024\ncreated:  {at: 2026-01-01T00:00:00Z, by: {name: o, kind: human}}\nlabels: [%s]' % APP),
@@ -5499,6 +5519,30 @@ out=$("$SK/merge/scripts/merge-board.sh" "$TWO" 2>&1) || true
   && python3 -I -B "$SK/lanework/scripts/frontmatter.py" check "$TWO/$TA" "$TWO/$TB"; } \
   || { echo "merge-board.sh, a union the written form cannot hold beside an unrelated conflict: want both cards resolved, the earlier labels in the merge comment, no traceback"; echo "$out"; exit 1; }
 ok "a labels union the written form cannot hold (a key the writer must quote): the later side's lines kept, the earlier in the merge comment; the driver stops for the pass and the pass resolves it and an unrelated card, no traceback; a merged file the gate would refuse is never written, its path left unmerged and named, the other card resolved"
+# the remedy for a refused theirs in a rebase, followed as printed: the commit being replayed holds the bad line, so a plain fix commit
+# replays it again; the printed commands fold the fix into that commit first. Each backticked command of the remedy is run as written,
+# the line fixed after the abort; the rebase then goes through (the pass resolves its ordinary conflict) with no refusal
+RB="$T/mrf/rb"; git init -q -b main "$RB"; git -C "$RB" config user.email t@t; git -C "$RB" config user.name t
+mkdir -p "$RB/$(dirname "$BMP")"; cp "$RFR/B.lanework/index.md" "$RB/B.lanework/index.md"; cp "$RFR/$TL/index.md" "$RB/$TL/index.md"
+cp "$BMR/b" "$RB/$BMP"; git -C "$RB" add -A; git -C "$RB" commit -qm base
+git -C "$RB" checkout -qb topic; awk 'NR == 5 { print ""; } { print }' "$BMR/t" > "$RB/$BMP"; git -C "$RB" commit -qam bad
+printf 'x\n' > "$RB/extra.txt"; git -C "$RB" add extra.txt; git -C "$RB" commit -qm later
+git -C "$RB" checkout -q main; cp "$BMR/o" "$RB/$BMP"; git -C "$RB" commit -qam ours; git -C "$RB" checkout -q topic
+! git -C "$RB" rebase main >/dev/null 2>&1 || { echo "rebase remedy case: the rebase went through"; exit 1; }
+rc=0; out=$("$SK/merge/scripts/merge-board.sh" "$RB" 2>&1) || rc=$?
+cmds=$(sed -n 's/.*\(Theirs (your own commit.*\) again\..*/\1/p' <<<"$out" | grep -o '`git [^`]*`' | tr -d '`')
+{ [ "$rc" = 1 ] && [ "$(grep -c . <<<"$cmds")" = 4 ] && grep -q '^git rebase --abort$' <<<"$cmds"; } \
+  || { echo "rebase, a refused theirs: want exit 1 and four commands in the remedy (rc $rc): $out"; exit 1; }
+while IFS= read -r c; do
+  ( cd "$RB" && eval "$c" ) >/dev/null 2>&1 || true
+  [ "$c" = "git rebase --abort" ] && cp "$BMR/t" "$RB/$BMP"   # fix the named line (the blank line goes)
+done <<<"$cmds"
+rc=0; out2=$("$SK/merge/scripts/merge-board.sh" "$RB" 2>&1) || rc=$?
+git -C "$RB" -c core.editor=true rebase --continue >/dev/null 2>&1 || true
+{ [ "$rc" = 0 ] && ! grep -q 'Outside the written form' <<<"$out2" && [ ! -d "$RB/.git/rebase-merge" ] && [ ! -d "$RB/.git/rebase-apply" ] \
+  && git -C "$RB" log --format=%s main..topic | grep -qx bad && python3 -I -B "$SK/lanework/scripts/frontmatter.py" check "$RB/$BMP"; } \
+  || { echo "rebase, the printed remedy followed: want the rebase through, no refusal (rc $rc)"; echo "$cmds"; echo "$out2"; exit 1; }
+ok "a refused theirs in a rebase: the remedy's commands, run as printed (abort, fixup, autosquash in place, rebase again), take the rebase through with no refusal"
 # the install: the driver and frontmatter.py side by side in the clone's git dir. A driver with no module beside it, or one missing a
 # name it calls, refuses with one line and leaves ours; the next merge-board.sh run refreshes both. git runs the driver from a linked
 # worktree too (the git dir is the common one)
