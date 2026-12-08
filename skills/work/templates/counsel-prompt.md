@@ -8,7 +8,7 @@ Card: <absolute path to the card folder>
 Board: <absolute path to the .lanework folder>
 Stage: <shape | build | resume | action request: the owner's comment uuid>
 For the check alone: <no | yes>. Yes → no stay-in step, no recusal, no decision record: read, then go to the check line below.
-Read first, whole (cat, never head): <board>/CLAUDE.md, the board index.md body, the card's lane body, the card and its thread, the repo CLAUDE.md. No code yet.
+Read first, whole (cat, never head): <board>/CLAUDE.md, the board index.md body, the card's lane body, the card and its thread, the repo CLAUDE.md. A key past the guide's examples: also the <board>/.agentguide/ file it names. No code yet.
 Then decide whether to stay in: <skills>/work/references/counsel.md § Stakes.
 Recuse → write nothing. Reply with one line: RECUSE: <why>; tier <haiku | sonnet | opus>
 Stay in → read the code you need. Post one record, the shape in <skills>/work/templates/counsel-record.md:

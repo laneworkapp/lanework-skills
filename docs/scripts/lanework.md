@@ -33,7 +33,7 @@ found-board.sh <board> \
 | Behavior | Detail |
 |---|---|
 | Reads | The template, the lanes table, and `templates/label-kinds.md` when `--labels` is used. |
-| Writes | The new board folder, with its `index.md` and one folder per lane holding an `index.md`. Each file carries a creation stamp and a fresh id. It writes no card, no `CLAUDE.md`, no `.schema` and no `.gitignore`, because the app adds those the first time it opens the board. |
+| Writes | The new board folder, with its `index.md` and one folder per lane holding an `index.md`. Each file carries a creation stamp and a fresh id. It writes no card and none of the app's own files (the guide, `.schema/`, `.bin/`, `.gitignore`), because the app adds those the first time it opens the board. |
 | Git | Not touched. |
 | Output | Two lines, `founded <board path>` and `board id <uuid>`. Refusals go to standard error. |
 
@@ -111,7 +111,7 @@ heal-board.py -h
 | `--model <M>` | With `--apply` | | The model recorded as the agent that healed. |
 | `--name <N>` | No | `claude` | The name recorded as the agent. An empty name or one of the reserved names `anyone`, `board`, `healer`, `shortcuts` and `tracker` is refused with `--apply`. |
 | `--session <S>` | No | | A session id added to the recorded agent. |
-| `--ignore-board-copy` | No | Stops at a newer or equal board copy | Run even when the board ships its own `.schema/bin/lanework-heal.py` at this script's version or later. Without this the script stops and points you to the board's copy. A board copy that is older, has no version line or cannot be read does not stop it: the script heals with its own rules and says so in one line on standard error. |
+| `--ignore-board-copy` | No | Stops at a newer or equal board copy | Run even when the board ships its own `lanework-heal.py` (in `.bin/`, else `.schema/bin/`) at this script's version or later. Without this the script stops and points you to the board's copy. A board copy that is older, has no version line or cannot be read does not stop it: the script heals with its own rules and says so in one line on standard error. |
 | `-h`, `--help` | No | | Print the built-in documentation and exit `0`. |
 
 | Rule | Code | What it repairs |

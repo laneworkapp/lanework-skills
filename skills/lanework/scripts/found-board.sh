@@ -8,7 +8,7 @@
 #   The board's index.md is written in the compact form (lib.sh compact_fm): config opens into a block once it passes 120 characters.
 #   Repeated --labels accumulate (a kind repeated across flags is written once); a kind twice in one list -> exit 2.
 # Lanes table rows: | order | title | collapsed (yes) | icon (YAML flow mapping, or empty) | body |  (templates/*-lanes.md).
-# Writes nothing else: the app installs CLAUDE.md, .schema and .gitignore on first open.
+# Writes nothing else: the app installs its own files (lanework/references/format.md) on first open.
 # Exit: 0 founded; 1 refused (non-empty folder, a folder that cannot be created, missing label-kinds.md, a brace in the stamp values), nothing written;
 #   2 usage, nothing written (no argument, unknown argument, a flag with no value, an unreadable --index or --lanes, no model (--model, else CLAUDE_MODEL),
 #   blank flattened --title, reserved --var, a template with {{label_entries}} but no --labels, --labels with no slot, bad label kind, a template that fails to render, e.g. a {{slot}} no --var fills).

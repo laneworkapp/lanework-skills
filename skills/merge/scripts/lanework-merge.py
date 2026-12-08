@@ -83,6 +83,7 @@ ATTR = '**/*.lanework/** merge=lanework'
 SINGLE_KINDS = {'priority'}                       # the guide's suggested definition is single
 OURS_KEYS = {'schema', 'kind', 'id', 'created', 'remote', 'remote-state'}
 VERSIONED = {'CLAUDE.md', 'AGENTS.md', '.gitignore'}
+APP_DIRS = {'.schema', '.bin', '.agentguide'}     # the app's folders: each file versioned as one, the higher version wins
 
 
 def is_uuid(s):
@@ -133,7 +134,7 @@ def classify(path):
     c = {'board': board, 'rel': rel, 'cls': 'other', 'card': None, 'loc': None, 'within': None}
     if rel[0] == '.log':
         c['cls'] = 'log'
-    elif rel[0] in VERSIONED or rel[0] == '.schema':
+    elif rel[0] in VERSIONED or rel[0] in APP_DIRS:
         c['cls'] = 'versioned'
     elif rel == ['index.md']:
         c['cls'] = 'board'
@@ -616,7 +617,7 @@ def board_singles(repo, board):
 def version_of(data):
     head = (data or b'')[:400].decode('utf-8', 'replace').split('\n')[:3]
     for l in head:
-        m = re.search(r'lanework-[a-z-]+ v(\d+)', l)
+        m = re.search(r'(?:lanework-[a-z-]+|Part of the Lanework agent guide) v(\d+)', l)   # the second: .agentguide/ headers
         if m:
             return int(m.group(1))
     return -1
@@ -1725,7 +1726,9 @@ def cmd_resolve(argv):
     # validate
     vals, bad = [], False
     for board in sorted(boards):
-        v = os.path.join(repo, board, '.schema', 'bin', 'lanework-validate.py')
+        v = os.path.join(repo, board, '.bin', 'lanework-validate.py')
+        if not os.path.lexists(v):                   # where older apps put it; the first present decides
+            v = os.path.join(repo, board, '.schema', 'bin', 'lanework-validate.py')
         if not os.path.isfile(v):
             vals.append('%s has no validator' % os.path.basename(board))
             continue

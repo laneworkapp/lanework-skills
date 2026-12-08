@@ -1,5 +1,7 @@
 **December 2026**
 
+Boards from the newest Lanework app are checked, repaired and merged correctly again, and its split agent guide is read; older boards work as before.
+
 Importing a Trello board now writes due and start dates as plain days in your own time zone, the only form the app's CSV import accepts.
 
 A malformed multi-part question, such as one with more than four parts or with both options and parts, is now refused before it is posted.

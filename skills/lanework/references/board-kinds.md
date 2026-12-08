@@ -25,7 +25,7 @@ Work from raw idea to built. **Lanes = stages of commitment; a card's lane says 
 | Deferred | none | the owner puts a card off: move it in with one line why |
 
 - **Default label kinds**: priority, component, type (`templates/label-kinds.md`).
-- **Common additions**: `Rejected` and `Deferred` (both collapsed, terminal; rows above). A busy Done: a `modified` `filter` (newer, `days: 2`) + `group` by `modified`, descending (shapes: guide § Frontmatter, lanes).
+- **Common additions**: `Rejected` and `Deferred` (both collapsed, terminal; rows above). A busy Done: a `modified` `filter` (newer, `days: 2`) + `group` by `modified`, descending (shapes: guide `.agentguide/lanes.md`).
 
 ## Design loop
 
@@ -61,7 +61,7 @@ One card per value that exists whether or not anyone is working on it (listing f
 | Pushed | gate | the owner pushes. An agent moves the card in only after a read-back that agrees |
 
 - **Default label kinds**: none.
-- **Optional task lanes**: `Checklist` 6144, `Active` 7168, `Done` 8192, for release steps. Mark task cards with a label kind. Group Filed / Pushed by a kind: `group: {by: label, kind: <kind>, direction: descending}` (guide § Frontmatter, lanes).
+- **Optional task lanes**: `Checklist` 6144, `Active` 7168, `Done` 8192, for release steps. Mark task cards with a label kind. Group Filed / Pushed by a kind: `group: {by: label, kind: <kind>, direction: descending}` (guide `.agentguide/lanes.md`).
 
 ## Discovery
 

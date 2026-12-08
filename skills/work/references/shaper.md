@@ -5,7 +5,7 @@ The same procedure binds the session when it shapes a card itself (`sweep.md` §
 
 ## 1. Read
 
-- The guide, the board sheet, the lane body.
+- The guide (its `.agentguide/` files too, before a write past an example: `lanework/references/authority.md`), the board sheet, the lane body.
 - The card and its **whole thread**, and every linked card (`lanework/references/reading.md`).
 - The counsel record, if any: it binds (`counsel.md` § The record binds).
 - The repo `CLAUDE.md`.

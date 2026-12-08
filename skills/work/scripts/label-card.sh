@@ -6,7 +6,7 @@
 # Runs union_labels --strict on a staged copy outside the board (the card's existing entries re-stamped from the board, case duplicates
 # folded, unreadable entries kept at the tail, value and order, not byte for byte: one line each, strings quoted, numbers plain; `labels` in the compact form, no other key relaid out), restamps `modified` whole
 # (guide § Stamping: every write to a card; `at` from the clock, the caller's `by`), validates with the board's
-# .schema validator (skipped with a note when the board has none; it runs on the card as read too: a DEPRECATED line the write introduced fails, one the card already carried is a note naming lanework/scripts/heal-board.py, lib.sh deprecated_new), then one `mv` in. The card must be unchanged
+# validator (lib.sh board_tool) against the board's .schema (skipped with a note when the board has none; it runs on the card as read too: a DEPRECATED line the write introduced fails, one the card already carried is a note naming lanework/scripts/heal-board.py, lib.sh deprecated_new), then one `mv` in. The card must be unchanged
 # since it was read (compared just before the rename: a window of a few instructions remains between that compare and the
 # `mv`, and no lock is shared with the app or other writers; LABEL_CARD_TEST_HOLD=<dir> holds the script there until <dir>/release exists, for tests; no release after
 # about 20 s: "hold expired", exit 1, nothing written).
@@ -73,7 +73,7 @@ cmp -s "$STAGE/read" "$STAGE/index.md" && exit 0     # every label already there
 BY=$(by_of "$NAME" "$MODEL" "$SESSION")
 fm_lib splice "$STAGE/index.md" modified "modified: {at: $(now_utc), by: $BY}" || { echo "label-card.sh: nothing written" >&2; exit 1; }   # lib.sh fm_lib splice: every other line byte for byte
 stamp_lines_ok "$STAGE/index.md" modified || { echo "label-card.sh: a brace in the stamp (--model, --name or --session); nothing written" >&2; exit 1; }
-VAL="$BOARD/.schema/bin/lanework-validate.py"
+VAL=$(board_tool "$BOARD" lanework-validate.py)
 if [ -f "$VAL" ]; then
   VB="$STAGE/v/Stage.lanework"; mkdir -p "$VB/lane/$CID"   # a one-card board, so the validator finds the card's place
   cp "$BOARD/index.md" "$VB/index.md"; printf -- '---\nkind: lane\n---\n' > "$VB/lane/index.md"; cp "$STAGE/read" "$VB/lane/$CID/index.md"
@@ -83,7 +83,7 @@ if [ -f "$VAL" ]; then
   if [ "$rc" -ne 0 ] || [ -n "$NEW" ]; then printf '%s\n' "$OUT" >&2; echo "label-card.sh: the staged card fails the board's validator; nothing written" >&2; exit 1; fi
   ! grep -q '^DEPRECATED ' <<<"$OUT" || side_note "label-card.sh: note: ${CID:0:8} carries DEPRECATED keys it already had, left as written; heal apart with lanework/scripts/heal-board.py"
 else
-  side_note "label-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated"
+  side_note "label-card.sh: note: no .bin/lanework-validate.py on the board; card not validated"
 fi
 
 if [ -n "${LABEL_CARD_TEST_HOLD:-}" ]; then   # tests only: say "held", wait for "release"

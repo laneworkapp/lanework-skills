@@ -134,7 +134,7 @@ file-card.sh <board> <lane-title> <title> \
 | `1` | The board's validator rejected the card after it was moved in. | The new card. |
 | `2` | Usage error: fewer than three arguments, no model, no `--body` or an unreadable one, an empty title, a bad flag, a flag with no value, or an empty or control-character or non-UTF-8 value in `--model`, `--name` or `--session`. | Nothing. |
 
-- The validator is the board's own `.schema/bin/lanework-validate.py`; if the board has none, the card is not checked and a note is printed.
+- The validator is the board's own `.bin/lanework-validate.py`, else `.schema/bin/lanework-validate.py` (where older app releases put it); if the board has neither, the card is not checked and a note is printed.
 - A validator message containing `DEPRECATED` also counts as failure.
 - A `waiting` key is not set by this script. Write it by hand, or use `post-ask.sh`.
 
@@ -184,7 +184,7 @@ label-card.sh <board> <card-index-or-dir> <label>... \
 - When nothing is new, the card is not touched at all, so stale or duplicate labels are tidied only on a call that adds something.
 - If the card already holds more than one value of a `single` kind, the extra values are left alone.
 - A `single` kind allows one value on a card. The script never overwrites the owner's value, so it refuses instead.
-- If the board has no `.schema/bin/lanework-validate.py`, the card is not checked and a note is printed.
+- The validator is looked for in `.bin/`, then `.schema/bin/`; if the board has none, the card is not checked and a note is printed.
 - If `lease.sh` is missing, a note is printed and the lease check is skipped. A session that never held the lease is let through.
 - A `note:` line that cannot be written (standard error closed, or a pipe whose reader has gone) is dropped. It changes neither the output nor the exit code.
 - The check for a changed card happens just before the write. A very small gap remains, and no lock is shared with the app or other writers.

@@ -14,7 +14,7 @@ Each `/watch` argument is a board name or path:
 - Name → match `<Name>.lanework` in the project's board folders, then `~/`'s (`lanework/references/finding.md`: folders, order, legacy offer, run before arming). No match or several → ask.
 - No arguments → the one board across the project's board folders (`lanework/references/finding.md`: folders, order, legacy offer, run before arming). More than one, or none → ask which.
 
-Then, **per board, now**: read the guide, the board body and **every lane body**, so later wake-ups act without re-reading, until one changes (`events.md` item 9). A lane body is the only place a lane says it's out of scope for agents.
+Then, **per board, now**: read the guide (its `.agentguide/` files too, before a write past an example: `lanework/references/authority.md`), the board body and **every lane body**, so later wake-ups act without re-reading, until one changes (`events.md` item 9). A lane body is the only place a lane says it's out of scope for agents.
 
 ## Check
 

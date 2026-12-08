@@ -22,17 +22,22 @@
 #   linkcomments linkcard deadlink linkattach linkstopped rerun vialink linkmc linkid linkattid linksame linkindex deadindex
 #   ebdone ebtrash xatrash;
 #   default all)
+#   newlayout: the layout the current app writes (tools in .bin/, guide parts in .agentguide/): the higher version wins, and the
+#   pass validates with the board's .bin/ validator
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; SK="$ROOT/skills"
-VAL="$ROOT/Boards/Skills Pipeline.lanework"
-T="${1:?usage: merge-case.sh <dir> <mode>}"; MODE="${2:?merge, rebase, nodriver, clean, rebasemove, dirty, appside, delete, deleteadd, stamps, interrupt, reactions, lanegone, laneadd, retired or blocked}"
-case "$MODE" in merge|rebase|nodriver|clean|rebasemove|dirty|appside|delete|deleteadd|stamps|interrupt|reactions|lanegone|laneadd|retired|blocked) ;; *) echo "merge-case: unknown mode '$MODE'" >&2; exit 2 ;; esac
+BORROW="$ROOT/Boards/Skills Pipeline.lanework"
+T="${1:?usage: merge-case.sh <dir> <mode>}"; MODE="${2:?merge, rebase, nodriver, clean, rebasemove, dirty, appside, delete, deleteadd, stamps, interrupt, reactions, lanegone, laneadd, retired, blocked or newlayout}"
+case "$MODE" in merge|rebase|nodriver|clean|rebasemove|dirty|appside|delete|deleteadd|stamps|interrupt|reactions|lanegone|laneadd|retired|blocked|newlayout) ;; *) echo "merge-case: unknown mode '$MODE'" >&2; exit 2 ;; esac
 . "$SK/lanework/scripts/lib.sh"
 MRG="$SK/merge/scripts/lanework-merge.py"
 fail() { echo "merge-case ($MODE): $*" >&2; exit 1; }
 G() { git -C "$1" "${@:2}"; }
 
 W="$T/merge-$MODE"; rm -rf "$W"; mkdir -p "$W"
+# VAL: a scratch copy of the borrowed board's guide and .schema/, the tools in .schema/bin/ whichever layout the board has
+VAL="$W/borrowed"; mkdir -p "$VAL"; cp -R "$BORROW/.schema" "$VAL/.schema"; cp "$BORROW/CLAUDE.md" "$VAL/CLAUDE.md"
+if [ -d "$BORROW/.bin" ]; then mkdir -p "$VAL/.schema/bin"; cp "$BORROW/.bin"/*.py "$VAL/.schema/bin/"; fi
 O="$W/origin"; mkdir -p "$O/Lanework"; git init -q -b main "$O"
 G "$O" config user.email t@t; G "$O" config user.name t
 BN="Lanework/Acme Pipeline.lanework"; P="$O/$BN"
@@ -168,6 +173,35 @@ whole() { # <card dir> <id> <what> [restamped]: every base file of the card ther
   [ "$(mcount "$1")" = 1 ] || fail "$3: want 1 merge comment, got $(mcount "$1")"
 }
 case "$MODE" in
+newlayout)
+  # base: the tools move to .bin/ (a validator stand-in: the borrowed one may look for its schema beside itself), the guide parts appear
+  mkdir -p "$P/.bin" "$P/.agentguide"; mv "$P/.schema/bin"/*.py "$P/.bin/"; rm -rf "${P:?}/.schema/bin"
+  mv "$P/.bin/lanework-validate.py" "$P/.bin/real-validate.py"
+  wrap() { printf '#!/usr/bin/env python3\n# lanework-validate v%s\nimport os, sys\nh = os.path.dirname(os.path.realpath(__file__))\nos.execv(sys.executable, [sys.executable, os.path.join(h, "real-validate.py"), "--schema", os.path.join(os.path.dirname(h), ".schema")] + sys.argv[1:])\n' "$1"; }
+  part() { printf '<!-- Part of the Lanework agent guide v%s: %s -->\n\n%s\n' "$1" "$2" "$3"; }
+  hstub() { printf '#!/usr/bin/env python3\n# lanework-heal v%s\n# %s\n' "$1" "$2"; }
+  catalog() { printf '<!-- lanework-heal-catalog v%s -->\n%s\n' "$1" "$2"; }
+  wrap 900 > "$P/.bin/lanework-validate.py"; hstub 900 base > "$P/.bin/lanework-heal.py"; catalog 900 base > "$P/.bin/HEAL.md"
+  part 900 cards base > "$P/.agentguide/cards.md"; part 900 lanes base > "$P/.agentguide/lanes.md"
+  cm "$O" layout; for c in "$A" "$B"; do G "$c" pull -q --ff-only; done
+  # one card both edit, so the merge stops and the pass runs; the higher version is ours for some files, theirs for others
+  card "$A" "$IDEAS" "$Y1" "Y1 base" "$TA" "$BYA" "Y1 body TOKEN_A."; card "$B" "$IDEAS" "$Y1" "Y1 base" "$TB" "$BYB" "Y1 body TOKEN_B."
+  wrap 901 > "$A/$BN/.bin/lanework-validate.py"; wrap 902 > "$B/$BN/.bin/lanework-validate.py"
+  hstub 902 A > "$A/$BN/.bin/lanework-heal.py"; hstub 901 B > "$B/$BN/.bin/lanework-heal.py"
+  catalog 901 A > "$A/$BN/.bin/HEAL.md"; catalog 902 B > "$B/$BN/.bin/HEAL.md"
+  part 902 cards A > "$A/$BN/.agentguide/cards.md"; part 901 cards B > "$B/$BN/.agentguide/cards.md"
+  part 901 lanes A > "$A/$BN/.agentguide/lanes.md"; part 902 lanes B > "$B/$BN/.agentguide/lanes.md"
+  cm "$A" a1; cm "$B" b1; mclone
+  G "$M" merge -q --no-edit FETCH_HEAD >/dev/null 2>&1 && fail "the merge should stop on Y1"
+  # a validator left in .schema/bin/ that fails everything: .bin/ wins
+  mkdir -p "$D/.schema/bin"; printf 'import sys\nsys.exit(1)\n' > "$D/.schema/bin/lanework-validate.py"
+  pass "newlayout"
+  grep -q 'validates (' <<<"$OUT" || { echo "$OUT"; fail "the board was not validated"; }
+  nlv() { local got; got=$(sed -n "$2p" "$D/$1"); grep -q 'v902' <<<"$got" || fail "$1: the higher version was not kept: $got"; }
+  nlv .bin/lanework-validate.py 2; nlv .bin/lanework-heal.py 2; nlv .bin/HEAL.md 1; nlv .agentguide/cards.md 1; nlv .agentguide/lanes.md 1
+  [ -z "$(find "$D/.bin" "$D/.agentguide" -name '*.theirs*')" ] || fail "an app-owned file was kept beside: $(find "$D/.bin" "$D/.agentguide" -name '*.theirs*')"
+  exit 0
+  ;;
 clean)
   # phase 1: nothing to lose, so git finishes by itself and leaves nothing behind
   card "$A" "$IDEAS" "$L1" "L1 base" "$TA" "$BYA" "L1 base body." "labels: [{text: \"x\", $TXT}, {text: \"y\", $TXT}]"

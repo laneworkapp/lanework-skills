@@ -46,7 +46,7 @@ A new board is warranted only when it needs its own lane semantics, its own inst
 
 ## What it changes
 
-Boards in your repo, and nothing else. Writes are cards, comments, lane and board files, `claimed` marks, and the files a repair or a founding creates. It never edits the app-owned files (`CLAUDE.md`, `AGENTS.md`, `.schema/`, `.gitignore`, `.log/`) or the signature file. It commits only its own board writes, staging exact paths and keeping board commits apart from code commits. It pushes only when asked.
+Boards in your repo, and nothing else. Writes are cards, comments, lane and board files, `claimed` marks, and the files a repair or a founding creates. It never edits the app-owned files (`CLAUDE.md`, `AGENTS.md`, `.agentguide/`, `.schema/`, `.bin/`, `.gitignore`, `.log/`) or the signature file. It commits only its own board writes, staging exact paths and keeping board commits apart from code commits. It pushes only when asked.
 
 ## Good to know
 

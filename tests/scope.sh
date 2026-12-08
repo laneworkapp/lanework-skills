@@ -256,7 +256,8 @@ tests/fixtures/app-writes/*                               merge shape
 tests/fixtures/import/*                                   import
 tests/fixtures/shape/*                                    merge shape
 tests/scope.sh                                            -
-Boards/Skills?Pipeline.lanework/.schema/*                 full
+Boards/Skills?Pipeline.lanework/.[sba]*/*                 full
+Boards/Skills?Pipeline.lanework/CLAUDE.md                 release_gate
 skills/lanework/scripts/lib.sh                            full
 skills/lanework/scripts/frontmatter.py                    full
 .claude-plugin/plugin.json                                plugin signature

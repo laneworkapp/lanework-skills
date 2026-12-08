@@ -5,8 +5,8 @@
 # (1024 in an empty lane: no glob over the lane's cards), `created` and `modified` from the clock
 # with the caller's `by`, each --label (union_labels --strict: `Text` is a free label, `Text:kind` is stamped
 # from the board's config.labels), then the lane's card-defaults labels (union_lane_defaults), in the compact
-# form. Staged outside the board, one `mv` in, then the board's .schema validator on the card
-# (skipped with a note when the board has none). Prints the card's path.
+# form. Staged outside the board, one `mv` in, then the board's validator on the card (lib.sh board_tool;
+# skipped with a note when the board has none). Prints the card's path.
 # No founding comment (post one with post-comment.sh), no git. `waiting` is written by hand.
 # Exit 1, nothing written: not a board, a guide below the floor (lib.sh guide_floor), no such lane, a body with frontmatter,
 # a malformed card-defaults (a value a comment cuts short included; so is the board's config), a --label with an undefined kind, a value a closed kind does not list or two values
@@ -57,11 +57,11 @@ compact_fm "$STAGE/fm.out"
 
 LANE=$(lane_by_title "$BOARD" "$LANE_TITLE") || { echo "file-card.sh: lane \"$LANE_TITLE\" went away; nothing written" >&2; exit 1; }
 mv "$C" "$LANE/$CARD_ID"
-VAL="$BOARD/.schema/bin/lanework-validate.py"
+VAL=$(board_tool "$BOARD" lanework-validate.py)
 if [ -f "$VAL" ]; then
   OUT=$(python3 -I "$VAL" "$LANE/$CARD_ID/index.md" 2>&1) && ! grep -q DEPRECATED <<<"$OUT" || { printf '%s\n' "$OUT" >&2; echo "file-card.sh: the card fails the board's validator: $LANE/$CARD_ID" >&2; exit 1; }
 else
-  side_note "file-card.sh: note: no .schema/bin/lanework-validate.py on the board; card not validated"
+  side_note "file-card.sh: note: no .bin/lanework-validate.py on the board; card not validated"
 fi
 sign_board "$BOARD"
 printf '%s\n' "$LANE/$CARD_ID"

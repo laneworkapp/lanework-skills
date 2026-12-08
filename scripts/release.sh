@@ -4,7 +4,7 @@
 # Checks: on main, in sync with origin, no tracked changes outside the board folder (Lanework/, Boards/, or legacy Pitlane/), tag unused,
 # version not below plugin.json's, CHANGELOG.md carries a "Version <version>:" entry, smoke green.
 # Warns (stderr, never stops, never changes the exit code) when the Skills Pipeline board's guide or schema, in the
-# working tree or in HEAD, is ahead of the stamp in CLAUDE.md, or its healer (.schema/bin/lanework-heal.py, line 2) is
+# working tree or in HEAD, is ahead of the stamp in CLAUDE.md, or its healer (.bin/lanework-heal.py, else .schema/bin/, line 2) is
 # ahead of heal-board.py's HEAL_VERSION; runs before the checks above, in --dry-run too.
 # Then: version bump in plugin.json (a release commit, if it moved), annotated tag v<version>,
 # push main + tag, fast-forward the stable branch to the tag, GitHub release whose notes are the
@@ -29,7 +29,9 @@ for WHERE in "the working tree" HEAD; do
   if [ "${G:-0}" -gt "${SG:-0}" ] || [ "${N:-0}" -gt "${SS:-0}" ]; then
     echo "release.sh: warning: the board in $WHERE is ahead of the stamp in CLAUDE.md (guide v${G:-?}, schema v${N:-?}; stamp guide v${SG:-?}, schema v${SS:-?}): the skills may be unread against it" >&2
   fi
-  if [ "$WHERE" = HEAD ]; then HB=$(git show "HEAD:$BD/.schema/bin/lanework-heal.py" 2>/dev/null | hv || true); else HB=$(hv 2>/dev/null < "$BD/.schema/bin/lanework-heal.py" || true); fi
+  HP="$BD/.bin/lanework-heal.py"; OLD="$BD/.schema/bin/lanework-heal.py"   # the app's folder, else where older apps put it
+  if [ "$WHERE" = HEAD ]; then git cat-file -e "HEAD:$HP" 2>/dev/null || HP="$OLD"; HB=$(git show "HEAD:$HP" 2>/dev/null | hv || true)
+  else [ -e "$HP" ] || HP="$OLD"; HB=$(hv 2>/dev/null < "$HP" || true); fi
   if [ "${HB:-0}" -gt "${SH:-0}" ]; then
     echo "release.sh: warning: the board's healer in $WHERE is at heal v$HB, ahead of heal-board.py's v${SH:-?}: the skills' healer lags it" >&2
   fi
