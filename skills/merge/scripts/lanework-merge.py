@@ -12,8 +12,10 @@ resolve refreshes both there. A copy with no frontmatter.py beside it (an instal
 with one line, exit 1, and does nothing: git keeps the conflict, and merge-board.sh <repo> refreshes the install.
 install registers two drivers: merge.lanework (driver) and merge.lanework.recursive = lanework-inner
 (the driver with --quiet, for git's inner merge of merge bases).
-A board document side outside the written form (frontmatter.py) is refused, never read: the driver keeps ours byte for byte, exits 1
-and names the side, line and rule on stderr; the pass leaves that path unmerged and untouched and names it the same way.
+A board document's ours or theirs outside the written form (frontmatter.py) is refused, never read: the driver keeps ours byte for
+byte, exits 1 and names the side, line and rule on stderr; the pass leaves that path unmerged and untouched and names it the same way.
+A base outside it (not UTF-8 included) merges as no base at all (owner ruling): ours kept, the other side's whole file in the merge
+comment (a lane or board: under its merged-from heading), the line saying the old version could not be read, with its line and rule.
 The driver never writes outside the file git hands it: when a merge would lose text it writes the
 merged file with no markers and exits 1, and the pass keeps the losing side in a merge comment.
 Merge comments are signed {name: claude, kind: agent, model: M, session: "merge"} when
@@ -438,20 +440,34 @@ def fence(text):
     return '`' * n + 'markdown\n' + text.rstrip('\n') + '\n' + '`' * n
 
 
-def merge_doc(base, ours, theirs, kind, singles):
-    """-> (text, losses, win). losses: [{'line', 'label'?, 'text'?}]. Each side is read through frontmatter.py: one outside the
-    written form raises RefusedSide (named base, ours or theirs), and nothing of it is read. Key lines are kept as written; a key
+def merge_doc(base, ours, theirs, kind, singles, base_refusal=None):
+    """-> (text, losses, win). losses: [{'line', 'label'?, 'text'?}]. Ours and theirs are read through frontmatter.py: one outside
+    the written form raises RefusedSide (named ours or theirs), and nothing of it is read. A base outside it (base_refusal, or found
+    here) merges as no base at all: ours kept, the other side's whole file kept as a loss, the refusal named in its line.
+    Key lines are kept as written; a key
     the merge composes (labels, reactions, config) is written by frontmatter.py's emit_key. Every frontmatter line takes ours' line
     end (LF or CRLF); the body is kept or merged as written."""
     if ours == theirs:
         return ours, [], 'ours'
     do, dt = Doc(ours, 'ours'), Doc(theirs, 'theirs')
     nl = do.nl
-    if not base:
+    db = None
+    if base and base_refusal is None:
+        try:
+            db = Doc(base, 'base')
+        except RefusedSide as r:   # owner ruling: an old version outside the written form is merged as if there were none
+            base_refusal = r
+    if not base or base_refusal is not None:
+        # no old version to merge against: ours kept whole, the other side's whole file (keys and body) kept beside it, said why
         what = {'card': 'This card', 'comment': 'A comment', 'attachment': 'An attachment', 'relation': 'A relation'}.get(kind, 'This file')
-        return ours, [{'line': '%s was added on both sides under one id: ours kept, the other side\'s copy is below.' % what,
-                       'label': 'The other side\'s copy', 'text': dt.body}], 'ours'
-    db = Doc(base, 'base')
+        why = lambda where: ('The old version could not be read (%s), so the two edits merged as if there were none: ours kept, '
+                             'the other side\'s whole file %s.' % (base_refusal, where) if base_refusal is not None else
+                             '%s was added on both sides under one id: ours kept, the other side\'s whole file %s.' % (what, where))
+        if kind in ('lane', 'board'):   # no thread: the other side's file inline, under this merge's own heading
+            body = do.body.rstrip('\r\n') + (nl + nl + '## Merged from the earlier edit (%s)' + nl + nl) % stamp_desc(dt) + \
+                why('is below') + nl + nl + fence(theirs) + nl
+            return render(do.entries, nl, body, nl), [{'line': why('is under its merged-from heading')}], 'ours'
+        return ours, [{'line': why('is below'), 'label': 'The other side\'s whole file', 'text': theirs}], 'ours'
     win = later(do, dt)
     losses, out, inline = [], [], []   # inline: what a lane or board (no thread) keeps under its merged-from heading
     keys = [k for k, _ in do.entries] + [k for k, _ in dt.entries if do.lines(k) is None]
@@ -632,8 +648,11 @@ def merge_bytes(repo, c, b, o, t):
                              'ours kept as it is; save our copy as UTF-8 without the mark and commit it, then merge again')
         # each side through the gate (frontmatter.py): one outside the written form raises RefusedSide, and nothing of it is read
         so, st = read_text(o, 'ours'), read_text(t, 'theirs')
-        sb = read_text(b, 'base') if b else ''
-        text, losses, win = merge_doc(sb, so, st, kind, board_singles(repo, c['board']))
+        try:
+            sb, base_refusal = (read_text(b, 'base') if b else ''), None
+        except RefusedSide as r:   # owner ruling: an old version outside the written form (not UTF-8 included) is merged as none
+            sb, base_refusal = '', r
+        text, losses, win = merge_doc(sb, so, st, kind, board_singles(repo, c['board']), base_refusal)
         if kind == 'attachment':
             for l in losses:
                 l['line'] = 'Attachment %s: %s' % (c['within'][-2][:8], l['line'])
@@ -1618,7 +1637,7 @@ def remedy(repo, how, theirs, side, paths):
     if side == 'theirs':
         return ('Theirs (the picked commit %s): `git cherry-pick --abort`. That commit cannot be picked as it is (%s, at the named '
                 'line): report it.' % (t, files))
-    return 'Base (the common ancestor): no commit of yours to mend; named only.'
+    return ''   # a base is never refused: it merges as no base (owner ruling)
 
 
 def cmd_resolve(argv):
@@ -1772,7 +1791,7 @@ def cmd_resolve(argv):
         s.append('Left unmerged, untouched: %s; our side starts with a UTF-8 byte-order mark, which the validator fails: '
                  'save our copy as UTF-8 without the mark and commit it, then merge again.' % '; '.join(notes['marked']))
     if notes['refused']:
-        order = ['ours', 'theirs', 'to restamp', 'base']
+        order = ['ours', 'theirs', 'to restamp']
         fix = ' '.join(remedy(repo, how, theirs, side, notes['sides'][side])
                        for side in sorted((x for x in notes['sides'] if x is not None),   # None: an unwritable merge, its own line
                                           key=lambda x: order.index(x) if x in order else len(order))) if how \
