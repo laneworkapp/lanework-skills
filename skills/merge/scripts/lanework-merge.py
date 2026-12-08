@@ -36,7 +36,7 @@ Exit codes:
            exit 2 too when <repo> is not a git repo (resolve, install): `lanework-merge: not a git repo: <path>`.
            exit 1, one line, nothing done: no frontmatter.py beside this file (in a skills tree: lanework/scripts/ beside merge/).
 """
-import collections, datetime, importlib.util, io, os, re, shutil, subprocess, sys, tarfile, tempfile, uuid as uuidlib
+import collections, copy, datetime, importlib.util, io, os, re, shutil, subprocess, sys, tarfile, tempfile, uuid as uuidlib
 
 
 def module_path():
@@ -199,13 +199,30 @@ def drop_bom(text):
     return text[len(BOM):] if text.startswith(BOM) else text
 
 
+_GATED, _VALUES = {}, {}   # one gate and one read per distinct file in a run: the driver meets each side several times
+
+
+def gate(data):
+    """frontmatter.py's gate on bytes, remembered for the run (its result never changes for the same bytes)."""
+    if data not in _GATED:
+        _GATED[data] = FM.gate(data)
+    return _GATED[data]
+
+
+def values_of(text):
+    """The validator's reading of an accepted document's frontmatter, remembered for the run. A copy: callers may not share it."""
+    if text not in _VALUES:
+        _VALUES[text] = FM.parse_document(text)
+    return copy.deepcopy(_VALUES[text])
+
+
 class Doc:
     """A board document the gate accepts: each top-level key's lines as written (line ends off), their values as the validator
     reads them, the frontmatter's line end (LF or CRLF, one for all of it), and after the closing `---` its line end ('' at the
     end of the file) and the body, byte for byte. Raises RefusedSide for text outside the written form."""
 
     def __init__(self, text, side='ours'):
-        refusal, spans = FM.gate(text.encode('utf-8', 'surrogateescape'))
+        refusal, spans = gate(text.encode('utf-8', 'surrogateescape'))
         if refusal:
             raise RefusedSide(side, *refusal)
         lines = text.split('\n')
@@ -216,7 +233,7 @@ class Doc:
         rest = '\n'.join(lines[close:])[3:]    # after the closing `---`: its line end, then the body
         self.end = rest[:len(self.nl)] if rest.startswith(self.nl) else rest[:1] if rest[:1] == '\n' else ''
         self.body = rest[len(self.end):]
-        self.values = FM.parse_document(text)
+        self.values = values_of(text)
 
     def lines(self, key):
         return next((ls for k, ls in self.entries if k == key), None)
@@ -229,7 +246,7 @@ def read_text(data, side='ours'):
     """A board document's bytes as text, a leading byte-order mark read through, once the gate accepts it. Raises RefusedSide."""
     if data.startswith(BOM_BYTES):
         data = data[len(BOM_BYTES):]
-    refusal, _ = FM.gate(data)
+    refusal, _ = gate(data)
     if refusal:
         raise RefusedSide(side, *refusal)
     return data.decode('utf-8')
