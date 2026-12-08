@@ -12,7 +12,8 @@
 # takeover's `prior:` line first.
 # Exit 2, nothing written: usage (a missing positional, flag or flag value, no --comment, an unknown flag), no model (--model, else
 # CLAUDE_MODEL), a stamp value lib.sh stamp_args_ok refuses.
-# Exit 1, nothing written: not a board, a guide below the floor (lib.sh guide_floor), not a lowercase card uuid, no such card or several, a card that starts with a UTF-8 byte-order mark (lib.sh bom_free), an unreadable --comment or one that is
+# Exit 1, nothing written: not a board, a guide below the floor (lib.sh guide_floor), not a lowercase card uuid, no such card or several, a card that starts with a UTF-8 byte-order mark (lib.sh bom_free),
+# the card's lane index.md, the card or a comment on it outside the written form or that cannot be read (the file named; lib.sh fm_lib get, fm_free, fm_lib thread), an unreadable --comment or one that is
 # no start record, no working lane, a plan board (a Frontier lane: plan/scripts/claim-ticket.sh takes its tickets), the card in a lane
 # other than Approved or the working lane (the lane named), no CLAUDE_CODE_SESSION_ID or no CLAUDE_PID (no session, no lease), no
 # lanework/scripts/lease.sh beside work; the stake refused (another session holds the card; lease.sh names it on stderr; a takeover
@@ -22,7 +23,8 @@
 # code, stdout empty, the stderr line says whether the card started. The EXIT trap (also on a signal; a SIGKILL skips it) ignores
 # further INT, TERM and HUP, so an undo once begun finishes; it waits out the step then running, then reads the board, never a
 # flag. A comment new since the call began that opens with F's first line = the start landed (a signal while post-comment.sh
-# ran): card and lease kept, nothing undone. Else undone, best effort: a card this call moved goes back to its source lane at its old order (move-card.sh --order), then a lease
+# ran): card and lease kept, nothing undone; a thread it cannot read then (lib.sh fm_lib thread) is no answer either way: nothing undone,
+# the line says so. Else undone, best effort: a card this call moved goes back to its source lane at its old order (move-card.sh --order), then a lease
 # this call staked is released; one this session held before the call is kept, and so is this call's when the move back fails
 # (the session that tidies the card holds it). One stderr line, each clause read from the board then: started or not, the card's
 # lane, the lease, the START. So a failed start leaves no START without a lease and no lease of its own without a START, except a
@@ -66,9 +68,11 @@ DEST=$(working_lane "$BOARD") || { echo "start-card.sh: no working lane ($(print
 LANE=$(scalar_text "$(fm_value "$DEST/index.md" title)")
 N=$(ls "$BOARD"/*/"$CID"/index.md 2>/dev/null | grep -c . || true)
 [ "$N" = 1 ] || { echo "start-card.sh: $N cards $CID on the board; need exactly one" >&2; exit 1; }
-SRC=$(dirname "$(dirname "$(ls "$BOARD"/*/"$CID"/index.md)")"); SRCT=$(scalar_text "$(fm_value "$SRC/index.md" title)")
+SRC=$(dirname "$(dirname "$(ls "$BOARD"/*/"$CID"/index.md)")")
+SRCT=$(fm_lib get "$SRC/index.md" title) || exit 1   # the source lane decides the Approved gate: refused or unreadable, named (lib.sh fm_lib get)
 bom_free "$SRC/$CID/index.md" || exit 1   # a card that starts with a byte-order mark: never staked, moved or recorded (lib.sh bom_free)
 fm_free "$SRC/$CID/index.md" || exit 1   # nor one outside the written form (lib.sh fm_free)
+fm_lib thread "$SRC/$CID" >/dev/null || exit 1   # nor one whose thread the START is posted on cannot be read: a comment refused or unreadable (lib.sh fm_lib thread)
 ALREADY=""; [ "$SRC" != "$DEST" ] || ALREADY=1
 if [ -z "$ALREADY" ] && lane_by_title "$BOARD" Approved >/dev/null && [ "$SRCT" != Approved ]; then
   echo "start-card.sh: ${CID:0:8} is in ${SRCT:-a lane with no title}, not Approved: a card starts from Approved (or re-starts in $LANE); nothing written" >&2; exit 1
@@ -83,21 +87,22 @@ LEASE="$HERE/../../lanework/scripts/lease.sh"
 HOLDER=$("$LEASE" list "$BOARD" | awk -F'\t' -v c="$CID" '$1 == c { print $2 }')
 FRESH=""; STAKING=""; LANDED=""; CHILD=""
 case "$HOLDER" in *"($CLAUDE_CODE_SESSION_ID)") ;; *) FRESH=1 ;; esac
-ORDER=$(fm_value "$SRC/$CID/index.md" order); [[ "$ORDER" =~ ^-?[0-9]+(\.[0-9]+)?$ ]] || ORDER=""
+ORDER=$(fm_lib get "$SRC/$CID/index.md" order) || exit 1; [[ "$ORDER" =~ ^-?[0-9]+(\.[0-9]+)?$ ]] || ORDER=""
 PRE=$(ls "$SRC/$CID/comments" 2>/dev/null || true)   # the thread before this call: a START folder not in it is this call's
 # card_dir: the card's folder now (empty unless exactly one); lane_now: its lane's title; lease_now: its lease from lease.sh list
 card_dir() { local m; m=$(ls "$BOARD"/*/"$CID"/index.md 2>/dev/null || true); [ "$(printf '%s' "$m" | grep -c . || true)" = 1 ] && dirname "$m"; }
 lane_now() { local d; d=$(card_dir) || { echo "no one card of that id"; return 0; }; scalar_text "$(fm_value "$(dirname "$d")/index.md" title)"; }
 lease_now() { local h; h=$("$LEASE" list "$BOARD" 2>/dev/null | awk -F'\t' -v c="$CID" '$1 == c { print $2 }' || true)
   case "$h" in "") echo none ;; *"($CLAUDE_CODE_SESSION_ID)") echo "this session's" ;; *) echo "held by $h" ;; esac; }
-# my_start: the id of a comment new since PRE whose body opens with F's first line (the START this call posted); exit 1 when none
-my_start() { local d f id
+# my_start: the id of a comment new since PRE whose body opens with F's first line (the START this call posted); exit 1 when none, 2 when
+# the thread cannot be read (lib.sh fm_lib thread: a comment refused or unreadable, the card gone), so nothing is decided from it
+my_start() { local d rows id
   d=$(card_dir) || return 1
-  for f in "$d"/comments/*/index.md; do
-    [ -f "$f" ] || continue; id=$(basename "$(dirname "$f")")
-    ! grep -qxF -- "$id" <<<"$PRE" || continue
-    [ "$(awk "$BOM_AWK"'NR == 1 && $0 == "---" { fm = 1; next } fm && $0 == "---" { fm = 0; next } !fm && NF { sub(/\r$/, ""); print; exit }' "$f")" = "$FIRST" ] && { printf '%s' "$id"; return 0; }
-  done; return 1; }
+  rows=$(fm_lib thread "$d" 2>/dev/null) || return 2
+  id=$(LW_PRE="$PRE" LW_FIRST="$(show_name "$FIRST")" awk -F'\t' 'BEGIN { n = split(ENVIRON["LW_PRE"], p, "\n"); for (i = 1; i <= n; i++) pre[p[i]] = 1 }
+    $1 != "" && !($1 in pre) && $6 == ENVIRON["LW_FIRST"] { print $1; exit }' <<<"$rows")
+  [ -n "$id" ] || return 1
+  printf '%s' "$id"; }
 # the EXIT trap, from the board: a START of this call's = landed, nothing undone. Else the card back to its source lane at its old
 # order if this call moved it, then the release of what this call staked (kept when the move back failed). A stake that never landed
 # leaves nothing of this session's: release then refuses another session's lease (exit 1), a lost one (3) or a usage it shares with
@@ -108,9 +113,14 @@ cleanup() {
   [ -z "$CHILD" ] || wait "$CHILD" 2>/dev/null || true   # a signal mid-step: the step finishes first, then the board is read
   rm -f "$COPY"   # after the wait: post-comment.sh may not have opened the copy yet
   [ -n "$STAKING" ] && [ -z "$LANDED" ] || return 0
-  local r=0 st note="" back=1
-  if st=$(my_start); then
+  local r=0 st note="" back=1 mr=0
+  st=$(my_start) || mr=$?
+  if [ "$mr" = 0 ]; then
     echo "start-card.sh: ${CID:0:8} started, interrupted after the record: in $(lane_now), lease $(lease_now), START $st; nothing undone" >&2
+    return 0
+  fi
+  if [ "$mr" = 2 ]; then   # the thread cannot be read: whether the START landed is unknown, so nothing is undone
+    echo "start-card.sh: ${CID:0:8}: its thread cannot be read, so whether the START landed is unknown: in $(lane_now), lease $(lease_now); nothing undone" >&2
     return 0
   fi
   if [ -z "$ALREADY" ] && [ -f "$DEST/$CID/index.md" ]; then

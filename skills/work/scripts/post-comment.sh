@@ -6,7 +6,9 @@
 # Prints the new comment uuid (an ask's `waiting.comment` needs it). An ask goes one second after
 # its record: post-ask.sh waits for the clock; by hand, --ahead 1. --ahead is capped at 30 s (under lint-stamps.sh's 60 s slack).
 # Refuses (exit 1, nothing written) on a board whose guide is below the floor (lib.sh guide_floor), when a comment already on the card carries the same second (a
-# check, not a lock: posters started together can still collide), the comment fails lint-ask.sh (a malformed key or a question's
+# check, not a lock: posters started together can still collide; each comment's created.at read as the validator reads it, lib.sh fm_lib
+# thread), when a comment on the card is outside the written form or cannot be read, or the card is gone, as that check reads them (named
+# on stderr), the comment fails lint-ask.sh (a malformed key or a question's
 # prose), or, with no --ask, the body is a look-alike (lint-ask.sh: a leading handle, or option lines that read as a question).
 # Exit 2, nothing written: no model (--model, else CLAUDE_MODEL), bad flag or --ahead, no card or several with that uuid.
 # The lease (lanework/references/lease.md), after every refusal above, just before the `mv`: with CLAUDE_CODE_SESSION_ID
@@ -112,8 +114,10 @@ if [ -n "$RELEASE" ] || [ -n "${CLAUDE_CODE_SESSION_ID:-}" ]; then   # the card 
 fi
 
 NOW=$(now_utc "$AHEAD"); BY=$(by_of "$NAME" "$MODEL" "$SESSION")
-# created.at in flow form (any spacing, by before or after at) or in block form
-if grep -qs -E "^created:.*[{,][[:space:]]*at:[[:space:]]*[\"']?$NOW|^[[:space:]]+at:[[:space:]]*[\"']?$NOW" "$CARD"/comments/*/index.md; then
+# each comment's created.at as the validator reads it, fractional seconds dropped (lib.sh fm_lib thread): a comment outside the written form
+# or that cannot be read, or the card gone, refuses the post; the same second refuses it too
+ROWS=$(fm_lib thread "$CARD") || exit 1
+if LW_NOW="$NOW" awk -F'\t' '{ a = $5; sub(/\.[0-9]+Z$/, "Z", a) } a == ENVIRON["LW_NOW"] { f = 1 } END { exit !f }' <<<"$ROWS"; then
   echo "post-comment.sh: a comment on this card already has $NOW; one distinct second per comment: pass --ahead 1" >&2; exit 1
 fi
 COID=$(uuid); mkdir -p "$STAGE/$COID"

@@ -98,7 +98,8 @@ FM_KEY_AWK='{ sub(/\r$/, "") }
 # <arg>...; it loads the module by path. A file outside the written form is never read: a reader prints nothing for it and names it on stderr,
 # `<script>: <path>:<line>: <rule>: <the written form>; unread`, and returns as it would for a file without the key; a writer's guard
 # (fm_free) and a scan whose answer is written as a name (next_cite) refuse with `...; nothing written` and 1. A file that cannot be read
-# is read as empty, silently, as before.
+# is read as empty, silently, as before, by the scan readers (fm_value, next_order, lane_by_title); the writers' reads (get, waiting,
+# thread, claim) refuse on one, `<script>: <path>: cannot be read; nothing written`.
 IFS= read -r -d '' FM_LIB_PY <<'FM_LIB_EOF' || true
 import glob, importlib.util, math, os, re, sys
 spec = importlib.util.spec_from_file_location("frontmatter", sys.argv[1]); fm = importlib.util.module_from_spec(spec); spec.loader.exec_module(fm)
@@ -166,6 +167,15 @@ def cannot(path, code):   # a writer's read that failed: never the answer of a m
     sys.exit(code)
 def number(v):
     return v if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
+def show(s):   # lib.sh show_name: a name or a line kept to one tab-separated field
+    return s.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n").replace("\r", "\\r").replace("\x01", "\\001")
+def text_of(v):   # a value as text: a string as read, a number or boolean as the validator's emitter writes it; a map, list or null: nothing
+    if isinstance(v, str):
+        return v
+    return "" if v is None or isinstance(v, (dict, list)) else fm.emit_scalar(v)
+def first_line(text, spans):   # the first body line holding more than blanks, its line end and a leading byte-order mark dropped
+    body = text.split("\n")[(spans[-1][2] if spans else 1) + 1:]
+    return next((l for l in (l.rstrip("\r").lstrip("﻿") for l in body) if l.strip(" \t")), "")
 if cmd in ("value", "last"):   # fm_value: a line when the key is there; fm_last: always a line (the old awk's print and END print)
     d = doc(args[0])
     if d and any(s[0] == args[1] for s in d[1]):
@@ -289,6 +299,7 @@ elif cmd == "waiting":   # <card index.md>: nothing for a card with no waiting k
         c = str(w.get("comment") or "") if isinstance(w, dict) else ""
         out("waiting\n%s\n" % (c if re.fullmatch("[0-9A-Fa-f-]+", c) else ""))
 elif cmd == "thread":   # a writer's read of a card's comments, one line each: <folder> <agent|human|other> <ask 1/0> <Recap 1/0> <created.at>
+    # <first body line, through show>
     card, rows = args[0], []
     try:
         names = sorted(os.listdir(card + "/comments"))
@@ -317,13 +328,24 @@ elif cmd == "thread":   # a writer's read of a card's comments, one line each: <
         values = fm.parse_document(text)
         created = values.get("created")
         at = str(created.get("at") or "") if isinstance(created, dict) else ""
-        body = text.split("\n")[(spans[-1][2] if spans else 1) + 1:]
-        first = next((l for l in (l.rstrip("\r").lstrip("﻿") for l in body) if l.strip(" \t")), "")
-        rows.append("%s\t%s\t%d\t%d\t%s\n" % (name.translate(ONE_LINE), kind_of(values), "ask" in values,
-                                              first.lstrip(" \t").startswith("Recap:"), at.translate(ONE_LINE)))
+        first = first_line(text, spans)
+        rows.append("%s\t%s\t%d\t%d\t%s\t%s\n" % (name.translate(ONE_LINE), kind_of(values), "ask" in values,
+                                                  first.lstrip(" \t").startswith("Recap:"), at.translate(ONE_LINE), show(first)))
     if not os.path.isfile(card + "/index.md"):   # the card gone: never a card with no comments
         cannot(card + "/index.md", 3)
     out("".join(rows))
+elif cmd == "get":   # a writer's read of one key: <file> <key or dotted path>, its text as the validator reads it, on one line; nothing
+    data, refusal, _ = read(args[0])   # when absent. Refused: 1; unreadable or gone: 3 (`cannot be read`), never the answer of no key
+    if data is None:
+        cannot(args[0], 3)
+    if refusal:
+        say(args[0], refusal, "nothing written")
+        sys.exit(1)
+    v = fm.parse_document(data.decode("utf-8"))
+    for k in args[1].split("."):
+        v = v.get(k) if isinstance(v, dict) else None
+    if v is not None:
+        out(text_of(v).translate(ONE_LINE) + "\n")
 elif cmd == "has":   # 0 when the key holds something: a value on its line, or lines below it
     d = unmarked(args[0], "unread")
     if d is None:
