@@ -1671,7 +1671,7 @@ def cmd_resolve(argv):
         s.append('Left unmerged, untouched: %s; our side starts with a UTF-8 byte-order mark, which the validator fails: '
                  'save our copy as UTF-8 without the mark and commit it, then merge again.' % '; '.join(notes['marked']))
     if notes['refused']:
-        s.append('Outside the written form (lanework/references/format.md), so not read and left as it is: %s; edit the named line on '
+        s.append('Outside the written form, so not read and left as it is: %s; edit the named line on '
                  'that side and commit it, then run merge-board.sh again.' % '; '.join(notes['refused']))
     if notes['unrestored']:
         s.append('Not restored against a delete: %s.' % '; '.join(notes['unrestored']))
