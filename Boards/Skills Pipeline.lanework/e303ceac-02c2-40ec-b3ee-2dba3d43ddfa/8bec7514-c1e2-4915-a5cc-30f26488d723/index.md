@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "The filing and founding scripts mishandle input that is not UTF-8"
-order: 29696
+order: 253952
 labels:
   - {text: "plan", kind: {type: "skill", text: "Skill"}}
   - {text: "discovery", kind: {type: "skill", text: "Skill"}}
@@ -12,7 +12,7 @@ labels:
     icon: {glyph: "arrow.down"}
     kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-06T01:23:10Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T02:12:20Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
+modified: {at: 2026-12-08T19:09:12Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 `file-ticket.sh`, `file-question.sh`, `file-record.sh` and `found-board.sh` refuse an argument or input file that is not valid UTF-8 before they stage anything.
 

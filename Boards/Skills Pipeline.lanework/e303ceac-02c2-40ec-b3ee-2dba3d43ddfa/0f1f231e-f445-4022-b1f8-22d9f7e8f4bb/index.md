@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "The skills look for the board scripts in .schema/bin; the app moved them to .bin (guide v137)"
-order: 35840
+order: 252928
 labels:
   - text: "High"
     rank: 1
@@ -14,10 +14,7 @@ labels:
   - {text: "merge", kind: {type: "skill", text: "Skill"}}
   - {text: "repo", kind: {type: "skill", text: "Skill"}}
 created:  {at: 2026-12-07T05:41:02Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-08T18:02:18Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-08T18:32:18Z
+modified: {at: 2026-12-08T19:09:02Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 On a board the current app has opened, the skills' scripts again find the board's validator and healer in `.bin/`, and the skill text matches guide v137.
 

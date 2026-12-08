@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "Refuse a body file that is not UTF-8 in six comment and ruling scripts"
-order: 28672
+order: 254976
 labels:
   - {text: "work", kind: {type: "skill", text: "Skill"}}
   - {text: "discovery", kind: {type: "skill", text: "Skill"}}
@@ -12,7 +12,7 @@ labels:
     icon: {glyph: "arrow.down"}
     kind: {type: "priority", text: "Priority", icon: {glyph: "flag"}}
 created:  {at: 2026-12-06T01:27:55Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-modified: {at: 2026-12-06T02:12:19Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
+modified: {at: 2026-12-08T19:09:14Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 `post-comment.sh`, `post-ask.sh`, `move-card.sh`, `start-card.sh`, `settle-question.sh` and `resolve-ticket.sh` refuse a body file that is not valid UTF-8 before anything is written.
 

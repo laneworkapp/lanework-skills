@@ -2,7 +2,7 @@
 schema: 1
 kind: card
 title: "One frontmatter reader for every script: read the shape the app writes, refuse the rest"
-order: 34816
+order: 257024
 labels:
   - {text: "repo", kind: {type: "skill", text: "Skill"}}
   - {text: "lanework", kind: {type: "skill", text: "Skill"}}
@@ -14,10 +14,7 @@ labels:
   - {text: "work", kind: {type: "skill", text: "Skill"}}
   - {text: "merge", kind: {type: "skill", text: "Skill"}}
 created:  {at: 2026-12-06T15:35:43Z, by: {name: claude, kind: agent, model: claude-fable-5-2}}
-modified: {at: 2026-12-08T17:57:02Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
-claimed:
-  by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}
-  until: 2026-12-08T18:27:02Z
+modified: {at: 2026-12-08T19:09:33Z, by: {name: claude, kind: agent, model: claude-sonnet-5-5, session: "8a1a40af-9f60-4879-984b-68b4c8585042"}}
 ---
 One module in `lanework/scripts/` recognises the frontmatter shape the app and the guide write. Every script that reads or writes frontmatter goes through it. A file outside that shape is refused (writers: exit 1, nothing written, file and line named; read-only scripts: the file named `unread`; only a lint exits unclean on one), and no script keeps a key pattern of its own.
 
@@ -56,21 +53,21 @@ The shape: [the counsel record](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/
 
 Approved cards in the class are not built before their part; the lead holds them (a per-shape fix is the loop this card ends).
 
-**Cards in the class** (each confirmed against the board and the scripts as they are now):
+**Cards in the class** (outcome at `cef49997`):
 
-| card | lane | outcome |
-|---|---|---|
-| [388cb34b](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/388cb34b-d9bf-4b0d-a650-79bda6bcd711), [ed1f335f](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/ed1f335f-55cc-4826-a067-fe3073866b24) | Active | land first (above); ed1f335f's ten sites are replaced in part 3, its fixtures become part 3's refusal cases, expectation flipped |
-| [19c5ea7e](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/19c5ea7e-251c-4e72-b2d3-f5f824716963), [e9de9c63](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/e9de9c63-0d44-4e71-9584-4252e9fd3f90) | Proposed, Approved | moot at part 3 (work batch: `lint-stamps.sh`) |
-| [6d29b65f](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/6d29b65f-a7f4-46d8-bbf0-d882d952dfa0), [e38bfe6a](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/e38bfe6a-8ae7-407c-9dc6-8e8832c74b99) | Proposed | moot at part 2 and 3 (the respelled key is refused or unread, never the owner's) |
-| [3439b409](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/3439b409-8c94-4262-bb03-383e471af9a1) | Proposed | moot at part 2: the validator's reader decodes escapes, a bad one is refused |
-| [aef56b99](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/aef56b99-d072-4d39-a6d4-76c94877e925), [db6a9f7a](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/db6a9f7a-e20c-4b03-bb29-a76ac9ea0566), guard cases of [796fa76d](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/796fa76d-9ec0-45df-8745-3a242fd8e0f1) (Done) | Approved | moot at part 2, code deleted: every shape the guard hides is refused before a write |
-| [8c554ecf](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/8c554ecf-b72b-449a-b7bb-5a7c94f97fcc) | Proposed | folds in at part 2: the one quoting function and the re-read before `mv` |
-| [545d1da8](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/545d1da8-6e45-46c6-b65e-8f0f91f412f4), [7659d3f3](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/7659d3f3-db52-4194-a10b-a2f619c594ba) | Approved | moot at part 2 (`union_labels` behind the gate; a duplicate key, block scalar, anchor and every indent row is refused). Not named by the counsel; the shaper's call |
-| [8c1f9bd3](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/8c1f9bd3-4523-490c-9d3e-a28fff42c965) | Approved | moot at part 2, and a reversal: it rules "read the last `labels` key, as the app does"; the gate refuses a repeated key instead. Not named by the counsel; the shaper's call |
-| [5f8521cb](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/5f8521cb-69b5-40b9-ba92-080647b97622), [77e02bc4](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/77e02bc4-69da-4ce6-a7d5-1475a11cc231), [952c9e79](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/952c9e79-74da-49fa-be38-a12575e4c650), [3a9315c5](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/3a9315c5-7560-472f-9885-acb4fe2b7f89) | Approved | merge driver: wait on open call 3. Under a refusal only the shape rows close as moot; what a refusal leaves stands, confirmed per card at part 4. 5f8521cb: a side that removes its last `labels` key, and a wrong-typed value in accepted syntax. 3a9315c5: the line ends of a CRLF file (accepted) and the line end added after a closing `---`; both fold into the splice |
-| [686550c2](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/686550c2-1c78-4807-a433-1a66fc396de8), [8574ddb0](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/8574ddb0-38a0-4e15-ad57-dc1738529cf0), [8a2599ae](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/8a2599ae-c2b2-4be3-a736-f624d4bb7a84), [8bec7514](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/8bec7514-c1e2-4915-a5cc-30f26488d723), [d0c79d2a](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/d0c79d2a-c97e-4abf-9794-efbc9b343ee0), [fc347644](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/fc347644-f562-4a38-8b6d-1b827405eac0) | Approved | fold into the input gate and the file gate (parts 1 and 3) |
-| [f5a75f7f](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/f5a75f7f-ab0f-47e8-ab34-c6d87e9389dc), [3249bd63](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/3249bd63-97a7-4a55-9612-ab6544080534), [365d72e3](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/365d72e3-699f-4256-b721-68076dfda0c3), [4f232d8b](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/4f232d8b-64ed-4784-88e2-0f666677bc81) | Approved | stand: heal port and `heal-descriptors.py` stay outside the gate. f5a75f7f's script-write half (`lease.sh`, `file-card.sh`) is moot at part 3 |
+| card | outcome |
+|---|---|
+| Closed: [388cb34b](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/388cb34b-d9bf-4b0d-a650-79bda6bcd711), [ed1f335f](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/ed1f335f-55cc-4826-a067-fe3073866b24), [19c5ea7e](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/19c5ea7e-251c-4e72-b2d3-f5f824716963), [e9de9c63](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/e9de9c63-0d44-4e71-9584-4252e9fd3f90), [6d29b65f](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/6d29b65f-a7f4-46d8-bbf0-d882d952dfa0), [e38bfe6a](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/e38bfe6a-8ae7-407c-9dc6-8e8832c74b99), [aef56b99](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/aef56b99-d072-4d39-a6d4-76c94877e925), [545d1da8](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/545d1da8-6e45-46c6-b65e-8f0f91f412f4), [7659d3f3](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/7659d3f3-db52-4194-a10b-a2f619c594ba), [8c1f9bd3](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/8c1f9bd3-4523-490c-9d3e-a28fff42c965), [77e02bc4](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/77e02bc4-69da-4ce6-a7d5-1475a11cc231), [952c9e79](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/952c9e79-74da-49fa-be38-a12575e4c650),[07540d2e](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/07540d2e-359d-4fe7-8e09-2c7c87068749), [3a9315c5](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/3a9315c5-7560-472f-9885-acb4fe2b7f89),[51892f02](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/51892f02-9b74-4df2-af36-12b47bd1c7ca),[cfec8b23](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/cfec8b23-3bd2-4a37-932a-47f07824dd96) | Done before this landing |
+| Closed: [8bec7514](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/8bec7514-c1e2-4915-a5cc-30f26488d723), [fc347644](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/fc347644-f562-4a38-8b6d-1b827405eac0) | Done: non-UTF-8 input is refused |
+| Closed: [db6a9f7a](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/db6a9f7a-e20c-4b03-bb29-a76ac9ea0566) | Done as moot: the guard is deleted; the two `lease.sh` rows leave the value the same |
+| Stands: [3439b409](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/3439b409-8c94-4262-bb03-383e471af9a1) | Only `heal-board.py` still rewrites or crashes on loose escapes; it is outside the gate |
+| Stands: [8c554ecf](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/8c554ecf-b72b-449a-b7bb-5a7c94f97fcc) | Only `heal-board.py` still writes raw characters or crashes; the `label-card.sh` item is fixed |
+| Stands: [5f8521cb](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/5f8521cb-69b5-40b9-ba92-080647b97622) | The merge limits that remain are documented in `merge/references/rules.md` |
+| Stands: [686550c2](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/686550c2-1c78-4807-a433-1a66fc396de8) | Behavior fixed; it exits 1 where the card asks 2, and the script header omits the cause |
+| Stands: [8574ddb0](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/8574ddb0-38a0-4e15-ad57-dc1738529cf0) | The card expects success; the design now refuses |
+| Stands: [d0c79d2a](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/d0c79d2a-c97e-4abf-9794-efbc9b343ee0) | Small doc differences: `docs/scripts/lanework.md` omits non-UTF-8 in places |
+| Stands: [8a2599ae](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/8a2599ae-c2b2-4be3-a736-f624d4bb7a84) | `heal-board.py`, `heal-descriptors.py` and the merge driver's signer still crash on a non-UTF-8 name, model or session |
+| Stands: [f5a75f7f](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/f5a75f7f-ab0f-47e8-ab34-c6d87e9389dc), [3249bd63](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/3249bd63-97a7-4a55-9612-ab6544080534), [365d72e3](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/365d72e3-699f-4256-b721-68076dfda0c3), [4f232d8b](lanework://04b8692e-adef-4b77-959d-ca3e08eb7776/4f232d8b-64ed-4784-88e2-0f666677bc81) | Heal port and `heal-descriptors.py` stay outside the gate |
 
 ## Files
 
