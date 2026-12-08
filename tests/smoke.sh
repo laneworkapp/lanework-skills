@@ -3593,8 +3593,8 @@ for s in set unset; do
     || { echo "post-ask on a valid accented and CJK title (session $s): want it posted, marked and valid (rc $rc)"; cat "$T/u8-err.txt"; exit 1; }
 done
 ok "post-ask.sh posts and marks a card with a valid accented and CJK title (session set and unset); the board validates"
-# a restamp that fails after the post: an awk first on PATH that fails only for the restamp (the one run with LW_W set)
-mkdir -p "$T/u8-bin"; printf '#!/bin/sh\n[ -z "${LW_W+x}" ] || exit 2\nexec %s "$@"\n' "$(command -v awk)" > "$T/u8-bin/awk"; chmod +x "$T/u8-bin/awk"
+# a restamp that fails after the post: a python3 first on PATH that fails only for the restamp (lib.sh fm_lib splice: -I -B -c <code> <module> <script> splice ...)
+mkdir -p "$T/u8-bin"; printf '#!/bin/sh\n[ "${7:-}" != splice ] || exit 2\nexec %s "$@"\n' "$(command -v python3)" > "$T/u8-bin/python3"; chmod +x "$T/u8-bin/python3"
 GB="$T/Utf8Late.lanework"; GU=$(gbd "$GB"); mkguide "$GB" 130; c=$(ls "$GB"/*/"$GU"/index.md); cp "$c" "$T/u8-card.md"
 rc=0; PATH="$T/u8-bin:$PATH" "$SK/work/scripts/post-ask.sh" "$GB" "$GU" --body "$T/gate-q.md" --for anyone --model smoke >"$T/u8-out.txt" 2>"$T/u8-err.txt" || rc=$?
 n=$({ ls "$(dirname "$c")/comments" 2>/dev/null || true; } | wc -l | tr -d ' ')
@@ -9536,6 +9536,81 @@ rc=0; GAS "$SK/work/scripts/start-card.sh" "$WS2" "$S2" --comment "$GW/start.md"
 [ "$rc" = 0 ] || { echo "start-card.sh beside an unrelated refused card: want it started (rc $rc): $(cat "$GW/r2.err")"; exit 1; }
 [ -z "$(ls "$GWT" | grep '^lanework-decide' || true)" ] || { echo "a decision log is left in TMPDIR: $(ls "$GWT")"; exit 1; }
 ok "an unrelated refused card stops no claim-ticket.sh or start-card.sh; a refused card read only to sort stops no resolve-ticket.sh; nothing is left in TMPDIR"
+
+# part 3, the work batch: the work skill's writers read and restamp frontmatter through the module and decide nothing from a file they
+# cannot read. Each row: exit 1, the file named (its gate line, or `cannot be read`), `nothing written`, the board byte-identical
+W3="$GWB/Work3 Pipeline.lanework"; "$SK/lanework/scripts/found-board.sh" "$W3" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=W3 --var verified=x --model smoke >/dev/null; mkguide "$W3" 130
+W3F=""
+w3card() { bfirst "$SK/work/scripts/file-card.sh" "$W3" "$1" "$2" --body "$GW/b.md" --model smoke; }
+w3f() { ls "$W3"/*/"$1"/index.md; }
+w3lane() { dirname "$(dirname "$(w3f "$1")")"; }
+# w3com <card id> <extra frontmatter lines>: a person's comment an hour old, the lines just above the closing ---; W3N its index.md
+w3com() { local d at; d="$(dirname "$(w3f "$1")")/comments/$(uuidgen | tr A-Z a-z)"; at=$(date -u -v-1H +%FT%TZ); mkdir -p "$d"
+  printf -- '---\nschema: 1\nkind: comment\ncreated:  {at: %s, by: {name: owner, kind: human}}\nmodified: {at: %s, by: {name: owner, kind: human}}\n%s---\nNoted.\n' "$at" "$at" "${2:+$2$'\n'}" > "$d/index.md"; W3N="$d/index.md"; }
+# w3row <label> <rc> <stderr file> <named text> <sum before>: exit 1, the text on stderr ending `nothing written`, the board unchanged
+w3row() { [ "$2" = 1 ] && grep -qF -- "$4" "$3" && grep -q 'nothing written$' "$3" && [ "$(sum "$W3")" = "$5" ] \
+  || W3F="${W3F}$1: want exit 1 naming $4, nothing written (rc $2, tree $([ "$(sum "$W3")" = "$5" ] && echo unchanged || echo WRITTEN)): $(head -3 "$3" | tr '\n' ' ')"$'\n'; }
+# w3gate <file>: the gate's line for a refused file, from its path on (what a refusal names)
+w3gate() { local chk; chk=$(PYTHONDONTWRITEBYTECODE=1 python3 -I -B "$FM" check "$1" || true); printf '%s' "$(basename "$(dirname "$1")")/index.md${chk#"$1"}"; }
+# move-card.sh decides which card a prefix names from each lane holding a match: that lane's index.md refused or unreadable refuses the move
+c=$(w3card Ideas "Lane refused"); l="$(w3lane "$c")/index.md"; cp "$l" "$GW/w3.lane"; gw_add "$l" '# the owner'"'"'s note'; s0=$(sum "$W3"); rc=0
+"$SK/work/scripts/move-card.sh" "$W3" "$c" Shaping --model smoke >/dev/null 2>"$GW/w3.err" || rc=$?
+w3row "move-card.sh, the card's lane outside the written form" "$rc" "$GW/w3.err" "$(w3gate "$l")" "$s0"; cp "$GW/w3.lane" "$l"
+s0=$(sum "$W3"); chmod 000 "$l"; rc=0; "$SK/work/scripts/move-card.sh" "$W3" "$c" Shaping --model smoke >/dev/null 2>"$GW/w3.err" || rc=$?; chmod 644 "$l"
+w3row "move-card.sh, the card's lane unreadable" "$rc" "$GW/w3.err" "$(basename "$(dirname "$l")")/index.md: cannot be read" "$s0"
+# an unrelated refused lane holds no match: the move goes ahead
+l2="$(dirname "$(lane_of "$W3" Done)")/index.md"; cp "$l2" "$GW/w3.lane2"; gw_add "$l2" '# the owner'"'"'s note'; rc=0
+"$SK/work/scripts/move-card.sh" "$W3" "$c" Shaping --model smoke >/dev/null 2>"$GW/w3.err" || rc=$?; cp "$GW/w3.lane2" "$l2"
+[ "$rc" = 0 ] || W3F="${W3F}move-card.sh beside an unrelated refused lane: want the move (rc $rc): $(tr '\n' ' ' < "$GW/w3.err")"$'\n'
+rm -rf "$(dirname "$(w3f "$c")")"
+# post-ask.sh and post-comment.sh decide the clock wait and the same-second check from every comment on the card: one refused or
+# unreadable refuses the post
+for w in post-ask post-comment; do
+  c=$(w3card Ideas "$w thread"); w3com "$c" 'x : 1'; s0=$(sum "$W3"); rc=0
+  case $w in
+    post-ask) "$SK/work/scripts/post-ask.sh" "$W3" "$c" --body "$T/ask1.md" --for anyone --model smoke >/dev/null 2>"$GW/w3.err" || rc=$? ;;
+    *) "$SK/work/scripts/post-comment.sh" "$W3" "$c" --body "$GW/b.md" --model smoke >/dev/null 2>"$GW/w3.err" || rc=$? ;;
+  esac
+  w3row "$w.sh, a comment on the card outside the written form" "$rc" "$GW/w3.err" "$(w3gate "$W3N")" "$s0"; rm -rf "$(dirname "$W3N")"
+  w3com "$c"; s0=$(sum "$W3"); chmod 000 "$W3N"; rc=0
+  case $w in
+    post-ask) "$SK/work/scripts/post-ask.sh" "$W3" "$c" --body "$T/ask1.md" --for anyone --model smoke >/dev/null 2>"$GW/w3.err" || rc=$? ;;
+    *) "$SK/work/scripts/post-comment.sh" "$W3" "$c" --body "$GW/b.md" --model smoke >/dev/null 2>"$GW/w3.err" || rc=$? ;;
+  esac
+  chmod 644 "$W3N"; w3row "$w.sh, a comment on the card unreadable" "$rc" "$GW/w3.err" "$(basename "$(dirname "$W3N")")/index.md: cannot be read" "$s0"
+  rm -rf "$(dirname "$(w3f "$c")")"
+done
+# the card moves off the board under post-comment.sh's read of its thread: a stand-in python3 moves it just before that read
+W3MB=$(mktemp -d "$T/w3-mover.XXXXXX"); W3OFF=$(mktemp -d "$T/w3-off.XXXXXX")
+cat > "$W3MB/python3" <<'W3MOVER'
+#!/bin/bash
+# fm_lib's arguments: -I -B -c <code> <module> <script> <command> <card dir>
+if [ "${7:-}" = thread ] && [ "${8:-}" = "$W3_DIR" ] && [ -e "$W3_ARMED" ]; then rm "$W3_ARMED"; mv "$W3_DIR" "$W3_TO/"; fi
+exec "$W3_PY" "$@"
+W3MOVER
+chmod +x "$W3MB/python3"
+c=$(w3card Ideas "Moved off"); w3com "$c"; d=$(dirname "$(w3f "$c")"); : > "$W3MB/armed"; rc=0
+( export W3_PY="$(command -v python3)" W3_ARMED="$W3MB/armed" W3_DIR="$d" W3_TO="$W3OFF"; export PATH="$W3MB:$PATH"
+  "$SK/work/scripts/post-comment.sh" "$W3" "$c" --body "$GW/b.md" --model smoke ) >/dev/null 2>"$GW/w3.err" || rc=$?
+[ ! -e "$W3MB/armed" ] || W3F="${W3F}post-comment.sh, card moved off under the thread read: the card was never moved"$'\n'
+{ [ "$rc" = 1 ] && grep -q 'nothing written$' "$GW/w3.err" && [ "$(ls "$W3OFF/$c/comments" | grep -c .)" = 1 ]; } \
+  || W3F="${W3F}post-comment.sh, card moved off under the thread read: want exit 1, nothing written, the one comment it had (rc $rc): $(tr '\n' ' ' < "$GW/w3.err")"$'\n'
+rm -rf "$W3OFF/$c"
+# start-card.sh decides from its card's thread (post-comment.sh posts the START on it) and from its source lane's title: either one
+# refused or unreadable refuses the start before the stake
+c=$(w3card Approved "Start, thread refused"); w3com "$c" 'x : 1'; s0=$(sum "$W3"); rc=0
+GAS "$SK/work/scripts/start-card.sh" "$W3" "$c" --comment "$GW/start.md" --model smoke >/dev/null 2>"$GW/w3.err" || rc=$?
+w3row "start-card.sh, a comment on the card outside the written form" "$rc" "$GW/w3.err" "$(w3gate "$W3N")" "$s0"; rm -rf "$(dirname "$(w3f "$c")")"
+c=$(w3card Approved "Start, lane unreadable"); l="$(w3lane "$c")/index.md"; s0=$(sum "$W3"); chmod 000 "$l"; rc=0
+GAS "$SK/work/scripts/start-card.sh" "$W3" "$c" --comment "$GW/start.md" --model smoke >/dev/null 2>"$GW/w3.err" || rc=$?; chmod 644 "$l"
+w3row "start-card.sh, the source lane unreadable" "$rc" "$GW/w3.err" "$(basename "$(dirname "$l")")/index.md: cannot be read" "$s0"
+rm -rf "$(dirname "$(w3f "$c")")"
+[ -z "$W3F" ] || { echo "the work skill's writers on the shared reader:"; printf '%s' "$W3F"; exit 1; }
+ok "work writers on the shared reader: move-card.sh refuses a refused or unreadable lane holding the card (not an unrelated one); post-ask.sh, post-comment.sh and start-card.sh refuse a refused or unreadable comment on the card, post-comment.sh a card moved off under its read, start-card.sh an unreadable source lane: nothing written"
+# no work writer keeps a frontmatter key pattern of its own: the lib.sh key awk and hand key matches are gone from them
+w3hits=$(grep -nE 'FM_KEY_FN|FM_KEY_AWK|fm_key\(|\^created|\[A-Za-z-\]\+:' "$SK"/work/scripts/{move-card,post-ask,label-card,post-comment,start-card,file-card}.sh | grep -vE '^[^:]*:[0-9]+:[[:space:]]*#' || true)
+[ -z "$w3hits" ] || { echo "a work writer matches frontmatter keys by hand:"; echo "$w3hits"; exit 1; }
+ok "move-card.sh, post-ask.sh, label-card.sh, post-comment.sh, start-card.sh and file-card.sh hold no frontmatter key pattern of their own"
 }
 
 # the sections, in run order: one row each. --list prints them; --only runs the named ones in this order, after the prelude
