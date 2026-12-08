@@ -5838,6 +5838,23 @@ for l in Approved Tasks Shaping Active; do grep -qE '^modified: \{at: [0-9TZ:-]+
 ok "heal-descriptors --apply replaces, extends in place and fills; touched lanes restamped with the agent, others untouched, board validates"
 Z1=$(sum "$X"); O=$("$HD" "$X" --apply --name fixer --model test); [ "$Z1" = "$(sum "$X")" ] && grep -q '^0 changes' <<<"$O" || { echo "$O"; exit 1; }
 ok "a second heal-descriptors --apply changes nothing"
+# the released v0.15.0 Approved body is a predecessor: it gains the open-call sentence; its first two sentences stay byte for byte
+AR='The build queue: highest priority first, then in lane order. Approval is the go-ahead: an agent takes the first card into Active unasked.'
+AF='The spec is frozen: a scope change bounces the card to Shaping.'
+AN="$AR A card with an open call the owner has not ruled is asked on, not built. $AF"
+RA="$T/Heal Released Approved.lanework"
+"$SK/lanework/scripts/found-board.sh" "$RA" --index "$SK/lanework/templates/pipeline-index.md" --lanes "$SK/lanework/templates/pipeline-lanes.md" --var project=RA --var verified='`make`' --model smoke >/dev/null; mkguide "$RA" 130
+[ "$(lane_body "$RA" Approved)" = "$AN" ] || { echo "a founded board's Approved body does not carry the open-call sentence after its second: $(lane_body "$RA" Approved)"; exit 1; }
+RAF=$(lane_file "$RA" Approved); sed -i '' '$d' "$RAF"; printf '%s\n' "$AR $AF" >> "$RAF"
+O=$("$HD" "$RA"); { grep -q '^lane Approved: replace-body ' <<<"$O" && grep -q '^1 changes in 1 files' <<<"$O"; } || { echo "heal-descriptors on the released Approved body:"; echo "$O"; exit 1; }
+"$HD" "$RA" --apply --name fixer --model test >/dev/null; validate "$RA" >/dev/null
+[ "$(lane_body "$RA" Approved)" = "$AN" ] || { echo "the released Approved body was not replaced by the new one: $(lane_body "$RA" Approved)"; exit 1; }
+ok "heal-descriptors replaces the released v0.15.0 Approved body with the one carrying the open-call sentence"
+Z2=$(sum "$RA"); O=$("$HD" "$RA" --apply --name fixer --model test); [ "$Z2" = "$(sum "$RA")" ] && grep -q '^0 changes' <<<"$O" || { echo "$O"; exit 1; }
+ok "a second heal-descriptors --apply over the healed Approved body changes nothing"
+sed -i '' '$d' "$RAF"; printf '%s\n' 'Mine: the queue. Approval is the go-ahead: an agent takes the first card into Active unasked. Extra owner text.' >> "$RAF"
+Z2=$(sum "$RA"); O=$("$HD" "$RA" --apply --name fixer --model test); [ "$Z2" = "$(sum "$RA")" ] && grep -q '^0 changes in 0 files' <<<"$O" || { echo "heal-descriptors on an owner-edited body carrying the actor sentence:"; echo "$O"; exit 1; }
+ok "heal-descriptors leaves an owner-edited Approved body that carries the current actor sentence alone: 0 changes"
 Y="$T/Heal Sheet.lanework"; sed -i '' '/^- \*\*Agent lanes\*\*/d' "$Y/index.md"; validate "$Y" >/dev/null
 O=$("$HD" "$Y"); grep -q '^board sheet: insert-permission ' <<<"$O" && grep -q '^1 changes in 1 files' <<<"$O" || { echo "$O"; exit 1; }
 "$HD" "$Y" --apply --name fixer --model test >/dev/null; validate "$Y" >/dev/null
