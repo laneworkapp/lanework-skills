@@ -36,7 +36,7 @@ Exit codes:
            exit 2 too when <repo> is not a git repo (resolve, install): `lanework-merge: not a git repo: <path>`.
            exit 1, one line, nothing done: no frontmatter.py beside this file (in a skills tree: lanework/scripts/ beside merge/).
 """
-import collections, copy, datetime, importlib.util, io, os, re, shutil, subprocess, sys, tarfile, tempfile, uuid as uuidlib
+import collections, copy, datetime, importlib.util, io, os, re, shlex, shutil, subprocess, sys, tarfile, tempfile, uuid as uuidlib
 
 
 def module_path():
@@ -323,6 +323,17 @@ def label_key(e):
     return (str(t).lower(), str(e.get('text', '')).lower())
 
 
+def same(a, b):
+    """Equal values of one type all the way down: true, 1 and 1.0 differ (Python's == takes them as one), as do a list and a tuple."""
+    if type(a) is not type(b):
+        return False
+    if isinstance(a, dict):
+        return a.keys() == b.keys() and all(same(a[k], b[k]) for k in a)
+    if isinstance(a, (list, tuple)):
+        return len(a) == len(b) and all(same(x, y) for x, y in zip(a, b))
+    return a == b
+
+
 def three_way_list(b, o, t, keyf, win, merge_item=None):
     """3-way set merge: additions from both sides kept, a removal on one side honored."""
     bm, om, tm = ({keyf(x): x for x in l} for l in (b, o, t))
@@ -334,17 +345,17 @@ def three_way_list(b, o, t, keyf, win, merge_item=None):
         ib, io, it = k in bm, k in om, k in tm
         if io and it:
             vo, vt, vb = om[k], tm[k], bm.get(k)
-            if vo == vt or vt == vb:
+            if same(vo, vt) or same(vt, vb):
                 out.append(vo)
-            elif vo == vb:
+            elif same(vo, vb):
                 out.append(vt)
             else:
                 out.append(merge_item(vb, vo, vt) if merge_item else (vt if win == 'theirs' else vo))
         elif io:
-            if not ib or om[k] != bm[k]:
+            if not ib or not same(om[k], bm[k]):
                 out.append(om[k])
         elif it:
-            if not ib or tm[k] != bm[k]:
+            if not ib or not same(tm[k], bm[k]):
                 out.append(tm[k])
     return out
 
@@ -357,7 +368,7 @@ def merge_labels(b, o, t, win, singles):
     out = list(plain)
     for s in sorted({kind(e) for e in b + o + t} & singles):
         gb, go, gt = ([e for e in l if kind(e) == s] for l in (b, o, t))
-        g = go if (go == gt or gt == gb) else gt if go == gb else (gt if win == 'theirs' else go)
+        g = go if (same(go, gt) or same(gt, gb)) else gt if same(go, gb) else (gt if win == 'theirs' else go)
         out += g
     order = {}
     for i, e in enumerate(o + t):
@@ -400,9 +411,9 @@ def merge_config(b, o, t, win):
     out = {}
     for k in list(o) + [k for k in t if k not in o]:
         vb, vo, vt = b.get(k), o.get(k), t.get(k)
-        if vo == vt or vt == vb:
+        if same(vo, vt) or same(vt, vb):
             v = vo
-        elif vo == vb:
+        elif same(vo, vb):
             v = vt
         elif k == 'labels':
             def merge_kind(kb, ko, kt):
@@ -517,6 +528,7 @@ def merge_doc(base, ours, theirs, kind, singles):
             if conflicts:
                 extra.append(lost_b.strip('\r\n'))
             body = body.rstrip('\r\n') + heading % stamp_desc(lost_e) + (nl + nl).join(extra) + nl
+            inline = []   # written in this call's own section
     elif bo == bt or bt == bb:
         body = bo
     elif bo == bb:
@@ -530,7 +542,7 @@ def merge_doc(base, ours, theirs, kind, singles):
         losses.append({'line': 'The %s: kept the later edit (%s); the earlier (%s) is below.' % (
             noun, stamp_desc(kept_e), stamp_desc(lost_e)),
             'label': 'The earlier %s' % noun, 'text': lost_b})
-    if inline and '## Merged from the earlier edit' not in body:
+    if inline:   # not yet written by this call: a section of its own, whatever headings earlier merges left in the body
         lost_e = do if win == 'theirs' else dt
         body = body.rstrip('\r\n') + heading % stamp_desc(lost_e) + (nl + nl).join(inline) + nl
     text = render(out, nl if end else '', body, nl)
@@ -546,9 +558,9 @@ def composed(key, v, sides):
     emit_key must quote, which the gate refuses): the caller keeps one side's lines and the other's as a loss."""
     if not v:
         return None
-    same = [ls for ls, y in sides if ls and y == v]
-    if same:
-        return same[0]
+    held = [ls for ls, y in sides if ls and same(y, v)]
+    if held:
+        return held[0]
     lines = FM.emit_key(key, v)
     return False if gate(('---\n' + '\n'.join(lines) + '\n---\n').encode('utf-8', 'surrogateescape'))[0] else lines
 
@@ -1568,6 +1580,41 @@ def refresh_install(repo):
         install_files(repo)
 
 
+def rebase_onto(repo):
+    """The commit a rebase in progress replays onto, short, or '<upstream>'."""
+    gd = git(repo, 'rev-parse', '--git-dir').decode().strip()
+    gd = gd if os.path.isabs(gd) else os.path.join(repo, gd)
+    for d in ('rebase-merge', 'rebase-apply'):
+        try:
+            return open(os.path.join(gd, d, 'onto')).read().strip()[:12]
+        except OSError:
+            pass
+    return '<upstream>'
+
+
+def remedy(repo, how, theirs, side, paths):
+    """What to do about a side the gate refused, for the operation in progress: each git step a command the owner can run as written,
+    from the repo's top. A rebase or cherry-pick replays its theirs commit as it is, so that commit itself is mended (a fixup folded in
+    where it stands by --autosquash), then the operation runs again."""
+    t = (theirs or '')[:12]
+    files = ' '.join(shlex.quote(p) for p in sorted(set(paths)))
+    if side == 'ours':
+        where = {'merge': 'your branch', 'rebase': 'the upstream you rebase onto', 'cherry-pick': 'your branch'}[how]
+        again = {'merge': 'merge again', 'rebase': 'rebase again', 'cherry-pick': 'run `git cherry-pick %s` again' % t}[how]
+        return 'Ours (%s): `git %s --abort`, fix the named line in a new commit on %s, then %s.' % (where, how, where, again)
+    if side == 'theirs' and how == 'merge':
+        return 'Theirs (the branch you merge): `git merge --abort`, fix the named line in a new commit on that branch, then merge it again.'
+    if side == 'theirs' and how == 'rebase':
+        return ('Theirs (your own commit %s, being replayed): `git rebase --abort`; on your branch fix the named line, '
+                '`git commit --fixup=%s -- %s`, then `git rebase --autosquash %s~1` (git 2.44 or later), which folds the fix into '
+                'that commit where it stands; then `git rebase %s` again.' % (t, t, files, t, rebase_onto(repo)))
+    if side == 'theirs':
+        return ('Theirs (the picked commit %s): `git cherry-pick --abort`; on the branch that holds it, fix the named line, '
+                '`git commit --fixup=%s -- %s`, then `git rebase --autosquash %s~1` there (git 2.44 or later); back on your branch, '
+                'cherry-pick the rewritten commit (the fixup is folded into it).' % (t, t, files, t))
+    return 'Base (the common ancestor): no commit of yours to mend; named only.'
+
+
 def cmd_resolve(argv):
     if '--model' in argv and argv.index('--model') + 1 >= len(argv):
         sys.stderr.write(__doc__)
@@ -1579,7 +1626,7 @@ def cmd_resolve(argv):
     how, base, theirs = op_state(repo)
     revs = (base, 'HEAD', theirs)
     trees = Trees(repo)
-    notes = {'placed': [], 'lanegone': [], 'comments': [], 'leftover': [], 'beside': [], 'carried': [], 'rehomed': [], 'skipped': [], 'restored': [], 'unrestored': [], 'kept': [], 'blocked': [], 'unmerged': [], 'marked': [], 'refused': [], 'unwritable': [], 'paths': 0}
+    notes = {'placed': [], 'lanegone': [], 'comments': [], 'leftover': [], 'beside': [], 'carried': [], 'rehomed': [], 'skipped': [], 'restored': [], 'unrestored': [], 'kept': [], 'blocked': [], 'unmerged': [], 'marked': [], 'refused': [], 'unwritable': [], 'sides': {}, 'paths': 0}
     um = {p: s for p, s in unmerged(repo).items() if classify(p)} if how else {}
     boards = {classify(p)['board'] for p in um}
     cards, others = {}, []
@@ -1614,7 +1661,8 @@ def cmd_resolve(argv):
             except MarkedOurs:
                 notes['marked'].append(p); continue
             except (RefusedSide, Unwritable) as r:
-                notes['refused' if isinstance(r, RefusedSide) else 'unwritable'].append('`%s` (%s)' % (p, r)); continue
+                notes['refused' if isinstance(r, RefusedSide) else 'unwritable'].append('`%s` (%s)' % (p, r))
+                notes['sides'].setdefault(getattr(r, 'side', None), []).append(p); continue
             write_atomic(repo, p, data)
             for q, d in ex.items():
                 write_atomic(repo, q, d)
@@ -1635,8 +1683,9 @@ def cmd_resolve(argv):
         except (RefusedSide, Unwritable) as r:   # raised before process_card writes anything, too: the card's paths stay unmerged, untouched
             r.path = getattr(r, 'path', None)
             hit = next((p for p in sorted(cards[(board, card)]) if r.path and p.endswith('/' + r.path)), None)
-            notes['refused' if isinstance(r, RefusedSide) else 'unwritable'].append(
-                '`%s` (%s)' % (hit or '%s/%s/%s' % (board, card, r.path or 'index.md'), r))
+            hit = hit or '%s/%s/%s' % (board, card, r.path or 'index.md')
+            notes['refused' if isinstance(r, RefusedSide) else 'unwritable'].append('`%s` (%s)' % (hit, r))
+            notes['sides'].setdefault(getattr(r, 'side', None), []).append(hit)
     # stage this operation's merge artifacts left untracked by an earlier run of the pass
     for board in sorted(boards):
         out = git(repo, 'status', '--porcelain=v1', '-z', '-uall', '--', board).decode()
@@ -1717,13 +1766,14 @@ def cmd_resolve(argv):
         s.append('Left unmerged, untouched: %s; our side starts with a UTF-8 byte-order mark, which the validator fails: '
                  'save our copy as UTF-8 without the mark and commit it, then merge again.' % '; '.join(notes['marked']))
     if notes['refused']:
-        fix = ('To go on, abort the %s, fix the named line in the commit that side comes from (ours is the branch you are on, theirs '
-               'the one coming in; in a rebase ours is the upstream and theirs your own commit being replayed), commit the fix, and '
-               'run the %s again.' % (how, how)) if how else 'Edit the named line in that file, then run merge-board.sh again.'
+        fix = ' '.join(remedy(repo, how, theirs, side, notes['sides'][side]) for side in ('ours', 'theirs', 'base')
+                       if side in notes['sides']) if how \
+            else 'Edit the named line in that file, then run merge-board.sh again.'
         s.append('Outside the written form, so not read and left as it is: %s. %s' % ('; '.join(notes['refused']), fix))
     if notes['unwritable']:
-        s.append('Left unmerged, untouched, because its merge would be outside the written form: %s; merge that file by hand.'
-                 % '; '.join(notes['unwritable']))
+        s.append('Left unmerged, untouched, because its merge would be outside the written form: %s. Nothing was written there and '
+                 'no side is picked for you: this %s cannot finish as it is, so abort it (`git %s --abort`) and report that path.'
+                 % ('; '.join(notes['unwritable']), how or 'merge', how or 'merge'))
     if notes['unrestored']:
         s.append('Not restored against a delete: %s.' % '; '.join(notes['unrestored']))
     if notes['kept']:
