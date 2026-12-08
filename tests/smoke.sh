@@ -449,8 +449,8 @@ ok "move-card.sh's header and page name any top-level folder it cannot read as a
 
 # frontmatter keys: only frontmatter.py, and the readers built on it (which take a key by name from its spans or values), reads one.
 # A line under skills/*/scripts that matches a key in file text fails, comment lines aside. Whole files outside the check: heal-board.py,
-# heal-descriptors.py, migrate-asks.py and the two import scripts (the exceptions the shared reader's design names), and
-# lanework-merge.py, TEMPORARY until the merge driver is converted. Single lines outside it, each on text a script itself rendered:
+# heal-descriptors.py, migrate-asks.py and the two import scripts (the exceptions the shared reader's design names). Single lines
+# outside it, each on text a script itself rendered:
 # stamp_cite fills its own placeholder line, stamp_lines_ok counts braces on the staged stamp lines, and sign-board.py compares its own
 # signature file with the one it would write, less the stamp line.
 # An allowance whose line is gone fails too
@@ -488,7 +488,7 @@ lanework/scripts/sign-board.py:    return "\n".join(lines) == re.sub(r"(?m)^writ
 EOS
 : > "$T/fmk.hits"
 for s in "$SK"/*/scripts/*; do
-  case "${s##*/}" in frontmatter.py|heal-board.py|heal-descriptors.py|migrate-asks.py|*-to-lanework-csv.py|lanework-merge.py) continue ;; esac
+  case "${s##*/}" in frontmatter.py|heal-board.py|heal-descriptors.py|migrate-asks.py|*-to-lanework-csv.py) continue ;; esac
   [ -f "$s" ] || continue
   grep -nE "$FMK" "$s" | grep -vE '^[0-9]+:[[:space:]]*#' | sed "s|^|${s#"$SK"/}:|" >> "$T/fmk.hits" || true
 done
@@ -2432,14 +2432,18 @@ ok "lanework-merge.py signer: model 'a: b', '{n}', a quote, a backslash and '#x'
 python3 - "$SK/merge/scripts/lanework-merge.py" <<'PY' || { echo "lanework-merge.py stamp_desc: a quoted name cut short"; exit 1; }
 import importlib.util, sys; sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("lm", sys.argv[1]); lm = importlib.util.module_from_spec(spec); spec.loader.exec_module(lm)
+doc = lambda line: lm.Doc('---\n%s\n---\n' % line)
 for n in ['a, b "c" \\ d}', 'plain-name', 'x y']:
     q = n if n == 'plain-name' else '"' + n.replace('\\', '\\\\').replace('"', '\\"') + '"'   # the writer's yaml_quote
-    e = [('modified', ['modified: {at: 2026-11-22T10:00:00Z, by: {name: %s, kind: agent, model: m}}' % q])]
+    e = doc('modified: {at: 2026-11-22T10:00:00Z, by: {name: %s, kind: agent, model: m}}' % q)
     assert lm.stamp_desc(e) == '2026-11-22T10:00:00Z, ' + n, (n, lm.stamp_desc(e))
-assert lm.stamp_desc([('modified', ['modified: {at: 2026-11-22T10:00:00Z}'])]) == '2026-11-22T10:00:00Z, the owner'
-assert lm.stamp_desc([('modified', ['modified: {at: 2026-11-22T10:00:00Z, by: {name: "open, kind: agent}}'])]) == '2026-11-22T10:00:00Z, "open'
+assert lm.stamp_desc(doc('modified: {at: 2026-11-22T10:00:00Z}')) == '2026-11-22T10:00:00Z, the owner'
+try:   # a quote never closed: outside the written form, so never read for a name
+    doc('modified: {at: 2026-11-22T10:00:00Z, by: {name: "open, kind: agent}}'); assert False, "an unclosed quote was read"
+except lm.RefusedSide:
+    pass
 PY
-ok "lanework-merge.py stamp_desc: a quoted name holding a comma, quotes, a backslash and a brace prints whole; a bare name and no name as before"
+ok "lanework-merge.py stamp_desc: a quoted name holding a comma, quotes, a backslash and a brace prints whole; a bare name and no name as before; an unclosed quote is refused"
 BQ="$SBQ"; BPL="$SBPL"
 # by_of quotes `session` always: a brace, even a triple one, inside the quoted session is a valid stamp
 for sv in 'a{b' 'x}' 'x}}}'; do
@@ -5249,12 +5253,51 @@ h0=$(shasum < "$BMG/$BMP"); rc=0; out=$(python3 -B "$MP" resolve "$BMG" 2>&1) ||
 { [ "$rc" = 1 ] && grep -q 'byte-order mark' <<<"$out" && [ "$(shasum < "$BMG/$BMP")" = "$h0" ] && [ -n "$(git -C "$BMG" ls-files -u -- "$BMP")" ]; } \
   || { echo "lanework-merge.py resolve, marked ours: want exit 1 naming the mark, the card unmerged and untouched (rc $rc): $out"; exit 1; }
 ok "lanework-merge.py reads a marked base or theirs through the mark, never merges over a marked ours (driver: exit 1, ours kept; pass: left unmerged, the mark named), C and UTF-8"
-# lanework-merge.py and a comment in a value: the merge's own reader takes it as a comment (by the rule of lib.sh uncomment, and a `#`
-# straight after {, [ or , inside a flow value), never writes it into a key or an item, never writes an empty item, and keeps the later
-# side's bytes for a value it cannot read. Expected readings are written out as YAML gives them; merged files are read back with PyYAML
-rm -rf "${T:?}/mcm"; mkdir -p "$T/mcm"
+# lanework-merge.py reads every side of a board document through frontmatter.py, the shared gate and the validator's reader (part 4 of
+# the shared reader). A side outside the written form is refused, never read: each refused fixture of tests/fixtures/shape (shape.tsv
+# gives its rule and line) as base, ours and theirs of a card merge, through the driver: exit 1, ours byte for byte, stderr naming the
+# path, the side, the line and the rule. A marked base or theirs is read through the mark and a marked ours is the case above, so the
+# byte-order-mark row is not one of these
+rm -rf "${T:?}/mrf"; mkdir -p "$T/mrf"
+python3 -B - "$MP" "$ROOT/tests/fixtures/shape" "$T/mrf" "$BMP" <<'PY'
+import os, subprocess, sys
+MP, SH, OUT, PATH = sys.argv[1:5]
+def card(at, note):
+    return ('---\nschema: 1\nkind: card\ntitle: "X"\norder: 1024\nnote: %s\ncreated:  {at: 2026-01-01T00:00:00Z, by: {name: o, kind: human}}\n'
+            'modified: {at: %s, by: {name: o, kind: human}}\n---\nBody.\n' % (note, at)).encode()
+good = {"base": card("2026-01-01T00:00:00Z", "a"), "ours": card("2026-01-02T00:00:00Z", "b"), "theirs": card("2026-01-03T00:00:00Z", "c")}
+rows = [l.rstrip("\n").split("\t") for l in open(os.path.join(SH, "shape.tsv"), encoding="utf-8") if l.startswith("refused/")]
+bad, n = [], 0
+for fixture, rule, line in rows:
+    if rule == "byte-order-mark":
+        continue
+    data = open(os.path.join(SH, fixture), "rb").read()
+    for side in ("base", "ours", "theirs"):
+        sides = dict(good, **{side: data})
+        for name, x in sides.items():
+            open(os.path.join(OUT, name), "wb").write(x)
+        r = subprocess.run([sys.executable, "-B", MP, "driver", OUT + "/base", OUT + "/ours", OUT + "/theirs", PATH], cwd=OUT,
+                           capture_output=True)
+        err, n = r.stderr.decode("utf-8", "replace"), n + 1
+        # a refused base merges as no base (owner ruling): ours kept, and the driver stops for the pass, which keeps the other side
+        want = "lanework-merge: %s: %s, line %s: %s: " % (PATH, side, line, rule) if side != "base" else \
+            "lanework-merge: %s: merged, but one side's text needs keeping" % PATH
+        if r.returncode != 1 or open(OUT + "/ours", "rb").read() != sides["ours"] or want not in err or "Traceback" in err:
+            bad.append("%s as %s: rc %d, ours %s, stderr %r" % (fixture, side, r.returncode,
+                       "kept" if open(OUT + "/ours", "rb").read() == sides["ours"] else "changed", err[:300]))
+for b in bad:
+    print("FAIL", b)
+if bad or n < 90:
+    sys.exit("lanework-merge.py driver and a refused side: %d of %d cases failed" % (len(bad), n))
+PY
+ok "lanework-merge.py driver: each refused shape fixture as ours or theirs is not read (exit 1, ours byte for byte, the path, side, line and rule named); as base, the no-base merge (ours kept, stopped for the pass)"
+# the same refusal in process, for the value shapes the old reader misread (77e02bc4, 952c9e79) and the respelled keys it named by its
+# own rule (ed1f335f's merge rows): merge_doc raises RefusedSide naming the side, and nothing is written. Accepted shapes still read as
+# the validator reads them: the app's label and config entries, a single-quoted and a folded title, a quoted session in a stamp
+rm -rf "${T:?}/mcm"; mkdir -p "$T/mcm/singles/B.lanework" "$T/mcm/refused/B.lanework"
 python3 -B - "$MP" "$T/mcm" <<'PY'
-import importlib.util, os, sys, yaml
+import importlib.util, sys, yaml
+sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("lwm", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 OUT, bad = sys.argv[2], []
 
@@ -5266,280 +5309,327 @@ def check(name, fn, want):
     if got != want:
         bad.append(name); print("FAIL %s: got %r, want %r" % (name, got, want))
 
-def read(text):   # one key's text -> its value, by the reader under test
-    return m.parse_value(text.split("\n"))
-
 def doc(kind, keys, at="2026-01-01T00:00:00Z"):
     return "---\nschema: 1\nkind: %s\n%s\nmodified: {at: %s, by: {name: o, kind: human}}\n---\nBody.\n" % (kind, keys, at)
 
 def merged(kind, base, ours, theirs, singles=("priority",)):
-    docs = [doc(kind, base), doc(kind, ours, "2026-01-02T00:00:00Z"), doc(kind, theirs, "2026-01-03T00:00:00Z")]
-    return m.merge_doc(*docs, kind, set(singles))[0]
+    return m.merge_doc(doc(kind, base), doc(kind, ours, "2026-01-02T00:00:00Z"), doc(kind, theirs, "2026-01-03T00:00:00Z"), kind, set(singles))[0]
 
+def refused(kind, base, ours, theirs):
+    try:
+        merged(kind, base, ours, theirs)
+    except m.RefusedSide as r:
+        return (r.side, r.rule)
+    return "read"
+
+def base_less(kind, base, ours, theirs):   # (win, the other side's whole file kept, the rule the loss line names)
+    o, t = doc(kind, ours, "2026-01-02T00:00:00Z"), doc(kind, theirs, "2026-01-03T00:00:00Z")
+    text, losses, win = m.merge_doc(doc(kind, base), o, t, kind, {"priority"})
+    if kind in ("lane", "board"):
+        kept = t.split("---\n", 1)[1] in text
+    else:
+        kept = text == o and losses[0]["text"] == t
+    rule = losses[0]["line"].split("could not be read (base, line ")[1].split(": ")[1] if "could not be read (base, line " in losses[0]["line"] else None
+    return (win, kept, rule)
+
+for name, key, text, rule in (
+        ("a flow item a: b", "labels", "labels: [a: b, x]", "unreadable"),
+        ("a quoted flow key", "labels", 'labels: ["a": b, x]', "unreadable"),
+        ("text after ]", "labels", "labels: [x, t] junk", "stray-text"),
+        ("an anchor, a tag, an alias", "labels", "labels:\n  - &a x\n  - !!str y\n  - *a", "anchor-alias-tag"),
+        ("a block scalar", "labels", "labels: |\n  a\n  b", "block-scalar"),
+        ("an anchored flow list", "labels", "labels: &l [x, t]", "anchor-alias-tag"),
+        ("an anchor in config", "config", "config:\n  a: &x 1\n  t: *x", "anchor-alias-tag"),
+        ("text after a closing quote", "title", 'title: "a" b', "stray-text"),
+        ("an explicit ? key", "labels", "labels: [? a]", "question-key"),
+        ("a comment straight after a quoted key's colon", "labels", 'labels: [{"text":#why\n  a}, x]', "quoted-key"),
+        ("a comment inside a flow value", "labels", "labels: [{text: a, # why\n  kind: {type: text}}]", "comment"),
+        ("a comment on a dash line", "labels", "labels:\n  - # why\n    text: a", "comment"),
+        ("a comment after a quoted title", "title", 'title: "abc" # note', "comment"),
+        ("a comment after a closer", "labels", "labels: [{text: a}]#note", "stray-text"),
+        ("a flow value over lines", "labels", "labels:\n  - {e: b\n      }", "continued-value"),
+        ('a quoted "modified" key', "modified", '"modified": {at: 2026-01-03T00:00:00Z, by: {name: o, kind: human}}', "quoted-key"),
+        ("a spaced modified key", "modified", "modified : {at: 2026-01-03T00:00:00Z, by: {name: o, kind: human}}", "blank-before-colon"),
+        ("a key written twice", "order", "order: 1\norder: 2", "repeated-key"),
+        ("a leading comment line", "x", "# lead\nx: 1", "comment"),
+        ("a blank line", "x", "x: 1\n\ny: 2", "blank-line")):
+    base = "%s: []" % key if key in ("labels", "config") else "x: 0"
+    check("refused as theirs, " + name, lambda: refused("board" if key == "config" else "card", base, base.replace("0", "1"), text),
+          ("theirs", rule))
+    check("refused as ours, " + name, lambda: refused("board" if key == "config" else "card", base, text, base.replace("0", "2")),
+          ("ours", rule))
+    check("refused as base, merged as no base, " + name,
+          lambda: base_less("board" if key == "config" else "card", text, base, base.replace("0", "2")), ("ours", True, rule))
+
+# an unquoted flow key colon ({a:b}) is in the written form: read as YAML and the validator read it, one key "a:b", never split
+check("{a:b} reads as one key", lambda: m.Doc(doc("board", "config: {a:b}")).get("config"), {"a:b": None})
 def value(text, key):   # the merged file's key as PyYAML reads it
     return yaml.safe_load(text.split("---\n")[1]).get(key, "no key")
-
-def add(shape, entry):   # a block or flow list with one more entry
-    return shape.replace("]END", ", %s]" % entry) if "]END" in shape else shape + "\n  - " + entry
-def sides(kind, key, shape, o, t):
-    return value(merged(kind, shape.replace("]END", "]"), add(shape, o), add(shape, t)), key)
-
-A = {"text": "a", "kind": {"type": "text"}}
-B, C = {"text": "b"}, {"text": "c"}
-# a comment inside a flow value, on its way to a line break: both sides add a label
-for name, lab in (("after a blank", "labels: [{text: a, # why\n  kind: {type: text}}]END"),
-                  ("straight after a comma", "labels: [{text: a,# why\n  kind: {type: text}}]END"),
-                  ("straight after a brace", "labels: [{# why\n  text: a, kind: {type: text}}]END"),
-                  ("straight after a bracket", "labels: [# why } ,\n  {text: a, kind: {type: text}}]END"),
-                  ("holding a brace and a comma", "labels: [{text: a, # why }, ] x\n  kind: {type: text}}]END")):
-    check("labels, comment " + name, lambda: sides("card", "labels", lab, "{text: b}", "{text: c}"), [A, B, C])
-for name, sep in (("after a blank", " # the scale"), ("straight after a comma", "# the scale")):
-    cfg = "config: {labels: [{type: prio,%s\n  single: true}]END}" % sep
-    check("config, comment " + name,
-          lambda: value(merged("board", cfg.replace("]END", "]"), add(cfg, "{type: b}"), add(cfg, "{type: c}")), "config"),
-          {"labels": [{"type": "prio", "single": True}, {"type": "b"}, {"type": "c"}]})
-    os.makedirs(OUT + "/singles/B.lanework", exist_ok=True)
-    open(OUT + "/singles/B.lanework/index.md", "w").write(doc("board", cfg.replace("]END", "]")))
-    check("board_singles, comment " + name, lambda: sorted(m.board_singles(OUT + "/singles", "B.lanework")), ["prio", "priority"])
-rx = "reactions: [{emoji: x, # c\n  by: {name: a}}]END"
-check("reactions, comment in an entry", lambda: sides("comment", "reactions", rx, "{emoji: y}", "{emoji: z}"),
-      [{"emoji": "x", "by": {"name": "a"}}, {"emoji": "y"}, {"emoji": "z"}])
-
-# a comment on a key line over a block list
-over = "labels: # why\n  - {text: a}"
-check("labels: # why, both sides add", lambda: sides("card", "labels", over, "{text: b}", "{text: c}"), [{"text": "a"}, B, C])
-plain = "labels:\n  - {text: a}\n  - {text: d}"
-check("labels: # why on one side only",
-      lambda: value(merged("card", plain, "labels: # why\n  - {text: a}\n  - {text: d}\n  - {text: b}",
-                           "labels:\n  - {text: a}\n  - {text: c}"), "labels"), [{"text": "a"}, B, C])
-check("config: # why over labels: # why",
-      lambda: value(merged("board", "config: # why\n  labels: # why\n    - {type: a}",
-                           "config: # why\n  labels: # why\n    - {type: a}\n    - {type: b}",
-                           "config: # why\n  labels: # why\n    - {type: a}\n    - {type: c}"), "config"),
-      {"labels": [{"type": "a"}, {"type": "b"}, {"type": "c"}]})
-
-# a comment on a dash line
-check("- # why over a mapping entry", lambda: read("labels:\n  - # why\n    text: a\n    kind: {type: text}\n  - {text: b}"), [A, B])
-check("a dash holding only a comment, siblings stay", lambda: read("labels:\n  - # why\n  - {text: a}\n  - {text: b}"),
-      [None, {"text": "a"}, B])
-check("a dash holding only a comment, at its key's indent", lambda: read("labels:\n- # why\n- {text: a}"), [None, {"text": "a"}])
-check("a dash holding only a comment, last", lambda: read("labels:\n  - {text: a}\n  - # why"), [{"text": "a"}, None])
-check("a bare dash at its key's indent under config", lambda: read("config:\n  labels:\n  -\n  - {type: a}\n  other: 1"),
-      {"labels": [None, {"type": "a"}], "other": 1})
-
-# a merge never writes an empty item
-def k(t):   # a kinded entry: the validator names a kindless one as retired
-    return "{text: %s, kind: {type: text}}" % t
-old = "labels:\n  - # {text: old}\n  - " + k("a")
-got = merged("card", old, old + "\n  - " + k("b"), old + "\n  - " + k("c"))
-check("- # {text: old}, both sides add: real entries only", lambda: value(got, "labels"),
-      [{"text": t, "kind": {"type": "text"}} for t in "abc"])
-open(OUT + "/card.md", "w").write(got.replace("kind: card\n",
-    'kind: card\ntitle: "X"\norder: 1024\ncreated:  {at: 2026-01-01T00:00:00Z, by: {name: o, kind: human}}\n'))
-rold = "reactions:\n  - # {emoji: w}\n  - {emoji: x}"
-check("a comment's reactions with a commented-out item",
-      lambda: value(merged("comment", rold, rold + "\n  - {emoji: y}", rold + "\n  - ~"), "reactions"), [{"emoji": "x"}, {"emoji": "y"}])
-def kinds(extra, value_extra):
-    return "config:\n  labels:\n    - # {type: old}\n    - type: a\n      values:\n        - # {text: old}\n        - {text: one}%s%s" % (
-        "".join("\n        - " + v for v in value_extra), "".join("\n    - " + k for k in extra))
-check("config.labels and its values with commented-out items",
-      lambda: value(merged("board", kinds([], []), kinds(["{type: b}"], ["{text: two}"]), kinds(["{type: c}"], ["{text: three}"])), "config"),
-      {"labels": [{"type": "a", "values": [{"text": "one"}, {"text": "two"}, {"text": "three"}]}, {"type": "b"}, {"type": "c"}]})
-
-# a comment after a quoted scalar, and a quoted scalar over lines whose continuation starts with `#`
-check('type: "skill" # c', lambda: read('config:\n  type: "skill" # c'), {"type": "skill"})
-check('title: "abc" # note', lambda: read('title: "abc" # note'), "abc")
-check("title: 'abc' # note", lambda: read("title: 'abc' # note"), "abc")
-check("the loss line quotes the title without its comment",
-      lambda: m.merge_doc(doc("card", 'title: "t"'), doc("card", 'title: "abc" # note', "2026-01-02T00:00:00Z"),
-                          doc("card", 'title: "z"', "2026-01-03T00:00:00Z"), "card", set())[1][0]["line"],
-      'Title: kept "z"; the other side\'s was "abc".')
-check("double-quoted scalar, a continuation line starting with #", lambda: read('title: "p\n  # q"'), "p # q")
-check("single-quoted scalar, a continuation line starting with #", lambda: read("title: 'p\n  # q' # c"), "p # q")
-
-# values that cannot be read, even with the comments out: the merge keeps the later side's lines byte for byte
-for name, text in (("{a: 1 # why / b: 2}", "{a: 1 # why\n  b: 2}"), ("{color: #ff0000, / b: 1}", "{color: #ff0000,\n  b: 1}"),
-                   ("{a: b: c}", "{a: b: c}"), ("{glyph: star, # why tint: x}", "{glyph: star, # why tint: x}")):
-    def unread():
-        try:
-            return "read as %r" % (m.parse_value(("labels: [%s]" % text).split("\n")),)
-        except ValueError:
-            return "unreadable"
-    check("unreadable: " + name, unread, "unreadable")
-    for kind, key in (("card", "labels"), ("comment", "reactions"), ("board", "config")):
-        v = "%s: [%s]" % (key, text) if key != "config" else "config: {labels: [%s]}" % text
-        later = v.replace("[", "[{text: late}, ", 1)
-        check("unreadable %s keeps the later side's lines: %s" % (key, name),
-              lambda: "\n%s\n" % later in merged(kind, "%s: []" % key, v.replace("[", "[{text: early}, ", 1), later), True)
-
-# unchanged, before and after: a `#` inside quotes or without a blank outside a flow value, a comment on its own line or after a
-# one-line value, a stamp, and a label entry and config as the app writes them
-for name, text, want in (
-        ("# inside double quotes", 'title: "a # b, {# c"', "a # b, {# c"),
-        ("# inside single quotes", "title: 'it''s # b'", "it's # b"),
-        ("# inside quotes in a flow value", 'labels: [{text: "x,#y {#z", color: \'# w\'}]', [{"text": "x,#y {#z", "color": "# w"}]),
-        ("a#b and x#c", "labels: [a#b, {text: x#c}]", ["a#b", {"text": "x#c"}]),
-        ("a#b outside a flow value", "title: a#b,#c", "a#b,#c"),
-        ("quoted over two lines, # mid-line", 'title: "p\n  q # r"', "p q # r"),
-        ("a comment on its own line", "labels:\n# one\n  - {text: a}\n    # two\n  - {text: b}", [{"text": "a"}, B]),
-        ("a comment after a one-line value", "title: abc # note", "abc"),
-        ("a comment after a one-line {…}", "labels: [{text: a}] # note", [{"text": "a"}]),
-        ("a stamp", "created:  {at: 2026-01-01T10:00:00Z, by: {name: claude, kind: agent, session: \"s:1\"}}",
-         {"at": "2026-01-01T10:00:00Z", "by": {"name": "claude", "kind": "agent", "session": "s:1"}}),
-        ("an unquoted colon with no blank", "labels: [{text: a:b, url: http://x/y}]", [{"text": "a:b", "url": "http://x/y"}]),
-        ("an app-written label entry", 'labels: [{text: "merge", kind: {type: "skill", text: "Skill"}}]',
-         [{"text": "merge", "kind": {"type": "skill", "text": "Skill"}}]),
-        ("an app-written config", 'config:\n  labels:\n    - type: "priority"\n      text: "Priority"\n      single: true\n      values:\n'
-         '        - {text: "High", color: "#ff0000"}\n        - {text: "Low"}',
-         {"labels": [{"type": "priority", "text": "Priority", "single": True,
-                      "values": [{"text": "High", "color": "#ff0000"}, {"text": "Low"}]}]})):
-    check("unchanged: " + name, lambda: read(text), want)
-# a comment straight after a closing quote or a closer: libyaml reads a comment there, in and out of {...} or [...]; both sides add a label
-T = {"type": "t"}
-for name, lab, want in (
-        ("after } over lines", "labels: [{text: a}#note\n  , {text: z}]END", [{"text": "a"}, {"text": "z"}, B, C]),
-        ("after a closing quote in a mapping", 'labels: [{text: "a"#x: y\n  }]END', [{"text": "a"}, B, C]),
-        ("after a closing } of a nested mapping", "labels: [{text: a, kind: {type: t}}#x: y\n  ]END", [{"text": "a", "kind": T}, B, C])):
-    check("comment straight after a closer or a quote: " + name,
-          lambda: sides("card", "labels", lab, "{text: b}", "{text: c}"), want)
-check('title: "abc"#note', lambda: read('title: "abc"#note'), "abc")
-check("title: 'abc'#note", lambda: read("title: 'abc'#note"), "abc")
-check('- "a"#note', lambda: read('labels:\n  - "a"#note'), ["a"])
-check("a nested list closed, then a comment", lambda: read("labels: [[a]#n\n  , b]"), [["a"], "b"])
-
-def refused_text(text):
-    try:
-        return "read as %r" % (m.parse_value(text.split("\n")),)
-    except ValueError:
-        return "unreadable"
-# a value the reader refuses (it reads none of it): the key keeps the later side's lines, byte for byte. Ours reads, theirs is later
-for name, text in (
-        ("one line, a comment after a quote in a mapping", 'labels: [{text: "a"#x: y}]'),
-        ("one line, a comment after }", "labels: [{text: a}#note]"),
-        ("one line, a comment after a quote", 'labels: ["a"#note]'),
-        ("a quoted scalar over lines, its continuation past the entry", 'labels:\n  - text: "p\n      q"\n  - text: z'),
-        ("the same, the continuation starting with #", 'labels:\n  - text: "p\n      # q"\n  - text: z'),
-        ("a line under a list that belongs to nothing", "labels:\n  - a\n  x: 1"),
-        ("a dash over a flow mapping on the next line", "labels:\n  -\n    {text: a}\n  - {text: z}"),
-        ("a commented dash over a flow mapping", "labels:\n  - # why\n    {text: a}\n  - {text: z}"),
-        ("a commented key over a flow list", "labels: # why\n  [{text: a}]")):
-    check("unreadable: " + name, lambda: refused_text(text), "unreadable")
-    check("unreadable, kept as the later side's lines: " + name,
-          lambda: ("\n%s\n" % text) in merged("card", "labels: []", "labels: [{text: early}]", text), True)
-check("unreadable: a commented key over a flow mapping", lambda: refused_text("config: # why\n  {labels: []}"), "unreadable")
-check("unreadable, kept as the later side's lines: config over a flow mapping",
-      lambda: "\nconfig: # why\n  {labels: []}\n" in merged("board", "config: {}", "config: {labels: [{type: e}]}", "config: # why\n  {labels: []}"), True)
-
-# unchanged, before and after: no comment where a quote is not a closed quote, quoted `#`, and shapes that read whole
-for name, text, want in (
-        ('a"#b, a plain value', 'title: a"#b', 'a"#b'),
-        ('a"#b inside a flow value', 'labels: [a"#b, c]', ['a"#b', "c"]),
-        ('a"#b inside a flow mapping', 'labels: [{text: a"#b}]', [{"text": 'a"#b'}]),
-        ('"a\\"#b"', 'title: "a\\"#b"', 'a"#b'),
-        ("'a''#b'", "title: 'a''#b'", "a'#b"),
-        ("it's#1 plain", "title: it's#1", "it's#1"),
-        ("a block list at its key's indent", "labels:\n- {text: a}\n- {text: b}", [{"text": "a"}, B]),
-        ("a nested list under an entry, then a sibling key",
-         "config:\n  labels:\n    - type: a\n      values:\n        - {text: x}\n        - {text: y}\n      single: true\n    - type: b",
-         {"labels": [{"type": "a", "values": [{"text": "x"}, {"text": "y"}], "single": True}, {"type": "b"}]}),
-        ("a {...} value over indented lines under an entry, then a second entry",
-         "labels:\n  - text: a\n    kind: {type: t,\n      x: 1}\n  - text: b", [{"text": "a", "kind": {"type": "t", "x": 1}}, B])):
-    check("unchanged: " + name, lambda: read(text), want)
-# a {...} value on a dash line that runs over lines is unreadable, a comment on its opening line holding a closer included (main read it
-# only when it came last, by the comment's own `}`; with an entry after it main wrote `[{e: "b c"}]`): both sides add a label, the later
-# side's lines are kept byte for byte
-for name, tail in (("last in the list", ""), ("with an entry after it", "\n  - {text: z}")):
-    shape = "labels:\n  - {text: a}\n  - {text: c}\n  - {e: b c # {text: old}\n      }" + tail
-    check("unreadable: a {...} value over lines on a dash line, " + name, lambda: refused_text(shape), "unreadable")
-    check("unreadable, kept as the later side's lines: a {...} value over lines on a dash line, " + name,
-          lambda: ("\n%s\n" % shape) in merged("card", "labels:\n  - {text: a}", "labels:\n  - {text: a}\n  - {text: b}", shape), True)
+APP = '{text: "merge", kind: {type: "skill", text: "Skill"}}'
+check("the app's label entries, both sides add one",
+      lambda: value(merged("card", "labels: [%s]" % APP, 'labels: [%s, {text: "b"}]' % APP, 'labels:\n  - %s\n  - {text: "c"}' % APP), "labels"),
+      [{"text": "merge", "kind": {"type": "skill", "text": "Skill"}}, {"text": "b"}, {"text": "c"}])
+CFG = 'config:\n  labels:\n    - type: "priority"\n      text: "Priority"\n      single: true\n      values:\n        - {text: "High", color: "#ff0000"}\n        - {text: "Low"}'
+check("the app's config, both sides add a kind",
+      lambda: value(merged("board", CFG, CFG + '\n    - {type: "b"}', CFG + '\n    - {type: "c"}'), "config"),
+      {"labels": [{"type": "priority", "text": "Priority", "single": True, "values": [{"text": "High", "color": "#ff0000"}, {"text": "Low"}]},
+                  {"type": "b"}, {"type": "c"}]})
+check("a single-quoted title against a later title: the loss line reads it as the validator does",
+      lambda: m.merge_doc(doc("card", 'title: "t"'), doc("card", "title: 'it''s # a'", "2026-01-02T00:00:00Z"),
+                          doc("card", 'title: "z"', "2026-01-03T00:00:00Z"), "card", set())[1][0]["line"], 'Title: kept "z"; the other side\'s was "it\'s # a".')
+check("a folded plain title is read whole",
+      lambda: m.merge_doc(doc("card", 'title: "t"'), doc("card", "title: one\n  two", "2026-01-02T00:00:00Z"),
+                          doc("card", 'title: "z"', "2026-01-03T00:00:00Z"), "card", set())[1][0]["line"], 'Title: kept "z"; the other side\'s was "one two".')
+later = doc("card", "note: c", "2026-01-03T00:00:00Z").replace("{name: o, kind: human}}\n---", '{name: o, kind: agent, session: "s:1"}}\n---')
+check("a quoted session in a stamp: the later side is judged by it, its state wins",
+      lambda: (lambda r: (r[2], "note: c\n" in r[0]))(m.merge_doc(doc("card", "note: a"), doc("card", "note: b", "2026-01-02T00:00:00Z"),
+                                                                  later, "card", set())), ("theirs", True))
+# the board's single kinds: read from a board file the gate accepts; one outside the written form gives priority alone
+open(OUT + "/singles/B.lanework/index.md", "w").write(doc("board", "config: {labels: [{type: prio, single: true}]}"))
+open(OUT + "/refused/B.lanework/index.md", "w").write(doc("board", "config: {labels: [{type: prio, single: true}]} # note"))
+check("board_singles, an accepted board", lambda: sorted(m.board_singles(OUT + "/singles", "B.lanework")), ["prio", "priority"])
+check("board_singles, a refused board", lambda: sorted(m.board_singles(OUT + "/refused", "B.lanework")), ["priority"])
+# a lane or board body that already holds a merged-from heading (an earlier merge's): what this merge keeps inline still gets a section
+# of its own, dated, under the old one: a config union the written form cannot hold, and an earlier title (51892f02), bodies equal or
+# one side's changed
+OLD = "B\n\n## Merged from the earlier edit (old)\n\nx\n"
+def bodied(kind, keys, at, body):
+    return doc(kind, keys, at).replace("Body.\n", body)
+for name, kind, b, o, t, want in (
+        ("an unwritable config", "board", "config: {a:b, due-soon: 1}", "config: {a:b, due-soon: 2}", "config: {a:b, due-soon: 1, show-trash: true}",
+         "config: {a:b, due-soon: 2}"),
+        ("an earlier lane title", "lane", 'title: "L"', 'title: "M"', 'title: "N"', 'Earlier title: "M"'),
+        ("an earlier board title", "board", 'title: "L"', 'title: "M"', 'title: "N"', 'Earlier title: "M"')):
+    for bodies, (bb, bo, bt) in (("bodies equal", (OLD, OLD, OLD)), ("ours' body changed", (OLD, OLD + "y\n", OLD))):
+        check("a body with an old heading, %s, %s" % (name, bodies),
+              lambda: (lambda text: (text.count("## Merged from the earlier edit"), want in text.split("(old)")[1], "\n\nx\n" in text))(
+                  m.merge_doc(bodied(kind, b, "2026-01-01T00:00:00Z", bb), bodied(kind, o, "2026-01-02T00:00:00Z", bo),
+                              bodied(kind, t, "2026-01-03T00:00:00Z", bt), kind, set())[0]), (2, True, True))
+# values compared type-strictly: a side holding rank: true keeps it against a base and a later side holding rank: 1 (true == 1 in Python)
+check("rank: true against rank: 1, the union keeps true",
+      lambda: repr(value(merged("card", 'labels: [{text: "a", rank: 1}]', 'labels: [{text: "a", rank: true}]',
+                                'labels: [{text: "a", rank: 1}, {text: "t"}]'), "labels")), repr([{"text": "a", "rank": True}, {"text": "t"}]))
+# a merged file passes the gate and the validator: written for the shell below
+open(OUT + "/card.md", "w").write(m.merge_doc(
+    doc("card", 'title: "X"\norder: 1024\ncreated:  {at: 2026-01-01T00:00:00Z, by: {name: o, kind: human}}\nlabels: [%s]' % APP),
+    doc("card", 'title: "X"\norder: 1024\ncreated:  {at: 2026-01-01T00:00:00Z, by: {name: o, kind: human}}\nlabels: [%s, {text: "b", kind: {type: "skill"}}]' % APP, "2026-01-02T00:00:00Z"),
+    doc("card", 'title: "X"\norder: 1024\ncreated:  {at: 2026-01-01T00:00:00Z, by: {name: o, kind: human}}\nlabels: [%s, {text: "c", kind: {type: "skill"}}]' % APP, "2026-01-03T00:00:00Z"),
+    "card", {"priority"})[0])
 if bad:
-    sys.exit("lanework-merge.py and comments in a value: %d cases failed" % len(bad))
+    sys.exit("lanework-merge.py and the shared reader: %d cases failed" % len(bad))
 PY
 mkdir -p "$T/mcm/V.lanework/aaaa0000-0000-4000-8000-0000000000c1/c0000000-0000-4000-8000-0000000000c1"
 printf -- '---\nschema: 1\nkind: board\ntitle: "V"\nid: aaaa0000-0000-4000-8000-0000000000c0\n---\n' > "$T/mcm/V.lanework/index.md"
 printf -- '---\nschema: 1\nkind: lane\ntitle: "Ideas"\norder: 1024\n---\n' > "$T/mcm/V.lanework/aaaa0000-0000-4000-8000-0000000000c1/index.md"
 cp "$T/mcm/card.md" "$T/mcm/V.lanework/aaaa0000-0000-4000-8000-0000000000c1/c0000000-0000-4000-8000-0000000000c1/index.md"
-validate "$T/mcm/V.lanework" >/dev/null || { echo "merged card with a commented-out item fails the validator"; exit 1; }
-ok "lanework-merge.py reads a comment in a value as a comment: no key or item holds a # or is empty, both sides' labels, reactions and kinds survive, an unreadable value keeps the later side's lines"
-# lanework-merge.py and a respelled frontmatter key (`"modified":`, `'modified':`, `modified :`): a key is named by lib.sh's fm_key rule, so
-# the later-stamp read, the restamp and the per-key rules see the one key; a repeated key reads from its last entry; lines stay as written
-rm -rf "${T:?}/mkq"; mkdir -p "$T/mkq"
-python3 -B - "$MP" "$T/mkq" <<'PY'
-import importlib.util, re, sys
-spec = importlib.util.spec_from_file_location("lwm", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+validate "$T/mcm/V.lanework" >/dev/null || { echo "a card merged through the shared reader fails the validator"; exit 1; }
+ok "lanework-merge.py refuses, never reads, the value shapes its old reader misread and a respelled or repeated key, naming the side and rule; the app's labels and config, single-quoted and folded titles still merge as the validator reads them"
+# line ends: an all-CRLF card keeps CRLF on every line; a CRLF frontmatter over an LF body keeps the body as written; a file that ends
+# at its closing `---` gains no line end. The restamp of a trash arrival (frontmatter.py's splice) changes the `modified` lines alone,
+# and refuses a file that is not UTF-8 rather than writing U+FFFD into it (3a9315c5)
+rm -rf "${T:?}/mle"; mkdir -p "$T/mle"
+python3 -B - "$MP" "$T/mle" "$BMP" <<'PY'
+import importlib.util, subprocess, sys
+sys.dont_write_bytecode = True
+MP, OUT, PATH = sys.argv[1:4]
+spec = importlib.util.spec_from_file_location("lwm", MP); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 bad = []
-
-def check(name, fn, want):
+def card(at, note, body="Body.\n"):
+    return "---\nschema: 1\nkind: card\ntitle: \"X\"\norder: 1024\nnote: %s\nmodified: {at: %s, by: {name: o, kind: human}}\n---\n%s" % (note, at, body)
+def drive(b, o, t):
+    for n, x in (("b", b), ("o", o), ("t", t)):
+        open("%s/%s" % (OUT, n), "wb").write(x)
+    r = subprocess.run([sys.executable, "-B", MP, "driver", OUT + "/b", OUT + "/o", OUT + "/t", PATH], cwd=OUT, capture_output=True)
+    return r.returncode, open(OUT + "/o", "rb").read()
+crlf = lambda s: s.replace("\n", "\r\n").encode()
+rc, got = drive(crlf(card("2026-01-01T00:00:00Z", "a")), crlf(card("2026-01-02T00:00:00Z", "a", "Ours.\n")), crlf(card("2026-01-03T00:00:00Z", "c")))
+if (rc, got) != (0, crlf(card("2026-01-03T00:00:00Z", "c", "Ours.\n"))):
+    bad.append("all CRLF: rc %d, %r" % (rc, got))
+mixed = lambda at, note, body: card(at, note).replace("Body.\n", "").replace("\n", "\r\n").encode() + body
+rc, got = drive(mixed("2026-01-01T00:00:00Z", "a", b"one\ntwo\n"), mixed("2026-01-02T00:00:00Z", "a", b"one\ntwo, ours\n"),
+                mixed("2026-01-03T00:00:00Z", "c", b"one\ntwo\n"))
+if (rc, got) != (0, mixed("2026-01-03T00:00:00Z", "c", b"one\ntwo, ours\n")):
+    bad.append("CRLF frontmatter over an LF body: rc %d, %r" % (rc, got))
+end = lambda at, note: card(at, note, "").rstrip("\n").encode()
+rc, got = drive(end("2026-01-01T00:00:00Z", "a"), end("2026-01-02T00:00:00Z", "b"), end("2026-01-03T00:00:00Z", "a"))
+if (rc, got) != (0, end("2026-01-03T00:00:00Z", "b")):
+    bad.append("ending at ---: rc %d, %r" % (rc, got))
+def only_modified(before, after):
+    a, b = before.split(b"\n"), after.split(b"\n")
+    return len(a) == len(b) and [x for x, y in zip(a, b) if x != y and not x.startswith(b"modified:")] == [] \
+        and all(y.startswith(b"modified: {at: ") and y.endswith(b'session: "merge"}}' + (b"\r" if x.endswith(b"\r") else b"")) for x, y in zip(a, b) if x != y)
+for name, data in (("CRLF", crlf(card("2026-01-01T00:00:00Z", "a"))), ("ending at ---", end("2026-01-01T00:00:00Z", "a"))):
     try:
-        got = fn()
+        got = m.restamp(data, "smoke")
     except Exception as e:
-        got = "%s: %s" % (type(e).__name__, e)
-    if got != want:
-        bad.append(name); print("FAIL %s: got %r, want %r" % (name, got, want))
-
-HEAD = "---\nschema: 1\nkind: card\n"
-def stamp(at):
-    return "{at: %s, by: {name: o, kind: human}}" % at
-def doc(note, mod, extra=""):   # mod: the whole modified line(s)
-    return "%s%snote: %s\n%s\n---\nBody.\n" % (HEAD, extra, note, mod)
-def mods(text):   # every line that names `modified`, however spelled
-    return [l for l in text.split("\n") if re.match(r"""["']?modified["']?\s*:""", l)]
-def merge(b, o, t):
-    return m.merge_doc(b, o, t, "card", set())[0]
-
-T1, T2, T3 = "2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z", "2026-01-03T00:00:00Z"
-spell = (("a quoted key", '"modified": ' + stamp(T3)), ("a single-quoted key", "'modified': " + stamp(T3)),
-         ("a spaced key", "modified : " + stamp(T3)), ("a spaced quoted key", '"modified" : ' + stamp(T3)),
-         ("a quoted block key", '"modified":\n  at: %s\n  by: {name: o, kind: human}' % T3))
-for name, line in spell:
-    # the later side carries the respelled key: it is judged later, its state wins, and the file holds one `modified`
-    got = merge(doc("a", "modified: " + stamp(T1)), doc("b", "modified: " + stamp(T2)), doc("c", line))
-    check("later side, " + name + ": its state wins", lambda: "note: c\n" in got, True)
-    check("later side, " + name + ": one modified key", lambda: len(mods(got)), 1)
-    # a restamp (a trash arrival) replaces the key, never writes a second
-    r = m.restamp(doc("a", line).encode(), "smoke").decode()
-    check("restamp, " + name + ": one modified key", lambda: len(mods(r)), 1)
-    check("restamp, " + name + ": the canonical line", lambda: [l[:14] for l in mods(r)], ["modified: {at:"])
-    check("restamp, " + name + ": the block lines go with it", lambda: "\n  at: " in r, False)
-
-# one key twice: judged by its last entry, as the validator and the readers read it
-old, new = "modified: " + stamp(T1), '"modified": ' + stamp(T3)
-check("modified above \"modified\": the last entry is the stamp",
-      lambda: m.later(m.split_doc(doc("o", old + "\n" + new))[0], m.split_doc(doc("t", "modified: " + stamp(T2)))[0]), "ours")
-check("modified above \"modified\": the later side wins the merge",
-      lambda: "note: o\n" in merge(doc("a", "modified: " + stamp(T1)), doc("o", old + "\n" + new), doc("t", "modified: " + stamp(T2))), True)
-# green before and after: the reverse order (what a restamp wrote) is judged by the new stamp
-rev = '"modified": ' + stamp(T1) + "\nmodified: " + stamp(T3)
-check("\"modified\" above modified: judged by the new stamp",
-      lambda: m.later(m.split_doc(doc("o", rev))[0], m.split_doc(doc("t", "modified: " + stamp(T2)))[0]), "ours")
-
-# a plain key written twice on every side: the last value on both lines, no collapse
-tw = lambda note: doc(note, "modified: " + stamp(T2), "order: 1\norder: 2\n")
-got = merge(doc("a", "modified: " + stamp(T1), "order: 1\norder: 2\n"), tw("b"), doc("c", "modified: " + stamp(T3), "order: 1\norder: 2\n"))
-check("order twice on every side: the last value on both lines", lambda: [l for l in got.split("\n") if l.startswith("order")], ["order: 2", "order: 2"])
-
-# a quoted `"labels"` with one label added on each side: both kept
-lab = lambda *x: '"labels":\n' + "".join("  - {text: %s, kind: {type: text}}\n" % t for t in x)
-got = merge(doc("n", "modified: " + stamp(T1), lab("a")), doc("n", "modified: " + stamp(T2), lab("a", "b")), doc("n", "modified: " + stamp(T3), lab("a", "c")))
-check("quoted labels, each side adds one", lambda: sorted(re.findall(r"text: \"?(\w)", got)), ["a", "b", "c"])
-
-# guard, green before and after: a leading comment line and a `"#":` key both come through a merge as written
-g = lambda note, at: "---\n# lead\n\"#\": x\nschema: 1\nkind: card\nnote: %s\nmodified: %s\n---\nBody.\n" % (note, stamp(at))
-got = merge(g("a", T1), g("b", T2), g("c", T3))
-check("a leading comment and a \"#\": key survive a merge", lambda: (got.split("\n")[1:3], got.count("# lead"), got.count('"#": x')),
-      (["# lead", '"#": x'], 1, 1))
+        got = e
+    if isinstance(got, Exception) or not only_modified(data, got):
+        bad.append("restamp, %s: %r" % (name, got))
+for name, data in (("not UTF-8 in the frontmatter", card("2026-01-01T00:00:00Z", "\xe9").encode("latin-1")),
+                   ("not UTF-8 in the body", card("2026-01-01T00:00:00Z", "a").encode() + b"\xff \xe9\n"),
+                   ("a comment after modified", card("2026-01-01T00:00:00Z", "a").replace("human}}\n", "human}}\n# kept\n").encode())):
+    try:
+        got = m.restamp(data, "smoke")
+    except Exception as e:
+        got = e
+    if type(got).__name__ != "RefusedSide":
+        bad.append("restamp, %s: want a refusal, got %r" % (name, got))
+for b in bad:
+    print("FAIL", b)
 if bad:
-    sys.exit("lanework-merge.py and a respelled key: %d cases failed" % len(bad))
+    sys.exit("lanework-merge.py line ends: %d cases failed" % len(bad))
 PY
-# the driver, the later side carrying a quoted modified: its state wins, one modified key, exit 0
-kq() { printf -- '---\nschema: 1\nkind: card\ntitle: "X"\norder: 1024\ncreated:  {at: 2026-01-01T00:00:00Z, by: {name: owner, kind: human}}\nnote: %s\n%s\n---\nBody.\n' "$@"; }
-kq a 'modified: {at: 2026-01-01T00:00:00Z, by: {name: o, kind: human}}' > "$T/mkq/b"; kq b 'modified: {at: 2026-01-02T00:00:00Z, by: {name: o, kind: human}}' > "$T/mkq/o"
-kq c '"modified": {at: 2026-01-03T00:00:00Z, by: {name: o, kind: human}}' > "$T/mkq/t"
-rc=0; (cd "$T/mkq" && python3 -B "$MP" driver "$T/mkq/b" "$T/mkq/o" "$T/mkq/t" "$BMP" 2>"$T/mkq/err") || rc=$?
-{ [ "$rc" = 0 ] && grep -qx 'note: c' "$T/mkq/o" && [ "$(grep -cE "^[\"']?modified[\"']? *:" "$T/mkq/o")" = 1 ]; } \
-  || { echo "lanework-merge.py driver, the later side with a quoted modified: want its state and one modified key, exit 0 (rc $rc)"; cat "$T/mkq/err" "$T/mkq/o"; exit 1; }
-ok "lanework-merge.py names a key by one rule (quotes and blanks before the colon dropped): a quoted or spaced modified is judged, replaced by a restamp and never written twice, a repeated key reads from its last entry, a quoted labels merges, and a leading comment and a \"#\": key survive"
+ok "lanework-merge.py keeps line ends: CRLF throughout, a CRLF frontmatter over an LF body, no line end added after a closing ---; a restamp changes the modified lines alone and refuses a file outside the written form"
+# the pass and a refused side: git left the conflict (no driver); merge-board.sh leaves the card unmerged and its file as git wrote it,
+# names the path, the side, the line and the rule, and exits 1
+RFR="$T/mrf/repo"; git init -q -b main "$RFR"; git -C "$RFR" config user.email t@t; git -C "$RFR" config user.name t
+mkdir -p "$RFR/$(dirname "$BMP")"; printf -- '---\nschema: 1\nkind: board\ntitle: "B"\nid: aaaa0000-0000-4000-8000-0000000000b0\n---\n' > "$RFR/B.lanework/index.md"
+printf -- '---\nschema: 1\nkind: lane\ntitle: "Ideas"\norder: 1024\n---\n' > "$RFR/B.lanework/aaaa0000-0000-4000-8000-0000000000b1/index.md"
+cp "$BMR/b" "$RFR/$BMP"; git -C "$RFR" add -A; git -C "$RFR" commit -qm base
+git -C "$RFR" checkout -qb side; sed 's/^title: "X"$/title: "X" # theirs/' "$BMR/t" > "$RFR/$BMP"; git -C "$RFR" commit -qam theirs
+git -C "$RFR" checkout -q main; cp "$BMR/o" "$RFR/$BMP"; git -C "$RFR" commit -qam ours
+! git -C "$RFR" merge -q side >/dev/null 2>&1 || { echo "refused-side pass case: git merged without a conflict"; exit 1; }
+h0=$(shasum < "$RFR/$BMP"); rc=0; out=$("$SK/merge/scripts/merge-board.sh" "$RFR" 2>&1) || rc=$?
+{ [ "$rc" = 1 ] && grep -qF "Outside the written form" <<<"$out" && grep -qF "\`$BMP\` (theirs, line 4: comment: " <<<"$out" \
+  && [ "$(shasum < "$RFR/$BMP")" = "$h0" ] && [ -n "$(git -C "$RFR" ls-files -u -- "$BMP")" ]; } \
+  || { echo "merge-board.sh, a refused theirs: want exit 1, the path, side, line and rule named, the card unmerged and untouched (rc $rc): $out"; exit 1; }
+ok "merge-board.sh: a card whose theirs is outside the written form is left unmerged and untouched, named with its side, line and rule; exit 1"
+# a union the written form cannot hold: both sides pass the gate, but a label entry's key (`my note`) would have to be quoted when the
+# merge writes the union, and the gate refuses a quoted key. The later side's lines are kept and the earlier side's go in the merge
+# comment; the driver stops for the pass with no traceback, and the pass resolves that card and an unrelated conflicted one beside it
+TWO="$T/mrf/two"; git init -q -b main "$TWO"; git -C "$TWO" config user.email t@t; git -C "$TWO" config user.name t
+TL="B.lanework/aaaa0000-0000-4000-8000-0000000000b1"; TA="$TL/c0000000-0000-4000-8000-0000000000a1/index.md"; TB="$TL/c0000000-0000-4000-8000-0000000000a2/index.md"
+mkdir -p "$TWO/$(dirname "$TA")" "$TWO/$(dirname "$TB")"; cp "$RFR/B.lanework/index.md" "$TWO/B.lanework/index.md"; cp "$RFR/$TL/index.md" "$TWO/$TL/index.md"
+tcard() { printf -- '---\nschema: 1\nkind: card\ntitle: "%s"\norder: 1024\nlabels: [{text: "a", my note: 1}%s]\ncreated:  {at: 2026-01-01T00:00:00Z, by: {name: owner, kind: human}}\nmodified: {at: %s, by: {name: owner, kind: human}}\n---\n%s\n' "$@"; }
+tcard A "" 2026-01-01T00:00:00Z Base. > "$TWO/$TA"; tcard B "" 2026-01-01T00:00:00Z Base. > "$TWO/$TB"; git -C "$TWO" add -A; git -C "$TWO" commit -qm base
+git -C "$TWO" checkout -qb side; tcard A ', {text: "c"}' 2026-01-03T00:00:00Z Base. > "$TWO/$TA"; tcard B "" 2026-01-03T00:00:00Z Theirs. > "$TWO/$TB"; git -C "$TWO" commit -qam theirs
+git -C "$TWO" checkout -q main; tcard A ', {text: "b"}' 2026-01-02T00:00:00Z Base. > "$TWO/$TA"; tcard B "" 2026-01-02T00:00:00Z Ours. > "$TWO/$TB"; git -C "$TWO" commit -qam ours
+tcard A "" 2026-01-01T00:00:00Z Base. > "$T/mrf/tb"; tcard A ', {text: "b"}' 2026-01-02T00:00:00Z Base. > "$T/mrf/to"; tcard A ', {text: "c"}' 2026-01-03T00:00:00Z Base. > "$T/mrf/tt"
+rc=0; (cd "$TWO" && python3 -B "$MP" driver "$T/mrf/tb" "$T/mrf/to" "$T/mrf/tt" "$TA" 2>"$T/mrf/terr") || rc=$?
+{ [ "$rc" = 1 ] && ! grep -q Traceback "$T/mrf/terr" && grep -q 'needs keeping' "$T/mrf/terr" && grep -qxF 'labels: [{text: "a", my note: 1}, {text: "c"}]' "$T/mrf/to"; } \
+  || { echo "driver, a union the written form cannot hold: want exit 1 for the pass, the later labels kept, no traceback (rc $rc)"; cat "$T/mrf/terr" "$T/mrf/to"; exit 1; }
+! git -C "$TWO" merge -q side >/dev/null 2>&1 || { echo "unwritable-union case: git merged without a conflict"; exit 1; }
+cp -R "$TWO" "$TWO.net"
+# the safety net: a merged file the gate would refuse anyway (forced here) is never written; that path is left unmerged and named,
+# and the other card still resolves
+python3 -B - "$MP" "$TWO.net" "$TA" "$TB" > "$T/mrf/net.out" 2>&1 <<'PY' || { echo "the pass's safety net for an unwritable merge:"; cat "$T/mrf/net.out"; exit 1; }
+import importlib.util, subprocess, sys
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("lwm", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+repo, ta, tb = sys.argv[2:5]
+m.composed = lambda key, v, sides: ['%s: [{"quoted key": 1}]' % key]   # lines the gate refuses, past the guard in composed
+rc = m.cmd_resolve([repo])
+left = subprocess.run(["git", "-C", repo, "ls-files", "-u"], capture_output=True, text=True).stdout
+assert rc == 1 and ta in left and tb not in left, (rc, left)
+assert open(repo + "/" + tb).read().endswith("Theirs.\n")
+PY
+grep -qF "merge would be outside the written form: \`$TA\`" "$T/mrf/net.out" \
+  || { echo "the pass's safety net: the unwritable path is not named"; cat "$T/mrf/net.out"; exit 1; }
+out=$("$SK/merge/scripts/merge-board.sh" "$TWO" 2>&1) || true
+{ ! grep -q Traceback <<<"$out" && [ -z "$(git -C "$TWO" ls-files -u)" ] && grep -qxF 'labels: [{text: "a", my note: 1}, {text: "c"}]' "$TWO/$TA" \
+  && grep -qx 'Theirs.' "$TWO/$TB" && grep -rqF 'labels: [{text: "a", my note: 1}, {text: "b"}]' "$TWO/$(dirname "$TA")/comments" \
+  && python3 -I -B "$SK/lanework/scripts/frontmatter.py" check "$TWO/$TA" "$TWO/$TB"; } \
+  || { echo "merge-board.sh, a union the written form cannot hold beside an unrelated conflict: want both cards resolved, the earlier labels in the merge comment, no traceback"; echo "$out"; exit 1; }
+ok "a labels union the written form cannot hold (a key the writer must quote): the later side's lines kept, the earlier in the merge comment; the driver stops for the pass and the pass resolves it and an unrelated card, no traceback; a merged file the gate would refuse is never written, its path left unmerged and named, the other card resolved"
+# the remedy for a refused theirs in a rebase, followed as printed, with a later commit on the branch touching the same card: no
+# command rewrites history. The rebase is aborted, the line fixed in a new commit on the branch, and the upstream merged instead
+# (rebasing again would replay the bad commit as it is). Each backticked command is run as written, the fix committed after the
+# abort; the merge then goes through (the pass resolves its ordinary conflict) with no refusal, and every commit stays as it was
+RB="$T/mrf/rb"; git init -q -b main "$RB"; git -C "$RB" config user.email t@t; git -C "$RB" config user.name t
+mkdir -p "$RB/$(dirname "$BMP")"; cp "$RFR/B.lanework/index.md" "$RB/B.lanework/index.md"; cp "$RFR/$TL/index.md" "$RB/$TL/index.md"
+cp "$BMR/b" "$RB/$BMP"; git -C "$RB" add -A; git -C "$RB" commit -qm base
+git -C "$RB" checkout -qb topic; awk 'NR == 5 { print ""; } { print }' "$BMR/t" > "$RB/$BMP"; git -C "$RB" commit -qam bad
+sed 's/^Theirs\.$/Theirs, later./' "$RB/$BMP" > "$RB/later.tmp"; mv "$RB/later.tmp" "$RB/$BMP"; git -C "$RB" commit -qam later
+git -C "$RB" checkout -q main; cp "$BMR/o" "$RB/$BMP"; git -C "$RB" commit -qam ours; git -C "$RB" checkout -q topic
+before=$(git -C "$RB" log --format=%H topic)
+! git -C "$RB" rebase main >/dev/null 2>&1 || { echo "rebase remedy case: the rebase went through"; exit 1; }
+rc=0; out=$("$SK/merge/scripts/merge-board.sh" "$RB" 2>&1) || rc=$?
+cmds=$(sed -n 's/.*\(Theirs (your own commit.*instead of rebasing\).*/\1/p' <<<"$out" | grep -o '`git [^`]*`' | tr -d '`' || true)
+{ [ "$rc" = 1 ] && [ "$(grep -c . <<<"$cmds")" = 2 ] && grep -q '^git rebase --abort$' <<<"$cmds" && grep -q '^git merge [0-9a-f]*$' <<<"$cmds" \
+  && ! grep -qE -- '--fixup|--autosquash|--amend|git rebase [^-]' <<<"$out"; } \
+  || { echo "rebase, a refused theirs: want exit 1, the abort and a merge of the upstream, no history-rewriting command (rc $rc): $out"; exit 1; }
+while IFS= read -r c; do
+  ( cd "$RB" && eval "$c" ) >/dev/null 2>&1 || true
+  if [ "$c" = "git rebase --abort" ]; then   # fix the named line (the blank line goes) in a new commit on the branch
+    awk 'NR != 5' "$RB/$BMP" > "$RB/fix.tmp"; mv "$RB/fix.tmp" "$RB/$BMP"; git -C "$RB" commit -qam fix
+  fi
+done <<<"$cmds"
+kept_all() { local h; for h in $before; do git -C "$RB" merge-base --is-ancestor "$h" HEAD || return 1; done; }
+rc=0; out2=$("$SK/merge/scripts/merge-board.sh" "$RB" 2>&1) || rc=$?
+git -C "$RB" -c core.editor=true commit -q --no-edit >/dev/null 2>&1 || true
+{ [ "$rc" = 0 ] && ! grep -q 'Outside the written form' <<<"$out2" && [ -z "$(git -C "$RB" ls-files -u)" ] \
+  && [ "$(git -C "$RB" rev-list --parents -n 1 HEAD | wc -w | tr -d ' ')" = 3 ] && grep -qx 'Theirs, later.' "$RB/$BMP" \
+  && kept_all \
+  && python3 -I -B "$SK/lanework/scripts/frontmatter.py" check "$RB/$BMP"; } \
+  || { echo "rebase, the printed remedy followed: want the upstream merged, no refusal, every old commit kept (rc $rc)"; echo "$cmds"; echo "$out2"; exit 1; }
+ok "a refused theirs in a rebase, a later commit on the card too: the remedy (abort, a fix commit, merge the upstream instead) run as printed goes through with no refusal and rewrites no commit; no fixup, autosquash or amend is printed"
+# a trash arrival whose index.md is refused (ours deleted the lane, theirs edited the card into a refused shape): never restamped, the
+# card left unmerged, and the report gives the remedy for it as for a side
+RS="$T/mrf/rs"; git init -q -b main "$RS"; git -C "$RS" config user.email t@t; git -C "$RS" config user.name t
+mkdir -p "$RS/$(dirname "$BMP")"; cp "$RFR/B.lanework/index.md" "$RS/B.lanework/index.md"; cp "$RFR/$TL/index.md" "$RS/$TL/index.md"
+cp "$BMR/b" "$RS/$BMP"; git -C "$RS" add -A; git -C "$RS" commit -qm base
+git -C "$RS" checkout -qb side; awk 'NR == 5 { print ""; } { print }' "$BMR/t" > "$RS/$BMP"; git -C "$RS" commit -qam theirs
+git -C "$RS" checkout -q main; git -C "$RS" rm -rq "$TL"; git -C "$RS" commit -qm "lane gone"
+! git -C "$RS" merge -q side >/dev/null 2>&1 || { echo "restamp remedy case: git merged without a conflict"; exit 1; }
+rc=0; out=$("$SK/merge/scripts/merge-board.sh" "$RS" 2>&1) || rc=$?
+{ [ "$rc" = 1 ] && grep -qF "(to restamp, line 5: blank-line: " <<<"$out" && grep -qF 'To restamp (a card placed into the trash): `git merge --abort`' <<<"$out" \
+  && [ -n "$(git -C "$RS" ls-files -u -- "$BMP")" ]; } \
+  || { echo "a refused trash arrival: want exit 1, the card unmerged, named with a remedy (rc $rc): $out"; exit 1; }
+ok "a refused trash arrival: never restamped, left unmerged, and the report gives its remedy"
+# a refused base, both sides having mended the bad line (owner ruling: merge as if there were no old version). The driver stops for the
+# pass with ours kept and no refusal; the pass resolves the card, keeps the other side's whole file in the merge comment and says the old
+# version could not be read, with its line and rule. A base that is not UTF-8 merges the same way
+RBS="$T/mrf/rbase"; git init -q -b main "$RBS"; git -C "$RBS" config user.email t@t; git -C "$RBS" config user.name t
+mkdir -p "$RBS/$(dirname "$BMP")"; cp "$RFR/B.lanework/index.md" "$RBS/B.lanework/index.md"; cp "$RFR/$TL/index.md" "$RBS/$TL/index.md"
+awk 'NR == 5 { print ""; } { print }' "$BMR/b" > "$RBS/$BMP"; git -C "$RBS" add -A; git -C "$RBS" commit -qm "base, a blank line"
+git -C "$RBS" checkout -qb side; cp "$BMR/t" "$RBS/$BMP"; git -C "$RBS" commit -qam "theirs, mended"
+git -C "$RBS" checkout -q main; cp "$BMR/o" "$RBS/$BMP"; git -C "$RBS" commit -qam "ours, mended"
+awk 'NR == 5 { print ""; } { print }' "$BMR/b" > "$T/mrf/xb"; cp "$BMR/o" "$T/mrf/xo"; cp "$BMR/t" "$T/mrf/xt"
+rc=0; (cd "$RBS" && python3 -B "$MP" driver "$T/mrf/xb" "$T/mrf/xo" "$T/mrf/xt" "$BMP" 2>"$T/mrf/xerr") || rc=$?
+{ [ "$rc" = 1 ] && grep -q 'needs keeping' "$T/mrf/xerr" && ! grep -q 'base, line' "$T/mrf/xerr" && cmp -s "$T/mrf/xo" "$BMR/o"; } \
+  || { echo "driver, a refused base both sides mended: want the no-base merge (ours kept, stopped for the pass), no refusal (rc $rc)"; cat "$T/mrf/xerr"; exit 1; }
+! git -C "$RBS" merge -q side >/dev/null 2>&1 || { echo "refused-base case: git merged without a conflict"; exit 1; }
+rc=0; out=$("$SK/merge/scripts/merge-board.sh" "$RBS" 2>&1) || rc=$?
+mc=$(cat "$RBS/$(dirname "$BMP")"/comments/*/index.md 2>/dev/null || true)
+{ [ "$rc" = 0 ] && [ -z "$(git -C "$RBS" ls-files -u)" ] && cmp -s "$RBS/$BMP" "$BMR/o" && ! grep -q 'Outside the written form' <<<"$out" \
+  && grep -qF 'The old version could not be read (base, line 5: blank-line: ' <<<"$mc" && grep -qx 'Theirs.' <<<"$mc" \
+  && grep -qF 'modified: {at: 2026-01-03T00:00:00Z, by: {name: bob, kind: human}}' <<<"$mc"; } \
+  || { echo "merge-board.sh, a refused base both sides mended: want the card resolved, ours kept, the other side's whole file and the reason in the merge comment (rc $rc)"; echo "$out"; echo "$mc"; exit 1; }
+python3 -B - "$MP" "$BMR" "$BMP" <<'PY' || { echo "a base that is not UTF-8: not merged as no base"; exit 1; }
+import importlib.util, sys
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("lwm", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+b = open(sys.argv[2] + "/b", "rb").read().replace(b"Base.", b"Base \xff."); o, t = (open(sys.argv[2] + "/" + x, "rb").read() for x in "ot")
+data, losses, _, win = m.merge_bytes("/nonexistent", m.classify(sys.argv[3]), b, o, t)
+assert data == o and win == "ours" and "could not be read (base, line" in losses[0]["line"] and "not-utf8" in losses[0]["line"], losses
+assert losses[0]["text"] == t.decode(), losses
+PY
+ok "a refused base, both sides mended (and a base that is not UTF-8): merged as no base, ours kept, the other side's whole file and the reason (line, rule) in the merge comment; no refusal"
+# the install: the driver and frontmatter.py side by side in the clone's git dir. A driver with no module beside it, or one missing a
+# name it calls, refuses with one line and leaves ours; the next merge-board.sh run refreshes both. git runs the driver from a linked
+# worktree too (the git dir is the common one)
+INR="$T/mrf/inst"; git init -q -b main "$INR"; git -C "$INR" config user.email t@t; git -C "$INR" config user.name t
+python3 -B "$MP" install "$INR" >/dev/null; GD="$INR/.git/lanework-merge"
+{ cmp -s "$GD/frontmatter.py" "$SK/lanework/scripts/frontmatter.py" && cmp -s "$GD/lanework-merge.py" "$MP"; } \
+  || { echo "install: want the driver and frontmatter.py side by side in the git dir"; ls -la "$GD"; exit 1; }
+cp "$BMR/b" "$T/mrf/ib"; cp "$BMR/o" "$T/mrf/io"; cp "$BMR/t" "$T/mrf/it"
+for broken in gone stale; do
+  if [ "$broken" = gone ]; then rm "$GD/frontmatter.py"; else printf 'x = 1\n' > "$GD/frontmatter.py"; fi
+  rc=0; (cd "$INR" && python3 -B "$GD/lanework-merge.py" driver "$T/mrf/ib" "$T/mrf/io" "$T/mrf/it" "$BMP" 2>"$T/mrf/ierr") || rc=$?
+  { [ "$rc" = 1 ] && [ "$(wc -l < "$T/mrf/ierr" | tr -d ' ')" = 1 ] && grep -q 'no usable frontmatter.py beside' "$T/mrf/ierr" && cmp -s "$T/mrf/io" "$BMR/o"; } \
+    || { echo "installed driver, module $broken: want one line, exit 1, ours untouched (rc $rc)"; cat "$T/mrf/ierr"; exit 1; }
+  "$SK/merge/scripts/merge-board.sh" "$INR" >/dev/null 2>&1 || true
+  cmp -s "$GD/frontmatter.py" "$SK/lanework/scripts/frontmatter.py" || { echo "merge-board.sh did not refresh a $broken module"; exit 1; }
+done
+[ ! -e "$GD/__pycache__" ] || { echo "the driver left a __pycache__ in the git dir"; exit 1; }
+mkdir -p "$INR/$(dirname "$BMP")"; cp "$BMR/b" "$INR/$BMP"; printf -- '---\nschema: 1\nkind: board\ntitle: "B"\nid: aaaa0000-0000-4000-8000-0000000000b0\n---\n' > "$INR/B.lanework/index.md"
+git -C "$INR" add -A; git -C "$INR" commit -qm base; git -C "$INR" branch side
+cp "$BMR/t" "$INR/$BMP"; git -C "$INR" commit -qam theirs
+git -C "$INR" worktree add -q "$T/mrf/inst-wt" side; cp "$BMR/o" "$T/mrf/inst-wt/$BMP"; git -C "$T/mrf/inst-wt" commit -qam ours
+rc=0; git -C "$T/mrf/inst-wt" merge -q main >"$T/mrf/wterr" 2>&1 || rc=$?
+{ [ "$rc" = 0 ] && grep -qx 'order: 2048' "$T/mrf/inst-wt/$BMP" && grep -qx 'Theirs.' "$T/mrf/inst-wt/$BMP"; } \
+  || { echo "a merge in a linked worktree: want the driver's lossless merge (rc $rc)"; cat "$T/mrf/wterr" "$T/mrf/inst-wt/$BMP"; exit 1; }
+ok "install puts the driver and frontmatter.py side by side; a driver with the module gone or stale refuses with one line and leaves ours, and merge-board.sh refreshes it; git runs the driver from a linked worktree"
 }
 
 sec_migrate() {

@@ -1,7 +1,8 @@
 #!/bin/bash
 # merge-board.sh: the placement pass over a repo's unmerged board paths, then a one-paragraph report.
 # usage: merge-board.sh <repo> [--model <your model>]
-# Never commits: the merge commit (or `git rebase --continue`) is the user's.
+# Never commits: the merge commit (or `git rebase --continue`) is the user's. With the driver installed, resolve first refreshes the
+# driver and lanework/scripts/frontmatter.py side by side in the clone's git dir (an install made before the module had the driver alone).
 # Exit 0 = every board path resolved and every touched board validates.
 # Exit 1 = a refusal: <repo> is not a git repo, or resolve left something (its exit 1, passed on).
 # Exit 2 = usage: no argument, an unknown argument (a first one starting with `-` too), `--model` with no value (nothing run).

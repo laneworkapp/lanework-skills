@@ -254,7 +254,7 @@ PY
 : <<'MAP'
 tests/fixtures/app-writes/*                               merge shape
 tests/fixtures/import/*                                   import
-tests/fixtures/shape/*                                    shape
+tests/fixtures/shape/*                                    merge shape
 tests/scope.sh                                            -
 Boards/Skills?Pipeline.lanework/.schema/*                 full
 skills/lanework/scripts/lib.sh                            full

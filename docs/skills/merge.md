@@ -42,8 +42,11 @@ Board files in the working tree, and the staging area for what it resolved. It n
 
 - The board's guide wins over these rules.
 - A card carrying a merge comment is not treated as unleased work.
+- A board file whose frontmatter is not in the form the app and the scripts write (a `#` comment, a quoted key, a key written twice, a blank line, and so on) is never read by the merge. Its conflict stays, and the report names the side, the line and the rule. The report prints what to do for the operation and side. Usually that is: abort, fix the line in a new commit on that branch, and run the operation again. When the bad line is in your own commit that a rebase is replaying, it says to fix it in a new commit and merge the upstream instead of rebasing. When it is in a commit being cherry-picked, that commit cannot be picked as it is, and the report says so. It never suggests rewriting history. This is the one case that waits for you.
+- The driver keeps a copy of the shared frontmatter reader beside it in the git folder. An older install without it refuses with one line until the pass runs, which refreshes both.
 - The driver needs `python3` on the `PATH` git runs with. A graphical git client may lack it. Without it, git stops with plain markers and the pass resolves them.
 - With no merge base (a squash or shallow clone), your side wins every file both changed, with the other side in a merge comment.
+- If the old version of a file both sides changed is not in the form the scripts accept, the file is merged as if there were none: your side is kept, the other side's whole file goes in the merge comment, and the comment says why. A label the other side removed is then still there.
 - In a rebase, "ours" is the upstream, so ties go to it.
 - A side that never restamped `modified` loses state ties to the side that did.
 - Untracked files in an orphan folder, such as an unposted draft, stay where they are.
